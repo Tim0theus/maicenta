@@ -175,8 +175,9 @@ typedef MailSetupDetector =
 /// Detects how [emailAddress] can be connected using a temporary HTTP client.
 ///
 /// Google sign-in is offered only when this build carries the Google OAuth
-/// client ID and its desktop client secret; otherwise Gmail accounts are set up through IMAP with an app
-/// password, which Google supports without any client registration.
+/// client ID and its desktop client secret; otherwise Gmail accounts are set
+/// up through IMAP with an app password, which Google supports without any
+/// client registration.
 Future<MailSetupDetection> detectMailSetup(String emailAddress) async {
   final client = http.Client();
   try {
@@ -198,6 +199,11 @@ Future<MailSetupDetection> detectMailSetup(String emailAddress) async {
 /// - IMAP/SMTP: the regular autodiscovery (autoconfig, DNS SRV, ISPDB).
 /// - On-premises Exchange: an `_autodiscover._tcp` SRV record without any
 ///   Microsoft 365 signal.
+///
+/// Where the mail is delivered decides: known Gmail domains and MX records
+/// pointing to Google win over the tenant discovery, because Entra ID also
+/// answers for domains such as `gmail.com` that someone registered in a
+/// tenant without hosting their mail there.
 class MailSetupProbe {
   MailSetupProbe(
     this._client, {
@@ -250,17 +256,19 @@ class MailSetupProbe {
     final autodiscoverSrv = (results[2] as List<String>).isNotEmpty;
     final settings = results[3] as List<DiscoveredMailSettings>;
 
-    final isMicrosoft =
-        _microsoftPersonalDomains.contains(domain) ||
-        tenantFound ||
-        mxHosts.any(
-          (host) => _microsoftMxSuffixes.any((suffix) => host.endsWith(suffix)),
-        );
+    final microsoftMx = mxHosts.any(
+      (host) => _microsoftMxSuffixes.any((suffix) => host.endsWith(suffix)),
+    );
+    final googleMx = mxHosts.any(
+      (host) => _googleMxSuffixes.any((suffix) => host.endsWith(suffix)),
+    );
     final isGoogle =
-        _googleDomains.contains(domain) ||
-        mxHosts.any(
-          (host) => _googleMxSuffixes.any((suffix) => host.endsWith(suffix)),
-        );
+        !microsoftMx && (_googleDomains.contains(domain) || googleMx);
+    final isMicrosoft =
+        !isGoogle &&
+        (_microsoftPersonalDomains.contains(domain) ||
+            tenantFound ||
+            microsoftMx);
 
     final suggestions = <MailSetupSuggestion>[];
     final String summary;
