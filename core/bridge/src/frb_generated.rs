@@ -2512,6 +2512,7 @@ impl SseDecode for crate::api::workspace::OAuthTokenInput {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_provider = <String>::sse_decode(deserializer);
         let mut var_clientId = <String>::sse_decode(deserializer);
+        let mut var_clientSecret = <Option<String>>::sse_decode(deserializer);
         let mut var_accessToken = <String>::sse_decode(deserializer);
         let mut var_refreshToken = <String>::sse_decode(deserializer);
         let mut var_expiresAtMs = <i64>::sse_decode(deserializer);
@@ -2520,6 +2521,7 @@ impl SseDecode for crate::api::workspace::OAuthTokenInput {
         return crate::api::workspace::OAuthTokenInput {
             provider: var_provider,
             client_id: var_clientId,
+            client_secret: var_clientSecret,
             access_token: var_accessToken,
             refresh_token: var_refreshToken,
             expires_at_ms: var_expiresAtMs,
@@ -3630,6 +3632,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace::OAuthTokenInput {
         [
             self.provider.into_into_dart().into_dart(),
             self.client_id.into_into_dart().into_dart(),
+            self.client_secret.into_into_dart().into_dart(),
             self.access_token.into_into_dart().into_dart(),
             self.refresh_token.into_into_dart().into_dart(),
             self.expires_at_ms.into_into_dart().into_dart(),
@@ -4346,6 +4349,7 @@ impl SseEncode for crate::api::workspace::OAuthTokenInput {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.provider, serializer);
         <String>::sse_encode(self.client_id, serializer);
+        <Option<String>>::sse_encode(self.client_secret, serializer);
         <String>::sse_encode(self.access_token, serializer);
         <String>::sse_encode(self.refresh_token, serializer);
         <i64>::sse_encode(self.expires_at_ms, serializer);

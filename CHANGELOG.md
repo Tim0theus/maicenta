@@ -9,6 +9,11 @@ section of the tagged version into the GitHub Release notes.
 
 ### Added
 
+- Google sign-in in the browser for Gmail and Google Workspace accounts. It
+  opens the system browser on every platform and receives Google's answer on
+  a local address, so no password or app password is needed. Official builds
+  offer it once the project's Google client secret is configured; until
+  Google has verified the app, only registered test users can sign in.
 - A trash button on every mail in the list moves it to the trash with one
   click.
 
@@ -17,7 +22,13 @@ section of the tagged version into the GitHub Release notes.
 - After a mail is deleted, moved, or flagged, the selection stays in place:
   the next mail below is selected instead of jumping back to the top.
 
-## [0.1.0-beta.2]
+### Fixed
+
+- The account dialog recommended Microsoft 365 for Gmail addresses because
+  Microsoft's tenant lookup also answers for `gmail.com`. Gmail domains and
+  mail servers at Google now take precedence.
+
+## [0.1.0-beta.2] - 2026-12-03
 
 ### Fixed
 
@@ -107,8 +118,7 @@ section of the tagged version into the GitHub Release notes.
   release on; the update path has not yet run on users' machines.
 - **Linux shows reminder notifications only while MAICENTA runs.**
 - **CalDAV/CardDAV** is tested against Radicale only so far.
-- **Google sign-in in the browser is not yet available** because the
-  Google OAuth client is still under verification. Gmail and Google
+- **Google sign-in in the browser is not available yet.** Gmail and Google
   Workspace accounts work through IMAP with an app password; the account
   dialog recommends that path automatically.
 - **Microsoft consent screen** shows "unverified publisher" until the Entra

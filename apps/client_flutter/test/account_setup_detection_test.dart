@@ -106,6 +106,37 @@ void main() {
   });
 
   test(
+    'trusts Gmail and Google MX over a Microsoft tenant for the domain',
+    () async {
+      // Entra ID returns a tenant for gmail.com although Gmail hosts the mail.
+      final gmail = await MailSetupProbe(
+        client(microsoftTenant: true, mx: 'gmail-smtp-in.l.google.com'),
+        discover: (_) async => const [],
+      ).detect('someone@gmail.com');
+      expect(gmail.recommended.method, MailSetupMethod.google);
+      expect(gmail.summary, 'Google-Konto erkannt.');
+      expect(
+        gmail.suggestions.map((suggestion) => suggestion.method),
+        isNot(contains(MailSetupMethod.microsoftGraph)),
+      );
+
+      // A Google Workspace company may also have an Entra tenant.
+      final workspace = await MailSetupProbe(
+        client(microsoftTenant: true, mx: 'aspmx.l.google.com'),
+        discover: (_) async => const [],
+      ).detect('user@example.org');
+      expect(workspace.recommended.method, MailSetupMethod.google);
+
+      // Without MX information, the Gmail domain alone still decides.
+      final noMx = await MailSetupProbe(
+        client(microsoftTenant: true),
+        discover: (_) async => const [],
+      ).detect('someone@googlemail.com');
+      expect(noMx.recommended.method, MailSetupMethod.google);
+    },
+  );
+
+  test(
     'falls back to Gmail IMAP with an app password without a client ID',
     () async {
       final detection = await MailSetupProbe(

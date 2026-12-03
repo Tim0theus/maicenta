@@ -18,6 +18,12 @@
 /// `IMAP.AccessAsUser.All` and `SMTP.Send` (Office 365 Exchange Online).
 /// Both Microsoft providers share this registration.
 ///
+/// Google: one "Desktop app" OAuth client in the Google Cloud project
+/// `maicenta` with the scopes `openid`, `email`, and `https://mail.google.com/`
+/// (required for IMAP/SMTP with XOAUTH2). Desktop clients redirect to a
+/// loopback address on any port, so MAICENTA receives the Google redirect on
+/// `http://127.0.0.1:<random port>/` on every desktop platform.
+///
 /// An empty value means no project registration is available yet; the
 /// account dialog then explains how to pass a client ID for development.
 library;
@@ -27,4 +33,17 @@ const String builtInMicrosoftOAuthClientId =
     'f54ff26f-b4e1-4e32-80a2-e196c8952496';
 
 /// OAuth client ID of the MAICENTA project in Google Cloud.
-const String builtInGoogleOAuthClientId = '';
+const String builtInGoogleOAuthClientId =
+    '887440680033-hjj57c6aloj11tshja1oo6clhak57231.apps.googleusercontent.com';
+
+/// Client secret of the Google desktop client.
+///
+/// Google issues a secret for every desktop client and requires it in token
+/// requests even with PKCE, but does not treat it as confidential for
+/// installed apps (RFC 8252, section 8.5). It is still kept out of the
+/// repository: the release workflow passes it with `--dart-define`, and
+/// Google sign-in is offered only in builds that carry it. Local builds pass
+/// `--dart-define=MAICENTA_GOOGLE_OAUTH_CLIENT_SECRET=<secret>`.
+const String builtInGoogleOAuthClientSecret = String.fromEnvironment(
+  'MAICENTA_GOOGLE_OAUTH_CLIENT_SECRET',
+);

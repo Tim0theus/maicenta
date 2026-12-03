@@ -2452,16 +2452,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   OAuthTokenInput dco_decode_o_auth_token_input(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 7)
-      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
     return OAuthTokenInput(
       provider: dco_decode_String(arr[0]),
       clientId: dco_decode_String(arr[1]),
-      accessToken: dco_decode_String(arr[2]),
-      refreshToken: dco_decode_String(arr[3]),
-      expiresAtMs: dco_decode_i_64(arr[4]),
-      tokenEndpoint: dco_decode_String(arr[5]),
-      scopes: dco_decode_String(arr[6]),
+      clientSecret: dco_decode_opt_String(arr[2]),
+      accessToken: dco_decode_String(arr[3]),
+      refreshToken: dco_decode_String(arr[4]),
+      expiresAtMs: dco_decode_i_64(arr[5]),
+      tokenEndpoint: dco_decode_String(arr[6]),
+      scopes: dco_decode_String(arr[7]),
     );
   }
 
@@ -3550,6 +3551,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_provider = sse_decode_String(deserializer);
     var var_clientId = sse_decode_String(deserializer);
+    var var_clientSecret = sse_decode_opt_String(deserializer);
     var var_accessToken = sse_decode_String(deserializer);
     var var_refreshToken = sse_decode_String(deserializer);
     var var_expiresAtMs = sse_decode_i_64(deserializer);
@@ -3558,6 +3560,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return OAuthTokenInput(
       provider: var_provider,
       clientId: var_clientId,
+      clientSecret: var_clientSecret,
       accessToken: var_accessToken,
       refreshToken: var_refreshToken,
       expiresAtMs: var_expiresAtMs,
@@ -4540,6 +4543,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.provider, serializer);
     sse_encode_String(self.clientId, serializer);
+    sse_encode_opt_String(self.clientSecret, serializer);
     sse_encode_String(self.accessToken, serializer);
     sse_encode_String(self.refreshToken, serializer);
     sse_encode_i_64(self.expiresAtMs, serializer);

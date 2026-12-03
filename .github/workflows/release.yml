@@ -123,9 +123,16 @@ jobs:
         working-directory: apps/client_flutter
         run: flutter pub get
 
+      # Google desktop clients need their (non-confidential) client secret.
+      # Without the repository secret, Google sign-in stays hidden and Gmail
+      # accounts use IMAP with an app password.
       - name: Build release
         working-directory: apps/client_flutter
-        run: flutter build ${{ matrix.target }} --release
+        env:
+          MAICENTA_GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.MAICENTA_GOOGLE_OAUTH_CLIENT_SECRET }}
+        run: |
+          flutter build ${{ matrix.target }} --release \
+            --dart-define=MAICENTA_GOOGLE_OAUTH_CLIENT_SECRET="${MAICENTA_GOOGLE_OAUTH_CLIENT_SECRET}"
 
       # ------------------------------------------------------------------
       # Packaging

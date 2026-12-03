@@ -139,23 +139,24 @@ are also still pending.
 
 ## OAuth development setup
 
-MAICENTA is a native public client and therefore never embeds an OAuth client
-secret. Register native applications with Microsoft Entra and Google. Use
-`com.maicenta.app://oauth2redirect` on macOS and Android and
-`http://localhost:43821/oauth2redirect` on Windows and Linux, then provide the
-public client IDs at build or run time:
+MAICENTA is a native public client with Authorization Code + PKCE. For
+Microsoft Entra, register `com.maicenta.app://oauth2redirect` on macOS and
+Android and `http://localhost:43821/oauth2redirect` on Windows and Linux. For
+Google, create a "Desktop app" client; Google sign-in receives its redirect on
+`http://127.0.0.1:<random port>/` on every platform. Google requires the
+desktop client's secret in token requests even with PKCE. It is not
+confidential for installed apps, but stays out of the repository:
 
 ```sh
 flutter run -d macos \
-  --dart-define=MAICENTA_MICROSOFT_OAUTH_CLIENT_ID=<public-client-id> \
-  --dart-define=MAICENTA_GOOGLE_OAUTH_CLIENT_ID=<public-client-id>
+  --dart-define=MAICENTA_GOOGLE_OAUTH_CLIENT_SECRET=<desktop-client-secret>
 ```
 
-These defines override the project's built-in public client IDs in
-`lib/features/mail/oauth_client_ids.dart`; they are only needed for forks or
-when no project registration is compiled in yet. The Google ID is currently
-empty, so Google browser sign-in is hidden and Gmail accounts use IMAP with an
-app password.
+Without that define, Google browser sign-in is hidden and Gmail accounts use
+IMAP with an app password. Forks can also replace the project's built-in
+public client IDs from `lib/features/mail/oauth_client_ids.dart` with
+`--dart-define=MAICENTA_MICROSOFT_OAUTH_CLIENT_ID=<id>` and
+`--dart-define=MAICENTA_GOOGLE_OAUTH_CLIENT_ID=<id>`.
 
 ## Release builds
 
