@@ -15,7 +15,7 @@ section of the tagged version into the GitHub Release notes.
   offer it once the project's Google client secret is configured; until
   Google has verified the app, only registered test users can sign in.
 
-## [0.1.0-beta.2]
+## [0.1.0-beta.2] - 2026-12-03
 
 ### Fixed
 
@@ -105,8 +105,7 @@ section of the tagged version into the GitHub Release notes.
   release on; the update path has not yet run on users' machines.
 - **Linux shows reminder notifications only while MAICENTA runs.**
 - **CalDAV/CardDAV** is tested against Radicale only so far.
-- **Google sign-in in the browser is not yet available** because the
-  Google OAuth client is still under verification. Gmail and Google
+- **Google sign-in in the browser is not available yet.** Gmail and Google
   Workspace accounts work through IMAP with an app password; the account
   dialog recommends that path automatically.
 - **Microsoft consent screen** shows "unverified publisher" until the Entra
