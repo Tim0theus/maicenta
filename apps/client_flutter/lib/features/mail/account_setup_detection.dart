@@ -174,16 +174,15 @@ typedef MailSetupDetector =
 
 /// Detects how [emailAddress] can be connected using a temporary HTTP client.
 ///
-/// Google sign-in is offered only when this build carries a Google OAuth
-/// client ID; otherwise Gmail accounts are set up through IMAP with an app
+/// Google sign-in is offered only when this build carries the Google OAuth
+/// client ID and its desktop client secret; otherwise Gmail accounts are set up through IMAP with an app
 /// password, which Google supports without any client registration.
 Future<MailSetupDetection> detectMailSetup(String emailAddress) async {
   final client = http.Client();
   try {
     return await MailSetupProbe(
       client,
-      googleSignInAvailable:
-          MailOAuthProvider.google.configuredClientId.isNotEmpty,
+      googleSignInAvailable: MailOAuthProvider.google.signInAvailable,
     ).detect(emailAddress);
   } finally {
     client.close();

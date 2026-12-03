@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -5,6 +6,7 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
 
 import 'oauth_client_ids.dart';
 
@@ -110,6 +112,25 @@ extension MailOAuthProviderConfiguration on MailOAuthProvider {
       MailOAuthProvider.google => builtInGoogleOAuthClientId,
     };
   }
+
+  /// Client secret compiled into this build; empty for providers that
+  /// accept public clients without one.
+  ///
+  /// Only Google desktop clients need it (see `oauth_client_ids.dart`).
+  String get configuredClientSecret => switch (this) {
+    MailOAuthProvider.microsoft365 || MailOAuthProvider.microsoftGraph => '',
+    MailOAuthProvider.google => builtInGoogleOAuthClientSecret.trim(),
+  };
+
+  /// Whether this build can sign in with this provider at all.
+  bool get signInAvailable =>
+      configuredClientId.isNotEmpty &&
+      (this != MailOAuthProvider.google || configuredClientSecret.isNotEmpty);
+
+  /// Google desktop clients accept only loopback redirects, so Google
+  /// sign-in opens the system browser and receives the redirect on a local
+  /// port on every platform.
+  bool get usesLoopbackRedirect => this == MailOAuthProvider.google;
 }
 
 class MailOAuthTokens {
@@ -121,10 +142,14 @@ class MailOAuthTokens {
     required this.expiresAt,
     required this.tokenEndpoint,
     required this.scopes,
+    this.clientSecret,
   });
 
   final MailOAuthProvider provider;
   final String clientId;
+
+  /// Public client secret used for token refreshes; only Google needs one.
+  final String? clientSecret;
   final String accessToken;
   final String refreshToken;
   final DateTime expiresAt;
@@ -132,13 +157,22 @@ class MailOAuthTokens {
   final String scopes;
 }
 
+/// Opens [uri] in the system browser; returns whether that worked.
+typedef OAuthBrowserLauncher = Future<bool> Function(Uri uri);
+
+Future<bool> _openInSystemBrowser(Uri uri) =>
+    launchUrl(uri, mode: LaunchMode.externalApplication);
+
 class MailOAuthService {
-  MailOAuthService({http.Client? client}) : _client = client ?? http.Client();
+  MailOAuthService({http.Client? client, OAuthBrowserLauncher? openBrowser})
+    : _client = client ?? http.Client(),
+      _openBrowser = openBrowser ?? _openInSystemBrowser;
 
   static const _configuredRedirectUri = String.fromEnvironment(
     'MAICENTA_OAUTH_REDIRECT_URI',
   );
 
+  /// Redirect for Microsoft sign-in; Google uses [LoopbackRedirectReceiver].
   static String get redirectUri {
     if (_configuredRedirectUri.isNotEmpty) return _configuredRedirectUri;
     if (Platform.isWindows || Platform.isLinux) {
@@ -148,6 +182,7 @@ class MailOAuthService {
   }
 
   final http.Client _client;
+  final OAuthBrowserLauncher _openBrowser;
 
   Future<MailOAuthTokens> authorize({
     required MailOAuthProvider provider,
@@ -164,6 +199,23 @@ class MailOAuthService {
       );
     }
 
+    final clientSecret = provider.configuredClientSecret;
+    if (provider == MailOAuthProvider.google && clientSecret.isEmpty) {
+      throw StateError(
+        'Dieser Build enthält kein Client-Secret für ${provider.displayName}. '
+        'Für einen eigenen Build starte mit '
+        '--dart-define=MAICENTA_GOOGLE_OAUTH_CLIENT_SECRET=<Secret>.',
+      );
+    }
+    if (provider.usesLoopbackRedirect) {
+      return _authorizeWithLoopback(
+        provider: provider,
+        loginHint: loginHint,
+        clientId: clientId,
+        clientSecret: clientSecret,
+      );
+    }
+
     final callback = Uri.parse(redirectUri);
     final loopbackCallback =
         callback.scheme == 'http' &&
@@ -173,34 +225,14 @@ class MailOAuthService {
         (callback.scheme == 'http' && !loopbackCallback)) {
       throw StateError('Die OAuth-Redirect-URI ist für diese App ungültig.');
     }
-    final state = _randomUrlSafe(32);
-    final verifier = _randomUrlSafe(64);
-    final challenge = base64Url
-        .encode(sha256.convert(ascii.encode(verifier)).bytes)
-        .replaceAll('=', '');
-    final scope = provider.scopes.join(' ');
-    final parameters = <String, String>{
-      'client_id': clientId,
-      'redirect_uri': redirectUri,
-      'response_type': 'code',
-      'scope': scope,
-      'state': state,
-      'code_challenge': challenge,
-      'code_challenge_method': 'S256',
-      'login_hint': loginHint.trim(),
-      'prompt': provider == MailOAuthProvider.google
-          ? 'consent select_account'
-          : 'select_account',
-    };
-    if (provider == MailOAuthProvider.google) {
-      parameters['access_type'] = 'offline';
-      parameters['include_granted_scopes'] = 'true';
-    }
-    final authorizationUri = Uri.parse(
-      provider.authorizationEndpoint,
-    ).replace(queryParameters: parameters);
+    final request = _AuthorizationRequest(
+      provider: provider,
+      clientId: clientId,
+      redirectUri: redirectUri,
+      loginHint: loginHint,
+    );
     final result = await FlutterWebAuth2.authenticate(
-      url: authorizationUri.toString(),
+      url: request.authorizationUri.toString(),
       callbackUrlScheme: loopbackCallback ? redirectUri : callback.scheme,
       options: FlutterWebAuth2Options(useWebview: !loopbackCallback),
     );
@@ -218,7 +250,44 @@ class MailOAuthService {
         '(${_describeLocation(returned)} statt ${_describeLocation(callback)}).',
       );
     }
-    if (returned.queryParameters['state'] != state) {
+    return _exchangeCode(request, returned, clientSecret: '');
+  }
+
+  /// Google sign-in: the system browser redirects to a one-shot listener on
+  /// an ephemeral loopback port (RFC 8252, section 7.3).
+  Future<MailOAuthTokens> _authorizeWithLoopback({
+    required MailOAuthProvider provider,
+    required String loginHint,
+    required String clientId,
+    required String clientSecret,
+  }) async {
+    final receiver = await LoopbackRedirectReceiver.start();
+    try {
+      final request = _AuthorizationRequest(
+        provider: provider,
+        clientId: clientId,
+        redirectUri: receiver.redirectUri.toString(),
+        loginHint: loginHint,
+      );
+      if (!await _openBrowser(request.authorizationUri)) {
+        throw StateError(
+          'Der Browser für die Anmeldung ließ sich nicht öffnen.',
+        );
+      }
+      final returned = await receiver.waitForRedirect();
+      return await _exchangeCode(request, returned, clientSecret: clientSecret);
+    } finally {
+      await receiver.close();
+    }
+  }
+
+  Future<MailOAuthTokens> _exchangeCode(
+    _AuthorizationRequest request,
+    Uri returned, {
+    required String clientSecret,
+  }) async {
+    final provider = request.provider;
+    if (returned.queryParameters['state'] != request.state) {
       throw StateError('Die OAuth-Antwort hatte einen ungültigen Statuswert.');
     }
     final providerError = returned.queryParameters['error'];
@@ -238,12 +307,13 @@ class MailOAuthService {
       Uri.parse(provider.tokenEndpoint),
       headers: const {'Accept': 'application/json'},
       body: {
-        'client_id': clientId,
+        'client_id': request.clientId,
+        if (clientSecret.isNotEmpty) 'client_secret': clientSecret,
         'code': code,
-        'code_verifier': verifier,
+        'code_verifier': request.verifier,
         'grant_type': 'authorization_code',
-        'redirect_uri': redirectUri,
-        'scope': scope,
+        'redirect_uri': request.redirectUri,
+        'scope': request.scope,
       },
     );
     final payload = _jsonObject(response.body);
@@ -264,12 +334,13 @@ class MailOAuthService {
     }
     return MailOAuthTokens(
       provider: provider,
-      clientId: clientId,
+      clientId: request.clientId,
+      clientSecret: clientSecret.isEmpty ? null : clientSecret,
       accessToken: accessToken,
       refreshToken: refreshToken,
       expiresAt: DateTime.now().toUtc().add(Duration(seconds: expiresIn)),
       tokenEndpoint: provider.tokenEndpoint,
-      scopes: scope,
+      scopes: request.scope,
     );
   }
 
@@ -298,10 +369,123 @@ class MailOAuthService {
     }
     return const {};
   }
+}
 
-  static String _randomUrlSafe(int byteCount) {
-    final random = Random.secure();
-    final bytes = List<int>.generate(byteCount, (_) => random.nextInt(256));
-    return base64Url.encode(bytes).replaceAll('=', '');
+String _randomUrlSafe(int byteCount) {
+  final random = Random.secure();
+  final bytes = List<int>.generate(byteCount, (_) => random.nextInt(256));
+  return base64Url.encode(bytes).replaceAll('=', '');
+}
+
+/// One Authorization Code + PKCE request: its parameters, state, and
+/// verifier.
+class _AuthorizationRequest {
+  _AuthorizationRequest({
+    required this.provider,
+    required this.clientId,
+    required this.redirectUri,
+    required String loginHint,
+  }) : state = _randomUrlSafe(32),
+       verifier = _randomUrlSafe(64),
+       scope = provider.scopes.join(' '),
+       _loginHint = loginHint.trim();
+
+  final MailOAuthProvider provider;
+  final String clientId;
+  final String redirectUri;
+  final String state;
+  final String verifier;
+  final String scope;
+  final String _loginHint;
+
+  Uri get authorizationUri {
+    final challenge = base64Url
+        .encode(sha256.convert(ascii.encode(verifier)).bytes)
+        .replaceAll('=', '');
+    final google = provider == MailOAuthProvider.google;
+    return Uri.parse(provider.authorizationEndpoint).replace(
+      queryParameters: {
+        'client_id': clientId,
+        'redirect_uri': redirectUri,
+        'response_type': 'code',
+        'scope': scope,
+        'state': state,
+        'code_challenge': challenge,
+        'code_challenge_method': 'S256',
+        'login_hint': _loginHint,
+        'prompt': google ? 'consent select_account' : 'select_account',
+        if (google) 'access_type': 'offline',
+        if (google) 'include_granted_scopes': 'true',
+      },
+    );
+  }
+}
+
+/// Receives a single OAuth redirect on `http://127.0.0.1:<port>/`.
+///
+/// The listener binds only to the loopback interface on a port the system
+/// picks, answers the browser with a short page, and ignores every request
+/// that is not the redirect itself (for example a favicon request).
+class LoopbackRedirectReceiver {
+  LoopbackRedirectReceiver._(this._server);
+
+  static Future<LoopbackRedirectReceiver> start() async =>
+      LoopbackRedirectReceiver._(
+        await HttpServer.bind(InternetAddress.loopbackIPv4, 0),
+      );
+
+  final HttpServer _server;
+
+  Uri get redirectUri => Uri.parse('http://127.0.0.1:${_server.port}/');
+
+  /// Waits for the provider's redirect and returns it with its query.
+  Future<Uri> waitForRedirect({
+    Duration timeout = const Duration(minutes: 10),
+  }) async {
+    final completer = Completer<Uri>();
+    final subscription = _server.listen((request) async {
+      final parameters = request.uri.queryParameters;
+      final isRedirect =
+          request.method == 'GET' &&
+          request.uri.path == '/' &&
+          (parameters.containsKey('code') || parameters.containsKey('error'));
+      final response = request.response;
+      if (!isRedirect || completer.isCompleted) {
+        response.statusCode = HttpStatus.notFound;
+        await response.close();
+        return;
+      }
+      completer.complete(redirectUri.resolveUri(request.uri));
+      response
+        ..statusCode = HttpStatus.ok
+        ..headers.contentType = ContentType.html
+        ..headers.set(HttpHeaders.cacheControlHeader, 'no-store')
+        ..write(_completionPage(failed: parameters.containsKey('error')));
+      await response.close();
+    });
+    try {
+      return await completer.future.timeout(
+        timeout,
+        onTimeout: () => throw StateError(
+          'Die Anmeldung im Browser wurde nicht rechtzeitig abgeschlossen.',
+        ),
+      );
+    } finally {
+      await subscription.cancel();
+    }
+  }
+
+  Future<void> close() => _server.close(force: true);
+
+  static String _completionPage({required bool failed}) {
+    final message = failed
+        ? 'Die Anmeldung wurde abgebrochen. Du kannst dieses Fenster schließen '
+              'und zu MAICENTA zurückkehren.'
+        : 'Anmeldung abgeschlossen. Du kannst dieses Fenster schließen und zu '
+              'MAICENTA zurückkehren.';
+    return '<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">'
+        '<title>MAICENTA</title></head>'
+        '<body style="font-family: system-ui, sans-serif; margin: 3rem;">'
+        '<h1>MAICENTA</h1><p>$message</p></body></html>';
   }
 }

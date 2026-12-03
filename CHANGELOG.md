@@ -7,6 +7,14 @@ section of the tagged version into the GitHub Release notes.
 
 ## [Unreleased]
 
+### Added
+
+- Google sign-in in the browser for Gmail and Google Workspace accounts. It
+  opens the system browser on every platform and receives Google's answer on
+  a local address, so no password or app password is needed. Official builds
+  offer it once the project's Google client secret is configured; until
+  Google has verified the app, only registered test users can sign in.
+
 ## [0.1.0-beta.2]
 
 ### Fixed
