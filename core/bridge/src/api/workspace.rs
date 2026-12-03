@@ -55,6 +55,7 @@ const FULL_MAILBOX_RECONCILE_INTERVAL_MS: i64 = 15 * 60 * 1_000;
 const ACCOUNT_PASSWORD_KEY: &str = "password";
 const OAUTH_PROVIDER_KEY: &str = "oauth.provider";
 const OAUTH_CLIENT_ID_KEY: &str = "oauth.client_id";
+const OAUTH_CLIENT_SECRET_KEY: &str = "oauth.client_secret";
 const OAUTH_ACCESS_TOKEN_KEY: &str = "oauth.access_token";
 const OAUTH_REFRESH_TOKEN_KEY: &str = "oauth.refresh_token";
 const OAUTH_EXPIRES_AT_KEY: &str = "oauth.expires_at_ms";
@@ -270,6 +271,9 @@ async fn load_account_credential(
         return Ok(StoredMailCredential::OAuth2(Zeroizing::new(access_token)));
     }
     let client_id = required_secret(&store, account_id, OAUTH_CLIENT_ID_KEY, "OAuth client ID")?;
+    let client_secret = store
+        .get(account_id, OAUTH_CLIENT_SECRET_KEY)
+        .map_err(|error| error.to_string())?;
     let refresh_token = required_secret(
         &store,
         account_id,
@@ -288,12 +292,12 @@ async fn load_account_credential(
     validate_oauth_token_endpoint(&token_endpoint)?;
     let response = reqwest::Client::new()
         .post(&token_endpoint)
-        .form(&[
-            ("client_id", client_id.as_str()),
-            ("refresh_token", refresh_token.as_str()),
-            ("grant_type", "refresh_token"),
-            ("scope", scopes.as_str()),
-        ])
+        .form(&oauth_refresh_form(
+            &client_id,
+            client_secret.as_deref(),
+            &refresh_token,
+            &scopes,
+        ))
         .send()
         .await
         .map_err(|error| format!("OAuth token refresh failed: {error}"))?;
@@ -341,6 +345,26 @@ async fn load_account_credential(
     Ok(StoredMailCredential::OAuth2(Zeroizing::new(
         refreshed_access_token.to_owned(),
     )))
+}
+
+/// Form fields of a refresh-token request; the client secret is sent only
+/// when the account was signed in with one.
+fn oauth_refresh_form<'a>(
+    client_id: &'a str,
+    client_secret: Option<&'a str>,
+    refresh_token: &'a str,
+    scopes: &'a str,
+) -> Vec<(&'static str, &'a str)> {
+    let mut form = vec![("client_id", client_id)];
+    if let Some(client_secret) = client_secret.filter(|value| !value.is_empty()) {
+        form.push(("client_secret", client_secret));
+    }
+    form.extend([
+        ("refresh_token", refresh_token),
+        ("grant_type", "refresh_token"),
+        ("scope", scopes),
+    ]);
+    form
 }
 
 fn validate_oauth_token_endpoint(value: &str) -> Result<(), String> {
@@ -723,6 +747,9 @@ pub struct MailAccountInput {
 pub struct OAuthTokenInput {
     pub provider: String,
     pub client_id: String,
+    /// Public secret of a Google desktop client, which Google requires in
+    /// token requests even with PKCE. `None` for Microsoft.
+    pub client_secret: Option<String>,
     pub access_token: String,
     pub refresh_token: String,
     pub expires_at_ms: i64,
@@ -2340,8 +2367,11 @@ pub fn save_mail_account_aliases(
 /// Saves an OAuth-backed IMAP/SMTP account and its refreshable token set in
 /// the encrypted profile vault.
 ///
-/// Native applications must use Authorization Code + PKCE and must not ship a
-/// client secret. The refresh token never crosses back into Flutter snapshots.
+/// Native applications must use Authorization Code + PKCE. Only Google
+/// desktop clients carry a client secret, which Google does not treat as
+/// confidential for installed apps; it is stored with the tokens because
+/// Google requires it for refreshes. The refresh token never crosses back
+/// into Flutter snapshots.
 pub fn save_oauth_mail_account(
     database_path: String,
     input: MailAccountInput,
@@ -2384,6 +2414,15 @@ pub fn save_oauth_mail_account(
             .set(&account.id, key, value)
             .map_err(|error| error.to_string())?;
     }
+    match tokens
+        .client_secret
+        .as_deref()
+        .filter(|value| !value.is_empty())
+    {
+        Some(client_secret) => store.set(&account.id, OAUTH_CLIENT_SECRET_KEY, client_secret),
+        None => store.remove(&account.id, OAUTH_CLIENT_SECRET_KEY),
+    }
+    .map_err(|error| error.to_string())?;
     store
         .set(
             &account.id,
@@ -2448,6 +2487,7 @@ fn remove_oauth_secrets(store: &mut SqliteMailStore, account_id: &AccountId) -> 
     for key in [
         OAUTH_PROVIDER_KEY,
         OAUTH_CLIENT_ID_KEY,
+        OAUTH_CLIENT_SECRET_KEY,
         OAUTH_ACCESS_TOKEN_KEY,
         OAUTH_REFRESH_TOKEN_KEY,
         OAUTH_EXPIRES_AT_KEY,
@@ -4622,14 +4662,15 @@ mod tests {
 
     use super::{
         ACCOUNT_PASSWORD_KEY, ContactAddressDto, ContactEmailDto, ContactPhoneDto,
-        LocalCalendarEventInput, LocalContactInput, LocalMessageInput, LocalTaskInput,
-        MICROSOFT_TOKEN_ENDPOINT, MailAccountInput, OAUTH_REFRESH_TOKEN_KEY, OAuthTokenInput,
-        RecurrenceDto, attachment_content_type, attachment_object_path, cache_remote_message,
-        create_local_mailbox, delete_local_calendar_event, delete_local_contact,
-        delete_local_mailbox, delete_local_task, export_local_attachment, export_profile,
-        import_profile, load_mailbox_messages, load_outgoing_attachments, mail_account_from_input,
-        open_profile_store, open_workspace, remote_mailbox_id, remote_message_id,
-        rename_local_mailbox, save_collapsed_mailboxes, save_dark_mode, save_favorite_mailboxes,
+        GOOGLE_TOKEN_ENDPOINT, LocalCalendarEventInput, LocalContactInput, LocalMessageInput,
+        LocalTaskInput, MICROSOFT_TOKEN_ENDPOINT, MailAccountInput, OAUTH_CLIENT_SECRET_KEY,
+        OAUTH_REFRESH_TOKEN_KEY, OAuthTokenInput, RecurrenceDto, attachment_content_type,
+        attachment_object_path, cache_remote_message, create_local_mailbox,
+        delete_local_calendar_event, delete_local_contact, delete_local_mailbox, delete_local_task,
+        export_local_attachment, export_profile, import_profile, load_mailbox_messages,
+        load_outgoing_attachments, mail_account_from_input, oauth_refresh_form, open_profile_store,
+        open_workspace, remote_mailbox_id, remote_message_id, rename_local_mailbox,
+        save_collapsed_mailboxes, save_dark_mode, save_favorite_mailboxes,
         save_local_calendar_event, save_local_contact, save_local_message, save_local_task,
         save_mail_account, save_mail_account_aliases, save_mailbox_order, save_oauth_mail_account,
         search_profile_messages, update_local_message,
@@ -5496,6 +5537,7 @@ aW5jb21pbmcgYnl0ZXM=
             OAuthTokenInput {
                 provider: "microsoft365".into(),
                 client_id: "public-client-id".into(),
+                client_secret: None,
                 access_token: "access-token-marker".into(),
                 refresh_token: "refresh-token-marker".into(),
                 expires_at_ms: 1_893_456_000_000,
@@ -5532,6 +5574,87 @@ aW5jb21pbmcgYnl0ZXM=
             let _ = fs::remove_file(format!("{}{suffix}", path.display()));
         }
         let _ = fs::remove_dir_all(path.with_extension("objects"));
+    }
+
+    #[test]
+    fn keeps_the_google_client_secret_only_while_the_account_uses_it() {
+        let path = temporary_database_path();
+        let database_path = path.to_string_lossy().into_owned();
+        open_workspace(database_path.clone()).expect("workspace");
+        let account = || MailAccountInput {
+            id: "gmail-account".into(),
+            provider: "imap".into(),
+            display_name: "Gmail".into(),
+            email: "alex@gmail.com".into(),
+            imap_host: "imap.gmail.com".into(),
+            imap_port: 993,
+            imap_security: "tls".into(),
+            imap_username: "alex@gmail.com".into(),
+            smtp_host: "smtp.gmail.com".into(),
+            smtp_port: 465,
+            smtp_security: "tls".into(),
+            smtp_username: "alex@gmail.com".into(),
+            aliases: Vec::new(),
+        };
+        let tokens = |client_secret: Option<&str>| OAuthTokenInput {
+            provider: "google".into(),
+            client_id: "desktop-client-id".into(),
+            client_secret: client_secret.map(str::to_owned),
+            access_token: "access-token-marker".into(),
+            refresh_token: "refresh-token-marker".into(),
+            expires_at_ms: 1_893_456_000_000,
+            token_endpoint: GOOGLE_TOKEN_ENDPOINT.into(),
+            scopes: "openid email https://mail.google.com/".into(),
+        };
+        let account_id = AccountId::parse("gmail-account").expect("account id");
+        let stored_secret = || {
+            open_profile_store(&path)
+                .expect("profile store")
+                .get(&account_id, OAUTH_CLIENT_SECRET_KEY)
+                .expect("client secret")
+        };
+
+        save_oauth_mail_account(
+            database_path.clone(),
+            account(),
+            tokens(Some("desktop-secret")),
+        )
+        .expect("save Google account");
+        assert_eq!(stored_secret(), Some("desktop-secret".into()));
+
+        save_oauth_mail_account(database_path.clone(), account(), tokens(None))
+            .expect("re-authorize without a secret");
+        assert_eq!(stored_secret(), None);
+
+        for suffix in ["", "-shm", "-wal"] {
+            let _ = fs::remove_file(format!("{}{suffix}", path.display()));
+        }
+        let _ = fs::remove_dir_all(path.with_extension("objects"));
+    }
+
+    #[test]
+    fn sends_the_client_secret_in_refresh_requests_only_when_stored() {
+        assert_eq!(
+            oauth_refresh_form("client", Some("secret"), "refresh", "scope"),
+            vec![
+                ("client_id", "client"),
+                ("client_secret", "secret"),
+                ("refresh_token", "refresh"),
+                ("grant_type", "refresh_token"),
+                ("scope", "scope"),
+            ]
+        );
+        for missing in [None, Some("")] {
+            assert_eq!(
+                oauth_refresh_form("client", missing, "refresh", "scope"),
+                vec![
+                    ("client_id", "client"),
+                    ("refresh_token", "refresh"),
+                    ("grant_type", "refresh_token"),
+                    ("scope", "scope"),
+                ]
+            );
+        }
     }
 
     #[test]

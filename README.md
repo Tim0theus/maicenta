@@ -233,8 +233,11 @@ Authorization Code flow with PKCE, validates the mailbox access, and stores
 access and refresh tokens only in the encrypted profile. For Microsoft 365 the
 recommended method uses the Graph API, which also works when the tenant has
 disabled IMAP or SMTP AUTH; the classic IMAP/SMTP variant with XOAUTH2 remains
-available as an alternative. A native app
-does not contain an OAuth client secret.
+available as an alternative. Microsoft sign-in uses no client secret. Google
+issues a secret for every desktop client and requires it even with PKCE; it is
+not confidential for installed apps (RFC 8252), but the release workflow still
+injects it at build time from the `MAICENTA_GOOGLE_OAUTH_CLIENT_SECRET`
+repository secret instead of keeping it in the source.
 
 Like Thunderbird or Outlook, MAICENTA identifies itself to the identity
 provider with a public client ID that is compiled into the app, so users never
@@ -245,7 +248,10 @@ organizational directory and personal Microsoft accounts") with public client
 flows enabled, the redirect URIs listed below, and the delegated permissions
 `Mail.ReadWrite`, `Mail.Send`, `offline_access`, `openid`, `profile`, `email`
 (Microsoft Graph) plus `IMAP.AccessAsUser.All` and `SMTP.Send` (Office 365
-Exchange Online). Whether a work or school user may consent to these
+Exchange Online). The Google registration is a "Desktop app" OAuth client in
+the Google Cloud project `maicenta` with the scopes `openid`, `email`, and
+`https://mail.google.com/`, which IMAP and SMTP with XOAUTH2 require. Whether
+a work or school user may consent to these
 permissions themselves is decided by their tenant's consent policy; many
 organizations require a one-time admin consent for any third-party mail client,
 MAICENTA included. Publisher verification of the registration removes the
@@ -258,22 +264,29 @@ registrations:
 ```sh
 flutter run -d macos \
   --dart-define=MAICENTA_MICROSOFT_OAUTH_CLIENT_ID=<public-client-id> \
-  --dart-define=MAICENTA_GOOGLE_OAUTH_CLIENT_ID=<public-client-id>
+  --dart-define=MAICENTA_GOOGLE_OAUTH_CLIENT_ID=<public-client-id> \
+  --dart-define=MAICENTA_GOOGLE_OAUTH_CLIENT_SECRET=<desktop-client-secret>
 ```
 
-Register `com.maicenta.app://oauth2redirect` for macOS and Android builds. On
-Windows and Linux, register `http://localhost:43821/oauth2redirect`; those
-targets use the external browser and a temporary loopback listener instead of
-an embedded WebView. A provider-specific URI can be passed with
+For Microsoft, register `com.maicenta.app://oauth2redirect` for macOS and
+Android builds. On Windows and Linux, register
+`http://localhost:43821/oauth2redirect`; those targets use the external
+browser and a temporary loopback listener instead of an embedded WebView. A
+provider-specific URI can be passed with
 `--dart-define=MAICENTA_OAUTH_REDIRECT_URI=<uri>` and must also be configured
-for the target platform. Provider consent, tenant policy, Google verification,
+for the target platform. Google sign-in always opens the system browser and
+receives the redirect on `http://127.0.0.1:<random port>/`, which Google
+desktop clients accept without registering a redirect URI; on macOS this is
+why the sandboxed app may accept local connections. Provider consent, tenant policy, Google verification,
 and enabled IMAP/SMTP AUTH remain prerequisites outside MAICENTA.
 
 Current account limitations are important:
 
-- Google sign-in in the browser is offered only in builds that carry a Google
-  OAuth client ID; until Google's verification of the project completes, Gmail
-  and Google Workspace accounts are set up through IMAP with an app password,
+- Google sign-in in the browser is offered only in builds that carry the
+  Google desktop client secret. Until Google has verified the project, only
+  the test users registered in the Google Cloud project can sign in, and
+  their sign-in lapses after seven days. Builds without the secret set up
+  Gmail and Google Workspace accounts through IMAP with an app password,
   which the account dialog recommends automatically.
 - Authentication supports a password/app password or OAuth 2.0 with PKCE and
   automatic refresh for Microsoft 365/Exchange Online and Google. Exchange

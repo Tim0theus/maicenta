@@ -131,10 +131,14 @@ named rows in the encrypted profile and stored tokens never cross back into a
 workspace snapshot. The platform keychain contains only the profile key.
 
 The Flutter account flow implements OAuth Authorization Code + PKCE for native
-public clients and never embeds a client secret. It opens the platform's
-browser/authentication session. Windows and Linux use an external browser with
-a fixed localhost loopback redirect; macOS and Android use their native
-authentication session and a registered app callback scheme. The flow verifies
+public clients. Microsoft sign-in uses no client secret: Windows and Linux use
+an external browser with a fixed localhost loopback redirect; macOS and
+Android use their native authentication session and a registered app callback
+scheme. Google desktop clients accept only loopback redirects and require
+their non-confidential client secret even with PKCE, so Google sign-in opens
+the system browser on every platform and receives the redirect once on
+`127.0.0.1` with a random port; the secret is injected at build time and
+stored with the account's tokens because refreshes need it too. The flow verifies
 the returned state, exchanges the code directly with the provider,
 and passes the resulting token set once to Rust. Before every network operation
 the bridge selects a password or OAuth credential; an expiring OAuth token is

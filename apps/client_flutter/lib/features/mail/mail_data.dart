@@ -1274,6 +1274,7 @@ class RustMailDataSource implements MailDataSource {
       tokens: rust.OAuthTokenInput(
         provider: tokens.provider.storageName,
         clientId: tokens.clientId,
+        clientSecret: tokens.clientSecret,
         accessToken: tokens.accessToken,
         refreshToken: tokens.refreshToken,
         expiresAtMs: tokens.expiresAt.millisecondsSinceEpoch,

@@ -68,6 +68,90 @@ void main() {
     );
   });
 
+  test('offers Google sign-in only with the desktop client secret', () {
+    // Tests run without --dart-define, like a build without the secret.
+    expect(MailOAuthProvider.google.configuredClientId, isNotEmpty);
+    expect(MailOAuthProvider.google.configuredClientSecret, isEmpty);
+    expect(MailOAuthProvider.google.signInAvailable, isFalse);
+    expect(MailOAuthProvider.microsoft365.configuredClientSecret, isEmpty);
+    expect(MailOAuthProvider.microsoft365.signInAvailable, isTrue);
+    expect(MailOAuthProvider.google.usesLoopbackRedirect, isTrue);
+    expect(MailOAuthProvider.microsoft365.usesLoopbackRedirect, isFalse);
+  });
+
+  test('refuses Google sign-in without opening a browser when the secret is '
+      'missing', () async {
+    var opened = false;
+    final service = MailOAuthService(
+      openBrowser: (_) async {
+        opened = true;
+        return true;
+      },
+    );
+    await expectLater(
+      service.authorize(
+        provider: MailOAuthProvider.google,
+        loginHint: 'alex@gmail.com',
+      ),
+      throwsA(
+        isA<StateError>().having(
+          (error) => error.message,
+          'message',
+          contains('MAICENTA_GOOGLE_OAUTH_CLIENT_SECRET'),
+        ),
+      ),
+    );
+    expect(opened, isFalse);
+  });
+
+  test(
+    'loopback receiver returns the redirect and ignores other requests',
+    () async {
+      final receiver = await LoopbackRedirectReceiver.start();
+      final client = HttpClient();
+      try {
+        final redirect = receiver.redirectUri;
+        expect(redirect.scheme, 'http');
+        expect(redirect.host, '127.0.0.1');
+        expect(redirect.path, '/');
+        final received = receiver.waitForRedirect(
+          timeout: const Duration(seconds: 10),
+        );
+
+        Future<int> get(String pathAndQuery) async {
+          final request = await client.getUrl(redirect.resolve(pathAndQuery));
+          final response = await request.close();
+          await response.drain<void>();
+          return response.statusCode;
+        }
+
+        expect(await get('/favicon.ico'), HttpStatus.notFound);
+        expect(await get('/?state=only'), HttpStatus.notFound);
+        expect(await get('/?code=abc&state=xyz'), HttpStatus.ok);
+
+        final uri = await received;
+        expect(uri.queryParameters['code'], 'abc');
+        expect(uri.queryParameters['state'], 'xyz');
+        expect(uri.port, redirect.port);
+      } finally {
+        client.close(force: true);
+        await receiver.close();
+      }
+    },
+  );
+
+  test('loopback receiver gives up after the timeout', () async {
+    final receiver = await LoopbackRedirectReceiver.start();
+    try {
+      await expectLater(
+        receiver.waitForRedirect(timeout: const Duration(milliseconds: 50)),
+        throwsA(isA<StateError>()),
+      );
+    } finally {
+      await receiver.close();
+    }
+  });
+
   test('accepts provider-normalized callbacks and rejects foreign ones', () {
     final callback = Uri.parse('com.maicenta.app://oauth2redirect');
     expect(
