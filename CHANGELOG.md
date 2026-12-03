@@ -14,6 +14,13 @@ section of the tagged version into the GitHub Release notes.
   a local address, so no password or app password is needed. Official builds
   offer it once the project's Google client secret is configured; until
   Google has verified the app, only registered test users can sign in.
+- A trash button on every mail in the list moves it to the trash with one
+  click.
+
+### Changed
+
+- After a mail is deleted, moved, or flagged, the selection stays in place:
+  the next mail below is selected instead of jumping back to the top.
 
 ### Fixed
 
