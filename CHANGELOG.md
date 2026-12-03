@@ -7,6 +7,16 @@ section of the tagged version into the GitHub Release notes.
 
 ## [Unreleased]
 
+### Added
+
+- A trash button on every mail in the list moves it to the trash with one
+  click.
+
+### Changed
+
+- After a mail is deleted, moved, or flagged, the selection stays in place:
+  the next mail below is selected instead of jumping back to the top.
+
 ## [0.1.0-beta.2]
 
 ### Fixed

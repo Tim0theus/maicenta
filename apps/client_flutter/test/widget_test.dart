@@ -416,6 +416,86 @@ void main() {
     }
   });
 
+  testWidgets('trash button on a mail row moves it to the trash', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final dataSource = RecordingMailDataSource();
+
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    await tester.pumpAndSettle();
+    final tile = tester.widget<MessageTile>(find.byType(MessageTile).first);
+    await tester.tap(find.byKey(Key('message-trash-${tile.message.id}')));
+    await tester.pumpAndSettle();
+
+    expect(dataSource.updatedMessages, hasLength(1));
+    expect(dataSource.updatedMessages.single.id, tile.message.id);
+    expect(dataSource.updatedMessages.single.mailboxId, 'personal.trash');
+  });
+
+  testWidgets('deleting the selected mail selects the next one below', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final dataSource = RecordingMailDataSource();
+
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    await tester.pumpAndSettle();
+    List<MessageTile> tiles() =>
+        tester.widgetList<MessageTile>(find.byType(MessageTile)).toList();
+    final ids = tiles().map((tile) => tile.message.id).toList();
+    expect(ids.length, greaterThanOrEqualTo(3));
+
+    await tester.tap(find.byType(MessageTile).at(1));
+    await tester.pumpAndSettle();
+    expect(tiles().singleWhere((tile) => tile.selected).message.id, ids[1]);
+
+    await tester.tap(find.byKey(Key('message-trash-${ids[1]}')));
+    await tester.pumpAndSettle();
+    expect(tiles().singleWhere((tile) => tile.selected).message.id, ids[2]);
+
+    // Deleting a mail above the selection keeps the selected mail.
+    await tester.tap(find.byKey(Key('message-trash-${ids[0]}')));
+    await tester.pumpAndSettle();
+    expect(tiles().singleWhere((tile) => tile.selected).message.id, ids[2]);
+  });
+
+  testWidgets('mails in the trash have no trash button', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const trashedMessage = DemoMessage(
+      id: 'message.trashed',
+      mailboxId: 'personal.trash',
+      sender: 'Absender',
+      email: 'sender@example.org',
+      subject: 'Bereits gelöscht',
+      preview: 'Nachricht',
+      body: '<p>Nachricht</p>',
+      time: 'Jetzt',
+    );
+    final dataSource = RecordingMailDataSource(
+      configuredMessages: const [trashedMessage],
+    );
+
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    await tester.tap(find.byKey(const Key('folder-personal.trash')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MessageTile), findsOneWidget);
+    expect(
+      find.byKey(const Key('message-trash-message.trashed')),
+      findsNothing,
+    );
+  });
+
   testWidgets('context menu moves a mail into the junk folder', (tester) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1;

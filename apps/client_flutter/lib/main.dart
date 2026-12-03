@@ -1367,12 +1367,38 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       return;
     }
     if (target.id == message.mailboxId) return;
+    final previousIndex = filteredMessages.indexWhere(
+      (entry) => entry.id == message.id,
+    );
+    final previouslySelectedId = selectedMail?.id;
     final updated = await persistMessageUpdate(
       message.copyWith(mailboxId: target.id),
     );
     if (!mounted || updated == null) return;
-    setState(() => selectedMessage = 0);
+    setState(() {
+      selectedMessage = selectionAfterListChange(
+        previouslySelectedId,
+        previouslySelectedId == message.id ? previousIndex : selectedMessage,
+      );
+    });
     showNotice('„${message.subject}“ wurde $action.');
+  }
+
+  /// Selection after a mail changed or left the visible list: the selected
+  /// mail stays selected while it is still listed; otherwise the mail that
+  /// moved into its place (the next one below, or the last one) is selected
+  /// instead of jumping back to the top.
+  int selectionAfterListChange(
+    String? previouslySelectedId,
+    int previousIndex,
+  ) {
+    final visible = filteredMessages;
+    if (visible.isEmpty) return 0;
+    final index = previouslySelectedId == null
+        ? -1
+        : visible.indexWhere((message) => message.id == previouslySelectedId);
+    if (index >= 0) return index;
+    return previousIndex.clamp(0, visible.length - 1);
   }
 
   Future<void> updateFavoriteFolders(List<String> orderedIds) async {
@@ -1434,11 +1460,12 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   ) async {
     final selected = selectedMail;
     if (selected == null) return false;
+    final previousIndex = selectedMessage;
     final updated = update(selected);
     final persisted = await persistMessageUpdate(updated);
     if (persisted == null || !mounted) return false;
     setState(() {
-      selectedMessage = 0;
+      selectedMessage = selectionAfterListChange(selected.id, previousIndex);
     });
     return true;
   }
@@ -7080,8 +7107,13 @@ class _MessageTileState extends State<MessageTile> {
     if (destination != null) widget.onMoved(destination);
   }
 
+  /// Same condition as the context menu's "Löschen".
+  bool get canMoveToTrash =>
+      folderForRole('trash') != null && currentFolder?.role != 'trash';
+
   @override
   Widget build(BuildContext context) {
+    final mutedText = MaicentaPalette.of(context).mutedText;
     final tile = InkWell(
       onTap: handleTap,
       onSecondaryTapDown: showContextMenu,
@@ -7140,16 +7172,44 @@ class _MessageTileState extends State<MessageTile> {
                     ],
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    widget.message.subject,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: widget.message.unread
-                          ? FontWeight.w600
-                          : FontWeight.normal,
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          widget.message.subject,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: widget.message.unread
+                                ? FontWeight.w600
+                                : FontWeight.normal,
+                          ),
+                        ),
+                      ),
+                      if (canMoveToTrash)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 4),
+                          child: Tooltip(
+                            message: 'In den Papierkorb',
+                            child: InkResponse(
+                              key: Key('message-trash-${widget.message.id}'),
+                              onTap: () => widget.onContextAction(
+                                MailContextAction.delete,
+                              ),
+                              radius: 13,
+                              child: Padding(
+                                padding: const EdgeInsets.all(1),
+                                child: Icon(
+                                  Icons.delete_outline,
+                                  size: 15,
+                                  color: mutedText,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 2),
                   Row(
