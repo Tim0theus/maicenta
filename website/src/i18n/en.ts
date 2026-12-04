@@ -23,6 +23,7 @@ export const en = {
     legal: 'Legal',
     imprint: 'Imprint',
     privacy: 'Privacy',
+    terms: 'Terms of Service',
     security: 'Security policy',
     license: 'License',
     issues: 'Report an issue',
@@ -175,6 +176,8 @@ export const en = {
     syncPortal: 'Manage your subscription',
     patreonNote: 'Already a Patreon member at Insider or above? MAICENTA Sync will be included in your membership when it launches.',
     patreonLink: 'Support on Patreon',
+    termsNote: 'MAICENTA Sync is provided under our',
+    termsLink: 'Terms of Service',
     faqTitle: 'Questions and answers',
     faq: [
       {
@@ -238,6 +241,7 @@ export const en = {
   legal: {
     imprintTitle: 'Imprint',
     privacyTitle: 'Privacy policy',
+    termsTitle: 'Terms of Service',
   },
   common: {
     learnMore: 'Learn more',

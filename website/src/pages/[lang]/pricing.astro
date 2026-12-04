@@ -71,6 +71,9 @@ const fmt = new Intl.NumberFormat(lang === 'de' ? 'de-DE' : 'en-IE', {
         {p.patreonNote}
         <a href={site.patreon} rel="noopener" target="_blank">{p.patreonLink} →</a>
       </p>
+      <p class="terms-note muted">
+        {p.termsNote} <a href={localePath(lang, 'terms')}>{p.termsLink}</a>.
+      </p>
     </div>
   </section>
 
@@ -134,6 +137,10 @@ const fmt = new Intl.NumberFormat(lang === 'de' ? 'de-DE' : 'en-IE', {
     align-items: flex-start;
   }
   .portal {
+    font-size: 0.9rem;
+  }
+  .terms-note {
+    margin-top: 0.8rem;
     font-size: 0.9rem;
   }
   .patreon {
