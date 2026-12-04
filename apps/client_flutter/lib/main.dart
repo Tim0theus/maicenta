@@ -4396,7 +4396,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
           if (!mounted) return null;
           testedConfiguration = configurationFingerprint(account);
           setState(() {
-            status = 'Verbindung erfolgreich geprüft.';
+            status = context.l10n.accountSetupConnectionVerified;
             statusSuccess = true;
           });
           if (saveAfterSuccess) {
@@ -4442,7 +4442,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
       if (!mounted) return;
       testedConfiguration = configurationFingerprint(account);
       setState(() {
-        status = 'Verbindung erfolgreich geprüft.';
+        status = context.l10n.accountSetupConnectionVerified;
         statusSuccess = true;
       });
     } on Object catch (error) {

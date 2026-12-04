@@ -9,6 +9,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:maicenta/main.dart';
+import 'package:maicenta/features/settings/app_language.dart';
+import 'package:maicenta/l10n/l10n.dart';
 import 'package:maicenta/build_version.dart';
 import 'package:maicenta/features/about/about_dialog.dart';
 import 'package:maicenta/features/mail/account_autodiscovery.dart';
@@ -362,6 +364,44 @@ void main() {
       ).brightness,
       Brightness.dark,
     );
+  });
+
+  testWidgets('switches the whole app to English from the options', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(() => setAppLocale(const Locale('de')));
+    final saved = <AppLanguage>[];
+
+    await tester.pumpWidget(
+      MaicentaApp(
+        mailDataSource: RecordingMailDataSource(),
+        locale: null,
+        language: AppLanguage.german,
+        onLanguageSaved: (language) async => saved.add(language),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Datei'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('ribbon-tab-Datei')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('ribbon-action-Optionen')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('options-language')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('English').last);
+    await tester.pumpAndSettle();
+
+    expect(saved, [AppLanguage.english]);
+    expect(appL10n.localeName, 'en');
+    // The open dialog and the workspace behind it follow at once.
+    expect(find.text('Language'), findsOneWidget);
+    expect(find.text('File'), findsOneWidget);
+    expect(find.text('Datei'), findsNothing);
   });
 
   testWidgets('moves a message to a mailbox by drag and drop', (tester) async {
