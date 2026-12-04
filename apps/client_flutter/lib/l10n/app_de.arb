@@ -24,5 +24,1953 @@
   "mailboxTrash": "Papierkorb",
   "mailboxJunk": "Spam",
   "virtualFlagged": "Markiert",
-  "virtualUnread": "Ungelesen"
+  "virtualUnread": "Ungelesen",
+  "optionsLanguage": "Sprache",
+  "optionsLanguageSystem": "Systemsprache",
+  "accountSetupStoredSource": "Gespeichert",
+  "accountSetupIdentityAndPasswordRequired": "Bitte Kontoname, gültige E-Mail-Adresse und Passwort angeben.",
+  "accountSetupIdentityRequired": "Bitte Kontoname und eine gültige E-Mail-Adresse angeben.",
+  "accountSetupServerFieldsRequired": "Bitte alle Serverfelder und gültige Ports zwischen 1 und 65535 angeben.",
+  "accountSetupDetectingProvider": "Anbieter für {address} wird erkannt …",
+  "@accountSetupDetectingProvider": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupDetectionFailed": "Die automatische Erkennung war nicht möglich. Bitte die Servereinstellungen manuell eingeben.\n\n{error}",
+  "@accountSetupDetectionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupOpeningBrowser": "{provider} wird im Browser geöffnet … Fenster geschlossen? Dann „Anmeldung abbrechen“ und neu starten.",
+  "@accountSetupOpeningBrowser": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupOAuthTestUnavailable": "OAuth-Verbindungstest ist nicht verfügbar.",
+  "accountSetupSignedInCheckingMailbox": "Anmeldung erfolgreich. Zugriff auf das Postfach wird geprüft …",
+  "accountSetupSignedInCheckingServers": "Anmeldung erfolgreich. Posteingang und Postausgang werden geprüft …",
+  "accountSetupProviderConnected": "{provider} wurde erfolgreich verbunden.",
+  "@accountSetupProviderConnected": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupSignInCancelled": "Anmeldung abgebrochen.",
+  "accountSetupSignInFailed": "Anmeldung fehlgeschlagen: {error}",
+  "@accountSetupSignInFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupNoServersFound": "Für diese Adresse wurden keine Servereinstellungen gefunden. Bitte die Server manuell eingeben.",
+  "accountSetupCheckingHosts": "{imapHost} und {smtpHost} werden geprüft …",
+  "@accountSetupCheckingHosts": {
+    "placeholders": {
+      "imapHost": {
+        "type": "String"
+      },
+      "smtpHost": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupConnectionVerified": "Verbindung erfolgreich geprüft.",
+  "accountSetupDetectedServersRejected": "Die erkannten Server haben die Anmeldung nicht bestätigt. Bitte Passwort prüfen oder die Server manuell eingeben.\n\n{error}",
+  "@accountSetupDetectedServersRejected": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupCheckingServers": "Posteingang und Postausgang werden geprüft …",
+  "accountSetupConnectionFailed": "Verbindung fehlgeschlagen: {error}",
+  "@accountSetupConnectionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupEditTitle": "Konto bearbeiten",
+  "accountSetupAddTitle": "E-Mail-Konto hinzufügen",
+  "accountSetupCancel": "Abbrechen",
+  "accountSetupContinue": "Weiter",
+  "accountSetupBack": "Zurück",
+  "accountSetupSignInAndTest": "Anmelden und testen",
+  "accountSetupTestConnection": "Verbindung testen",
+  "accountSetupSave": "Speichern",
+  "accountSetupAddAccount": "Konto hinzufügen",
+  "accountSetupIdentityIntro": "Gib deine E-Mail-Adresse ein. MAICENTA erkennt den passenden Zugang automatisch und schlägt ihn dir vor. Du kannst die Auswahl danach jederzeit ändern.",
+  "accountSetupAccountName": "Kontoname",
+  "accountSetupEmailAddress": "E-Mail-Adresse",
+  "accountSetupAdvanced": "Erweitert",
+  "accountSetupEditServersManually": "Server manuell anpassen",
+  "accountSetupSignInWithMicrosoft": "Mit Microsoft anmelden",
+  "accountSetupSignInWithGoogle": "Mit Google anmelden",
+  "accountSetupCancelSignIn": "Anmeldung abbrechen",
+  "accountSetupSignInAgain": "Erneut im Browser anmelden",
+  "accountSetupOAuthEditHint": "Die Anmeldung öffnet den Browser deines Systems. MAICENTA sieht dein Passwort nie; es speichert nur die Zugangsschlüssel im verschlüsselten Profil.",
+  "accountSetupOAuthAddHint": "Die Anmeldung öffnet den Browser deines Systems. Nach der Bestätigung prüft MAICENTA den Zugriff und legt das Konto an. Dein Passwort sieht MAICENTA nie; es speichert nur die Zugangsschlüssel im verschlüsselten Profil.",
+  "accountSetupMailboxPassword": "Passwort deines E-Mail-Postfachs",
+  "accountSetupDetectedServers": "Posteingang {imapHost}, Postausgang {smtpHost} ({source}). Das Passwort wird nur an diese Server gesendet und im verschlüsselten Profil gespeichert.",
+  "@accountSetupDetectedServers": {
+    "placeholders": {
+      "imapHost": {
+        "type": "String"
+      },
+      "smtpHost": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupPasswordOrAppPassword": "Passwort oder App-Passwort",
+  "accountSetupKeepPasswordHint": "Beim Bearbeiten kann das Passwort leer bleiben; das gespeicherte bleibt dann erhalten.",
+  "accountSetupIncomingImap": "Posteingang (IMAP)",
+  "accountSetupImapUsername": "IMAP-Benutzername",
+  "accountSetupOutgoingSmtp": "Postausgang (SMTP)",
+  "accountSetupSmtpUsername": "SMTP-Benutzername",
+  "accountSetupRecommended": "Empfohlen",
+  "accountSetupServer": "Server",
+  "accountSetupPort": "Port",
+  "accountSetupSecurity": "Sicherheit",
+  "mailDataYesterday": "Gestern",
+  "mailDataShortDate": "{day}.{month}.",
+  "@mailDataShortDate": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "oauthSignInCancelled": "Die Anmeldung wurde abgebrochen.",
+  "oauthMissingClientId": "Dieser Build enthält noch keine OAuth-App-ID für {provider}. Offizielle Builds bringen die MAICENTA-Registrierung mit; für einen eigenen Build starte mit --dart-define={defineName}=<Client-ID>.",
+  "@oauthMissingClientId": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      },
+      "defineName": {
+        "type": "String"
+      }
+    }
+  },
+  "oauthMissingClientSecret": "Dieser Build enthält kein Client-Secret für {provider}. Für einen eigenen Build starte mit --dart-define=MAICENTA_GOOGLE_OAUTH_CLIENT_SECRET=<Secret>.",
+  "@oauthMissingClientSecret": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "oauthInvalidRedirectUri": "Die OAuth-Redirect-URI ist für diese App ungültig.",
+  "oauthInvalidCallback": "Die OAuth-Antwort verwendete einen ungültigen Rücksprung ({returned} statt {expected}).",
+  "@oauthInvalidCallback": {
+    "placeholders": {
+      "returned": {
+        "type": "String"
+      },
+      "expected": {
+        "type": "String"
+      }
+    }
+  },
+  "oauthBrowserLaunchFailed": "Der Browser für die Anmeldung ließ sich nicht öffnen.",
+  "oauthInvalidState": "Die OAuth-Antwort hatte einen ungültigen Statuswert.",
+  "oauthMissingAuthorizationCode": "Der OAuth-Anbieter hat keinen Autorisierungscode geliefert.",
+  "oauthTokenExchangeRejected": "Der OAuth-Anbieter hat den Token-Austausch abgelehnt.",
+  "oauthIncompleteTokens": "Der OAuth-Anbieter hat keinen vollständig erneuerbaren Token-Satz geliefert.",
+  "oauthBrowserTimeout": "Die Anmeldung im Browser wurde nicht rechtzeitig abgeschlossen.",
+  "oauthCompletionCancelled": "Die Anmeldung wurde abgebrochen. Du kannst dieses Fenster schließen und zu MAICENTA zurückkehren.",
+  "oauthCompletionSucceeded": "Anmeldung abgeschlossen. Du kannst dieses Fenster schließen und zu MAICENTA zurückkehren.",
+  "setupDetectionMicrosoftImapTitle": "Microsoft 365 klassisch (IMAP/SMTP)",
+  "setupDetectionImapPasswordTitle": "E-Mail-Server mit Passwort",
+  "setupDetectionManualTitle": "Servereinstellungen selbst eingeben",
+  "setupDetectionExchangeOnPremisesTitle": "Lokaler Exchange-Server erkannt",
+  "setupDetectionMicrosoftGraphDescription": "Anmeldung mit deinem Microsoft-Konto im Browser. Funktioniert auch, wenn dein Unternehmen den klassischen Mailabruf abgeschaltet hat.",
+  "setupDetectionMicrosoftImapDescription": "Anmeldung mit deinem Microsoft-Konto, Abruf über die klassischen Mailprotokolle. Nur nötig, wenn die empfohlene Variante nicht freigegeben ist.",
+  "setupDetectionGoogleDescription": "Anmeldung mit deinem Google-Konto im Browser. Kein App-Passwort nötig.",
+  "setupDetectionImapPasswordDescription": "Die Server wurden automatisch erkannt. Du meldest dich mit dem Passwort deines E-Mail-Postfachs an.",
+  "setupDetectionManualDescription": "Für Sonderfälle oder wenn die automatische Erkennung nichts gefunden hat.",
+  "setupDetectionExchangeOnPremisesDescription": "Diese Version unterstützt lokale Exchange-Server noch nicht. Frag deine Administration nach einem IMAP-Zugang.",
+  "setupDetectionMicrosoftGraphTechnical": "OAuth 2.0 mit PKCE, Microsoft Graph API (Mail.ReadWrite, Mail.Send). Keine Push-Benachrichtigungen; regelmäßiger Abgleich.",
+  "setupDetectionMicrosoftImapTechnical": "OAuth 2.0 mit PKCE, IMAP und SMTP mit XOAUTH2 über outlook.office365.com und smtp.office365.com.",
+  "setupDetectionGoogleTechnical": "OAuth 2.0 mit PKCE, IMAP und SMTP mit XOAUTH2 über imap.gmail.com und smtp.gmail.com.",
+  "setupDetectionImapPasswordTechnical": "IMAP und SMTP mit Passwort. Server aus Domain-Autokonfiguration, DNS oder Providerdatenbank.",
+  "setupDetectionManualTechnical": "IMAP und SMTP mit Passwort, Server manuell.",
+  "setupDetectionExchangeOnPremisesTechnical": "DNS-Eintrag _autodiscover._tcp gefunden. EWS wird nicht unterstützt.",
+  "setupDetectionStoredSetup": "Gespeicherte Einrichtung: {method}",
+  "@setupDetectionStoredSetup": {
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "setupDetectionMicrosoftAccountDetected": "Microsoft-Konto erkannt.",
+  "setupDetectionMicrosoft365Domain": "Die Domain {domain} ist bei Microsoft 365 registriert.",
+  "@setupDetectionMicrosoft365Domain": {
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "setupDetectionGoogleAccountDetected": "Google-Konto erkannt.",
+  "setupDetectionGoogleAppPasswordNeeded": "Google-Konto erkannt. Diese Version meldet sich bei Google noch nicht im Browser an: Bitte in den Google-Kontoeinstellungen ein App-Passwort erstellen und hier als Passwort verwenden.",
+  "setupDetectionServerSettingsFound": "Servereinstellungen für {domain} gefunden ({source}).",
+  "@setupDetectionServerSettingsFound": {
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "setupDetectionNoProviderDetected": "Für {domain} wurde kein Anbieter automatisch erkannt.",
+  "@setupDetectionNoProviderDetected": {
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "setupDetectionGoogleDefaultServers": "Google-Standardserver",
+  "autodiscoveryInvalidEmail": "Die E-Mail-Adresse ist ungültig.",
+  "autodiscoveryInvalidDomain": "Die E-Mail-Domain ist ungültig.",
+  "autodiscoverySourceDomainAutoconfig": "Domain-Autokonfiguration",
+  "autodiscoverySourceProviderDatabase": "Providerdatenbank",
+  "autodiscoverySourceKnownProvider": "Bekannter Anbieter",
+  "autodiscoverySourceStandardHostNames": "Standard-Hostnamen",
+  "autodiscoverySourceMxHint": "DNS-MX-Hinweis",
+  "mailTitleAppModules": "MAICENTA-Module",
+  "mailTitleLogo": "MAICENTA-Logo",
+  "mailSyncAllFolders": "Alle Ordner synchronisieren",
+  "mailSearchHintWithContent": "Betreff, Personen, Inhalte und Anhänge durchsuchen",
+  "mailSearchHint": "Betreff, Absender oder Empfänger durchsuchen",
+  "mailSearchIncludesContent": "Mailtexte und Anhangsnamen werden durchsucht",
+  "mailSearchIncludeContent": "Auch Mailtexte und Anhangsnamen durchsuchen",
+  "mailNotifications": "Benachrichtigungen",
+  "mailSettings": "Einstellungen",
+  "mailLocalProfile": "Lokales Profil",
+  "mailModuleCalendar": "Kalender",
+  "mailModuleTasks": "Aufgaben",
+  "mailModuleContacts": "Kontakte",
+  "mailModuleMoreApps": "Weitere Apps",
+  "mailMyCalendar": "Mein Kalender",
+  "mailMyTasks": "Meine Aufgaben",
+  "mailMyContacts": "Meine Kontakte",
+  "ribbonTabFile": "Datei",
+  "ribbonTabHome": "Start",
+  "ribbonTabSendReceive": "Senden/Empfangen",
+  "ribbonTabFolder": "Ordner",
+  "ribbonTabView": "Ansicht",
+  "ribbonNewMail": "Neue E-Mail",
+  "ribbonNewEvent": "Neuer Termin",
+  "ribbonNewTask": "Neue Aufgabe",
+  "ribbonNewContact": "Neuer Kontakt",
+  "ribbonGroupNew": "Neu",
+  "ribbonGroupActions": "Aktionen",
+  "ribbonRefresh": "Aktualisieren",
+  "ribbonOptions": "Optionen",
+  "ribbonGroupSendReceive": "Senden und Empfangen",
+  "ribbonAllFolders": "Alle Ordner",
+  "ribbonUpdateFolder": "Ordner aktualisieren",
+  "ribbonGroupConnection": "Verbindung",
+  "ribbonWorkOnline": "Online arbeiten",
+  "ribbonWorkOffline": "Offline arbeiten",
+  "ribbonShowProgress": "Fortschritt anzeigen",
+  "ribbonNewFolder": "Neuer Ordner",
+  "ribbonGroupFolderActions": "Ordneraktionen",
+  "ribbonRename": "Umbenennen",
+  "ribbonDeleteFolder": "Ordner löschen",
+  "ribbonMarkAllRead": "Alle als gelesen",
+  "ribbonGroupLayout": "Layout",
+  "ribbonFolderPane": "Ordnerbereich",
+  "ribbonReadingPane": "Lesebereich",
+  "ribbonGroupCurrentView": "Aktuelle Ansicht",
+  "ribbonSort": "Sortieren",
+  "ribbonZoom": "Zoom",
+  "ribbonGroupProfile": "Profil",
+  "ribbonImportExport": "Import/Export",
+  "ribbonGroupApplication": "Anwendung",
+  "ribbonGroupDraft": "Entwurf",
+  "ribbonGroupRespond": "Antworten",
+  "ribbonGroupDelete": "Löschen",
+  "ribbonGroupTags": "Kategorien",
+  "ribbonFollowUp": "Nachverfolgen",
+  "ribbonSynchronize": "Synchronisieren",
+  "folderShowSubfolders": "Unterordner anzeigen",
+  "folderHideSubfolders": "Unterordner ausblenden",
+  "messageListCount": "{count} Elemente",
+  "@messageListCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "messageListCountOfTotal": "{shown} von {total} Elementen",
+  "@messageListCountOfTotal": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "messageFilterAll": "Alle",
+  "messageFilterUnread": "Ungelesen",
+  "messageSortByDate": "Nach Datum",
+  "messageFilterMenu": "Sortieren und filtern",
+  "messageFilterAllMessages": "Alle Nachrichten",
+  "messageFilterUnreadOnly": "Nur ungelesen",
+  "messageFilterFlaggedOnly": "Nur markiert",
+  "messageListEmpty": "Keine Nachrichten gefunden",
+  "messageLoadingOlder": "Ältere Nachrichten werden geladen …",
+  "messageLoadOlder": "Ältere Nachrichten laden",
+  "messageEditDraft": "Entwurf bearbeiten",
+  "messageOpen": "Öffnen",
+  "messageReply": "Antworten",
+  "messageReplyAll": "Allen antworten",
+  "messageForward": "Weiterleiten",
+  "messageMarkRead": "Als gelesen markieren",
+  "messageMarkUnread": "Als ungelesen markieren",
+  "messageClearFlag": "Nachverfolgung löschen",
+  "messageFlagForFollowUp": "Zur Nachverfolgung",
+  "messageArchive": "Archivieren",
+  "messageMove": "Verschieben",
+  "messageNotJunk": "Kein Spam",
+  "messageMarkJunk": "Als Spam behandeln",
+  "messageDelete": "Löschen",
+  "messageMoveToTrash": "In den Papierkorb",
+  "messageQuoteHeader": "--- Ursprüngliche Nachricht ---\nVon: {sender} <{email}>\nBetreff: {subject}",
+  "@messageQuoteHeader": {
+    "placeholders": {
+      "sender": {
+        "type": "String"
+      },
+      "email": {
+        "type": "String"
+      },
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "mailPersonalAccountSender": "Persönliches Konto <{address}>",
+  "@mailPersonalAccountSender": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "mailPromptCancel": "Abbrechen",
+  "mailPromptSave": "Speichern",
+  "readingNoDisplayableRemoteImages": "Die Serverkopie enthält keine darstellbaren externen Bilder.",
+  "readingNoMessageSelected": "Keine Nachricht ausgewählt",
+  "readingImapDraftSynced": "IMAP-Entwurf · Lokal bearbeitbar und synchronisiert",
+  "readingLocalDraftPending": "Lokaler Entwurf · IMAP-Synchronisierung ausstehend",
+  "readingServerDraft": "Serverentwurf · Remote-Bestandteile schützen die Nachricht vor unvollständiger Bearbeitung",
+  "readingSafeHtmlImagesLoaded": "Sichere HTML-Ansicht · Externe Bilder für diese Nachricht geladen · Skripte blockiert",
+  "readingSafeHtmlImagesBlocked": "Sichere HTML-Ansicht · Externe Bilder und Skripte sind blockiert",
+  "readingSafeHtmlContentBlocked": "Sichere HTML-Ansicht · Skripte und externe Inhalte sind blockiert",
+  "readingLoadImages": "Bilder laden",
+  "readingReloadContent": "Inhalt erneut laden",
+  "readingOnlyRemoteImages": "Diese Nachricht enthält keinen lokal darstellbaren Text. Sie besteht möglicherweise nur aus externen Bildern.",
+  "readingNoLocalText": "Für diese Nachricht ist kein darstellbarer Text lokal gespeichert. Der Inhalt kann erneut vom Mailserver geladen werden.",
+  "readingExternalLinkNotOpened": "Externer Link wurde nicht automatisch geöffnet: {url}",
+  "@readingExternalLinkNotOpened": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "readingAttachmentDetails": "{type} · {size}",
+  "@readingAttachmentDetails": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "readingAttachmentDetailsOnServer": "{type} · {size} · Auf Server",
+  "@readingAttachmentDetailsOnServer": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "readingSaveAs": "Speichern unter …",
+  "readingDownloadAndSave": "Vom Server laden und speichern …",
+  "readingAttachmentPending": "Anhang ist auf dem Mailserver vorhanden, lokal aber noch nicht verfügbar. Erneut synchronisieren oder Größenlimit prüfen.",
+  "readingDraftTo": "An: {recipients}",
+  "@readingDraftTo": {
+    "placeholders": {
+      "recipients": {
+        "type": "String"
+      }
+    }
+  },
+  "readingNoRecipientYet": "Noch kein Empfänger",
+  "readingSenderToMe": "{email}  ·  an mich",
+  "@readingSenderToMe": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "readingMoreActions": "Weitere Aktionen",
+  "statusMailCounts": "Elemente: {items} · Ungelesen: {unread}",
+  "@statusMailCounts": {
+    "placeholders": {
+      "items": {
+        "type": "int"
+      },
+      "unread": {
+        "type": "int"
+      }
+    }
+  },
+  "statusMailCountsPending": "Elemente: {items} · Ungelesen: {unread} · {pending} ausstehend",
+  "@statusMailCountsPending": {
+    "placeholders": {
+      "items": {
+        "type": "int"
+      },
+      "unread": {
+        "type": "int"
+      },
+      "pending": {
+        "type": "int"
+      }
+    }
+  },
+  "statusSyncRemaining": "Synchronisierung läuft · noch {count} Nachrichten",
+  "@statusSyncRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statusSyncRunning": "Synchronisierung läuft …",
+  "statusOfflineLocalData": "Offline · lokaler Datenbestand",
+  "statusAllFoldersAvailable": "Alle Ordner sind verfügbar",
+  "statusZoom": "{percent} %",
+  "@statusZoom": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "statusLocalOfflineMode": "Lokaler Offline-Modus",
+  "statusLocalOnlineMode": "Lokaler Online-Modus",
+  "startupLogoLabel": "MAICENTA-Logo",
+  "startupFailedTitle": "MAICENTA konnte nicht gestartet werden",
+  "startupFailedExplanation": "Die lokale Profildatenbank oder der Rust-Core konnte nicht geöffnet werden.",
+  "startupDownloadCurrentVersion": "Aktuelle Version herunterladen",
+  "shellSearchFailed": "Die lokale Profilsuche ist fehlgeschlagen: {error}",
+  "@shellSearchFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "shellSearchIncludesContent": "Zusätzlich werden lokal gespeicherte Mailtexte und Anhangsnamen durchsucht.",
+  "shellContentNotAvailableOffline": "Der Inhalt dieser katalogisierten Nachricht ist noch nicht lokal verfügbar.",
+  "shellLoadingContent": "Nachrichteninhalt wird sicher vom IMAP-Server geladen …",
+  "shellMessageRemovedOnServer": "Die Nachricht wurde inzwischen auf dem IMAP-Server entfernt und lokal aus dem Katalog gelöscht.",
+  "shellContentUnavailableTitle": "Nachrichteninhalt nicht verfügbar",
+  "shellContentUnavailableMessage": "Die Metadaten bleiben durchsuchbar. Der Inhalt konnte nicht vom IMAP-Server geladen werden.\n\n{error}",
+  "@shellContentUnavailableMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "shellLoadOlderFailed": "Ältere Nachrichten konnten nicht geladen werden: {error}",
+  "@shellLoadOlderFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "shellDraftsOpenWithEdit": "Entwürfe werden mit „Entwurf bearbeiten“ geöffnet.",
+  "shellDraftCannotBeForwarded": "Ein Entwurf kann nicht weitergeleitet werden.",
+  "shellDraftNotEditableTitle": "Entwurf nicht lokal bearbeitbar",
+  "shellDraftNotEditableMessage": "Dieser IMAP-Entwurf enthält noch nicht lokal verfügbare Bestandteile. Er bleibt schreibgeschützt, damit beim Bearbeiten keine Serveranlage verloren geht.",
+  "shellOfflineSavedAsDraft": "Offline-Modus: Die Nachricht wird als lokaler Entwurf gespeichert.",
+  "shellSmtpSendFailedTitle": "SMTP-Versand fehlgeschlagen",
+  "shellSmtpSendFailedMessage": "Die Nachricht wurde nicht als gesendet abgelegt.\n\n{error}",
+  "@shellSmtpSendFailedMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "shellEmptyMessage": "(Leere Nachricht)",
+  "shellSenderMe": "Ich",
+  "shellSenderDraft": "Entwurf",
+  "shellTimeNow": "Jetzt",
+  "shellSentViaSmtp": "Die Nachricht wurde über SMTP gesendet und lokal abgelegt.",
+  "shellSentLocally": "Die Nachricht wurde lokal unter „Gesendet“ abgelegt.",
+  "shellDraftSavedQueued": "Der Entwurf wurde lokal gespeichert und für IMAP vorgemerkt.",
+  "shellDraftSavedLocally": "Der Entwurf wurde lokal gespeichert.",
+  "shellDraftSavedImap": "Der Entwurf wurde lokal und im IMAP-Konto gespeichert.",
+  "shellOldImapDraftRemoved": "{notice} Der alte IMAP-Entwurf wurde entfernt.",
+  "@shellOldImapDraftRemoved": {
+    "placeholders": {
+      "notice": {
+        "type": "String"
+      }
+    }
+  },
+  "shellImapWarning": "{notice} IMAP: {warning}",
+  "@shellImapWarning": {
+    "placeholders": {
+      "notice": {
+        "type": "String"
+      },
+      "warning": {
+        "type": "String"
+      }
+    }
+  },
+  "shellImapRetryLater": "{notice} Der IMAP-Abgleich wird später erneut versucht: {error}",
+  "@shellImapRetryLater": {
+    "placeholders": {
+      "notice": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "shellMessageMovedToFolder": "„{subject}“ wurde nach „{folder}“ verschoben.",
+  "@shellMessageMovedToFolder": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      },
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "shellFolderFallback": "Ordner",
+  "shellMoveAcrossAccounts": "Nachrichten können derzeit nur innerhalb desselben Kontos verschoben werden.",
+  "shellMessageArchived": "„{subject}“ wurde archiviert.",
+  "@shellMessageArchived": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "shellMessageTrashed": "„{subject}“ wurde in den Papierkorb verschoben.",
+  "@shellMessageTrashed": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "shellMessageMarkedJunk": "„{subject}“ wurde als Spam behandelt.",
+  "@shellMessageMarkedJunk": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "shellMessageMarkedNotJunk": "„{subject}“ wurde als „Kein Spam“ behandelt.",
+  "@shellMessageMarkedNotJunk": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "shellNoMatchingImapFolder": "Für dieses Konto ist kein passender IMAP-Ordner verfügbar.",
+  "shellNoMessageSelected": "Keine Nachricht ausgewählt.",
+  "shellFlagRemoved": "Markierung entfernt.",
+  "shellMessageFlagged": "Nachricht markiert.",
+  "shellMarkedAllRead": "{count, plural, other{{count} Nachrichten wurden als gelesen markiert.}}",
+  "@shellMarkedAllRead": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shellAccountRemovalInProgress": "Ein Konto wird gerade entfernt. Danach kann erneut synchronisiert werden.",
+  "shellSyncAlreadyRunning": "Die Synchronisierung läuft bereits.",
+  "shellOfflineSyncUnavailable": "Offline-Modus aktiv: Der lokale Datenbestand ist verfügbar.",
+  "shellSetUpAccountFirst": "Bitte zuerst ein Konto einrichten.",
+  "shellSyncRunning": "Synchronisierung läuft …",
+  "shellCatalogStalled": "Der Nachrichtenkatalog macht momentan keinen weiteren Fortschritt. Er wird beim nächsten Abgleich erneut versucht.",
+  "shellCatalogContinues": "{remaining, plural, other{Der Suchkatalog wird im Hintergrund fortgesetzt: noch {remaining} Nachrichten.}}",
+  "@shellCatalogContinues": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      }
+    }
+  },
+  "shellDavSummary": "Kalender und Kontakte: {uploaded} gesendet, {downloaded} empfangen, {removed} entfernt.",
+  "@shellDavSummary": {
+    "placeholders": {
+      "uploaded": {
+        "type": "int"
+      },
+      "downloaded": {
+        "type": "int"
+      },
+      "removed": {
+        "type": "int"
+      }
+    }
+  },
+  "shellCatalogSummary": "{catalogued, plural, other{{catalogued} Nachrichten sind lokal katalogisiert ({delta} Delta-, {full} Vollabgleich, {qresync} QRESYNC).}}",
+  "@shellCatalogSummary": {
+    "placeholders": {
+      "catalogued": {
+        "type": "int"
+      },
+      "delta": {
+        "type": "int"
+      },
+      "full": {
+        "type": "int"
+      },
+      "qresync": {
+        "type": "int"
+      }
+    }
+  },
+  "shellSyncCompletedTitle": "Synchronisierung abgeschlossen",
+  "shellSyncCompletedWarnings": "Die verfügbaren Konten wurden aktualisiert. Hinweise zu Suchkatalog, Inhalten oder einzelnen Konten:\n\n{warnings}",
+  "@shellSyncCompletedWarnings": {
+    "placeholders": {
+      "warnings": {
+        "type": "String"
+      }
+    }
+  },
+  "shellSyncFailedTitle": "Synchronisierung fehlgeschlagen",
+  "shellSyncFailedMessage": "Der lokale Datenbestand bleibt verfügbar.\n\n{error}",
+  "@shellSyncFailedMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "shellOfflineEnabled": "Offline-Modus aktiviert.",
+  "shellOnlinePrepared": "Online-Modus vorbereitet.",
+  "shellSortNotice": "Sortierung: {label}",
+  "@shellSortNotice": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "shellSortReceived": "Empfangsreihenfolge",
+  "shellSortSender": "Absender",
+  "shellSortSubject": "Betreff",
+  "shellReadingZoom": "Lesezoom: {percent} %",
+  "@shellReadingZoom": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "shellNewFolderTitle": "Neuer Ordner",
+  "shellFolderNameLabel": "Ordnername",
+  "shellVirtualFavoritesNoRename": "Virtuelle Favoriten können nicht umbenannt werden.",
+  "shellOnlyOwnFoldersRename": "Nur selbst erstellte lokale Ordner können umbenannt werden.",
+  "shellRenameFolderTitle": "Ordner umbenennen",
+  "shellNewNameLabel": "Neuer Name",
+  "shellOnlyOwnFoldersDelete": "Nur selbst erstellte lokale Ordner können gelöscht werden.",
+  "shellLocalFolderDeleted": "Der lokale Ordner wurde gelöscht; enthaltene Nachrichten liegen im Posteingang.",
+  "shellEventSaved": "Der Termin wurde gespeichert.",
+  "shellEventDeleted": "Der Termin wurde gelöscht.",
+  "workspaceTaskCreated": "Die Aufgabe wurde angelegt.",
+  "workspaceTaskDeleted": "Die Aufgabe wurde gelöscht.",
+  "workspaceDeleteTaskTitle": "Aufgabe löschen?",
+  "workspaceDeletedPermanently": "„{name}“ wird endgültig entfernt.",
+  "@workspaceDeletedPermanently": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceContactSaved": "Der Kontakt wurde gespeichert.",
+  "workspaceContactDeleted": "Der Kontakt wurde gelöscht.",
+  "workspaceDeleteContactTitle": "Kontakt löschen?",
+  "workspaceCancel": "Abbrechen",
+  "workspaceDelete": "Löschen",
+  "workspaceClose": "Schließen",
+  "workspaceSave": "Speichern",
+  "workspaceReminderAllDay": "Ganztägig am {date}",
+  "@workspaceReminderAllDay": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceReminderStarts": "Beginn: {dateTime}",
+  "@workspaceReminderStarts": {
+    "placeholders": {
+      "dateTime": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceReminderNoDueDate": "Aufgabe ohne Fälligkeitsdatum",
+  "workspaceReminderDue": "Fällig am {date}",
+  "@workspaceReminderDue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceUpdatesOffline": "Im Offline-Modus wird nicht nach Updates gesucht.",
+  "workspaceUpToDate": "MAICENTA ist auf dem neuesten Stand.",
+  "workspaceUpdateCheckFailedTitle": "Update-Suche fehlgeschlagen",
+  "workspaceUpdateCheckFailedMessage": "Die Release-Liste konnte nicht abgerufen werden.\n\n{error}",
+  "@workspaceUpdateCheckFailedMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceChangeNotSavedTitle": "Änderung nicht gespeichert",
+  "workspaceChangeNotSavedMessage": "Die lokale Datenbank konnte die Änderung nicht übernehmen.\n\n{error}",
+  "@workspaceChangeNotSavedMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceAttachmentSaved": "„{fileName}“ wurde gespeichert.",
+  "@workspaceAttachmentSaved": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceAttachmentNotSaved": "Anhang konnte nicht gespeichert werden",
+  "workspaceModuleCalendar": "Kalender",
+  "workspaceModuleTasks": "Aufgaben",
+  "workspaceModuleContacts": "Kontakte",
+  "workspaceNotificationsTitle": "Benachrichtigungen",
+  "workspaceNotificationsMessage": "Keine neuen Benachrichtigungen. Der lokale Workspace ist bereit.",
+  "workspaceSettingsTitle": "Einstellungen",
+  "workspaceSettingsMessage": "Datenschutz: Externe Mail-Inhalte werden blockiert. Der Offline-Modus kann im Reiter „Senden/Empfangen“ geändert werden.",
+  "workspaceAppModulesTitle": "MAICENTA-Module",
+  "workspaceAppModulesMessage": "E-Mail, Kalender, Aufgaben und Kontakte sind unten im klassischen Navigationsbereich verfügbar.",
+  "workspaceSyncStatusTitle": "Synchronisierungsstatus",
+  "workspaceSyncNoPending": "Keine ausstehenden Serveränderungen.",
+  "workspaceSyncPending": "{count} Serveränderungen warten auf den nächsten IMAP-Abgleich.",
+  "@workspaceSyncPending": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceSyncRunning": "Der Abgleich mit den Konten läuft.",
+  "workspaceSyncCatalogRemaining": "{count} Nachrichtenmetadaten werden noch katalogisiert.",
+  "@workspaceSyncCatalogRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceSyncLastPass": "Letzter Abgleich: {delta} Ordner per Delta, {full} als Vollabgleich.",
+  "@workspaceSyncLastPass": {
+    "placeholders": {
+      "delta": {
+        "type": "int"
+      },
+      "full": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceSyncQresync": "{count} Ordner nutzten QRESYNC für Löschungsänderungen.",
+  "@workspaceSyncQresync": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceMyCalendars": "MEINE KALENDER",
+  "workspacePersonalCalendar": "Persönlicher Kalender",
+  "workspaceConnectCalendarAccount": "Kalenderkonto verbinden",
+  "workspaceTaskLists": "AUFGABENLISTEN",
+  "workspaceAddressBooks": "ADRESSBÜCHER",
+  "workspaceMyContacts": "Meine Kontakte",
+  "workspaceCalendarSummary": "{events} Termine · {today} heute",
+  "@workspaceCalendarSummary": {
+    "placeholders": {
+      "events": {
+        "type": "int"
+      },
+      "today": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceTasksSummary": "{open} offene Aufgaben",
+  "@workspaceTasksSummary": {
+    "placeholders": {
+      "open": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceTasksSummaryOverdue": "{open} offene Aufgaben · {overdue} überfällig",
+  "@workspaceTasksSummaryOverdue": {
+    "placeholders": {
+      "open": {
+        "type": "int"
+      },
+      "overdue": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceContactsSummary": "{count, plural, one{1 Kontakt} other{{count} Kontakte}}",
+  "@workspaceContactsSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceMoreAppsTitle": "Weitere Apps",
+  "workspaceMoreAppsMessage": "Notizen, Vault, Assistant und Erweiterungen folgen in späteren Roadmap-Phasen.",
+  "accountsRemoveTitle": "Konto entfernen?",
+  "accountsRemoveMailMessage": "„{name}“ und alle lokal zwischengespeicherten Nachrichten dieses Kontos werden entfernt. Auf dem Mailserver bleiben die Nachrichten unverändert.",
+  "@accountsRemoveMailMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsRemoveConfirm": "Konto entfernen",
+  "accountsNotSavedTitle": "Konto nicht gespeichert",
+  "accountsNotSavedMailMessage": "Konfiguration oder verschlüsselter Profilspeicher ist fehlgeschlagen.\n\n{error}",
+  "@accountsNotSavedMailMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsSavedSyncStarts": "Konto gespeichert. Die erste Synchronisierung startet.",
+  "accountsNotSavedDavMessage": "Der Server konnte nicht erreicht werden oder das verschlüsselte Profil hat die Änderung nicht übernommen.\n\n{error}",
+  "@accountsNotSavedDavMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsDavSaved": "Konto gespeichert. Kalender und Kontakte werden abgeglichen.",
+  "accountsRemoveDavMessage": "„{name}“ wird mit allen lokal gespeicherten Kalendern, Aufgabenlisten und Adressbüchern dieses Kontos entfernt. Auf dem Server bleibt alles unverändert.",
+  "@accountsRemoveDavMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsRemoved": "Das Konto wurde entfernt.",
+  "accountsAliasesNotSavedTitle": "Absenderadressen nicht gespeichert",
+  "accountsAliasesNotSavedMessage": "Das verschlüsselte Profil konnte nicht aktualisiert werden.\n\n{error}",
+  "@accountsAliasesNotSavedMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsNoAliasesLeft": "Keine Aliase mehr für {name}.",
+  "@accountsNoAliasesLeft": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsAliasesSaved": "Absenderadressen gespeichert. Wähle sie beim Schreiben im Feld „Von“.",
+  "accountsNotRemovedTitle": "Konto nicht entfernt",
+  "accountsNotRemovedMessage": "Das verschlüsselte Profil hat die Änderung nicht übernommen. „{name}“ bleibt eingerichtet.\n\n{error}",
+  "@accountsNotRemovedMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsRemovedFromProfile": "„{name}“ und seine Zugangsdaten wurden aus dem Profil entfernt.",
+  "@accountsRemovedFromProfile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsMailSection": "E-MAIL-KONTEN",
+  "accountsNoMailAccount": "Noch kein echtes Mailkonto eingerichtet. Füge ein IMAP-/SMTP-Konto hinzu, um Nachrichten zu synchronisieren.",
+  "accountsAliasCount": "{count, plural, one{1 Alias} other{{count} Aliase}}",
+  "@accountsAliasCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountsNotSyncedYet": "Noch nicht synchronisiert",
+  "accountsLastSynced": "Zuletzt synchronisiert: {dateTime}",
+  "@accountsLastSynced": {
+    "placeholders": {
+      "dateTime": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsDavLastSynced": "Zuletzt: {dateTime}",
+  "@accountsDavLastSynced": {
+    "placeholders": {
+      "dateTime": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsEdit": "Bearbeiten",
+  "accountsSenderAddresses": "Absenderadressen",
+  "accountsRemove": "Entfernen",
+  "accountsDavSection": "KALENDER- UND KONTAKTKONTEN (CALDAV/CARDDAV)",
+  "accountsNoDavAccount": "Noch kein Kalender- oder Kontaktkonto verbunden. Ein CalDAV/CardDAV-Konto gleicht Kalender, Aufgabenlisten und Adressbücher in beide Richtungen ab.",
+  "accountsConnectDav": "Kalender/Kontakte verbinden",
+  "accountsAddMail": "E-Mail-Konto hinzufügen",
+  "profileTransferTitle": "Profil sichern oder wiederherstellen",
+  "profileTransferMessage": "Eine vollständige Profilsicherung enthält Konten, Nachrichten, Anhänge, Kalender, Aufgaben, Kontakte und Zugangsdaten. Sie ist immer mit einem eigenen Exportpasswort verschlüsselt.",
+  "profileImport": "Importieren",
+  "profileCreateBackup": "Sicherung erstellen",
+  "profileFileType": "MAICENTA-Profil",
+  "profileBackupCreatedTitle": "Profilsicherung erstellt",
+  "profileBackupCreatedMessage": "Das vollständige verschlüsselte Profil wurde gespeichert unter:\n\n{path}\n\nBewahre das Exportpasswort getrennt auf. Ohne dieses Passwort kann die Sicherung nicht wiederhergestellt werden.",
+  "@profileBackupCreatedMessage": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "profileExportFailed": "Export fehlgeschlagen",
+  "profileReplaceTitle": "Aktuelles Profil ersetzen?",
+  "profileReplaceMessage": "Die ausgewählte Sicherung ersetzt das aktuell geöffnete lokale Profil. Während des Imports bleibt eine Rückrollkopie erhalten.",
+  "profileRestore": "Profil wiederherstellen",
+  "profileRestoredTitle": "Profil wiederhergestellt",
+  "profileRestoredMessage": "Konten, lokale Daten und enthaltene Zugangsdaten wurden aus der verschlüsselten Sicherung übernommen.",
+  "profileImportFailed": "Import fehlgeschlagen",
+  "profileSetExportPassword": "Exportpasswort festlegen",
+  "profileExportPassword": "Exportpasswort",
+  "profilePassword": "Passwort",
+  "profilePasswordHelper": "Mindestens 12 Zeichen; nicht wiederherstellbar",
+  "profileRepeatPassword": "Passwort wiederholen",
+  "profilePasswordTooShort": "Mindestens 12 Zeichen erforderlich",
+  "profilePasswordsDoNotMatch": "Die Passwörter stimmen nicht überein",
+  "profileEncrypt": "Verschlüsseln",
+  "profileUnlock": "Entsperren",
+  "profileLocalTitle": "Lokales Profil",
+  "profileNoMailAccount": "Noch kein Mailkonto eingerichtet.\n\nUnter Datei → Kontoeinstellungen fügst du ein Konto hinzu.",
+  "optionsTitle": "Optionen",
+  "optionsDarkMode": "Dunkler Modus",
+  "optionsDarkModeSubtitle": "Darstellung für dieses Profil verwenden",
+  "optionsOfflineMode": "Offline-Modus",
+  "optionsOfflineModeSubtitle": "Keine Netzwerkverbindungen aufbauen",
+  "optionsShowFolderPane": "Ordnerbereich anzeigen",
+  "optionsShowReadingPane": "Lesebereich anzeigen",
+  "optionsHtmlFilter": "HTML-Sicherheitsfilter",
+  "optionsAlwaysOn": "Immer aktiv",
+  "optionsAutomaticUpdates": "Automatisch nach Updates suchen",
+  "optionsAutomaticUpdatesSubtitle": "Einmal täglich die Releases auf GitHub prüfen",
+  "optionsAutomaticUpdatesUnsupported": "Nur in mit dem Installer eingerichteten Versionen verfügbar",
+  "optionsCheckForUpdates": "Nach Updates suchen",
+  "optionsAbout": "Über MAICENTA",
+  "optionsAboutSubtitle": "Version, Plattform, Lizenzen und Fehlermeldung",
+  "optionsDone": "Fertig",
+  "composePersonalSender": "Persönliches Konto <{address}>",
+  "@composePersonalSender": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "composeEditorPlaceholder": "Nachricht verfassen …",
+  "composeDropFilesHere": "Dateien hier ablegen",
+  "composeDropFilesHint": "Die Dateien werden als Anhänge hinzugefügt.",
+  "composeSend": "Senden",
+  "composeFrom": "Von",
+  "composeTo": "An",
+  "composeToHint": "Name oder E-Mail-Adresse eingeben",
+  "composeCcHint": "Kopieempfänger hinzufügen",
+  "composeBccHint": "Blindkopieempfänger hinzufügen",
+  "composeSubject": "Betreff",
+  "composeSubjectHint": "Betreff hinzufügen",
+  "composeGroupDraft": "Entwurf",
+  "composeSave": "Speichern",
+  "composeClose": "Schließen",
+  "composeGroupShowFields": "Felder anzeigen",
+  "composeGroupFollowUp": "Nachverfolgung",
+  "composeGroupInclude": "Einschließen",
+  "composeAttachFile": "Datei anfügen",
+  "composeSignature": "Signatur",
+  "composeGroupTextAndLinks": "Text und Links",
+  "composeGroupFontAndParagraph": "Schriftart und Absatz",
+  "composeGroupTags": "Kategorien",
+  "composeGroupText": "Text",
+  "composeHighPriority": "Hohe Priorität",
+  "composeImportance": "Wichtigkeit",
+  "composeMarkedImportant": "Die Nachricht ist als wichtig markiert.",
+  "composeSignatureClosing": "Viele Grüße",
+  "composeAttachConfirm": "Anfügen",
+  "composeFilePickerFailed": "Dateiauswahl fehlgeschlagen: {error}",
+  "@composeFilePickerFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "composeFoldersNotAttachable": "Ordner können nicht als Anhang abgelegt werden.",
+  "composeTooManyAttachments": "Es können höchstens 10 Dateien angefügt werden.",
+  "composeFileUnreadable": "„{name}“ konnte nicht gelesen werden: {error}",
+  "@composeFileUnreadable": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "composeAttachmentsTooLarge": "Die Anhänge dürfen zusammen höchstens 18 MiB groß sein.",
+  "composeRecipientRequired": "Bitte mindestens einen Empfänger angeben.",
+  "composeSubjectRequired": "Bitte einen Betreff angeben.",
+  "composeNoSubject": "(Kein Betreff)",
+  "composeSaveDraftQuestion": "Entwurf speichern?",
+  "composeSaveDraftPrompt": "Möchtest du diese Nachricht als Entwurf behalten oder verwerfen?",
+  "composeDiscard": "Verwerfen",
+  "composeSaveDraft": "Entwurf speichern",
+  "composeWindowTitle": "Neue Nachricht · HTML",
+  "composeCloseWindow": "Fenster schließen",
+  "composeTabFile": "Datei",
+  "composeTabMessage": "Nachricht",
+  "composeTabFormatText": "Text formatieren",
+  "composeTabInsert": "Einfügen",
+  "composeTabOptions": "Optionen",
+  "composeRemoveAttachment": "Anhang entfernen",
+  "composeHtmlMail": "HTML-E-Mail",
+  "composeWordCount": "{count, plural, other{{count} Wörter}}",
+  "@composeWordCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "composeDraftLocal": "Entwurf lokal",
+  "composeNoExternalContent": "Keine externen Inhalte",
+  "composeUnsupportedContent": "[Nicht unterstützter Inhalt]",
+  "messageWindowNoDisplayableExternalImages": "Die Serverkopie enthält keine darstellbaren externen Bilder.",
+  "messageWindowNoSubject": "(Kein Betreff)",
+  "messageWindowTitle": "{subject} – Nachricht",
+  "@messageWindowTitle": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "messageWindowClose": "Schließen",
+  "messageWindowTabFile": "Datei",
+  "messageWindowTabMessage": "Nachricht",
+  "messageWindowTabView": "Ansicht",
+  "messageWindowGroupWindow": "Fenster",
+  "messageWindowGroupAttachments": "Anlagen",
+  "messageWindowSaveAll": "Alle speichern",
+  "messageWindowGroupZoom": "Zoom",
+  "messageWindowZoomOut": "Kleiner",
+  "messageWindowZoomPercent": "{percent} %",
+  "@messageWindowZoomPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "messageWindowZoomIn": "Größer",
+  "messageWindowGroupHeaders": "Kopfzeilen",
+  "messageWindowLessDetails": "Weniger",
+  "messageWindowMoreDetails": "Details",
+  "messageWindowGroupDraft": "Entwurf",
+  "messageWindowEditDraft": "Bearbeiten",
+  "messageWindowGroupRespond": "Antworten",
+  "messageWindowReply": "Antworten",
+  "messageWindowReplyAll": "Allen antworten",
+  "messageWindowForward": "Weiterleiten",
+  "messageWindowGroupTags": "Markierungen",
+  "messageWindowMarkRead": "Gelesen",
+  "messageWindowMarkUnread": "Ungelesen",
+  "messageWindowFlagged": "Markiert",
+  "messageWindowFlag": "Markieren",
+  "messageWindowGroupMove": "Verschieben",
+  "messageWindowArchive": "Archivieren",
+  "messageWindowMoveToFolder": "In Ordner verschieben",
+  "messageWindowMove": "Verschieben",
+  "messageWindowDelete": "Löschen",
+  "messageWindowTo": "An",
+  "messageWindowAddressLine": "{label}: {value}",
+  "@messageWindowAddressLine": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "messageWindowNotSpecified": "Nicht angegeben",
+  "messageWindowImapDraftSynchronized": "IMAP-Entwurf · Synchronisiert",
+  "messageWindowLocalDraftPending": "Lokaler Entwurf · Synchronisierung ausstehend",
+  "messageWindowSafeViewImagesLoaded": "Sichere Standard-HTML-Ansicht · Externe Bilder geladen · Skripte blockiert",
+  "messageWindowSafeViewImagesBlocked": "Sichere Standard-HTML-Ansicht · Externe Bilder und Skripte blockiert",
+  "messageWindowSafeViewContentBlocked": "Sichere Standard-HTML-Ansicht · Externe Inhalte blockiert",
+  "messageWindowLoadImages": "Bilder laden",
+  "messageWindowReloadContent": "Inhalt erneut laden",
+  "messageWindowOnlyExternalImages": "Diese Nachricht enthält keinen lokal darstellbaren Text. Sie besteht möglicherweise nur aus externen Bildern.",
+  "messageWindowNoLocalText": "Für diese Nachricht ist kein darstellbarer Text lokal gespeichert. Der Inhalt kann erneut vom Mailserver geladen werden.",
+  "messageWindowExternalLinkBlocked": "Externer Link blockiert: {url}",
+  "@messageWindowExternalLinkBlocked": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "messageWindowStatusUnread": "Ungelesen",
+  "messageWindowStatusRead": "Gelesen",
+  "aliasesInvalidAddress": "„{address}“ ist keine gültige E-Mail-Adresse.",
+  "@aliasesInvalidAddress": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "aliasesAlreadyPrimary": "„{address}“ ist bereits die Hauptadresse dieses Kontos.",
+  "@aliasesAlreadyPrimary": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "aliasesDuplicate": "„{address}“ ist doppelt eingetragen.",
+  "@aliasesDuplicate": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "aliasesTitle": "Absenderadressen · {accountName}",
+  "@aliasesTitle": {
+    "placeholders": {
+      "accountName": {
+        "type": "String"
+      }
+    }
+  },
+  "aliasesIntro": "Trage Aliase ein, die dein Anbieter für dieses Postfach freigegeben hat, zum Beispiel bei Strato, IONOS oder mailbox.org. Beim Schreiben wählst du sie im Feld „Von“. Ob eine Adresse wirklich senden darf, entscheidet der Mailserver.",
+  "aliasesPrimaryAddress": "Hauptadresse · {accountName}",
+  "@aliasesPrimaryAddress": {
+    "placeholders": {
+      "accountName": {
+        "type": "String"
+      }
+    }
+  },
+  "aliasesAddressLabel": "Alias-Adresse",
+  "aliasesAddressHint": "kontakt@beispiel.de",
+  "aliasesDisplayNameLabel": "Anzeigename (optional)",
+  "aliasesRemove": "Entfernen",
+  "aliasesAddAddress": "Adresse hinzufügen",
+  "aliasesCancel": "Abbrechen",
+  "aliasesSave": "Speichern",
+  "datesMonday": "Montag",
+  "datesTuesday": "Dienstag",
+  "datesWednesday": "Mittwoch",
+  "datesThursday": "Donnerstag",
+  "datesFriday": "Freitag",
+  "datesSaturday": "Samstag",
+  "datesSunday": "Sonntag",
+  "datesMondayShort": "Mo",
+  "datesTuesdayShort": "Di",
+  "datesWednesdayShort": "Mi",
+  "datesThursdayShort": "Do",
+  "datesFridayShort": "Fr",
+  "datesSaturdayShort": "Sa",
+  "datesSundayShort": "So",
+  "datesJanuary": "Januar",
+  "datesFebruary": "Februar",
+  "datesMarch": "März",
+  "datesApril": "April",
+  "datesMay": "Mai",
+  "datesJune": "Juni",
+  "datesJuly": "Juli",
+  "datesAugust": "August",
+  "datesSeptember": "September",
+  "datesOctober": "Oktober",
+  "datesNovember": "November",
+  "datesDecember": "Dezember",
+  "datesShortDate": "{day}.{month}.{year}",
+  "@datesShortDate": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "datesDateTime": "{date} {time}",
+  "@datesDateTime": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "datesLongDate": "{weekday}, {day}. {month} {year}",
+  "@datesLongDate": {
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "datesMediumDate": "{day}. {month} {year}",
+  "@datesMediumDate": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "datesMonthYear": "{month} {year}",
+  "@datesMonthYear": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "datesToday": "Heute",
+  "datesTomorrow": "Morgen",
+  "datesYesterday": "Gestern",
+  "datesDateHint": "TT.MM.JJJJ",
+  "datesPickDate": "Datum wählen",
+  "datesDateRequired": "Bitte ein Datum eingeben.",
+  "datesDateFormatError": "Format: TT.MM.JJJJ",
+  "datesTimeHint": "HH:MM",
+  "datesPickTime": "Uhrzeit wählen",
+  "datesTimeRequired": "Bitte eine Uhrzeit eingeben.",
+  "datesTimeFormatError": "Format: HH:MM",
+  "calendarViewDay": "Tag",
+  "calendarViewWorkWeek": "Arbeitswoche",
+  "calendarViewWeek": "Woche",
+  "calendarViewMonth": "Monat",
+  "calendarRangeSameMonth": "{startDay}. – {endDay}. {month} {year}",
+  "@calendarRangeSameMonth": {
+    "placeholders": {
+      "startDay": {
+        "type": "String"
+      },
+      "endDay": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarRangeSameYear": "{startDay}. {startMonth} – {endDay}. {endMonth} {year}",
+  "@calendarRangeSameYear": {
+    "placeholders": {
+      "startDay": {
+        "type": "String"
+      },
+      "startMonth": {
+        "type": "String"
+      },
+      "endDay": {
+        "type": "String"
+      },
+      "endMonth": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarRange": "{start} – {end}",
+  "@calendarRange": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarPreviousMonth": "Vorheriger Monat",
+  "calendarNextMonth": "Nächster Monat",
+  "calendarPrevious": "Zurück",
+  "calendarNext": "Weiter",
+  "calendarDayHeader": "{weekday}, {day}.",
+  "@calendarDayHeader": {
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarAllDayRow": "ganztägig",
+  "calendarMoreEvents": "+{count} weitere",
+  "@calendarMoreEvents": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventEditTitle": "Termin bearbeiten",
+  "eventNewTitle": "Neuer Termin",
+  "eventDeleteOccurrence": "Nur diesen Termin",
+  "eventDeleteSeries": "Ganze Serie",
+  "eventDelete": "Löschen",
+  "eventCancel": "Abbrechen",
+  "eventSave": "Speichern",
+  "eventDeleteSeriesTitle": "Gesamte Serie löschen?",
+  "eventDeleteTitle": "Termin löschen?",
+  "eventDeleteSeriesMessage": "„{title}“ wird mit allen Wiederholungen entfernt.",
+  "@eventDeleteSeriesMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "eventDeleteMessage": "„{title}“ wird endgültig entfernt.",
+  "@eventDeleteMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "eventDeleteOccurrenceTitle": "Nur diesen Termin löschen?",
+  "eventDeleteOccurrenceMessage": "Der Termin am {date} wird aus der Serie entfernt; alle anderen Wiederholungen bleiben.",
+  "@eventDeleteOccurrenceMessage": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "eventEndBeforeStart": "Das Ende muss nach dem Beginn liegen.",
+  "eventWeekdayRequired": "Bitte mindestens einen Wochentag wählen.",
+  "eventSeriesEndRequired": "Bitte ein Enddatum der Serie eingeben.",
+  "eventSubject": "Betreff",
+  "eventSubjectRequired": "Bitte einen Betreff eingeben.",
+  "eventLocation": "Ort",
+  "eventCalendar": "Kalender",
+  "eventPersonalCalendar": "Persönlicher Kalender",
+  "eventAllDay": "Ganztägiges Ereignis",
+  "eventStart": "Beginn",
+  "eventTime": "Uhrzeit",
+  "eventEnd": "Ende",
+  "eventReminder": "Erinnerung",
+  "eventDescription": "Beschreibung",
+  "eventRepeat": "Wiederholung",
+  "eventRepeatEvery": "Alle",
+  "eventRepeatUnitDays": "{count, plural, other{Tage}}",
+  "@eventRepeatUnitDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRepeatUnitWeeks": "{count, plural, other{Wochen}}",
+  "@eventRepeatUnitWeeks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRepeatUnitMonths": "{count, plural, other{Monate}}",
+  "@eventRepeatUnitMonths": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRepeatUnitYears": "{count, plural, other{Jahre}}",
+  "@eventRepeatUnitYears": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventNumberRequired": "Zahl ab 1",
+  "eventRepeatEnd": "Ende",
+  "eventRepeatEndNever": "Nie",
+  "eventRepeatEndOnDate": "Am Datum",
+  "eventRepeatEndAfterCount": "Nach Anzahl",
+  "eventRepeatUntil": "Bis",
+  "eventRepeatCount": "Termine",
+  "recurrenceNone": "Keine Wiederholung",
+  "recurrenceDaily": "Täglich",
+  "recurrenceWeekly": "Wöchentlich",
+  "recurrenceMonthly": "Monatlich",
+  "recurrenceYearly": "Jährlich",
+  "recurrenceEveryDays": "{count, plural, =1{Täglich} other{Alle {count} Tage}}",
+  "@recurrenceEveryDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recurrenceEveryWeeks": "{count, plural, =1{Wöchentlich} other{Alle {count} Wochen}}",
+  "@recurrenceEveryWeeks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recurrenceEveryMonths": "{count, plural, =1{Monatlich} other{Alle {count} Monate}}",
+  "@recurrenceEveryMonths": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recurrenceEveryYears": "{count, plural, =1{Jährlich} other{Alle {count} Jahre}}",
+  "@recurrenceEveryYears": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recurrenceOnWeekdays": "{rule} am {weekdays}",
+  "@recurrenceOnWeekdays": {
+    "placeholders": {
+      "rule": {
+        "type": "String"
+      },
+      "weekdays": {
+        "type": "String"
+      }
+    }
+  },
+  "recurrenceUntil": "{rule} bis {date}",
+  "@recurrenceUntil": {
+    "placeholders": {
+      "rule": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "recurrenceCount": "{count, plural, other{{rule}, {count} Termine}}",
+  "@recurrenceCount": {
+    "placeholders": {
+      "rule": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderCount": "{count, plural, =1{1 Erinnerung} other{{count} Erinnerungen}}",
+  "@reminderCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderSnoozeTooltip": "Erneut erinnern",
+  "reminderSnoozeMinutes": "{count, plural, other{In {count} Minuten erneut erinnern}}",
+  "@reminderSnoozeMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderSnoozeHours": "{count, plural, =1{In 1 Stunde erneut erinnern} other{In {count} Stunden erneut erinnern}}",
+  "@reminderSnoozeHours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderSnoozeDays": "{count, plural, =1{In 1 Tag erneut erinnern} other{In {count} Tagen erneut erinnern}}",
+  "@reminderSnoozeDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderDueNow": "Fällig jetzt",
+  "reminderDueMinutes": "{count, plural, other{Fällig seit {count} Minuten}}",
+  "@reminderDueMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderDueHours": "{count, plural, other{Fällig seit {count} Stunden}}",
+  "@reminderDueHours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderDueDays": "{count, plural, =1{Fällig seit 1 Tag} other{Fällig seit {count} Tagen}}",
+  "@reminderDueDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderLater": "Später",
+  "reminderDismiss": "Schließen",
+  "reminderHideAll": "Ausblenden",
+  "reminderDismissAll": "Alle schließen",
+  "notificationOpen": "Öffnen",
+  "itemsPriorityLow": "Niedrig",
+  "itemsPriorityNormal": "Normal",
+  "itemsPriorityHigh": "Hoch",
+  "itemsStatusNotStarted": "Nicht begonnen",
+  "itemsStatusInProgress": "In Bearbeitung",
+  "itemsStatusWaiting": "Wartet auf jemand anderen",
+  "itemsStatusDeferred": "Zurückgestellt",
+  "itemsStatusCompleted": "Erledigt",
+  "itemsContactWork": "Geschäftlich",
+  "itemsContactHome": "Privat",
+  "itemsContactMobile": "Mobil",
+  "itemsContactFax": "Fax",
+  "itemsContactOther": "Sonstige",
+  "itemsCollectionCalendar": "Kalender",
+  "itemsCollectionTaskList": "Aufgabenliste",
+  "itemsCollectionAddressBook": "Adressbuch",
+  "itemsReminderNone": "Keine",
+  "itemsReminderAtStart": "Zum Beginn",
+  "itemsReminderMinutesBefore": "{count, plural, other{{count} Minuten vorher}}",
+  "@itemsReminderMinutesBefore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "itemsReminderHoursBefore": "{count, plural, =1{1 Stunde vorher} other{{count} Stunden vorher}}",
+  "@itemsReminderHoursBefore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "itemsReminderDaysBefore": "{count, plural, =1{1 Tag vorher} other{{count} Tage vorher}}",
+  "@itemsReminderDaysBefore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "itemsAllDay": "Ganztägig",
+  "itemsDueNoDate": "Ohne Datum",
+  "tasksFilterAll": "Alle Aufgaben",
+  "tasksFilterToday": "Heute",
+  "tasksFilterOverdue": "Überfällig",
+  "tasksFilterUpcoming": "Nächste 7 Tage",
+  "tasksFilterCompleted": "Erledigt",
+  "tasksGroupOverdue": "Überfällig",
+  "tasksGroupToday": "Heute",
+  "tasksGroupTomorrow": "Morgen",
+  "tasksGroupThisWeek": "Diese Woche",
+  "tasksGroupLater": "Später",
+  "tasksGroupUndated": "Ohne Fälligkeitsdatum",
+  "tasksGroupCompleted": "Erledigt",
+  "tasksGroupHeading": "{group} ({count})",
+  "@tasksGroupHeading": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tasksOpenCount": "{count, plural, one{1 offene Aufgabe} other{{count} offene Aufgaben}}",
+  "@tasksOpenCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tasksQuickAddHint": "Neue Aufgabe eingeben und Eingabe drücken",
+  "tasksQuickAddTooltip": "Aufgabe anlegen",
+  "tasksEmptyList": "Keine Aufgaben in dieser Liste.",
+  "tasksNoneSelected": "Keine Aufgabe ausgewählt.",
+  "taskReopen": "Erneut öffnen",
+  "taskMarkDone": "Als erledigt markieren",
+  "taskEdit": "Bearbeiten",
+  "taskDelete": "Löschen",
+  "taskStatus": "Status",
+  "taskPriority": "Priorität",
+  "taskStartsOn": "Beginnt am",
+  "taskDueOn": "Fällig am",
+  "taskNoDate": "Kein Datum",
+  "taskDueOverdue": "{date} · überfällig",
+  "@taskDueOverdue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "taskReminder": "Erinnerung",
+  "taskReminderNone": "Keine",
+  "taskReminderDismissed": "{dateTime} · geschlossen",
+  "@taskReminderDismissed": {
+    "placeholders": {
+      "dateTime": {
+        "type": "String"
+      }
+    }
+  },
+  "taskCompletedOn": "Erledigt am",
+  "taskNotesHeading": "NOTIZEN",
+  "taskNoNotes": "Keine Notizen.",
+  "taskRangeError": "Das Fälligkeitsdatum darf nicht vor dem Beginn liegen.",
+  "taskDeleteTitle": "Aufgabe löschen?",
+  "taskDeleteContent": "„{title}“ wird endgültig entfernt.",
+  "@taskDeleteContent": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "taskCancel": "Abbrechen",
+  "taskSave": "Speichern",
+  "taskEditTitle": "Aufgabe bearbeiten",
+  "taskNewTitle": "Neue Aufgabe",
+  "taskSubject": "Betreff",
+  "taskSubjectRequired": "Bitte einen Betreff eingeben.",
+  "taskList": "Aufgabenliste",
+  "taskListLocal": "Meine Aufgaben (lokal)",
+  "taskReminderOn": "Erinnerung am",
+  "taskReminderTime": "Uhrzeit",
+  "taskNotes": "Notizen",
+  "contactsTitle": "Kontakte",
+  "contactsCount": "{count, plural, one{1 Kontakt} other{{count} Kontakte}}",
+  "@contactsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "contactsSearchHint": "Kontakte durchsuchen",
+  "contactsEmpty": "Noch keine Kontakte.",
+  "contactsNoMatches": "Keine Treffer.",
+  "contactsNoneSelected": "Kein Kontakt ausgewählt.",
+  "contactSendMail": "E-Mail senden",
+  "contactEdit": "Bearbeiten",
+  "contactDelete": "Löschen",
+  "contactSectionEmail": "E-MAIL",
+  "contactSendMailTo": "E-Mail an {address}",
+  "@contactSendMailTo": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "contactSectionPhone": "TELEFON",
+  "contactSectionAddress": "ADRESSE",
+  "contactSectionMore": "WEITERES",
+  "contactBirthday": "Geburtstag",
+  "contactWebsite": "Webseite",
+  "contactSectionNotes": "NOTIZEN",
+  "contactNoNotes": "Keine Notizen.",
+  "contactDeleteTitle": "Kontakt löschen?",
+  "contactDeleteContent": "„{name}“ wird endgültig entfernt.",
+  "@contactDeleteContent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactCancel": "Abbrechen",
+  "contactSave": "Speichern",
+  "contactEditTitle": "Kontakt bearbeiten",
+  "contactNewTitle": "Neuer Kontakt",
+  "contactName": "Name",
+  "contactNameRequired": "Bitte einen Namen eingeben.",
+  "contactCompany": "Firma",
+  "contactJobTitle": "Position",
+  "contactAddressBook": "Adressbuch",
+  "contactAddressBookLocal": "Meine Kontakte (lokal)",
+  "contactEmailAddresses": "E-Mail-Adressen",
+  "contactInvalidEmail": "Ungültige E-Mail-Adresse",
+  "contactAddEmail": "E-Mail-Adresse hinzufügen",
+  "contactPhoneNumbers": "Telefonnummern",
+  "contactAddPhone": "Telefonnummer hinzufügen",
+  "contactAddresses": "Adressen",
+  "contactAddAddress": "Adresse hinzufügen",
+  "contactMore": "Weiteres",
+  "contactNotes": "Notizen",
+  "contactRemove": "Entfernen",
+  "contactRemoveAddress": "Adresse entfernen",
+  "contactStreet": "Straße und Hausnummer",
+  "contactPostalCode": "PLZ",
+  "contactCity": "Ort",
+  "contactCountry": "Land",
+  "davEditTitle": "Kalender- und Kontaktkonto bearbeiten",
+  "davAddTitle": "Kalender- und Kontaktkonto hinzufügen",
+  "davCancel": "Abbrechen",
+  "davTestConnection": "Verbindung testen",
+  "davSave": "Speichern",
+  "davIntro": "Verbindet einen CalDAV/CardDAV-Server wie Nextcloud, iCloud, Posteo, mailbox.org, Synology oder Radicale. Kalender, Aufgabenlisten und Adressbücher des Kontos werden in beide Richtungen abgeglichen.",
+  "davAccountName": "Kontoname",
+  "davNameRequired": "Bitte einen Namen eingeben.",
+  "davServerAddress": "Server-Adresse",
+  "davServerRequired": "Bitte die Server-Adresse eingeben.",
+  "davHttpsOnly": "Nur https:// wird unterstützt.",
+  "davUsername": "Benutzername",
+  "davUsernameRequired": "Bitte den Benutzernamen eingeben.",
+  "davPasswordUnchanged": "Passwort (leer = unverändert)",
+  "davPasswordOrAppPassword": "Passwort oder App-Passwort",
+  "davPasswordRequired": "Bitte das Passwort eingeben.",
+  "davTestSuccessEmpty": "Verbindung erfolgreich, aber keine Kalender oder Adressbücher gefunden.",
+  "davTestSuccessFound": "Verbindung erfolgreich. Gefunden:",
+  "updateDownloadLinkFailed": "Der Download-Link konnte nicht geöffnet werden: {link}",
+  "@updateDownloadLinkFailed": {
+    "placeholders": {
+      "link": {
+        "type": "String"
+      }
+    }
+  },
+  "updateTitleReady": "Update bereit",
+  "updateTitleFailed": "Update fehlgeschlagen",
+  "updateTitleAvailable": "Neue Version verfügbar",
+  "updateVersionAvailable": "MAICENTA {version} ist verfügbar. Installiert ist {currentVersion}.",
+  "@updateVersionAvailable": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "currentVersion": {
+        "type": "String"
+      }
+    }
+  },
+  "updateDownloadSize": "Download: {size}",
+  "@updateDownloadSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "updateReleaseNotes": "Neu in dieser Version",
+  "updateManualInstallHint": "Nach dem Download MAICENTA beenden, die DMG öffnen und die App in den Ordner „Programme“ ziehen, um die alte Version zu ersetzen. Das Profil bleibt erhalten.",
+  "updateRestartHint": "MAICENTA startet für das Update neu. Das Profil wird von der neuen Version übernommen. Bei Beta-Versionen empfiehlt sich vorher ein Profil-Export (Datei → Import/Export).",
+  "updateDownloading": "Wird heruntergeladen … {progress} %",
+  "@updateDownloading": {
+    "placeholders": {
+      "progress": {
+        "type": "int"
+      }
+    }
+  },
+  "updateReadyHint": "Das Update ist heruntergeladen und geprüft. Jetzt neu starten oder beim nächsten Start von MAICENTA installieren.",
+  "updateRestarting": "MAICENTA wird neu gestartet …",
+  "updateUnknownError": "Unbekannter Fehler",
+  "updateSkipVersion": "Diese Version überspringen",
+  "updateLater": "Später",
+  "updateNow": "Jetzt aktualisieren",
+  "updateDownload": "Herunterladen",
+  "updateOnNextStart": "Beim nächsten Start",
+  "updateRestartNow": "Jetzt neu starten",
+  "updateClose": "Schließen",
+  "updateRetry": "Erneut versuchen",
+  "aboutTitle": "Über MAICENTA",
+  "aboutVersion": "Version {version}",
+  "@aboutVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutBeta": "Beta",
+  "aboutDescription": "Lokaler, modularer Arbeitsplatz für E-Mail, Kalender, Aufgaben und Kontakte. Lizenz: Mozilla Public License 2.0.",
+  "aboutDiagnosticsHint": "Bitte gib in Fehlerberichten diese Zeile an:",
+  "aboutCopyToClipboard": "In die Zwischenablage kopieren",
+  "aboutSourceCode": "Quellcode",
+  "aboutReleases": "Versionen und Hinweise",
+  "aboutReportIssue": "Fehler melden oder Idee vorschlagen",
+  "aboutReportSecurity": "Sicherheitslücke vertraulich melden",
+  "aboutLicenses": "Open-Source-Lizenzen",
+  "aboutClose": "Schließen",
+  "newerProfileTitle": "Profil stammt aus einer neueren Version",
+  "newerProfileStartupExplanation": "Dieses Profil wurde zuletzt mit einer neueren MAICENTA-Version geöffnet und kann von dieser Version nicht gelesen werden. Deine Daten sind unverändert. Installiere die aktuelle Version, um weiterzuarbeiten.",
+  "newerProfileImportExplanation": "Diese Sicherung wurde mit einer neueren MAICENTA-Version erstellt und kann von dieser Version nicht gelesen werden. Dein aktuelles Profil ist unverändert. Installiere die aktuelle Version und importiere die Sicherung dann erneut.",
+  "newerProfileDetails": "Profilschema {profileSchema}, diese Version unterstützt bis Schema {supportedSchema}.",
+  "@newerProfileDetails": {
+    "placeholders": {
+      "profileSchema": {
+        "type": "int"
+      },
+      "supportedSchema": {
+        "type": "int"
+      }
+    }
+  }
 }

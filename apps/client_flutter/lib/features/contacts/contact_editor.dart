@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/l10n.dart';
 import '../calendar/event_editor.dart' show EditorAction;
 import '../workspace/german_dates.dart';
 import '../workspace/workspace_items.dart';
@@ -189,17 +190,17 @@ class _ContactEditorState extends State<_ContactEditor> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Kontakt löschen?'),
-        content: Text('„${contact.name}“ wird endgültig entfernt.'),
+        title: Text(dialogContext.l10n.contactDeleteTitle),
+        content: Text(dialogContext.l10n.contactDeleteContent(contact.name)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Abbrechen'),
+            child: Text(dialogContext.l10n.contactCancel),
           ),
           FilledButton(
             key: const Key('contact-delete-confirm'),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Löschen'),
+            child: Text(dialogContext.l10n.contactDelete),
           ),
         ],
       ),
@@ -211,8 +212,9 @@ class _ContactEditorState extends State<_ContactEditor> {
   @override
   Widget build(BuildContext context) {
     final editing = widget.contact != null;
+    final l10n = context.l10n;
     return EditorDialog(
-      title: editing ? 'Kontakt bearbeiten' : 'Neuer Kontakt',
+      title: editing ? l10n.contactEditTitle : l10n.contactNewTitle,
       icon: Icons.person_outline,
       width: 680,
       leading: [
@@ -221,18 +223,18 @@ class _ContactEditorState extends State<_ContactEditor> {
             key: const Key('contact-editor-delete'),
             onPressed: delete,
             icon: const Icon(Icons.delete_outline, size: 18),
-            label: const Text('Löschen'),
+            label: Text(l10n.contactDelete),
           ),
       ],
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          child: Text(l10n.contactCancel),
         ),
         FilledButton(
           key: const Key('contact-save'),
           onPressed: save,
-          child: const Text('Speichern'),
+          child: Text(l10n.contactSave),
         ),
       ],
       children: [
@@ -245,10 +247,10 @@ class _ContactEditorState extends State<_ContactEditor> {
                 key: const Key('contact-name'),
                 controller: name,
                 autofocus: !editing,
-                decoration: const InputDecoration(labelText: 'Name'),
+                decoration: InputDecoration(labelText: l10n.contactName),
                 textInputAction: TextInputAction.next,
                 validator: (value) => (value?.trim().isEmpty ?? true)
-                    ? 'Bitte einen Namen eingeben.'
+                    ? l10n.contactNameRequired
                     : null,
               ),
               const SizedBox(height: 12),
@@ -258,7 +260,9 @@ class _ContactEditorState extends State<_ContactEditor> {
                     child: TextFormField(
                       key: const Key('contact-company'),
                       controller: company,
-                      decoration: const InputDecoration(labelText: 'Firma'),
+                      decoration: InputDecoration(
+                        labelText: l10n.contactCompany,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -266,7 +270,9 @@ class _ContactEditorState extends State<_ContactEditor> {
                     child: TextFormField(
                       key: const Key('contact-job-title'),
                       controller: jobTitle,
-                      decoration: const InputDecoration(labelText: 'Position'),
+                      decoration: InputDecoration(
+                        labelText: l10n.contactJobTitle,
+                      ),
                     ),
                   ),
                 ],
@@ -277,14 +283,14 @@ class _ContactEditorState extends State<_ContactEditor> {
                   key: const Key('contact-address-book'),
                   isExpanded: true,
                   initialValue: collectionId,
-                  decoration: const InputDecoration(
-                    labelText: 'Adressbuch',
-                    prefixIcon: Icon(Icons.menu_book_outlined, size: 18),
+                  decoration: InputDecoration(
+                    labelText: l10n.contactAddressBook,
+                    prefixIcon: const Icon(Icons.menu_book_outlined, size: 18),
                   ),
                   items: [
-                    const DropdownMenuItem<String?>(
+                    DropdownMenuItem<String?>(
                       value: null,
-                      child: Text('Meine Kontakte (lokal)'),
+                      child: Text(l10n.contactAddressBookLocal),
                     ),
                     for (final book in widget.addressBooks)
                       DropdownMenuItem<String?>(
@@ -295,7 +301,7 @@ class _ContactEditorState extends State<_ContactEditor> {
                   onChanged: (value) => setState(() => collectionId = value),
                 ),
               ],
-              _groupTitle(context, 'E-Mail-Adressen'),
+              _groupTitle(context, l10n.contactEmailAddresses),
               for (var index = 0; index < emails.length; index++)
                 _labeledRow(
                   field: emails[index],
@@ -311,7 +317,7 @@ class _ContactEditorState extends State<_ContactEditor> {
                         parts[0].isEmpty ||
                         parts[1].isEmpty ||
                         text.contains(RegExp(r'\s'))) {
-                      return 'Ungültige E-Mail-Adresse';
+                      return l10n.contactInvalidEmail;
                     }
                     return null;
                   },
@@ -324,12 +330,12 @@ class _ContactEditorState extends State<_ContactEditor> {
                 ),
               _addButton(
                 key: const Key('contact-add-email'),
-                label: 'E-Mail-Adresse hinzufügen',
+                label: l10n.contactAddEmail,
                 onTap: () => setState(
                   () => emails.add(_LabeledField(ContactLabel.other, '')),
                 ),
               ),
-              _groupTitle(context, 'Telefonnummern'),
+              _groupTitle(context, l10n.contactPhoneNumbers),
               for (var index = 0; index < phones.length; index++)
                 _labeledRow(
                   field: phones[index],
@@ -346,17 +352,17 @@ class _ContactEditorState extends State<_ContactEditor> {
                 ),
               _addButton(
                 key: const Key('contact-add-phone'),
-                label: 'Telefonnummer hinzufügen',
+                label: l10n.contactAddPhone,
                 onTap: () => setState(
                   () => phones.add(_LabeledField(ContactLabel.work, '')),
                 ),
               ),
-              _groupTitle(context, 'Adressen'),
+              _groupTitle(context, l10n.contactAddresses),
               for (var index = 0; index < addresses.length; index++)
                 _addressBlock(index),
               _addButton(
                 key: const Key('contact-add-address'),
-                label: 'Adresse hinzufügen',
+                label: l10n.contactAddAddress,
                 onTap: () => setState(
                   () => addresses.add(
                     _AddressFields(
@@ -366,7 +372,7 @@ class _ContactEditorState extends State<_ContactEditor> {
                   ),
                 ),
               ),
-              _groupTitle(context, 'Weiteres'),
+              _groupTitle(context, l10n.contactMore),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -374,7 +380,7 @@ class _ContactEditorState extends State<_ContactEditor> {
                     child: DateField(
                       fieldKey: const Key('contact-birthday'),
                       controller: birthday,
-                      label: 'Geburtstag',
+                      label: l10n.contactBirthday,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -382,8 +388,8 @@ class _ContactEditorState extends State<_ContactEditor> {
                     child: TextFormField(
                       key: const Key('contact-website'),
                       controller: website,
-                      decoration: const InputDecoration(
-                        labelText: 'Webseite',
+                      decoration: InputDecoration(
+                        labelText: l10n.contactWebsite,
                         hintText: 'https://',
                       ),
                       keyboardType: TextInputType.url,
@@ -395,8 +401,8 @@ class _ContactEditorState extends State<_ContactEditor> {
               TextFormField(
                 key: const Key('contact-notes'),
                 controller: notes,
-                decoration: const InputDecoration(
-                  labelText: 'Notizen',
+                decoration: InputDecoration(
+                  labelText: l10n.contactNotes,
                   alignLabelWithHint: true,
                 ),
                 minLines: 3,
@@ -463,7 +469,7 @@ class _ContactEditorState extends State<_ContactEditor> {
             ),
           ),
           IconButton(
-            tooltip: 'Entfernen',
+            tooltip: context.l10n.contactRemove,
             icon: const Icon(Icons.close, size: 16),
             onPressed: onRemove,
           ),
@@ -517,7 +523,7 @@ class _ContactEditorState extends State<_ContactEditor> {
               ),
               const Spacer(),
               IconButton(
-                tooltip: 'Adresse entfernen',
+                tooltip: context.l10n.contactRemoveAddress,
                 icon: const Icon(Icons.close, size: 16),
                 onPressed: () =>
                     setState(() => addresses.removeAt(index).dispose()),
@@ -528,9 +534,7 @@ class _ContactEditorState extends State<_ContactEditor> {
           TextFormField(
             key: Key('contact-address-street-$index'),
             controller: address.street,
-            decoration: const InputDecoration(
-              labelText: 'Straße und Hausnummer',
-            ),
+            decoration: InputDecoration(labelText: context.l10n.contactStreet),
           ),
           const SizedBox(height: 8),
           Row(
@@ -540,7 +544,9 @@ class _ContactEditorState extends State<_ContactEditor> {
                 child: TextFormField(
                   key: Key('contact-address-postal-code-$index'),
                   controller: address.postalCode,
-                  decoration: const InputDecoration(labelText: 'PLZ'),
+                  decoration: InputDecoration(
+                    labelText: context.l10n.contactPostalCode,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -548,7 +554,9 @@ class _ContactEditorState extends State<_ContactEditor> {
                 child: TextFormField(
                   key: Key('contact-address-city-$index'),
                   controller: address.city,
-                  decoration: const InputDecoration(labelText: 'Ort'),
+                  decoration: InputDecoration(
+                    labelText: context.l10n.contactCity,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -556,7 +564,9 @@ class _ContactEditorState extends State<_ContactEditor> {
                 child: TextFormField(
                   key: Key('contact-address-country-$index'),
                   controller: address.country,
-                  decoration: const InputDecoration(labelText: 'Land'),
+                  decoration: InputDecoration(
+                    labelText: context.l10n.contactCountry,
+                  ),
                 ),
               ),
             ],

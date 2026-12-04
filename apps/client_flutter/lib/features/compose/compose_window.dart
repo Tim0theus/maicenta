@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 
 import '../../app_theme.dart';
+import '../../l10n/l10n.dart';
 
 const _outlookBlue = Color(0xFF0F6CBD);
 
@@ -30,11 +31,12 @@ class ComposeSender {
   String get key => '$accountId\u0000${address.toLowerCase()}';
 }
 
-const _personalComposeSenders = [
+/// Fallback sender when no account offers one.
+List<ComposeSender> _personalComposeSenders() => [
   ComposeSender(
     accountId: 'personal',
     address: 'demo@maicenta.local',
-    label: 'Persönliches Konto <demo@maicenta.local>',
+    label: appL10n.composePersonalSender('demo@maicenta.local'),
   ),
 ];
 
@@ -121,7 +123,7 @@ Future<ComposeResult?> showComposeWindow(
   String initialEditorDeltaJson = '',
   List<ComposeAttachment> initialAttachments = const [],
   bool initialHighImportance = false,
-  List<ComposeSender> senders = _personalComposeSenders,
+  List<ComposeSender> senders = const [],
 }) async {
   return showDialog<ComposeResult>(
     context: context,
@@ -157,7 +159,7 @@ class ComposeWindow extends StatefulWidget {
     this.initialEditorDeltaJson = '',
     this.initialAttachments = const [],
     this.initialHighImportance = false,
-    this.senders = _personalComposeSenders,
+    this.senders = const [],
   });
 
   final String initialTo;
@@ -174,6 +176,8 @@ class ComposeWindow extends StatefulWidget {
   final String initialEditorDeltaJson;
   final List<ComposeAttachment> initialAttachments;
   final bool initialHighImportance;
+
+  /// Selectable senders; a personal fallback sender is offered when empty.
   final List<ComposeSender> senders;
 
   @override
@@ -196,6 +200,9 @@ class _ComposeWindowState extends State<ComposeWindow> {
   String activeTab = 'Nachricht';
   late ComposeSender selectedSender;
   String get selectedAccountId => selectedSender.accountId;
+  late final List<ComposeSender> senders = widget.senders.isEmpty
+      ? _personalComposeSenders()
+      : widget.senders;
   String? validationMessage;
   bool draggingFiles = false;
   bool handedOffSecurityScopes = false;
@@ -205,17 +212,17 @@ class _ComposeWindowState extends State<ComposeWindow> {
     super.initState();
     final preferredAddress = widget.initialFromAddress.trim().toLowerCase();
     selectedSender =
-        widget.senders
+        senders
             .where(
               (sender) =>
                   sender.accountId == widget.initialAccountId &&
                   sender.address.toLowerCase() == preferredAddress,
             )
             .firstOrNull ??
-        widget.senders
+        senders
             .where((sender) => sender.accountId == widget.initialAccountId)
             .firstOrNull ??
-        widget.senders.first;
+        senders.first;
     toController.text = widget.initialTo;
     ccController.text = widget.initialCc;
     bccController.text = widget.initialBcc;
@@ -336,9 +343,9 @@ class _ComposeWindowState extends State<ComposeWindow> {
                       controller: editorController,
                       focusNode: editorFocus,
                       scrollController: editorScroll,
-                      config: const QuillEditorConfig(
-                        padding: EdgeInsets.fromLTRB(22, 20, 28, 24),
-                        placeholder: 'Nachricht verfassen …',
+                      config: QuillEditorConfig(
+                        padding: const EdgeInsets.fromLTRB(22, 20, 28, 24),
+                        placeholder: context.l10n.composeEditorPlaceholder,
                         expands: true,
                       ),
                     ),
@@ -358,26 +365,26 @@ class _ComposeWindowState extends State<ComposeWindow> {
                     ).window.withValues(alpha: 0.94),
                     border: Border.all(color: _outlookBlue, width: 2),
                   ),
-                  child: const Center(
+                  child: Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
+                        const Icon(
                           Icons.file_download_outlined,
                           size: 48,
                           color: _outlookBlue,
                         ),
-                        SizedBox(height: 12),
+                        const SizedBox(height: 12),
                         Text(
-                          'Dateien hier ablegen',
-                          style: TextStyle(
+                          context.l10n.composeDropFilesHere,
+                          style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w600,
                             color: _outlookBlue,
                           ),
                         ),
-                        SizedBox(height: 5),
-                        Text('Die Dateien werden als Anhänge hinzugefügt.'),
+                        const SizedBox(height: 5),
+                        Text(context.l10n.composeDropFilesHint),
                       ],
                     ),
                   ),
@@ -390,6 +397,7 @@ class _ComposeWindowState extends State<ComposeWindow> {
   }
 
   Widget _buildEnvelope() {
+    final l10n = context.l10n;
     return Container(
       key: const Key('classic-compose-envelope'),
       color: MaicentaPalette.of(context).window,
@@ -407,9 +415,9 @@ class _ComposeWindowState extends State<ComposeWindow> {
                     key: const Key('compose-send'),
                     onPressed: sendMessage,
                     icon: const Icon(Icons.send, size: 19),
-                    label: const Text(
-                      'Senden',
-                      key: Key('compose-send-label'),
+                    label: Text(
+                      l10n.composeSend,
+                      key: const Key('compose-send-label'),
                       maxLines: 1,
                       softWrap: false,
                     ),
@@ -428,7 +436,7 @@ class _ComposeWindowState extends State<ComposeWindow> {
               child: Column(
                 children: [
                   _AddressRow(
-                    label: 'Von',
+                    label: l10n.composeFrom,
                     child: DropdownButton<String>(
                       key: const Key('compose-from'),
                       value: selectedSender.key,
@@ -436,7 +444,7 @@ class _ComposeWindowState extends State<ComposeWindow> {
                       isExpanded: true,
                       underline: const SizedBox.shrink(),
                       items: [
-                        for (final sender in widget.senders)
+                        for (final sender in senders)
                           DropdownMenuItem(
                             value: sender.key,
                             child: Text(
@@ -446,7 +454,7 @@ class _ComposeWindowState extends State<ComposeWindow> {
                           ),
                       ],
                       onChanged: (value) {
-                        final sender = widget.senders
+                        final sender = senders
                             .where((sender) => sender.key == value)
                             .firstOrNull;
                         if (sender != null) {
@@ -456,7 +464,7 @@ class _ComposeWindowState extends State<ComposeWindow> {
                     ),
                   ),
                   _AddressRow(
-                    label: 'An',
+                    label: l10n.composeTo,
                     child: Row(
                       children: [
                         Expanded(
@@ -464,8 +472,8 @@ class _ComposeWindowState extends State<ComposeWindow> {
                             key: const Key('compose-to'),
                             controller: toController,
                             autofocus: true,
-                            decoration: const InputDecoration(
-                              hintText: 'Name oder E-Mail-Adresse eingeben',
+                            decoration: InputDecoration(
+                              hintText: l10n.composeToHint,
                             ),
                           ),
                         ),
@@ -488,8 +496,8 @@ class _ComposeWindowState extends State<ComposeWindow> {
                       child: TextField(
                         key: const Key('compose-cc'),
                         controller: ccController,
-                        decoration: const InputDecoration(
-                          hintText: 'Kopieempfänger hinzufügen',
+                        decoration: InputDecoration(
+                          hintText: l10n.composeCcHint,
                         ),
                       ),
                     ),
@@ -499,18 +507,18 @@ class _ComposeWindowState extends State<ComposeWindow> {
                       child: TextField(
                         key: const Key('compose-bcc'),
                         controller: bccController,
-                        decoration: const InputDecoration(
-                          hintText: 'Blindkopieempfänger hinzufügen',
+                        decoration: InputDecoration(
+                          hintText: l10n.composeBccHint,
                         ),
                       ),
                     ),
                   _AddressRow(
-                    label: 'Betreff',
+                    label: l10n.composeSubject,
                     child: TextField(
                       key: const Key('compose-subject'),
                       controller: subjectController,
-                      decoration: const InputDecoration(
-                        hintText: 'Betreff hinzufügen',
+                      decoration: InputDecoration(
+                        hintText: l10n.composeSubjectHint,
                       ),
                     ),
                   ),
@@ -524,24 +532,25 @@ class _ComposeWindowState extends State<ComposeWindow> {
   }
 
   Widget _buildRibbon() {
+    final l10n = context.l10n;
     late final Widget content;
     if (activeTab == 'Datei') {
       content = Row(
         children: [
           _ComposeRibbonGroup(
-            label: 'Entwurf',
+            label: l10n.composeGroupDraft,
             child: Row(
               children: [
                 _ComposeCommand(
                   key: const Key('compose-ribbon-save-draft'),
                   icon: Icons.save_outlined,
-                  label: 'Speichern',
+                  label: l10n.composeSave,
                   onTap: saveDraft,
                 ),
                 _ComposeCommand(
                   key: const Key('compose-file-close'),
                   icon: Icons.close,
-                  label: 'Schließen',
+                  label: l10n.composeClose,
                   onTap: closeWindow,
                 ),
               ],
@@ -553,7 +562,7 @@ class _ComposeWindowState extends State<ComposeWindow> {
       content = Row(
         children: [
           _ComposeRibbonGroup(
-            label: 'Felder anzeigen',
+            label: l10n.composeGroupShowFields,
             child: Row(
               children: [
                 _ComposeCommand(
@@ -574,7 +583,7 @@ class _ComposeWindowState extends State<ComposeWindow> {
             ),
           ),
           _ComposeRibbonGroup(
-            label: 'Nachverfolgung',
+            label: l10n.composeGroupFollowUp,
             child: _importanceCommand(),
           ),
         ],
@@ -583,19 +592,19 @@ class _ComposeWindowState extends State<ComposeWindow> {
       content = Row(
         children: [
           _ComposeRibbonGroup(
-            label: 'Einschließen',
+            label: l10n.composeGroupInclude,
             child: Row(
               children: [
                 _ComposeCommand(
                   key: const Key('compose-attach'),
                   icon: Icons.attach_file,
-                  label: 'Datei anfügen',
+                  label: l10n.composeAttachFile,
                   onTap: () => attachFiles(),
                 ),
                 _ComposeCommand(
                   key: const Key('compose-signature'),
                   icon: Icons.badge_outlined,
-                  label: 'Signatur',
+                  label: l10n.composeSignature,
                   onTap: insertSignature,
                 ),
               ],
@@ -603,7 +612,7 @@ class _ComposeWindowState extends State<ComposeWindow> {
           ),
           Expanded(
             child: _ComposeRibbonGroup(
-              label: 'Text und Links',
+              label: l10n.composeGroupTextAndLinks,
               child: _formattingToolbar(),
             ),
           ),
@@ -614,7 +623,7 @@ class _ComposeWindowState extends State<ComposeWindow> {
         children: [
           Expanded(
             child: _ComposeRibbonGroup(
-              label: 'Schriftart und Absatz',
+              label: l10n.composeGroupFontAndParagraph,
               child: _formattingToolbar(),
             ),
           ),
@@ -624,28 +633,31 @@ class _ComposeWindowState extends State<ComposeWindow> {
       content = Row(
         children: [
           _ComposeRibbonGroup(
-            label: 'Einschließen',
+            label: l10n.composeGroupInclude,
             child: Row(
               children: [
                 _ComposeCommand(
                   key: const Key('compose-attach'),
                   icon: Icons.attach_file,
-                  label: 'Datei anfügen',
+                  label: l10n.composeAttachFile,
                   onTap: () => attachFiles(),
                 ),
                 _ComposeCommand(
                   key: const Key('compose-signature'),
                   icon: Icons.badge_outlined,
-                  label: 'Signatur',
+                  label: l10n.composeSignature,
                   onTap: insertSignature,
                 ),
               ],
             ),
           ),
-          _ComposeRibbonGroup(label: 'Kategorien', child: _importanceCommand()),
+          _ComposeRibbonGroup(
+            label: l10n.composeGroupTags,
+            child: _importanceCommand(),
+          ),
           Expanded(
             child: _ComposeRibbonGroup(
-              label: 'Text',
+              label: l10n.composeGroupText,
               child: _formattingToolbar(),
             ),
           ),
@@ -672,12 +684,14 @@ class _ComposeWindowState extends State<ComposeWindow> {
     return _ComposeCommand(
       key: const Key('compose-importance'),
       icon: Icons.priority_high,
-      label: highImportance ? 'Hohe Priorität' : 'Wichtigkeit',
+      label: highImportance
+          ? context.l10n.composeHighPriority
+          : context.l10n.composeImportance,
       active: highImportance,
       onTap: () => setState(() {
         highImportance = !highImportance;
         validationMessage = highImportance
-            ? 'Die Nachricht ist als wichtig markiert.'
+            ? context.l10n.composeMarkedImportant
             : null;
       }),
     );
@@ -725,7 +739,8 @@ class _ComposeWindowState extends State<ComposeWindow> {
     final insertionPoint = selection.isValid
         ? selection.extentOffset
         : editorController.document.length - 1;
-    const signature = '\n\nViele Grüße\nTimotheus\n';
+    final signature =
+        '\n\n${context.l10n.composeSignatureClosing}\nTimotheus\n';
     editorController.replaceText(
       insertionPoint,
       0,
@@ -738,10 +753,15 @@ class _ComposeWindowState extends State<ComposeWindow> {
   Future<void> attachFiles() async {
     late final List<XFile> selected;
     try {
-      selected = await openFiles(confirmButtonText: 'Anfügen');
+      selected = await openFiles(
+        confirmButtonText: context.l10n.composeAttachConfirm,
+      );
     } on Object catch (error) {
       if (!mounted) return;
-      setState(() => validationMessage = 'Dateiauswahl fehlgeschlagen: $error');
+      setState(
+        () =>
+            validationMessage = context.l10n.composeFilePickerFailed('$error'),
+      );
       return;
     }
     if (!mounted || selected.isEmpty) return;
@@ -752,8 +772,7 @@ class _ComposeWindowState extends State<ComposeWindow> {
     final files = droppedItems.whereType<DropItemFile>().toList();
     if (files.length != droppedItems.length && mounted) {
       setState(
-        () => validationMessage =
-            'Ordner können nicht als Anhang abgelegt werden.',
+        () => validationMessage = context.l10n.composeFoldersNotAttachable,
       );
     }
     final startedScopes = <String, Uint8List>{};
@@ -798,8 +817,7 @@ class _ComposeWindowState extends State<ComposeWindow> {
       }
       if (attachments.length + additions.length >= 10) {
         setState(
-          () => validationMessage =
-              'Es können höchstens 10 Dateien angefügt werden.',
+          () => validationMessage = context.l10n.composeTooManyAttachments,
         );
         break;
       }
@@ -809,16 +827,17 @@ class _ComposeWindowState extends State<ComposeWindow> {
       } on Object catch (error) {
         if (!mounted) return acceptedPaths;
         setState(
-          () => validationMessage =
-              '„${file.name}“ konnte nicht gelesen werden: $error',
+          () => validationMessage = context.l10n.composeFileUnreadable(
+            file.name,
+            '$error',
+          ),
         );
         continue;
       }
       if (totalSize + size > 18 * 1024 * 1024) {
         if (!mounted) return acceptedPaths;
         setState(
-          () => validationMessage =
-              'Die Anhänge dürfen zusammen höchstens 18 MiB groß sein.',
+          () => validationMessage = context.l10n.composeAttachmentsTooLarge,
         );
         break;
       }
@@ -867,13 +886,11 @@ class _ComposeWindowState extends State<ComposeWindow> {
 
   void sendMessage() {
     if (toController.text.trim().isEmpty) {
-      setState(
-        () => validationMessage = 'Bitte mindestens einen Empfänger angeben.',
-      );
+      setState(() => validationMessage = context.l10n.composeRecipientRequired);
       return;
     }
     if (subjectController.text.trim().isEmpty) {
-      setState(() => validationMessage = 'Bitte einen Betreff angeben.');
+      setState(() => validationMessage = context.l10n.composeSubjectRequired);
       return;
     }
     Navigator.pop(context, composeResult(ComposeDisposition.sent));
@@ -889,7 +906,7 @@ class _ComposeWindowState extends State<ComposeWindow> {
       cc: ccController.text.trim(),
       bcc: bccController.text.trim(),
       subject: subjectController.text.trim().isEmpty
-          ? '(Kein Betreff)'
+          ? context.l10n.composeNoSubject
           : subjectController.text.trim(),
       plainText: editorController.document.toPlainText().trim(),
       htmlText: quillDeltaToEmailHtml(
@@ -911,24 +928,22 @@ class _ComposeWindowState extends State<ComposeWindow> {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Entwurf speichern?'),
-        content: const Text(
-          'Möchtest du diese Nachricht als Entwurf behalten oder verwerfen?',
-        ),
+        title: Text(context.l10n.composeSaveDraftQuestion),
+        content: Text(context.l10n.composeSaveDraftPrompt),
         actions: [
           TextButton(
             onPressed: () {
               Navigator.pop(dialogContext);
               Navigator.pop(context);
             },
-            child: const Text('Verwerfen'),
+            child: Text(context.l10n.composeDiscard),
           ),
           FilledButton(
             onPressed: () {
               Navigator.pop(dialogContext);
               Navigator.pop(context, composeResult(ComposeDisposition.draft));
             },
-            child: const Text('Entwurf speichern'),
+            child: Text(context.l10n.composeSaveDraft),
           ),
         ],
       ),
@@ -959,7 +974,7 @@ class _ComposeTitleBar extends StatelessWidget {
           const Icon(Icons.mail_outline, color: _outlookBlue, size: 17),
           IconButton(
             key: const Key('compose-quick-save-draft'),
-            tooltip: 'Entwurf speichern',
+            tooltip: context.l10n.composeSaveDraft,
             visualDensity: VisualDensity.compact,
             onPressed: onSaveDraft,
             icon: Icon(
@@ -970,7 +985,7 @@ class _ComposeTitleBar extends StatelessWidget {
           ),
           const SizedBox(width: 5),
           Text(
-            'Neue Nachricht · HTML',
+            context.l10n.composeWindowTitle,
             style: TextStyle(
               color: Theme.of(context).colorScheme.onSurface,
               fontSize: 12,
@@ -980,7 +995,7 @@ class _ComposeTitleBar extends StatelessWidget {
           const Spacer(),
           IconButton(
             key: const Key('compose-close'),
-            tooltip: 'Fenster schließen',
+            tooltip: context.l10n.composeCloseWindow,
             onPressed: onClose,
             icon: Icon(
               Icons.close,
@@ -1039,7 +1054,7 @@ class _ComposeTabs extends StatelessWidget {
                   ),
                 ),
                 child: Text(
-                  tab,
+                  _tabLabel(context, tab),
                   style: TextStyle(
                     fontSize: 12,
                     color: tab == 'Datei'
@@ -1057,6 +1072,15 @@ class _ComposeTabs extends StatelessWidget {
     );
   }
 }
+
+/// Tabs are identified by their German names, which also form their keys.
+String _tabLabel(BuildContext context, String tab) => switch (tab) {
+  'Datei' => context.l10n.composeTabFile,
+  'Text formatieren' => context.l10n.composeTabFormatText,
+  'Einfügen' => context.l10n.composeTabInsert,
+  'Optionen' => context.l10n.composeTabOptions,
+  _ => context.l10n.composeTabMessage,
+};
 
 class _AddressRow extends StatelessWidget {
   const _AddressRow({required this.label, required this.child});
@@ -1158,7 +1182,7 @@ class _ComposeAttachmentTile extends StatelessWidget {
             style: const TextStyle(fontSize: 10.5),
           ),
           IconButton(
-            tooltip: 'Anhang entfernen',
+            tooltip: context.l10n.composeRemoveAttachment,
             visualDensity: VisualDensity.compact,
             onPressed: onRemove,
             icon: const Icon(Icons.close, size: 14),
@@ -1236,20 +1260,33 @@ class _ComposeStatusBar extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const Text('HTML-E-Mail', style: TextStyle(fontSize: 10)),
-            const SizedBox(width: 18),
             Text(
-              '${controller.document.toPlainText().trim().split(RegExp(r'\s+')).where((word) => word.isNotEmpty).length} Wörter',
+              context.l10n.composeHtmlMail,
               style: const TextStyle(fontSize: 10),
             ),
             const SizedBox(width: 18),
-            const Text('Entwurf lokal', style: TextStyle(fontSize: 10)),
+            Text(
+              context.l10n.composeWordCount(
+                controller.document
+                    .toPlainText()
+                    .trim()
+                    .split(RegExp(r'\s+'))
+                    .where((word) => word.isNotEmpty)
+                    .length,
+              ),
+              style: const TextStyle(fontSize: 10),
+            ),
+            const SizedBox(width: 18),
+            Text(
+              context.l10n.composeDraftLocal,
+              style: const TextStyle(fontSize: 10),
+            ),
             const Spacer(),
             const Icon(Icons.shield_outlined, size: 13),
             const SizedBox(width: 4),
-            const Text(
-              'Keine externen Inhalte',
-              style: TextStyle(fontSize: 10),
+            Text(
+              context.l10n.composeNoExternalContent,
+              style: const TextStyle(fontSize: 10),
             ),
           ],
         ),
@@ -1275,7 +1312,9 @@ String quillDeltaToEmailHtml(List<Map<String, dynamic>> operations) {
     final inserted = operation['insert'];
     final attributes = _deltaAttributes(operation['attributes']);
     if (inserted is! String) {
-      line.write('<span>[Nicht unterstützter Inhalt]</span>');
+      line.write(
+        '<span>${_escapeHtml(appL10n.composeUnsupportedContent)}</span>',
+      );
       continue;
     }
     final segments = inserted.split('\n');

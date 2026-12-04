@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app_theme.dart';
+import '../../l10n/l10n.dart';
 
 enum ReminderKind { event, task }
 
@@ -36,15 +37,24 @@ class ReminderEntry {
 }
 
 /// Snooze choices offered in the reminder window.
-const reminderSnoozeChoices = <(String, Duration)>[
-  ('5 Minuten', Duration(minutes: 5)),
-  ('10 Minuten', Duration(minutes: 10)),
-  ('15 Minuten', Duration(minutes: 15)),
-  ('30 Minuten', Duration(minutes: 30)),
-  ('1 Stunde', Duration(hours: 1)),
-  ('4 Stunden', Duration(hours: 4)),
-  ('1 Tag', Duration(days: 1)),
+const reminderSnoozeChoices = <Duration>[
+  Duration(minutes: 5),
+  Duration(minutes: 10),
+  Duration(minutes: 15),
+  Duration(minutes: 30),
+  Duration(hours: 1),
+  Duration(hours: 4),
+  Duration(days: 1),
 ];
+
+/// Menu entry for snoozing a reminder by `delay`, e.g.
+/// `In 10 Minuten erneut erinnern`.
+String reminderSnoozeLabel(Duration delay) {
+  final l10n = appL10n;
+  if (delay.inMinutes < 60) return l10n.reminderSnoozeMinutes(delay.inMinutes);
+  if (delay.inHours < 24) return l10n.reminderSnoozeHours(delay.inHours);
+  return l10n.reminderSnoozeDays(delay.inDays);
+}
 
 /// Shows the reminder window for the given entries. Callbacks run as the
 /// user acts; the window closes once every entry is handled or hidden.
@@ -67,16 +77,18 @@ Future<void> showReminderDialog(
   );
 }
 
+/// How long a reminder has been due, e.g. `Fällig seit 5 Minuten`.
 String overdueLabel(DateTime dueAt, DateTime now) {
+  final l10n = appL10n;
   final difference = now.difference(dueAt);
-  if (difference.inMinutes < 1) return 'jetzt';
+  if (difference.inMinutes < 1) return l10n.reminderDueNow;
   if (difference.inMinutes < 60) {
-    return 'seit ${difference.inMinutes} Minuten';
+    return l10n.reminderDueMinutes(difference.inMinutes);
   }
-  if (difference.inHours < 24) return 'seit ${difference.inHours} Stunden';
-  return difference.inDays == 1
-      ? 'seit 1 Tag'
-      : 'seit ${difference.inDays} Tagen';
+  if (difference.inHours < 24) {
+    return l10n.reminderDueHours(difference.inHours);
+  }
+  return l10n.reminderDueDays(difference.inDays);
 }
 
 class _ReminderDialog extends StatefulWidget {
@@ -131,6 +143,7 @@ class _ReminderDialogState extends State<_ReminderDialog> {
   @override
   Widget build(BuildContext context) {
     final palette = MaicentaPalette.of(context);
+    final l10n = context.l10n;
     final now = DateTime.now();
     return AlertDialog(
       key: const Key('reminder-dialog'),
@@ -138,11 +151,7 @@ class _ReminderDialogState extends State<_ReminderDialog> {
         children: [
           const Icon(Icons.notifications_active_outlined, size: 22),
           const SizedBox(width: 10),
-          Text(
-            pending.length == 1
-                ? '1 Erinnerung'
-                : '${pending.length} Erinnerungen',
-          ),
+          Text(l10n.reminderCount(pending.length)),
         ],
       ),
       content: SizedBox(
@@ -187,7 +196,7 @@ class _ReminderDialogState extends State<_ReminderDialog> {
                             ),
                           ),
                           Text(
-                            'Fällig ${overdueLabel(entry.dueAt, now)}',
+                            overdueLabel(entry.dueAt, now),
                             style: TextStyle(
                               fontSize: 11,
                               color: palette.mutedText,
@@ -199,24 +208,30 @@ class _ReminderDialogState extends State<_ReminderDialog> {
                   ),
                   PopupMenuButton<Duration>(
                     key: Key('reminder-snooze-${entry.id}'),
-                    tooltip: 'Erneut erinnern',
+                    tooltip: l10n.reminderSnoozeTooltip,
                     onSelected: (delay) => snooze(entry, delay),
                     itemBuilder: (context) => [
-                      for (final (label, delay) in reminderSnoozeChoices)
+                      for (final delay in reminderSnoozeChoices)
                         PopupMenuItem(
                           value: delay,
-                          child: Text('In $label erneut erinnern'),
+                          child: Text(reminderSnoozeLabel(delay)),
                         ),
                     ],
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 6,
+                      ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.snooze_outlined, size: 16),
-                          SizedBox(width: 4),
-                          Text('Später', style: TextStyle(fontSize: 12)),
-                          Icon(Icons.arrow_drop_down, size: 16),
+                          const Icon(Icons.snooze_outlined, size: 16),
+                          const SizedBox(width: 4),
+                          Text(
+                            l10n.reminderLater,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          const Icon(Icons.arrow_drop_down, size: 16),
                         ],
                       ),
                     ),
@@ -224,7 +239,7 @@ class _ReminderDialogState extends State<_ReminderDialog> {
                   TextButton(
                     key: Key('reminder-dismiss-${entry.id}'),
                     onPressed: () => dismiss(entry),
-                    child: const Text('Schließen'),
+                    child: Text(l10n.reminderDismiss),
                   ),
                 ],
               ),
@@ -236,12 +251,12 @@ class _ReminderDialogState extends State<_ReminderDialog> {
         TextButton(
           key: const Key('reminder-hide-all'),
           onPressed: hideAll,
-          child: const Text('Ausblenden'),
+          child: Text(l10n.reminderHideAll),
         ),
         FilledButton(
           key: const Key('reminder-dismiss-all'),
           onPressed: dismissAll,
-          child: const Text('Alle schließen'),
+          child: Text(l10n.reminderDismissAll),
         ),
       ],
     );

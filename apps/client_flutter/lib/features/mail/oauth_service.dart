@@ -4,11 +4,13 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../l10n/l10n.dart';
 import 'oauth_client_ids.dart';
 
 /// OAuth providers MAICENTA can sign in to.
@@ -163,7 +165,7 @@ class OAuthSignInCancelled implements Exception {
   const OAuthSignInCancelled();
 
   @override
-  String toString() => 'Die Anmeldung wurde abgebrochen.';
+  String toString() => appL10n.oauthSignInCancelled;
 }
 
 /// Opens [uri] in the system browser; returns whether that worked.
@@ -193,6 +195,18 @@ class MailOAuthService {
   final http.Client _client;
   final OAuthBrowserLauncher _openBrowser;
 
+  /// The authorization address the browser opens, for tests.
+  @visibleForTesting
+  static Uri authorizationUriFor({
+    required MailOAuthProvider provider,
+    required String loginHint,
+  }) => _AuthorizationRequest(
+    provider: provider,
+    clientId: 'test-client',
+    redirectUri: 'http://127.0.0.1:1/',
+    loginHint: loginHint,
+  ).authorizationUri;
+
   /// Completing [cancelled] stops a sign-in that still waits for the
   /// browser and makes this throw [OAuthSignInCancelled].
   Future<MailOAuthTokens> authorize({
@@ -204,20 +218,13 @@ class MailOAuthService {
     if (clientId.isEmpty) {
       final defineName = provider.clientIdDefineName;
       throw StateError(
-        'Dieser Build enthält noch keine OAuth-App-ID für '
-        '${provider.displayName}. Offizielle Builds bringen die '
-        'MAICENTA-Registrierung mit; für einen eigenen Build starte mit '
-        '--dart-define=$defineName=<Client-ID>.',
+        appL10n.oauthMissingClientId(provider.displayName, defineName),
       );
     }
 
     final clientSecret = provider.configuredClientSecret;
     if (provider == MailOAuthProvider.google && clientSecret.isEmpty) {
-      throw StateError(
-        'Dieser Build enthält kein Client-Secret für ${provider.displayName}. '
-        'Für einen eigenen Build starte mit '
-        '--dart-define=MAICENTA_GOOGLE_OAUTH_CLIENT_SECRET=<Secret>.',
-      );
+      throw StateError(appL10n.oauthMissingClientSecret(provider.displayName));
     }
     if (provider.usesLoopbackRedirect) {
       return _authorizeWithLoopback(
@@ -236,7 +243,7 @@ class MailOAuthService {
         callback.hasPort;
     if (callback.scheme.isEmpty ||
         (callback.scheme == 'http' && !loopbackCallback)) {
-      throw StateError('Die OAuth-Redirect-URI ist für diese App ungültig.');
+      throw StateError(appL10n.oauthInvalidRedirectUri);
     }
     final request = _AuthorizationRequest(
       provider: provider,
@@ -265,8 +272,10 @@ class MailOAuthService {
     if (!callbackLocationMatches(returned, callback) ||
         (loopbackCallback && returned.port != callback.port)) {
       throw StateError(
-        'Die OAuth-Antwort verwendete einen ungültigen Rücksprung '
-        '(${_describeLocation(returned)} statt ${_describeLocation(callback)}).',
+        appL10n.oauthInvalidCallback(
+          _describeLocation(returned),
+          _describeLocation(callback),
+        ),
       );
     }
     return _exchangeCode(request, returned, clientSecret: '');
@@ -290,9 +299,7 @@ class MailOAuthService {
         loginHint: loginHint,
       );
       if (!await _openBrowser(request.authorizationUri)) {
-        throw StateError(
-          'Der Browser für die Anmeldung ließ sich nicht öffnen.',
-        );
+        throw StateError(appL10n.oauthBrowserLaunchFailed);
       }
       final returned = await receiver.waitForRedirect(cancelled: cancelled);
       return await _exchangeCode(request, returned, clientSecret: clientSecret);
@@ -308,7 +315,7 @@ class MailOAuthService {
   }) async {
     final provider = request.provider;
     if (returned.queryParameters['state'] != request.state) {
-      throw StateError('Die OAuth-Antwort hatte einen ungültigen Statuswert.');
+      throw StateError(appL10n.oauthInvalidState);
     }
     final providerError = returned.queryParameters['error'];
     if (providerError != null) {
@@ -318,9 +325,7 @@ class MailOAuthService {
     }
     final code = returned.queryParameters['code'];
     if (code == null || code.isEmpty) {
-      throw StateError(
-        'Der OAuth-Anbieter hat keinen Autorisierungscode geliefert.',
-      );
+      throw StateError(appL10n.oauthMissingAuthorizationCode);
     }
 
     final response = await _client.post(
@@ -341,16 +346,14 @@ class MailOAuthService {
       throw StateError(
         payload['error_description']?.toString() ??
             payload['error']?.toString() ??
-            'Der OAuth-Anbieter hat den Token-Austausch abgelehnt.',
+            appL10n.oauthTokenExchangeRejected,
       );
     }
     final accessToken = payload['access_token']?.toString() ?? '';
     final refreshToken = payload['refresh_token']?.toString() ?? '';
     final expiresIn = int.tryParse(payload['expires_in']?.toString() ?? '');
     if (accessToken.isEmpty || refreshToken.isEmpty || expiresIn == null) {
-      throw StateError(
-        'Der OAuth-Anbieter hat keinen vollständig erneuerbaren Token-Satz geliefert.',
-      );
+      throw StateError(appL10n.oauthIncompleteTokens);
     }
     return MailOAuthTokens(
       provider: provider,
@@ -434,6 +437,11 @@ class _AuthorizationRequest {
         'code_challenge_method': 'S256',
         'login_hint': _loginHint,
         'prompt': google ? 'consent select_account' : 'select_account',
+        // Google's and Microsoft's sign-in pages follow the app language.
+        if (google)
+          'hl': appL10n.localeName
+        else
+          'ui_locales': appL10n.localeName,
         if (google) 'access_type': 'offline',
         if (google) 'include_granted_scopes': 'true',
       },
@@ -498,9 +506,7 @@ class LoopbackRedirectReceiver {
     try {
       return await completer.future.timeout(
         timeout,
-        onTimeout: () => throw StateError(
-          'Die Anmeldung im Browser wurde nicht rechtzeitig abgeschlossen.',
-        ),
+        onTimeout: () => throw StateError(appL10n.oauthBrowserTimeout),
       );
     } finally {
       await subscription.cancel();
@@ -510,12 +516,12 @@ class LoopbackRedirectReceiver {
   Future<void> close() => _server.close(force: true);
 
   static String _completionPage({required bool failed}) {
+    final l10n = appL10n;
     final message = failed
-        ? 'Die Anmeldung wurde abgebrochen. Du kannst dieses Fenster schließen '
-              'und zu MAICENTA zurückkehren.'
-        : 'Anmeldung abgeschlossen. Du kannst dieses Fenster schließen und zu '
-              'MAICENTA zurückkehren.';
-    return '<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">'
+        ? l10n.oauthCompletionCancelled
+        : l10n.oauthCompletionSucceeded;
+    return '<!DOCTYPE html><html lang="${l10n.localeName}"><head>'
+        '<meta charset="utf-8">'
         '<title>MAICENTA</title></head>'
         '<body style="font-family: system-ui, sans-serif; margin: 3rem;">'
         '<h1>MAICENTA</h1><p>$message</p></body></html>';

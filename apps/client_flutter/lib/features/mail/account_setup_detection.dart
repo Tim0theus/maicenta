@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../l10n/l10n.dart';
 import 'account_autodiscovery.dart';
 import 'oauth_service.dart';
 
@@ -33,32 +34,25 @@ enum MailSetupMethod {
 extension MailSetupMethodPresentation on MailSetupMethod {
   String get title => switch (this) {
     MailSetupMethod.microsoftGraph => 'Microsoft 365 / Exchange Online',
-    MailSetupMethod.microsoftImap => 'Microsoft 365 klassisch (IMAP/SMTP)',
+    MailSetupMethod.microsoftImap => appL10n.setupDetectionMicrosoftImapTitle,
     MailSetupMethod.google => 'Google Workspace / Gmail',
-    MailSetupMethod.imapPassword => 'E-Mail-Server mit Passwort',
-    MailSetupMethod.manual => 'Servereinstellungen selbst eingeben',
-    MailSetupMethod.exchangeOnPremises => 'Lokaler Exchange-Server erkannt',
+    MailSetupMethod.imapPassword => appL10n.setupDetectionImapPasswordTitle,
+    MailSetupMethod.manual => appL10n.setupDetectionManualTitle,
+    MailSetupMethod.exchangeOnPremises =>
+      appL10n.setupDetectionExchangeOnPremisesTitle,
   };
 
   String get description => switch (this) {
     MailSetupMethod.microsoftGraph =>
-      'Anmeldung mit deinem Microsoft-Konto im Browser. Funktioniert auch, '
-          'wenn dein Unternehmen den klassischen Mailabruf abgeschaltet hat.',
+      appL10n.setupDetectionMicrosoftGraphDescription,
     MailSetupMethod.microsoftImap =>
-      'Anmeldung mit deinem Microsoft-Konto, Abruf über die klassischen '
-          'Mailprotokolle. Nur nötig, wenn die empfohlene Variante nicht '
-          'freigegeben ist.',
-    MailSetupMethod.google =>
-      'Anmeldung mit deinem Google-Konto im Browser. Kein App-Passwort nötig.',
+      appL10n.setupDetectionMicrosoftImapDescription,
+    MailSetupMethod.google => appL10n.setupDetectionGoogleDescription,
     MailSetupMethod.imapPassword =>
-      'Die Server wurden automatisch erkannt. Du meldest dich mit dem '
-          'Passwort deines E-Mail-Postfachs an.',
-    MailSetupMethod.manual =>
-      'Für Sonderfälle oder wenn die automatische Erkennung nichts gefunden '
-          'hat.',
+      appL10n.setupDetectionImapPasswordDescription,
+    MailSetupMethod.manual => appL10n.setupDetectionManualDescription,
     MailSetupMethod.exchangeOnPremises =>
-      'Diese Version unterstützt lokale Exchange-Server noch nicht. Frag '
-          'deine Administration nach einem IMAP-Zugang.',
+      appL10n.setupDetectionExchangeOnPremisesDescription,
   };
 
   /// Whether the method signs in through a browser instead of a password.
@@ -84,20 +78,14 @@ extension MailSetupMethodPresentation on MailSetupMethod {
   /// Technical summary for the "Erweitert" section.
   String get technicalSummary => switch (this) {
     MailSetupMethod.microsoftGraph =>
-      'OAuth 2.0 mit PKCE, Microsoft Graph API (Mail.ReadWrite, Mail.Send). '
-          'Keine Push-Benachrichtigungen; regelmäßiger Abgleich.',
+      appL10n.setupDetectionMicrosoftGraphTechnical,
     MailSetupMethod.microsoftImap =>
-      'OAuth 2.0 mit PKCE, IMAP und SMTP mit XOAUTH2 über '
-          'outlook.office365.com und smtp.office365.com.',
-    MailSetupMethod.google =>
-      'OAuth 2.0 mit PKCE, IMAP und SMTP mit XOAUTH2 über imap.gmail.com und '
-          'smtp.gmail.com.',
-    MailSetupMethod.imapPassword =>
-      'IMAP und SMTP mit Passwort. Server aus Domain-Autokonfiguration, '
-          'DNS oder Providerdatenbank.',
-    MailSetupMethod.manual => 'IMAP und SMTP mit Passwort, Server manuell.',
+      appL10n.setupDetectionMicrosoftImapTechnical,
+    MailSetupMethod.google => appL10n.setupDetectionGoogleTechnical,
+    MailSetupMethod.imapPassword => appL10n.setupDetectionImapPasswordTechnical,
+    MailSetupMethod.manual => appL10n.setupDetectionManualTechnical,
     MailSetupMethod.exchangeOnPremises =>
-      'DNS-Eintrag _autodiscover._tcp gefunden. EWS wird nicht unterstützt.',
+      appL10n.setupDetectionExchangeOnPremisesTechnical,
   };
 }
 
@@ -164,7 +152,7 @@ class MailSetupDetection {
     return MailSetupDetection(
       emailAddress: emailAddress,
       suggestions: suggestions,
-      summary: 'Gespeicherte Einrichtung: ${method.title}',
+      summary: appL10n.setupDetectionStoredSetup(method.title),
     );
   }
 }
@@ -274,8 +262,8 @@ class MailSetupProbe {
     final String summary;
     if (isMicrosoft) {
       summary = _microsoftPersonalDomains.contains(domain)
-          ? 'Microsoft-Konto erkannt.'
-          : 'Die Domain $domain ist bei Microsoft 365 registriert.';
+          ? appL10n.setupDetectionMicrosoftAccountDetected
+          : appL10n.setupDetectionMicrosoft365Domain(domain);
       suggestions.add(
         const MailSetupSuggestion(
           method: MailSetupMethod.microsoftGraph,
@@ -301,7 +289,7 @@ class MailSetupProbe {
           ? settings
           : [_gmailImapSettings(email)];
       if (googleSignInAvailable) {
-        summary = 'Google-Konto erkannt.';
+        summary = appL10n.setupDetectionGoogleAccountDetected;
         suggestions.add(
           const MailSetupSuggestion(
             method: MailSetupMethod.google,
@@ -315,10 +303,7 @@ class MailSetupProbe {
           ),
         );
       } else {
-        summary =
-            'Google-Konto erkannt. Diese Version meldet sich bei Google noch '
-            'nicht im Browser an: Bitte in den Google-Kontoeinstellungen ein '
-            'App-Passwort erstellen und hier als Passwort verwenden.';
+        summary = appL10n.setupDetectionGoogleAppPasswordNeeded;
         suggestions.add(
           MailSetupSuggestion(
             method: MailSetupMethod.imapPassword,
@@ -328,8 +313,10 @@ class MailSetupProbe {
         );
       }
     } else if (settings.isNotEmpty) {
-      summary =
-          'Servereinstellungen für $domain gefunden (${settings.first.source}).';
+      summary = appL10n.setupDetectionServerSettingsFound(
+        domain,
+        settings.first.source,
+      );
       suggestions.add(
         MailSetupSuggestion(
           method: MailSetupMethod.imapPassword,
@@ -338,7 +325,7 @@ class MailSetupProbe {
         ),
       );
     } else {
-      summary = 'Für $domain wurde kein Anbieter automatisch erkannt.';
+      summary = appL10n.setupDetectionNoProviderDetected(domain);
     }
     suggestions.add(
       MailSetupSuggestion(
@@ -369,7 +356,7 @@ class MailSetupProbe {
         smtpPort: 587,
         smtpSecurity: 'starttls',
         smtpUsername: email,
-        source: 'Google-Standardserver',
+        source: appL10n.setupDetectionGoogleDefaultServers,
       );
 
   Future<List<DiscoveredMailSettings>> _discoverSettings(String email) async {
