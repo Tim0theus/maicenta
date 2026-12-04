@@ -126,7 +126,7 @@ class StartupFailureApp extends StatelessWidget {
                     height: 72,
                     fit: BoxFit.contain,
                     filterQuality: FilterQuality.high,
-                    semanticLabel: 'MAICENTA-Logo',
+                    semanticLabel: context.l10n.startupLogoLabel,
                   ),
                   const SizedBox(height: 14),
                   if (newerProfile == null)
@@ -140,7 +140,7 @@ class StartupFailureApp extends StatelessWidget {
                   const SizedBox(height: 16),
                   Text(
                     newerProfile == null
-                        ? 'MAICENTA konnte nicht gestartet werden'
+                        ? context.l10n.startupFailedTitle
                         : NewerProfileFailure.title,
                     style: const TextStyle(
                       fontSize: 20,
@@ -151,8 +151,7 @@ class StartupFailureApp extends StatelessWidget {
                   const SizedBox(height: 10),
                   Text(
                     newerProfile == null
-                        ? 'Die lokale Profildatenbank oder der Rust-Core konnte '
-                              'nicht geöffnet werden.'
+                        ? context.l10n.startupFailedExplanation
                         : NewerProfileFailure.startupExplanation,
                     textAlign: TextAlign.center,
                   ),
@@ -165,7 +164,7 @@ class StartupFailureApp extends StatelessWidget {
                         mode: LaunchMode.externalApplication,
                       ),
                       icon: const Icon(Icons.open_in_new),
-                      label: const Text('Aktuelle Version herunterladen'),
+                      label: Text(context.l10n.startupDownloadCurrentVersion),
                     ),
                   ],
                   const SizedBox(height: 16),
@@ -692,7 +691,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       } on Object catch (error) {
         if (!mounted || generation != searchGeneration) return;
         setState(() => searchInProgress = false);
-        showNotice('Die lokale Profilsuche ist fehlgeschlagen: $error');
+        showNotice(context.l10n.shellSearchFailed('$error'));
       }
     });
   }
@@ -701,9 +700,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     final activeQuery = query.trim();
     if (activeQuery.isEmpty || searchIncludesContent) return;
     searchWorkspace(query, includeContent: true);
-    showNotice(
-      'Zusätzlich werden lokal gespeicherte Mailtexte und Anhangsnamen durchsucht.',
-    );
+    showNotice(context.l10n.shellSearchIncludesContent);
   }
 
   Future<void> selectMessage(int index) async {
@@ -738,13 +735,11 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       return null;
     }
     if (offlineMode) {
-      showNotice(
-        'Der Inhalt dieser katalogisierten Nachricht ist noch nicht lokal verfügbar.',
-      );
+      showNotice(context.l10n.shellContentNotAvailableOffline);
       return null;
     }
     loadingMessageContents.add(message.id);
-    showNotice('Nachrichteninhalt wird sicher vom IMAP-Server geladen …');
+    showNotice(context.l10n.shellLoadingContent);
     try {
       final loadedFromSource = await widget.mailDataSource.loadMessageContent(
         message,
@@ -764,9 +759,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
               : selectedMessage.clamp(0, remaining - 1);
         });
         ScaffoldMessenger.of(context).clearSnackBars();
-        showNotice(
-          'Die Nachricht wurde inzwischen auf dem IMAP-Server entfernt und lokal aus dem Katalog gelöscht.',
-        );
+        showNotice(context.l10n.shellMessageRemovedOnServer);
         return null;
       }
       final loaded = loadedFromSource.copyWith(
@@ -790,9 +783,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     } on Object catch (error) {
       if (!mounted) return null;
       showInformation(
-        'Nachrichteninhalt nicht verfügbar',
-        'Die Metadaten bleiben durchsuchbar. Der Inhalt konnte nicht vom '
-            'IMAP-Server geladen werden.\n\n$error',
+        context.l10n.shellContentUnavailableTitle,
+        context.l10n.shellContentUnavailableMessage('$error'),
       );
       return null;
     } finally {
@@ -891,7 +883,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       });
     } on Object catch (error) {
       if (mounted) {
-        showNotice('Ältere Nachrichten konnten nicht geladen werden: $error');
+        showNotice(context.l10n.shellLoadOlderFailed('$error'));
       }
     } finally {
       if (mounted) {
@@ -925,7 +917,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     bool replyAll = false,
   }) async {
     if (message.draft) {
-      showNotice('Entwürfe werden mit „Entwurf bearbeiten“ geöffnet.');
+      showNotice(context.l10n.shellDraftsOpenWithEdit);
       return;
     }
     final ownAddresses = {
@@ -972,7 +964,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
 
   Future<void> forwardMessage(DemoMessage message) async {
     if (message.draft) {
-      showNotice('Ein Entwurf kann nicht weitergeleitet werden.');
+      showNotice(context.l10n.shellDraftCannotBeForwarded);
       return;
     }
     final result = await showComposeWindow(
@@ -1005,10 +997,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     if (!message.draft) return;
     if (!message.editableDraft) {
       showInformation(
-        'Entwurf nicht lokal bearbeitbar',
-        'Dieser IMAP-Entwurf enthält noch nicht lokal verfügbare Bestandteile. '
-            'Er bleibt schreibgeschützt, damit beim Bearbeiten keine '
-            'Serveranlage verloren geht.',
+        context.l10n.shellDraftNotEditableTitle,
+        context.l10n.shellDraftNotEditableMessage,
       );
       return;
     }
@@ -1060,9 +1050,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           outgoingAccount != null) {
         if (offlineMode) {
           effectiveDisposition = ComposeDisposition.draft;
-          showNotice(
-            'Offline-Modus: Die Nachricht wird als lokaler Entwurf gespeichert.',
-          );
+          showNotice(context.l10n.shellOfflineSavedAsDraft);
         } else {
           final to = parseRecipientList(result.to);
           final cc = parseRecipientList(result.cc);
@@ -1085,8 +1073,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           } on Object catch (error) {
             if (!mounted) return;
             showInformation(
-              'SMTP-Versand fehlgeschlagen',
-              'Die Nachricht wurde nicht als gesendet abgelegt.\n\n$error',
+              context.l10n.shellSmtpSendFailedTitle,
+              context.l10n.shellSmtpSendFailedMessage('$error'),
             );
             return;
           }
@@ -1098,7 +1086,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       final accountId = outgoingAccount?.id ?? 'personal';
       final mailboxId = folderIdForRole(mailboxRole, accountId: accountId);
       final plainText = result.plainText.isEmpty
-          ? '(Leere Nachricht)'
+          ? appL10n.shellEmptyMessage
           : result.plainText;
       final normalized = plainText.replaceAll(RegExp(r'\s+'), ' ').trim();
       final preview = normalized.length > 120
@@ -1111,8 +1099,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         accountId: accountId,
         mailboxId: mailboxId,
         sender: effectiveDisposition == ComposeDisposition.sent
-            ? 'Ich'
-            : 'Entwurf',
+            ? appL10n.shellSenderMe
+            : appL10n.shellSenderDraft,
         email:
             outgoingSender?.address ??
             outgoingAccount?.email ??
@@ -1121,7 +1109,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         preview: preview,
         body: result.htmlText,
         plainText: plainText,
-        time: 'Jetzt',
+        time: appL10n.shellTimeNow,
         flagged: result.highImportance,
         hasAttachment: result.hasAttachment,
         draft: effectiveDisposition == ComposeDisposition.draft,
@@ -1165,11 +1153,11 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       restartIdleWatcher();
       var notice = effectiveDisposition == ComposeDisposition.sent
           ? sentThroughSmtp
-                ? 'Die Nachricht wurde über SMTP gesendet und lokal abgelegt.'
-                : 'Die Nachricht wurde lokal unter „Gesendet“ abgelegt.'
+                ? context.l10n.shellSentViaSmtp
+                : context.l10n.shellSentLocally
           : offlineMode
-          ? 'Der Entwurf wurde lokal gespeichert und für IMAP vorgemerkt.'
-          : 'Der Entwurf wurde lokal gespeichert.';
+          ? context.l10n.shellDraftSavedQueued
+          : context.l10n.shellDraftSavedLocally;
       final shouldSynchronizeDraft =
           outgoingAccount != null &&
           !offlineMode &&
@@ -1197,15 +1185,17 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           });
           if (outcome.warnings.isEmpty && outcome.synchronized > 0) {
             notice = effectiveDisposition == ComposeDisposition.draft
-                ? 'Der Entwurf wurde lokal und im IMAP-Konto gespeichert.'
-                : '$notice Der alte IMAP-Entwurf wurde entfernt.';
+                ? context.l10n.shellDraftSavedImap
+                : context.l10n.shellOldImapDraftRemoved(notice);
           } else if (outcome.warnings.isNotEmpty) {
-            notice = '$notice IMAP: ${outcome.warnings.first}';
+            notice = context.l10n.shellImapWarning(
+              notice,
+              outcome.warnings.first,
+            );
           }
         } on Object catch (error) {
           if (!mounted) return;
-          notice =
-              '$notice Der IMAP-Abgleich wird später erneut versucht: $error';
+          notice = context.l10n.shellImapRetryLater(notice, '$error');
         }
       }
       showNotice(notice);
@@ -1305,7 +1295,12 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         .where((folder) => folder.id == mailboxId)
         .firstOrNull;
     showNotice(
-      '„${message.subject}“ wurde nach „${folder == null ? 'Ordner' : mailboxDisplayName(context, folder)}“ verschoben.',
+      context.l10n.shellMessageMovedToFolder(
+        message.subject,
+        folder == null
+            ? context.l10n.shellFolderFallback
+            : mailboxDisplayName(context, folder),
+      ),
     );
     return true;
   }
@@ -1316,9 +1311,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   ) async {
     if (message.mailboxId == targetFolder.id) return;
     if (message.accountId != targetFolder.accountId) {
-      showNotice(
-        'Nachrichten können derzeit nur innerhalb desselben Kontos verschoben werden.',
-      );
+      showNotice(context.l10n.shellMoveAcrossAccounts);
       return;
     }
     await moveMessageFromWindow(message, targetFolder.id);
@@ -1382,31 +1375,31 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         await persistMessageUpdate(message.copyWith(flagged: !message.flagged));
         return;
       case MailContextAction.archive:
-        await moveMessageToRole(message, 'archive', 'archiviert');
+        await moveMessageToRole(message, 'archive');
         return;
       case MailContextAction.delete:
-        await moveMessageToRole(
-          message,
-          'trash',
-          'in den Papierkorb verschoben',
-        );
+        await moveMessageToRole(message, 'trash');
         return;
       case MailContextAction.spam:
-        await moveMessageToRole(message, 'junk', 'als Spam behandelt');
+        await moveMessageToRole(message, 'junk');
         return;
       case MailContextAction.notSpam:
-        await moveMessageToRole(message, 'inbox', 'als „Kein Spam“ behandelt');
+        await moveMessageToRole(message, 'inbox');
         return;
       case MailContextAction.move:
         return;
     }
   }
 
-  Future<void> moveMessageToRole(
-    DemoMessage message,
-    String role,
-    String action,
-  ) async {
+  /// Notice after a message moved to the folder with [role].
+  String movedToRoleNotice(String subject, String role) => switch (role) {
+    'archive' => context.l10n.shellMessageArchived(subject),
+    'trash' => context.l10n.shellMessageTrashed(subject),
+    'junk' => context.l10n.shellMessageMarkedJunk(subject),
+    _ => context.l10n.shellMessageMarkedNotJunk(subject),
+  };
+
+  Future<void> moveMessageToRole(DemoMessage message, String role) async {
     final target = folders
         .where(
           (folder) =>
@@ -1414,7 +1407,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         )
         .firstOrNull;
     if (target == null) {
-      showNotice('Für dieses Konto ist kein passender IMAP-Ordner verfügbar.');
+      showNotice(context.l10n.shellNoMatchingImapFolder);
       return;
     }
     if (target.id == message.mailboxId) return;
@@ -1432,7 +1425,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         previouslySelectedId == message.id ? previousIndex : selectedMessage,
       );
     });
-    showNotice('„${message.subject}“ wurde $action.');
+    showNotice(movedToRoleNotice(message.subject, role));
   }
 
   /// Selection after a mail changed or left the visible list: the selected
@@ -1524,7 +1517,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   Future<void> moveSelectedTo(String role, String action) async {
     final selected = selectedMail;
     if (selected == null) {
-      showNotice('Keine Nachricht ausgewählt.');
+      showNotice(context.l10n.shellNoMessageSelected);
       return;
     }
     final changed = await mutateSelected(
@@ -1532,7 +1525,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         mailboxId: folderIdForRole(role, accountId: message.accountId),
       ),
     );
-    if (changed) showNotice('„${selected.subject}“ wurde $action.');
+    if (changed) showNotice(movedToRoleNotice(selected.subject, role));
   }
 
   Future<void> toggleSelectedFlag() async {
@@ -1543,7 +1536,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     );
     if (changed) {
       showNotice(
-        selected.flagged ? 'Markierung entfernt.' : 'Nachricht markiert.',
+        selected.flagged
+            ? appL10n.shellFlagRemoved
+            : appL10n.shellMessageFlagged,
       );
     }
   }
@@ -1589,42 +1584,38 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       pendingMailOperations = updatedPendingOperations;
       selectedMessage = 0;
     });
-    showNotice('${updates.length} Nachrichten wurden als gelesen markiert.');
+    showNotice(context.l10n.shellMarkedAllRead(updates.length));
   }
 
   Future<void> synchronize({bool automatic = false}) async {
     if (removingAccount) {
       if (!automatic) {
-        showNotice(
-          'Ein Konto wird gerade entfernt. Danach kann erneut synchronisiert werden.',
-        );
+        showNotice(context.l10n.shellAccountRemovalInProgress);
       }
       return;
     }
     if (synchronizing) {
       if (!automatic) {
-        showNotice('Die Synchronisierung läuft bereits.');
+        showNotice(context.l10n.shellSyncAlreadyRunning);
       }
       return;
     }
     if (offlineMode) {
       if (!automatic) {
-        showNotice(
-          'Offline-Modus aktiv: Der lokale Datenbestand ist verfügbar.',
-        );
+        showNotice(context.l10n.shellOfflineSyncUnavailable);
       }
       return;
     }
     if (mailAccounts.isEmpty && davAccounts.isEmpty) {
       if (!automatic) {
-        showNotice('Bitte zuerst ein Konto einrichten.');
+        showNotice(context.l10n.shellSetUpAccountFirst);
         await showAccountSettings();
       }
       return;
     }
     setState(() => synchronizing = true);
     widget.mailDataSource.resetSynchronizationStop();
-    if (!automatic) showNotice('Synchronisierung läuft …');
+    if (!automatic) showNotice(context.l10n.shellSyncRunning);
     final warnings = <String>{};
     int? previousRemaining;
     String? davSummary;
@@ -1640,17 +1631,12 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         final remaining = snapshot.catalogMessagesRemaining;
         if (remaining == 0) break;
         if (previousRemaining != null && remaining >= previousRemaining) {
-          warnings.add(
-            'Der Nachrichtenkatalog macht momentan keinen weiteren Fortschritt. '
-            'Er wird beim nächsten Abgleich erneut versucht.',
-          );
+          warnings.add(context.l10n.shellCatalogStalled);
           break;
         }
         previousRemaining = remaining;
         if (!automatic) {
-          showNotice(
-            'Der Suchkatalog wird im Hintergrund fortgesetzt: noch $remaining Nachrichten.',
-          );
+          showNotice(context.l10n.shellCatalogContinues(remaining));
         }
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
@@ -1662,9 +1648,11 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         if (!mounted) return;
         warnings.addAll(outcome.warnings);
         replaceWorkspace(outcome.snapshot);
-        davSummary =
-            'Kalender und Kontakte: ${outcome.uploaded} gesendet, '
-            '${outcome.downloaded} empfangen, ${outcome.removed} entfernt.';
+        davSummary = context.l10n.shellDavSummary(
+          outcome.uploaded,
+          outcome.downloaded,
+          outcome.removed,
+        );
       }
       if (!mounted) return;
       if (!automatic && warnings.isEmpty && catalogMessagesRemaining == 0) {
@@ -1675,27 +1663,27 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         showNotice(
           [
             if (mailAccounts.isNotEmpty)
-              '$catalogued Nachrichten sind lokal katalogisiert '
-                  '($deltaMailboxesSynchronized Delta-, '
-                  '$fullMailboxesReconciled Vollabgleich, '
-                  '$qresyncMailboxesSynchronized QRESYNC).',
+              context.l10n.shellCatalogSummary(
+                catalogued,
+                deltaMailboxesSynchronized,
+                fullMailboxesReconciled,
+                qresyncMailboxesSynchronized,
+              ),
             ?davSummary,
           ].join(' '),
         );
       } else if (!automatic && warnings.isNotEmpty) {
         showInformation(
-          'Synchronisierung abgeschlossen',
-          'Die verfügbaren Konten wurden aktualisiert. Hinweise zu '
-              'Suchkatalog, Inhalten oder einzelnen Konten:\n\n'
-              '${warnings.join('\n')}',
+          context.l10n.shellSyncCompletedTitle,
+          context.l10n.shellSyncCompletedWarnings(warnings.join('\n')),
         );
       }
     } on Object catch (error) {
       if (!mounted) return;
       if (!automatic) {
         showInformation(
-          'Synchronisierung fehlgeschlagen',
-          'Der lokale Datenbestand bleibt verfügbar.\n\n$error',
+          context.l10n.shellSyncFailedTitle,
+          context.l10n.shellSyncFailedMessage('$error'),
         );
       }
     } finally {
@@ -1710,7 +1698,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     });
     restartIdleWatcher();
     showNotice(
-      offlineMode ? 'Offline-Modus aktiviert.' : 'Online-Modus vorbereitet.',
+      offlineMode
+          ? context.l10n.shellOfflineEnabled
+          : context.l10n.shellOnlinePrepared,
     );
   }
 
@@ -1720,11 +1710,11 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       selectedMessage = 0;
     });
     final label = switch (mailSort) {
-      MailSort.received => 'Empfangsreihenfolge',
-      MailSort.sender => 'Absender',
-      MailSort.subject => 'Betreff',
+      MailSort.received => context.l10n.shellSortReceived,
+      MailSort.sender => context.l10n.shellSortSender,
+      MailSort.subject => context.l10n.shellSortSubject,
     };
-    showNotice('Sortierung: $label');
+    showNotice(context.l10n.shellSortNotice(label));
   }
 
   void cycleZoom() {
@@ -1735,14 +1725,14 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         _ => 1,
       };
     });
-    showNotice('Lesezoom: ${(readingZoom * 100).round()} %');
+    showNotice(context.l10n.shellReadingZoom((readingZoom * 100).round()));
   }
 
   Future<void> createFolder() async {
     final name = await showTextPrompt(
       context,
-      title: 'Neuer Ordner',
-      label: 'Ordnername',
+      title: context.l10n.shellNewFolderTitle,
+      label: context.l10n.shellFolderNameLabel,
     );
     if (name == null || name.trim().isEmpty) return;
     final folder = MailFolder(
@@ -1770,18 +1760,18 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   Future<void> renameFolder() async {
     final index = folders.indexWhere((folder) => folder.id == selectedFolder);
     if (index < 0) {
-      showNotice('Virtuelle Favoriten können nicht umbenannt werden.');
+      showNotice(context.l10n.shellVirtualFavoritesNoRename);
       return;
     }
     if (folders[index].accountId != 'personal' ||
         folders[index].role != 'custom') {
-      showNotice('Nur selbst erstellte lokale Ordner können umbenannt werden.');
+      showNotice(context.l10n.shellOnlyOwnFoldersRename);
       return;
     }
     final name = await showTextPrompt(
       context,
-      title: 'Ordner umbenennen',
-      label: 'Neuer Name',
+      title: context.l10n.shellRenameFolderTitle,
+      label: context.l10n.shellNewNameLabel,
       initialValue: folders[index].displayName,
     );
     if (name == null || name.trim().isEmpty) return;
@@ -1801,7 +1791,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     if (index < 0 ||
         folders[index].accountId != 'personal' ||
         folders[index].role != 'custom') {
-      showNotice('Nur selbst erstellte lokale Ordner können gelöscht werden.');
+      showNotice(context.l10n.shellOnlyOwnFoldersDelete);
       return;
     }
     final inboxId = folderIdForRole('inbox');
@@ -1833,9 +1823,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       selectedMessage = 0;
     });
     restartIdleWatcher();
-    showNotice(
-      'Der lokale Ordner wurde gelöscht; enthaltene Nachrichten liegen im Posteingang.',
-    );
+    showNotice(context.l10n.shellLocalFolderDeleted);
   }
 
   Future<void> handleNewItem() async {
@@ -1979,7 +1967,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       snoozedReminders.removeWhere((key, _) => key.startsWith(event.id));
     });
     planSystemNotifications();
-    showNotice('Der Termin wurde gespeichert.');
+    showNotice(context.l10n.shellEventSaved);
   }
 
   Future<void> deleteEvent(LocalCalendarItem event) async {
@@ -1995,7 +1983,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       snoozedReminders.removeWhere((key, _) => key.startsWith(event.id));
     });
     planSystemNotifications();
-    showNotice('Der Termin wurde gelöscht.');
+    showNotice(context.l10n.shellEventDeleted);
   }
 
   // ---------------------------------------------------------------------
