@@ -504,5 +504,328 @@
   "shellOnlyOwnFoldersDelete": "Only local folders you created can be deleted.",
   "shellLocalFolderDeleted": "The local folder was deleted; its messages are now in the Inbox.",
   "shellEventSaved": "The event was saved.",
-  "shellEventDeleted": "The event was deleted."
+  "shellEventDeleted": "The event was deleted.",
+  "workspaceTaskCreated": "Task created.",
+  "workspaceTaskDeleted": "Task deleted.",
+  "workspaceDeleteTaskTitle": "Delete task?",
+  "workspaceDeletedPermanently": "“{name}” will be permanently deleted.",
+  "@workspaceDeletedPermanently": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceContactSaved": "Contact saved.",
+  "workspaceContactDeleted": "Contact deleted.",
+  "workspaceDeleteContactTitle": "Delete contact?",
+  "workspaceCancel": "Cancel",
+  "workspaceDelete": "Delete",
+  "workspaceClose": "Close",
+  "workspaceSave": "Save",
+  "workspaceReminderAllDay": "All day on {date}",
+  "@workspaceReminderAllDay": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceReminderStarts": "Starts: {dateTime}",
+  "@workspaceReminderStarts": {
+    "placeholders": {
+      "dateTime": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceReminderNoDueDate": "Task without a due date",
+  "workspaceReminderDue": "Due {date}",
+  "@workspaceReminderDue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceUpdatesOffline": "Updates are not checked in offline mode.",
+  "workspaceUpToDate": "MAICENTA is up to date.",
+  "workspaceUpdateCheckFailedTitle": "Update check failed",
+  "workspaceUpdateCheckFailedMessage": "The list of releases could not be retrieved.\n\n{error}",
+  "@workspaceUpdateCheckFailedMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceChangeNotSavedTitle": "Change not saved",
+  "workspaceChangeNotSavedMessage": "The local database could not save the change.\n\n{error}",
+  "@workspaceChangeNotSavedMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceAttachmentSaved": "“{fileName}” was saved.",
+  "@workspaceAttachmentSaved": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceAttachmentNotSaved": "Attachment could not be saved",
+  "workspaceModuleCalendar": "Calendar",
+  "workspaceModuleTasks": "Tasks",
+  "workspaceModuleContacts": "Contacts",
+  "workspaceNotificationsTitle": "Notifications",
+  "workspaceNotificationsMessage": "No new notifications. The local workspace is ready.",
+  "workspaceSettingsTitle": "Settings",
+  "workspaceSettingsMessage": "Privacy: External email content is blocked. Offline mode can be changed on the “Send/Receive” tab.",
+  "workspaceAppModulesTitle": "MAICENTA modules",
+  "workspaceAppModulesMessage": "Mail, Calendar, Tasks, and Contacts are available in the classic navigation area at the bottom.",
+  "workspaceSyncStatusTitle": "Sync status",
+  "workspaceSyncNoPending": "No pending server changes.",
+  "workspaceSyncPending": "{count, plural, one{1 server change is waiting for the next IMAP sync.} other{{count} server changes are waiting for the next IMAP sync.}}",
+  "@workspaceSyncPending": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceSyncRunning": "Syncing with the accounts is in progress.",
+  "workspaceSyncCatalogRemaining": "{count, plural, one{Metadata of 1 message is still being cataloged.} other{Metadata of {count} messages is still being cataloged.}}",
+  "@workspaceSyncCatalogRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceSyncLastPass": "Last sync: {delta, plural, one{1 folder} other{{delta} folders}} by delta, {full} as a full sync.",
+  "@workspaceSyncLastPass": {
+    "placeholders": {
+      "delta": {
+        "type": "int"
+      },
+      "full": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceSyncQresync": "{count, plural, one{1 folder used QRESYNC for deletion changes.} other{{count} folders used QRESYNC for deletion changes.}}",
+  "@workspaceSyncQresync": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceMyCalendars": "MY CALENDARS",
+  "workspacePersonalCalendar": "Personal calendar",
+  "workspaceConnectCalendarAccount": "Connect calendar account",
+  "workspaceTaskLists": "TASK LISTS",
+  "workspaceAddressBooks": "ADDRESS BOOKS",
+  "workspaceMyContacts": "My contacts",
+  "workspaceCalendarSummary": "{events, plural, one{1 event} other{{events} events}} · {today} today",
+  "@workspaceCalendarSummary": {
+    "placeholders": {
+      "events": {
+        "type": "int"
+      },
+      "today": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceTasksSummary": "{open, plural, one{1 open task} other{{open} open tasks}}",
+  "@workspaceTasksSummary": {
+    "placeholders": {
+      "open": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceTasksSummaryOverdue": "{open, plural, one{1 open task} other{{open} open tasks}} · {overdue} overdue",
+  "@workspaceTasksSummaryOverdue": {
+    "placeholders": {
+      "open": {
+        "type": "int"
+      },
+      "overdue": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceContactsSummary": "{count, plural, one{1 contact} other{{count} contacts}}",
+  "@workspaceContactsSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceMoreAppsTitle": "More apps",
+  "workspaceMoreAppsMessage": "Notes, Vault, Assistant, and extensions will follow in later roadmap phases.",
+  "accountsRemoveTitle": "Remove account?",
+  "accountsRemoveMailMessage": "“{name}” and all locally cached messages of this account will be removed. The messages on the mail server stay unchanged.",
+  "@accountsRemoveMailMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsRemoveConfirm": "Remove account",
+  "accountsNotSavedTitle": "Account not saved",
+  "accountsNotSavedMailMessage": "Saving the configuration or the encrypted profile failed.\n\n{error}",
+  "@accountsNotSavedMailMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsSavedSyncStarts": "Account saved. The first sync is starting.",
+  "accountsNotSavedDavMessage": "The server could not be reached, or the encrypted profile did not accept the change.\n\n{error}",
+  "@accountsNotSavedDavMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsDavSaved": "Account saved. Calendars and contacts are being synced.",
+  "accountsRemoveDavMessage": "“{name}” will be removed along with all locally stored calendars, task lists, and address books of this account. Nothing changes on the server.",
+  "@accountsRemoveDavMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsRemoved": "Account removed.",
+  "accountsAliasesNotSavedTitle": "Sender addresses not saved",
+  "accountsAliasesNotSavedMessage": "The encrypted profile could not be updated.\n\n{error}",
+  "@accountsAliasesNotSavedMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsNoAliasesLeft": "No aliases left for {name}.",
+  "@accountsNoAliasesLeft": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsAliasesSaved": "Sender addresses saved. Choose them in the “From” field when composing.",
+  "accountsNotRemovedTitle": "Account not removed",
+  "accountsNotRemovedMessage": "The encrypted profile did not accept the change. “{name}” remains set up.\n\n{error}",
+  "@accountsNotRemovedMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsRemovedFromProfile": "“{name}” and its credentials were removed from the profile.",
+  "@accountsRemovedFromProfile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsMailSection": "EMAIL ACCOUNTS",
+  "accountsNoMailAccount": "No real email account set up yet. Add an IMAP/SMTP account to sync messages.",
+  "accountsAliasCount": "{count, plural, one{1 alias} other{{count} aliases}}",
+  "@accountsAliasCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountsNotSyncedYet": "Not synced yet",
+  "accountsLastSynced": "Last synced: {dateTime}",
+  "@accountsLastSynced": {
+    "placeholders": {
+      "dateTime": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsDavLastSynced": "Last synced: {dateTime}",
+  "@accountsDavLastSynced": {
+    "placeholders": {
+      "dateTime": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsEdit": "Edit",
+  "accountsSenderAddresses": "Sender addresses",
+  "accountsRemove": "Remove",
+  "accountsDavSection": "CALENDAR AND CONTACT ACCOUNTS (CALDAV/CARDDAV)",
+  "accountsNoDavAccount": "No calendar or contact account connected yet. A CalDAV/CardDAV account syncs calendars, task lists, and address books in both directions.",
+  "accountsConnectDav": "Connect calendar/contacts",
+  "accountsAddMail": "Add email account",
+  "profileTransferTitle": "Back up or restore profile",
+  "profileTransferMessage": "A full profile backup contains accounts, messages, attachments, calendars, tasks, contacts, and credentials. It is always encrypted with its own export password.",
+  "profileImport": "Import",
+  "profileCreateBackup": "Create backup",
+  "profileFileType": "MAICENTA profile",
+  "profileBackupCreatedTitle": "Profile backup created",
+  "profileBackupCreatedMessage": "The full encrypted profile was saved to:\n\n{path}\n\nKeep the export password in a separate place. Without it, the backup cannot be restored.",
+  "@profileBackupCreatedMessage": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "profileExportFailed": "Export failed",
+  "profileReplaceTitle": "Replace current profile?",
+  "profileReplaceMessage": "The selected backup replaces the local profile that is currently open. A rollback copy is kept during the import.",
+  "profileRestore": "Restore profile",
+  "profileRestoredTitle": "Profile restored",
+  "profileRestoredMessage": "Accounts, local data, and included credentials were restored from the encrypted backup.",
+  "profileImportFailed": "Import failed",
+  "profileSetExportPassword": "Set export password",
+  "profileExportPassword": "Export password",
+  "profilePassword": "Password",
+  "profilePasswordHelper": "At least 12 characters; cannot be recovered",
+  "profileRepeatPassword": "Confirm password",
+  "profilePasswordTooShort": "At least 12 characters required",
+  "profilePasswordsDoNotMatch": "The passwords do not match",
+  "profileEncrypt": "Encrypt",
+  "profileUnlock": "Unlock",
+  "profileLocalTitle": "Local profile",
+  "profileNoMailAccount": "No email account set up yet.\n\nAdd an account under File → Account Settings.",
+  "optionsTitle": "Options",
+  "optionsDarkMode": "Dark mode",
+  "optionsDarkModeSubtitle": "Use this appearance for this profile",
+  "optionsOfflineMode": "Offline mode",
+  "optionsOfflineModeSubtitle": "Don't open any network connections",
+  "optionsShowFolderPane": "Show folder pane",
+  "optionsShowReadingPane": "Show reading pane",
+  "optionsHtmlFilter": "HTML security filter",
+  "optionsAlwaysOn": "Always on",
+  "optionsAutomaticUpdates": "Check for updates automatically",
+  "optionsAutomaticUpdatesSubtitle": "Check the releases on GitHub once a day",
+  "optionsAutomaticUpdatesUnsupported": "Only available in versions set up with the installer",
+  "optionsCheckForUpdates": "Check for updates",
+  "optionsAbout": "About MAICENTA",
+  "optionsAboutSubtitle": "Version, platform, licenses, and bug reports",
+  "optionsDone": "Done"
 }

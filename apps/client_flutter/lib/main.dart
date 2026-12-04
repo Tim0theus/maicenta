@@ -2037,7 +2037,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         dueAt: taskFilter == TaskListFilter.today ? dateOnly(now) : null,
       ),
     );
-    if (mounted) showNotice('Die Aufgabe wurde angelegt.');
+    if (mounted) showNotice(context.l10n.workspaceTaskCreated);
   }
 
   Future<void> toggleTask(LocalTaskItem task) async {
@@ -2058,13 +2058,13 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       snoozedReminders.remove(task.id);
     });
     planSystemNotifications();
-    showNotice('Die Aufgabe wurde gelöscht.');
+    showNotice(context.l10n.workspaceTaskDeleted);
   }
 
   Future<void> confirmDeleteTask(LocalTaskItem task) async {
     final confirmed = await confirmDeletion(
-      'Aufgabe löschen?',
-      '„${task.title}“ wird endgültig entfernt.',
+      context.l10n.workspaceDeleteTaskTitle,
+      context.l10n.workspaceDeletedPermanently(task.title),
     );
     if (confirmed) await deleteTask(task);
   }
@@ -2104,7 +2104,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       }
       selectedContactId = contact.id;
     });
-    showNotice('Der Kontakt wurde gespeichert.');
+    showNotice(context.l10n.workspaceContactSaved);
   }
 
   Future<void> deleteContact(LocalContactItem contact) async {
@@ -2119,13 +2119,13 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       contacts.removeWhere((item) => item.id == contact.id);
       if (selectedContactId == contact.id) selectedContactId = null;
     });
-    showNotice('Der Kontakt wurde gelöscht.');
+    showNotice(context.l10n.workspaceContactDeleted);
   }
 
   Future<void> confirmDeleteContact(LocalContactItem contact) async {
     final confirmed = await confirmDeletion(
-      'Kontakt löschen?',
-      '„${contact.name}“ wird endgültig entfernt.',
+      context.l10n.workspaceDeleteContactTitle,
+      context.l10n.workspaceDeletedPermanently(contact.name),
     );
     if (confirmed) await deleteContact(contact);
   }
@@ -2151,12 +2151,12 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Abbrechen'),
+            child: Text(dialogContext.l10n.workspaceCancel),
           ),
           FilledButton(
             key: const Key('confirm-delete'),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Löschen'),
+            child: Text(dialogContext.l10n.workspaceDelete),
           ),
         ],
       ),
@@ -2182,16 +2182,16 @@ class _WorkspaceShellState extends State<WorkspaceShell>
 
   String eventReminderDetail(EventOccurrence occurrence) => [
     if (occurrence.allDay)
-      'Ganztägig am ${formatDate(occurrence.startsAt)}'
+      appL10n.workspaceReminderAllDay(formatDate(occurrence.startsAt))
     else
-      'Beginn: ${formatDateTime(occurrence.startsAt)}',
+      appL10n.workspaceReminderStarts(formatDateTime(occurrence.startsAt)),
     if (occurrence.event.location case final location? when location.isNotEmpty)
       location,
   ].join(' · ');
 
   String taskReminderDetail(LocalTaskItem task) => task.dueAt == null
-      ? 'Aufgabe ohne Fälligkeitsdatum'
-      : 'Fällig am ${formatDate(task.dueAt!)}';
+      ? appL10n.workspaceReminderNoDueDate
+      : appL10n.workspaceReminderDue(formatDate(task.dueAt!));
 
   /// Reminders that are due now and neither closed nor postponed.
   List<ReminderEntry> dueReminders(DateTime now) {
@@ -2438,21 +2438,19 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('Konto entfernen?'),
+          title: Text(dialogContext.l10n.accountsRemoveTitle),
           content: Text(
-            '„${account.displayName}“ und alle lokal zwischengespeicherten '
-            'Nachrichten dieses Kontos werden entfernt. Auf dem Mailserver '
-            'bleiben die Nachrichten unverändert.',
+            dialogContext.l10n.accountsRemoveMailMessage(account.displayName),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Abbrechen'),
+              child: Text(dialogContext.l10n.workspaceCancel),
             ),
             FilledButton(
               key: const Key('account-delete-confirm'),
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Konto entfernen'),
+              child: Text(dialogContext.l10n.accountsRemoveConfirm),
             ),
           ],
         ),
@@ -2489,8 +2487,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     } on Object catch (error) {
       if (!mounted) return;
       showInformation(
-        'Konto nicht gespeichert',
-        'Konfiguration oder verschlüsselter Profilspeicher ist fehlgeschlagen.\n\n$error',
+        context.l10n.accountsNotSavedTitle,
+        context.l10n.accountsNotSavedMailMessage('$error'),
       );
       return;
     }
@@ -2507,7 +2505,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       offlineMode = false;
       offlineModeChosen = false;
     });
-    showNotice('Konto gespeichert. Die erste Synchronisierung startet.');
+    showNotice(context.l10n.accountsSavedSyncStarts);
     await synchronize();
   }
 
@@ -2526,9 +2524,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     } on Object catch (error) {
       if (!mounted) return;
       showInformation(
-        'Konto nicht gespeichert',
-        'Der Server konnte nicht erreicht werden oder das verschlüsselte '
-            'Profil hat die Änderung nicht übernommen.\n\n$error',
+        context.l10n.accountsNotSavedTitle,
+        context.l10n.accountsNotSavedDavMessage('$error'),
       );
       return;
     }
@@ -2545,16 +2542,14 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       offlineMode = false;
       offlineModeChosen = false;
     });
-    showNotice('Konto gespeichert. Kalender und Kontakte werden abgeglichen.');
+    showNotice(context.l10n.accountsDavSaved);
     await synchronize();
   }
 
   Future<void> removeDavAccount(DavAccountConfig account) async {
     final confirmed = await confirmDeletion(
-      'Konto entfernen?',
-      '„${account.displayName}“ wird mit allen lokal gespeicherten Kalendern, '
-          'Aufgabenlisten und Adressbüchern dieses Kontos entfernt. Auf dem '
-          'Server bleibt alles unverändert.',
+      context.l10n.accountsRemoveTitle,
+      context.l10n.accountsRemoveDavMessage(account.displayName),
     );
     if (!confirmed || !mounted) return;
     try {
@@ -2580,7 +2575,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       if (mailAccounts.isEmpty && davAccounts.isEmpty) offlineMode = true;
     });
     planSystemNotifications();
-    showNotice('Das Konto wurde entfernt.');
+    showNotice(context.l10n.accountsRemoved);
   }
 
   Future<void> editSenderAliases(MailAccountConfig account) async {
@@ -2599,8 +2594,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     } on Object catch (error) {
       if (!mounted) return;
       showInformation(
-        'Absenderadressen nicht gespeichert',
-        'Das verschlüsselte Profil konnte nicht aktualisiert werden.\n\n$error',
+        context.l10n.accountsAliasesNotSavedTitle,
+        context.l10n.accountsAliasesNotSavedMessage('$error'),
       );
       return;
     }
@@ -2613,8 +2608,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     });
     showNotice(
       stored.isEmpty
-          ? 'Keine Aliase mehr für ${account.displayName}.'
-          : 'Absenderadressen gespeichert. Wähle sie beim Schreiben im Feld „Von“.',
+          ? context.l10n.accountsNoAliasesLeft(account.displayName)
+          : context.l10n.accountsAliasesSaved,
     );
   }
 
@@ -2718,19 +2713,15 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           messages = [...messages, ...hidden.messages];
         });
         showInformation(
-          'Konto nicht entfernt',
-          'Das verschlüsselte Profil hat die Änderung nicht übernommen. '
-              '„${account.displayName}“ bleibt eingerichtet.\n\n$error',
+          context.l10n.accountsNotRemovedTitle,
+          context.l10n.accountsNotRemovedMessage(account.displayName, '$error'),
         );
         return;
       }
       if (!mounted) return;
       accountsBeingRemoved.remove(account.id);
       replaceWorkspace(snapshot);
-      showNotice(
-        '„${account.displayName}“ und seine Zugangsdaten wurden aus dem '
-        'Profil entfernt.',
-      );
+      showNotice(context.l10n.accountsRemovedFromProfile(account.displayName));
     } finally {
       accountsBeingRemoved.remove(account.id);
       if (accountsBeingRemoved.isEmpty) stopSynchronizationRequested = false;
@@ -2823,7 +2814,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     final userOffline = offlineMode && offlineModeChosen;
     if (automatic && (userOffline || !service.automaticCheckDue)) return;
     if (!automatic && userOffline) {
-      showNotice('Im Offline-Modus wird nicht nach Updates gesucht.');
+      showNotice(context.l10n.workspaceUpdatesOffline);
       return;
     }
     updateCheckRunning = true;
@@ -2831,15 +2822,15 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       final update = await service.check(automatic: automatic);
       if (!mounted) return;
       if (update == null) {
-        if (!automatic) showNotice('MAICENTA ist auf dem neuesten Stand.');
+        if (!automatic) showNotice(context.l10n.workspaceUpToDate);
         return;
       }
       await showAppUpdateDialog(context, service: service, update: update);
     } on Object catch (error) {
       if (!automatic && mounted) {
         showInformation(
-          'Update-Suche fehlgeschlagen',
-          'Die Release-Liste konnte nicht abgerufen werden.\n\n$error',
+          context.l10n.workspaceUpdateCheckFailedTitle,
+          context.l10n.workspaceUpdateCheckFailedMessage('$error'),
         );
       }
     } finally {
@@ -2857,8 +2848,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   void showPersistenceError(Object error) {
     if (!mounted) return;
     showInformation(
-      'Änderung nicht gespeichert',
-      'Die lokale Datenbank konnte die Änderung nicht übernehmen.\n\n$error',
+      context.l10n.workspaceChangeNotSavedTitle,
+      context.l10n.workspaceChangeNotSavedMessage('$error'),
     );
   }
 
@@ -2871,7 +2862,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Schließen'),
+            child: Text(context.l10n.workspaceClose),
           ),
         ],
       ),
@@ -2882,7 +2873,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     try {
       final destination = await getSaveLocation(
         suggestedName: attachment.fileName,
-        confirmButtonText: 'Speichern',
+        confirmButtonText: context.l10n.workspaceSave,
       );
       if (destination == null) return;
       await widget.mailDataSource.exportAttachment(
@@ -2890,11 +2881,11 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         destination.path,
       );
       if (!mounted) return;
-      showNotice('„${attachment.fileName}“ wurde gespeichert.');
+      showNotice(context.l10n.workspaceAttachmentSaved(attachment.fileName));
     } on Object catch (error) {
       if (!mounted) return;
       showInformation(
-        'Anhang konnte nicht gespeichert werden',
+        context.l10n.workspaceAttachmentNotSaved,
         error.toString(),
       );
     }
@@ -2904,31 +2895,27 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     final action = await showDialog<ProfileTransferAction>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Profil sichern oder wiederherstellen'),
-        content: const SizedBox(
+        title: Text(dialogContext.l10n.profileTransferTitle),
+        content: SizedBox(
           width: 440,
-          child: Text(
-            'Eine vollständige Profilsicherung enthält Konten, Nachrichten, '
-            'Anhänge, Kalender, Aufgaben, Kontakte und Zugangsdaten. Sie ist '
-            'immer mit einem eigenen Exportpasswort verschlüsselt.',
-          ),
+          child: Text(dialogContext.l10n.profileTransferMessage),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Abbrechen'),
+            child: Text(dialogContext.l10n.workspaceCancel),
           ),
           OutlinedButton.icon(
             onPressed: () =>
                 Navigator.pop(dialogContext, ProfileTransferAction.import),
             icon: const Icon(Icons.file_download_outlined),
-            label: const Text('Importieren'),
+            label: Text(dialogContext.l10n.profileImport),
           ),
           FilledButton.icon(
             onPressed: () =>
                 Navigator.pop(dialogContext, ProfileTransferAction.export),
             icon: const Icon(Icons.lock_outline),
-            label: const Text('Sicherung erstellen'),
+            label: Text(dialogContext.l10n.profileCreateBackup),
           ),
         ],
       ),
@@ -2948,9 +2935,12 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     );
     final destination = await getSaveLocation(
       suggestedName: 'maicenta-profile-$timestamp.maicenta-profile',
-      confirmButtonText: 'Sicherung erstellen',
-      acceptedTypeGroups: const [
-        XTypeGroup(label: 'MAICENTA-Profil', extensions: ['maicenta-profile']),
+      confirmButtonText: context.l10n.profileCreateBackup,
+      acceptedTypeGroups: [
+        XTypeGroup(
+          label: context.l10n.profileFileType,
+          extensions: const ['maicenta-profile'],
+        ),
       ],
     );
     if (!mounted || destination == null) return;
@@ -2960,21 +2950,22 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       await widget.mailDataSource.exportProfile(destination.path, password);
       if (!mounted) return;
       showInformation(
-        'Profilsicherung erstellt',
-        'Das vollständige verschlüsselte Profil wurde gespeichert unter:\n\n'
-            '${destination.path}\n\nBewahre das Exportpasswort getrennt auf. '
-            'Ohne dieses Passwort kann die Sicherung nicht wiederhergestellt werden.',
+        context.l10n.profileBackupCreatedTitle,
+        context.l10n.profileBackupCreatedMessage(destination.path),
       );
     } on Object catch (error) {
       if (!mounted) return;
-      showInformation('Export fehlgeschlagen', error.toString());
+      showInformation(context.l10n.profileExportFailed, error.toString());
     }
   }
 
   Future<void> restoreProfileBackup() async {
     final source = await openFile(
-      acceptedTypeGroups: const [
-        XTypeGroup(label: 'MAICENTA-Profil', extensions: ['maicenta-profile']),
+      acceptedTypeGroups: [
+        XTypeGroup(
+          label: context.l10n.profileFileType,
+          extensions: const ['maicenta-profile'],
+        ),
       ],
     );
     if (!mounted || source == null) return;
@@ -2983,19 +2974,16 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Aktuelles Profil ersetzen?'),
-        content: const Text(
-          'Die ausgewählte Sicherung ersetzt das aktuell geöffnete lokale '
-          'Profil. Während des Imports bleibt eine Rückrollkopie erhalten.',
-        ),
+        title: Text(dialogContext.l10n.profileReplaceTitle),
+        content: Text(dialogContext.l10n.profileReplaceMessage),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Abbrechen'),
+            child: Text(dialogContext.l10n.workspaceCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Profil wiederherstellen'),
+            child: Text(dialogContext.l10n.profileRestore),
           ),
         ],
       ),
@@ -3013,9 +3001,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         offlineModeChosen = false;
       });
       showInformation(
-        'Profil wiederhergestellt',
-        'Konten, lokale Daten und enthaltene Zugangsdaten wurden aus der '
-            'verschlüsselten Sicherung übernommen.',
+        context.l10n.profileRestoredTitle,
+        context.l10n.profileRestoredMessage,
       );
     } on Object catch (error) {
       if (!mounted) return;
@@ -3026,7 +3013,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           '${NewerProfileFailure.importExplanation}\n\n${newer.details}',
         );
       } else {
-        showInformation('Import fehlgeschlagen', error.toString());
+        showInformation(context.l10n.profileImportFailed, error.toString());
       }
     }
   }
@@ -3042,7 +3029,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, updateDialog) => AlertDialog(
           title: Text(
-            confirmPassword ? 'Exportpasswort festlegen' : 'Exportpasswort',
+            confirmPassword
+                ? context.l10n.profileSetExportPassword
+                : context.l10n.profileExportPassword,
           ),
           content: SizedBox(
             width: 420,
@@ -3054,9 +3043,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                   obscureText: true,
                   autofocus: true,
                   decoration: InputDecoration(
-                    labelText: 'Passwort',
+                    labelText: context.l10n.profilePassword,
                     helperText: confirmPassword
-                        ? 'Mindestens 12 Zeichen; nicht wiederherstellbar'
+                        ? context.l10n.profilePasswordHelper
                         : null,
                     errorText: validationError,
                   ),
@@ -3066,8 +3055,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                   TextField(
                     controller: confirmation,
                     obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Passwort wiederholen',
+                    decoration: InputDecoration(
+                      labelText: context.l10n.profileRepeatPassword,
                     ),
                     onSubmitted: (_) {},
                   ),
@@ -3078,7 +3067,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Abbrechen'),
+              child: Text(context.l10n.workspaceCancel),
             ),
             FilledButton(
               onPressed: () {
@@ -3086,20 +3075,24 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                 if (value.characters.length < 12) {
                   updateDialog(
                     () =>
-                        validationError = 'Mindestens 12 Zeichen erforderlich',
+                        validationError = context.l10n.profilePasswordTooShort,
                   );
                   return;
                 }
                 if (confirmPassword && value != confirmation.text) {
                   updateDialog(
                     () => validationError =
-                        'Die Passwörter stimmen nicht überein',
+                        context.l10n.profilePasswordsDoNotMatch,
                   );
                   return;
                 }
                 Navigator.pop(dialogContext, value);
               },
-              child: Text(confirmPassword ? 'Verschlüsseln' : 'Entsperren'),
+              child: Text(
+                confirmPassword
+                    ? context.l10n.profileEncrypt
+                    : context.l10n.profileUnlock,
+              ),
             ),
           ],
         ),
@@ -3115,7 +3108,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, updateDialog) => AlertDialog(
-          title: const Text('Optionen'),
+          title: Text(context.l10n.optionsTitle),
           content: SizedBox(
             width: 420,
             child: SingleChildScrollView(
@@ -3129,10 +3122,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                           ? Icons.dark_mode_outlined
                           : Icons.light_mode_outlined,
                     ),
-                    title: const Text('Dunkler Modus'),
-                    subtitle: const Text(
-                      'Darstellung für dieses Profil verwenden',
-                    ),
+                    title: Text(context.l10n.optionsDarkMode),
+                    subtitle: Text(context.l10n.optionsDarkModeSubtitle),
                     value: widget.darkModeEnabled,
                     onChanged: (value) async {
                       final changeMode = widget.onDarkModeChanged;
@@ -3182,8 +3173,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                     ),
                   ),
                   SwitchListTile(
-                    title: const Text('Offline-Modus'),
-                    subtitle: const Text('Keine Netzwerkverbindungen aufbauen'),
+                    title: Text(context.l10n.optionsOfflineMode),
+                    subtitle: Text(context.l10n.optionsOfflineModeSubtitle),
                     value: offlineMode,
                     onChanged: (value) {
                       setState(() {
@@ -3195,7 +3186,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                     },
                   ),
                   SwitchListTile(
-                    title: const Text('Ordnerbereich anzeigen'),
+                    title: Text(context.l10n.optionsShowFolderPane),
                     value: showFolderPane,
                     onChanged: (value) {
                       setState(() => showFolderPane = value);
@@ -3203,28 +3194,27 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                     },
                   ),
                   SwitchListTile(
-                    title: const Text('Lesebereich anzeigen'),
+                    title: Text(context.l10n.optionsShowReadingPane),
                     value: showReadingPane,
                     onChanged: (value) {
                       setState(() => showReadingPane = value);
                       updateDialog(() {});
                     },
                   ),
-                  const ListTile(
-                    leading: Icon(Icons.shield_outlined),
-                    title: Text('HTML-Sicherheitsfilter'),
-                    subtitle: Text('Immer aktiv'),
+                  ListTile(
+                    leading: const Icon(Icons.shield_outlined),
+                    title: Text(context.l10n.optionsHtmlFilter),
+                    subtitle: Text(context.l10n.optionsAlwaysOn),
                   ),
                   if (widget.appUpdates case final updates?) ...[
                     SwitchListTile(
                       key: const Key('automatic-update-check-toggle'),
                       secondary: const Icon(Icons.update),
-                      title: const Text('Automatisch nach Updates suchen'),
+                      title: Text(context.l10n.optionsAutomaticUpdates),
                       subtitle: Text(
                         updates.supported
-                            ? 'Einmal täglich die Releases auf GitHub prüfen'
-                            : 'Nur in mit dem Installer eingerichteten '
-                                  'Versionen verfügbar',
+                            ? context.l10n.optionsAutomaticUpdatesSubtitle
+                            : context.l10n.optionsAutomaticUpdatesUnsupported,
                       ),
                       value:
                           updates.supported &&
@@ -3239,7 +3229,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                     ListTile(
                       key: const Key('options-check-updates'),
                       leading: const Icon(Icons.system_update_alt_outlined),
-                      title: const Text('Nach Updates suchen'),
+                      title: Text(context.l10n.optionsCheckForUpdates),
                       enabled: updates.supported,
                       onTap: () {
                         Navigator.pop(dialogContext);
@@ -3250,10 +3240,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                   ListTile(
                     key: const Key('options-about'),
                     leading: const Icon(Icons.info_outline),
-                    title: const Text('Über MAICENTA'),
-                    subtitle: const Text(
-                      'Version, Plattform, Lizenzen und Fehlermeldung',
-                    ),
+                    title: Text(context.l10n.optionsAbout),
+                    subtitle: Text(context.l10n.optionsAboutSubtitle),
                     trailing: const Icon(Icons.chevron_right, size: 18),
                     onTap: () => showMaicentaAboutDialog(
                       dialogContext,
@@ -3267,7 +3255,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           actions: [
             FilledButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Fertig'),
+              child: Text(context.l10n.optionsDone),
             ),
           ],
         ),
@@ -3277,15 +3265,16 @@ class _WorkspaceShellState extends State<WorkspaceShell>
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Scaffold(
       body: Column(
         children: [
           AppTitleBar(
             moduleLabel: switch (module) {
-              WorkspaceModule.mail => 'E-Mail',
-              WorkspaceModule.calendar => 'Kalender',
-              WorkspaceModule.tasks => 'Aufgaben',
-              WorkspaceModule.contacts => 'Kontakte',
+              WorkspaceModule.mail => l10n.mailModule,
+              WorkspaceModule.calendar => l10n.workspaceModuleCalendar,
+              WorkspaceModule.tasks => l10n.workspaceModuleTasks,
+              WorkspaceModule.contacts => l10n.workspaceModuleContacts,
             },
             onSearch: searchWorkspace,
             searching: searchInProgress,
@@ -3294,21 +3283,21 @@ class _WorkspaceShellState extends State<WorkspaceShell>
             onIncludeContent: includeMessageContentInSearch,
             onSynchronize: synchronize,
             onNotifications: () => showInformation(
-              'Benachrichtigungen',
-              'Keine neuen Benachrichtigungen. Der lokale Workspace ist bereit.',
+              l10n.workspaceNotificationsTitle,
+              l10n.workspaceNotificationsMessage,
             ),
             onSettings: () => showInformation(
-              'Einstellungen',
-              'Datenschutz: Externe Mail-Inhalte werden blockiert. Der Offline-Modus kann im Reiter „Senden/Empfangen“ geändert werden.',
+              l10n.workspaceSettingsTitle,
+              l10n.workspaceSettingsMessage,
             ),
             onAppMenu: () => showInformation(
-              'MAICENTA-Module',
-              'E-Mail, Kalender, Aufgaben und Kontakte sind unten im klassischen Navigationsbereich verfügbar.',
+              l10n.workspaceAppModulesTitle,
+              l10n.workspaceAppModulesMessage,
             ),
             onProfile: () => showInformation(
-              'Lokales Profil',
+              l10n.profileLocalTitle,
               mailAccounts.isEmpty
-                  ? 'Noch kein Mailkonto eingerichtet.\n\nUnter Datei → Kontoeinstellungen fügst du ein Konto hinzu.'
+                  ? l10n.profileNoMailAccount
                   : mailAccounts
                         .map(
                           (account) =>
@@ -3333,20 +3322,24 @@ class _WorkspaceShellState extends State<WorkspaceShell>
               synchronize: synchronize,
               toggleOffline: toggleOffline,
               showProgress: () => showInformation(
-                'Synchronisierungsstatus',
+                l10n.workspaceSyncStatusTitle,
                 [
                   pendingMailOperations == 0
-                      ? 'Keine ausstehenden Serveränderungen.'
-                      : '$pendingMailOperations Serveränderungen warten auf den nächsten IMAP-Abgleich.',
-                  if (synchronizing) 'Der Abgleich mit den Konten läuft.',
+                      ? l10n.workspaceSyncNoPending
+                      : l10n.workspaceSyncPending(pendingMailOperations),
+                  if (synchronizing) l10n.workspaceSyncRunning,
                   if (catalogMessagesRemaining > 0)
-                    '$catalogMessagesRemaining Nachrichtenmetadaten werden noch katalogisiert.',
+                    l10n.workspaceSyncCatalogRemaining(
+                      catalogMessagesRemaining,
+                    ),
                   if (deltaMailboxesSynchronized > 0 ||
                       fullMailboxesReconciled > 0)
-                    'Letzter Abgleich: $deltaMailboxesSynchronized Ordner per Delta, '
-                        '$fullMailboxesReconciled als Vollabgleich.',
+                    l10n.workspaceSyncLastPass(
+                      deltaMailboxesSynchronized,
+                      fullMailboxesReconciled,
+                    ),
                   if (qresyncMailboxesSynchronized > 0)
-                    '$qresyncMailboxesSynchronized Ordner nutzten QRESYNC für Löschungsänderungen.',
+                    l10n.workspaceSyncQresync(qresyncMailboxesSynchronized),
                 ].join('\n'),
               ),
               newFolder: createFolder,
@@ -3455,7 +3448,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
               ),
               const Divider(height: 28),
               Text(
-                'MEINE KALENDER',
+                context.l10n.workspaceMyCalendars,
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
@@ -3464,7 +3457,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
               ),
               CollectionToggle(
                 key: const Key('calendar-personal-toggle'),
-                label: 'Persönlicher Kalender',
+                label: context.l10n.workspacePersonalCalendar,
                 color: MaicentaApp.primaryBlue,
                 enabled: calendarEnabled,
                 onChanged: (value) => setState(() => calendarEnabled = value),
@@ -3486,9 +3479,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                     key: const Key('calendar-add-account'),
                     onPressed: () => unawaited(setupDavAccount(null)),
                     icon: const Icon(Icons.cloud_sync_outlined, size: 16),
-                    label: const Text(
-                      'Kalenderkonto verbinden',
-                      style: TextStyle(fontSize: 12),
+                    label: Text(
+                      context.l10n.workspaceConnectCalendarAccount,
+                      style: const TextStyle(fontSize: 12),
                     ),
                   ),
                 ),
@@ -3526,7 +3519,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
               Padding(
                 padding: const EdgeInsets.fromLTRB(13, 16, 10, 2),
                 child: Text(
-                  'AUFGABENLISTEN',
+                  context.l10n.workspaceTaskLists,
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
@@ -3572,7 +3565,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'ADRESSBÜCHER',
+                      context.l10n.workspaceAddressBooks,
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
@@ -3580,7 +3573,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                       ),
                     ),
                     CollectionToggle(
-                      label: 'Meine Kontakte',
+                      label: context.l10n.workspaceMyContacts,
                       color: MaicentaApp.primaryBlue,
                       enabled: true,
                       onChanged: null,
@@ -3628,23 +3621,22 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           today,
           today.add(const Duration(days: 1)),
         ).length;
-        return '${events.length} Termine · $todayCount heute';
+        return context.l10n.workspaceCalendarSummary(events.length, todayCount);
       case WorkspaceModule.tasks:
         final open = tasks.where((task) => !task.done).length;
         final overdue = tasks.where((task) => task.overdue).length;
-        return '$open offene Aufgaben'
-            '${overdue > 0 ? ' · $overdue überfällig' : ''}';
+        return overdue > 0
+            ? context.l10n.workspaceTasksSummaryOverdue(open, overdue)
+            : context.l10n.workspaceTasksSummary(open);
       case WorkspaceModule.contacts:
-        return contacts.length == 1
-            ? '1 Kontakt'
-            : '${contacts.length} Kontakte';
+        return context.l10n.workspaceContactsSummary(contacts.length);
     }
   }
 
   void showMoreApps() {
     showInformation(
-      'Weitere Apps',
-      'Notizen, Vault, Assistant und Erweiterungen folgen in späteren Roadmap-Phasen.',
+      context.l10n.workspaceMoreAppsTitle,
+      context.l10n.workspaceMoreAppsMessage,
     );
   }
 }
@@ -3744,6 +3736,7 @@ class AccountManagerDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = MaicentaPalette.of(context);
+    final l10n = context.l10n;
     Widget sectionTitle(String title) => Padding(
       padding: const EdgeInsets.fromLTRB(0, 12, 0, 4),
       child: Text(
@@ -3756,7 +3749,7 @@ class AccountManagerDialog extends StatelessWidget {
       ),
     );
     return AlertDialog(
-      title: const Text('Kontoeinstellungen'),
+      title: Text(l10n.accountSettings),
       content: SizedBox(
         width: 680,
         child: ConstrainedBox(
@@ -3764,14 +3757,11 @@ class AccountManagerDialog extends StatelessWidget {
           child: ListView(
             shrinkWrap: true,
             children: [
-              sectionTitle('E-MAIL-KONTEN'),
+              sectionTitle(l10n.accountsMailSection),
               if (accounts.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Text(
-                    'Noch kein echtes Mailkonto eingerichtet. Füge ein '
-                    'IMAP-/SMTP-Konto hinzu, um Nachrichten zu synchronisieren.',
-                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(l10n.accountsNoMailAccount),
                 ),
               for (final account in accounts) ...[
                 ListTile(
@@ -3782,9 +3772,9 @@ class AccountManagerDialog extends StatelessWidget {
                   title: Text(account.displayName),
                   subtitle: Text(
                     '${account.email}'
-                    '${account.aliases.isEmpty ? '' : ' · ${account.aliases.length == 1 ? '1 Alias' : '${account.aliases.length} Aliase'}'}'
+                    '${account.aliases.isEmpty ? '' : ' · ${l10n.accountsAliasCount(account.aliases.length)}'}'
                     '\n${account.imapHost} · '
-                    '${account.lastSyncAt == null ? 'Noch nicht synchronisiert' : 'Zuletzt synchronisiert: ${formatDateTime(account.lastSyncAt!.toLocal())}'}',
+                    '${account.lastSyncAt == null ? l10n.accountsNotSyncedYet : l10n.accountsLastSynced(formatDateTime(account.lastSyncAt!.toLocal()))}',
                   ),
                   isThreeLine: true,
                   trailing: Row(
@@ -3792,7 +3782,7 @@ class AccountManagerDialog extends StatelessWidget {
                     children: [
                       IconButton(
                         key: Key('account-edit-${account.id}'),
-                        tooltip: 'Bearbeiten',
+                        tooltip: l10n.accountsEdit,
                         onPressed: () => Navigator.pop(
                           context,
                           AccountManagementAction(
@@ -3804,7 +3794,7 @@ class AccountManagerDialog extends StatelessWidget {
                       ),
                       IconButton(
                         key: Key('account-aliases-${account.id}'),
-                        tooltip: 'Absenderadressen',
+                        tooltip: l10n.accountsSenderAddresses,
                         onPressed: () => Navigator.pop(
                           context,
                           AccountManagementAction(
@@ -3816,7 +3806,7 @@ class AccountManagerDialog extends StatelessWidget {
                       ),
                       IconButton(
                         key: Key('account-delete-${account.id}'),
-                        tooltip: 'Entfernen',
+                        tooltip: l10n.accountsRemove,
                         onPressed: () => Navigator.pop(
                           context,
                           AccountManagementAction(
@@ -3831,15 +3821,11 @@ class AccountManagerDialog extends StatelessWidget {
                 ),
                 const Divider(height: 1),
               ],
-              sectionTitle('KALENDER- UND KONTAKTKONTEN (CALDAV/CARDDAV)'),
+              sectionTitle(l10n.accountsDavSection),
               if (davAccounts.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Text(
-                    'Noch kein Kalender- oder Kontaktkonto verbunden. Ein '
-                    'CalDAV/CardDAV-Konto gleicht Kalender, Aufgabenlisten und '
-                    'Adressbücher in beide Richtungen ab.',
-                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(l10n.accountsNoDavAccount),
                 ),
               for (final account in davAccounts) ...[
                 ListTile(
@@ -3851,7 +3837,7 @@ class AccountManagerDialog extends StatelessWidget {
                   subtitle: Text(
                     '${account.username} · ${account.serverUrl}\n'
                     '${collections.where((collection) => collection.accountId == account.id).map((collection) => collection.name).join(', ')}'
-                    '${account.lastSyncAt == null ? '' : ' · Zuletzt: ${formatDateTime(account.lastSyncAt!.toLocal())}'}',
+                    '${account.lastSyncAt == null ? '' : ' · ${l10n.accountsDavLastSynced(formatDateTime(account.lastSyncAt!.toLocal()))}'}',
                   ),
                   isThreeLine: true,
                   trailing: Row(
@@ -3859,7 +3845,7 @@ class AccountManagerDialog extends StatelessWidget {
                     children: [
                       IconButton(
                         key: Key('dav-account-edit-${account.id}'),
-                        tooltip: 'Bearbeiten',
+                        tooltip: l10n.accountsEdit,
                         onPressed: () => Navigator.pop(
                           context,
                           AccountManagementAction(
@@ -3872,7 +3858,7 @@ class AccountManagerDialog extends StatelessWidget {
                       ),
                       IconButton(
                         key: Key('dav-account-delete-${account.id}'),
-                        tooltip: 'Entfernen',
+                        tooltip: l10n.accountsRemove,
                         onPressed: () => Navigator.pop(
                           context,
                           AccountManagementAction(
@@ -3895,7 +3881,7 @@ class AccountManagerDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Schließen'),
+          child: Text(l10n.workspaceClose),
         ),
         OutlinedButton.icon(
           key: const Key('dav-account-add'),
@@ -3904,7 +3890,7 @@ class AccountManagerDialog extends StatelessWidget {
             const AccountManagementAction(AccountManagementActionType.addDav),
           ),
           icon: const Icon(Icons.cloud_sync_outlined),
-          label: const Text('Kalender/Kontakte verbinden'),
+          label: Text(l10n.accountsConnectDav),
         ),
         FilledButton.icon(
           key: const Key('account-add'),
@@ -3913,7 +3899,7 @@ class AccountManagerDialog extends StatelessWidget {
             const AccountManagementAction(AccountManagementActionType.add),
           ),
           icon: const Icon(Icons.add),
-          label: const Text('E-Mail-Konto hinzufügen'),
+          label: Text(l10n.accountsAddMail),
         ),
       ],
     );
