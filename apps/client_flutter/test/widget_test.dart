@@ -2160,9 +2160,11 @@ void main() {
       await requestRemoval();
       expect(find.byKey(const Key('account-removal-progress')), findsOneWidget);
       expect(
-        find.textContaining('Die laufende Synchronisierung wird zuerst'),
+        find.textContaining('Die laufende Synchronisierung wird angehalten'),
         findsOneWidget,
       );
+      expect(dataSource.synchronizationStopResets, 1);
+      expect(dataSource.synchronizationStopRequests, 1);
       expect(dataSource.deletedAccountIds, isEmpty);
 
       // Keeping the account aborts the removal while the pass is still running.
@@ -3684,6 +3686,14 @@ class RecordingMailDataSource implements MailDataSource {
   final DraftSyncOutcome draftSyncOutcome;
   int pendingOperations;
   int synchronizeCalls = 0;
+  int synchronizationStopRequests = 0;
+  int synchronizationStopResets = 0;
+
+  @override
+  void requestSynchronizationStop() => synchronizationStopRequests += 1;
+
+  @override
+  void resetSynchronizationStop() => synchronizationStopResets += 1;
   int waitForMailboxChangeCalls = 0;
   int draftSynchronizeCalls = 0;
   final List<String> draftSynchronizedAccountIds = [];

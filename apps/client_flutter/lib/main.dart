@@ -1572,6 +1572,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       return;
     }
     setState(() => synchronizing = true);
+    widget.mailDataSource.resetSynchronizationStop();
     if (!automatic) showNotice('Synchronisierung läuft …');
     final warnings = <String>{};
     int? previousRemaining;
@@ -1602,7 +1603,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         }
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
-      if (davAccounts.isNotEmpty && mounted && !offlineMode) {
+      if (davAccounts.isNotEmpty &&
+          mounted &&
+          !offlineMode &&
+          !stopSynchronizationRequested) {
         final outcome = await widget.mailDataSource.synchronizeDavAccounts();
         if (!mounted) return;
         warnings.addAll(outcome.warnings);
@@ -2576,8 +2580,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   /// Removes [account] from the profile and shows what is happening meanwhile.
   ///
   /// A running synchronization pass writes to the same profile, so the removal
-  /// waits until that pass has finished and stops further passes. The progress
-  /// dialog explains the wait and lets the user keep the account instead.
+  /// asks it to stop at its next safe point (before the next account or IMAP
+  /// folder) and waits for that. The progress dialog explains the wait and
+  /// lets the user keep the account instead.
   Future<void> removeAccount(MailAccountConfig account) async {
     final navigator = Navigator.of(context, rootNavigator: true);
     final waitingForSync = ValueNotifier<bool>(synchronizing);
@@ -2603,6 +2608,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
 
     removingAccount = true;
     stopSynchronizationRequested = synchronizing;
+    if (synchronizing) widget.mailDataSource.requestSynchronizationStop();
     unawaited(navigator.push(progress));
     try {
       while (synchronizing && !cancelled && mounted) {
@@ -6485,8 +6491,8 @@ class AccountRemovalDialog extends StatelessWidget {
             Flexible(
               child: Text(
                 waiting
-                    ? 'Die laufende Synchronisierung wird zuerst abgeschlossen, '
-                          'damit keine Daten dieses Kontos mehr geschrieben werden. '
+                    ? 'Die laufende Synchronisierung wird angehalten, damit '
+                          'keine Daten dieses Kontos mehr geschrieben werden. '
                           '„$accountName“ wird danach entfernt.'
                     : '„$accountName“ und die lokal zwischengespeicherten '
                           'Nachrichten werden entfernt …',

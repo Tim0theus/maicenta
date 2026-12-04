@@ -1711,6 +1711,7 @@ dependencies = [
  "reqwest",
  "semver",
  "serde_json",
+ "tokio",
  "velopack",
  "zeroize",
 ]
