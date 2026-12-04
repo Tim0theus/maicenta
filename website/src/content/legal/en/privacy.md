@@ -42,7 +42,23 @@ The app processes your data exclusively on your device.
 - **Update check:** at most once a day the app fetches the list of releases from GitHub (see section 3). GitHub receives your IP address and a generic program user agent, but no profile or account data. When you install an update, the app downloads the package from GitHub as well. The check can be turned off under File → Options and pauses while you have switched to offline mode.
 - **Optional AI providers:** if you enable an external AI provider, content you explicitly send to it is processed by that provider under its own terms. Nothing is sent without your action.
 
-## 5. MAICENTA Sync (planned paid service)
+## 5. Google user data
+
+When you connect a Gmail or Google Workspace account with "Sign in with Google", MAICENTA asks Google for these permissions:
+
+- **`https://mail.google.com/`:** Gmail's IMAP and SMTP servers accept sign-in only with this permission. MAICENTA uses it to download and show your messages and folders, change read and follow-up status, move messages between folders and to the trash, and send the messages you write.
+- **`openid` and `email`:** to identify the signed-in Google account and show its address.
+
+How MAICENTA handles this data:
+
+- **Use:** Google user data is used only to provide the email features you use in the app. It is not used for advertising, to build user profiles, or to develop, improve, or train AI or machine-learning models.
+- **Storage:** messages, attachments, and access tokens are stored only on your device, in your encrypted local profile. MAICENTA operates no server that receives Google user data; the app talks to Google's servers directly.
+- **Sharing:** we never receive, sell, or transfer Google user data, and no person at MAICENTA can read it.
+- **Deletion:** removing the account in MAICENTA (File → Account settings) deletes its cached messages, attachments, and tokens from your device. You can revoke MAICENTA's access at any time at [https://myaccount.google.com/permissions](https://myaccount.google.com/permissions).
+
+MAICENTA's use and transfer of information received from Google APIs to any other app will adhere to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements.
+
+## 6. MAICENTA Sync (planned paid service)
 
 MAICENTA Sync is not yet available. When it launches, this section will be extended. The planned design is:
 
@@ -50,12 +66,12 @@ MAICENTA Sync is not yet available. When it launches, this section will be exten
 - We store the account data needed to operate the service (email address, subscription status, device identifiers) and encrypted objects with size and timestamps.
 - Payment is processed by a payment provider acting as merchant of record. We receive subscription status but no full payment details.
 
-## 6. Your rights
+## 7. Your rights
 
 You have the right to access, rectification, erasure, restriction of processing, data portability and objection under Art. 15 to 21 GDPR, and the right to lodge a complaint with a supervisory authority (Art. 77 GDPR). Contact us at the address above.
 
-## 7. Changes
+## 8. Changes
 
 We update this policy when the website or the app changes. The current version is always published here.
 
-Last updated: 5 November 2026
+Last updated: 4 December 2026

@@ -43,7 +43,23 @@ Die App verarbeitet deine Daten ausschließlich auf deinem Gerät.
 - **Update-Suche:** Höchstens einmal täglich ruft die App die Liste der Releases von GitHub ab (siehe Abschnitt 3). Dabei erhält GitHub deine IP-Adresse und eine allgemeine Programmkennung als User-Agent, aber keine Profil- oder Kontodaten. Installierst du ein Update, lädt die App das Paket ebenfalls von GitHub. Die Suche lässt sich unter Datei → Optionen abschalten und ruht im selbst gewählten Offline-Modus.
 - **Optionale KI-Anbieter:** Wenn du einen externen KI-Anbieter aktivierst, werden Inhalte, die du ausdrücklich an ihn sendest, von diesem Anbieter nach seinen eigenen Bedingungen verarbeitet. Ohne deine Aktion wird nichts gesendet.
 
-## 5. MAICENTA Sync (geplanter Bezahldienst)
+## 5. Google-Nutzerdaten
+
+Wenn du ein Gmail- oder Google-Workspace-Konto mit „Mit Google anmelden“ verbindest, fragt MAICENTA bei Google diese Berechtigungen an:
+
+- **`https://mail.google.com/`:** Die IMAP- und SMTP-Server von Gmail erlauben die Anmeldung nur mit dieser Berechtigung. MAICENTA nutzt sie, um deine Nachrichten und Ordner abzurufen und anzuzeigen, den Gelesen- und Nachverfolgungsstatus zu ändern, Nachrichten zwischen Ordnern und in den Papierkorb zu verschieben und die Nachrichten zu senden, die du schreibst.
+- **`openid` und `email`:** um das angemeldete Google-Konto zu erkennen und seine Adresse anzuzeigen.
+
+So geht MAICENTA mit diesen Daten um:
+
+- **Nutzung:** Google-Nutzerdaten werden nur für die E-Mail-Funktionen verwendet, die du in der App nutzt. Sie werden nicht für Werbung, nicht für Nutzerprofile und nicht zum Entwickeln, Verbessern oder Trainieren von KI- oder Machine-Learning-Modellen verwendet.
+- **Speicherung:** Nachrichten, Anhänge und Zugriffstokens liegen ausschließlich auf deinem Gerät in deinem verschlüsselten lokalen Profil. MAICENTA betreibt keinen Server, der Google-Nutzerdaten empfängt; die App spricht direkt mit den Servern von Google.
+- **Weitergabe:** Wir erhalten, verkaufen oder übertragen keine Google-Nutzerdaten, und niemand bei MAICENTA kann sie lesen.
+- **Löschung:** Entfernst du das Konto in MAICENTA (Datei → Kontoeinstellungen), werden seine zwischengespeicherten Nachrichten, Anhänge und Tokens von deinem Gerät gelöscht. Den Zugriff von MAICENTA kannst du jederzeit unter [https://myaccount.google.com/permissions](https://myaccount.google.com/permissions) widerrufen.
+
+Die Nutzung und Weitergabe von Informationen, die MAICENTA über Google-APIs erhält, an andere Apps hält sich an die [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), einschließlich der Anforderungen zur eingeschränkten Nutzung („Limited Use“).
+
+## 6. MAICENTA Sync (geplanter Bezahldienst)
 
 MAICENTA Sync ist noch nicht verfügbar. Mit dem Start wird dieser Abschnitt erweitert. Das geplante Design:
 
@@ -51,12 +67,12 @@ MAICENTA Sync ist noch nicht verfügbar. Mit dem Start wird dieser Abschnitt erw
 - Wir speichern die für den Betrieb nötigen Kontodaten (E-Mail-Adresse, Abo-Status, Gerätekennungen) sowie verschlüsselte Objekte mit Größe und Zeitstempeln.
 - Die Zahlung wird über einen Zahlungsanbieter als Merchant of Record abgewickelt. Wir erhalten den Abo-Status, aber keine vollständigen Zahlungsdaten.
 
-## 6. Deine Rechte
+## 7. Deine Rechte
 
 Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch nach Art. 15 bis 21 DSGVO sowie das Recht auf Beschwerde bei einer Aufsichtsbehörde (Art. 77 DSGVO). Wende dich dazu an die oben genannte Adresse.
 
-## 7. Änderungen
+## 8. Änderungen
 
 Wir aktualisieren diese Erklärung, wenn sich Website oder App ändern. Die aktuelle Fassung ist immer hier veröffentlicht.
 
-Stand: 5. November 2026
+Stand: 4. Dezember 2026
