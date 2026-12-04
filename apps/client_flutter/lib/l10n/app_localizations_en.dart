@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -264,4 +263,1784 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountSetupSecurity => 'Security';
+
+  @override
+  String get mailDataYesterday => 'Yesterday';
+
+  @override
+  String mailDataShortDate(String day, String month) {
+    return '$day/$month';
+  }
+
+  @override
+  String get oauthSignInCancelled => 'Sign-in was canceled.';
+
+  @override
+  String oauthMissingClientId(String provider, String defineName) {
+    return 'This build doesn\'t include an OAuth app ID for $provider yet. Official builds include the MAICENTA registration; for your own build, run with --dart-define=$defineName=<Client-ID>.';
+  }
+
+  @override
+  String oauthMissingClientSecret(String provider) {
+    return 'This build doesn\'t include a client secret for $provider. For your own build, run with --dart-define=MAICENTA_GOOGLE_OAUTH_CLIENT_SECRET=<Secret>.';
+  }
+
+  @override
+  String get oauthInvalidRedirectUri =>
+      'The OAuth redirect URI isn\'t valid for this app.';
+
+  @override
+  String oauthInvalidCallback(String returned, String expected) {
+    return 'The OAuth response used an invalid redirect ($returned instead of $expected).';
+  }
+
+  @override
+  String get oauthBrowserLaunchFailed =>
+      'Couldn\'t open the browser to sign in.';
+
+  @override
+  String get oauthInvalidState =>
+      'The OAuth response had an invalid state value.';
+
+  @override
+  String get oauthMissingAuthorizationCode =>
+      'The OAuth provider didn\'t return an authorization code.';
+
+  @override
+  String get oauthTokenExchangeRejected =>
+      'The OAuth provider rejected the token exchange.';
+
+  @override
+  String get oauthIncompleteTokens =>
+      'The OAuth provider didn\'t return a complete, renewable set of tokens.';
+
+  @override
+  String get oauthBrowserTimeout =>
+      'Sign-in in the browser wasn\'t completed in time.';
+
+  @override
+  String get oauthCompletionCancelled =>
+      'Sign-in was canceled. You can close this window and return to MAICENTA.';
+
+  @override
+  String get oauthCompletionSucceeded =>
+      'Sign-in complete. You can close this window and return to MAICENTA.';
+
+  @override
+  String get setupDetectionMicrosoftImapTitle =>
+      'Microsoft 365 classic (IMAP/SMTP)';
+
+  @override
+  String get setupDetectionImapPasswordTitle => 'Mail server with password';
+
+  @override
+  String get setupDetectionManualTitle => 'Enter server settings manually';
+
+  @override
+  String get setupDetectionExchangeOnPremisesTitle =>
+      'On-premises Exchange server detected';
+
+  @override
+  String get setupDetectionMicrosoftGraphDescription =>
+      'Sign in with your Microsoft account in the browser. Works even if your organization has turned off classic mail access.';
+
+  @override
+  String get setupDetectionMicrosoftImapDescription =>
+      'Sign in with your Microsoft account and get mail over the classic mail protocols. Only needed if the recommended option isn\'t enabled.';
+
+  @override
+  String get setupDetectionGoogleDescription =>
+      'Sign in with your Google account in the browser. No app password needed.';
+
+  @override
+  String get setupDetectionImapPasswordDescription =>
+      'The servers were detected automatically. You sign in with the password of your mailbox.';
+
+  @override
+  String get setupDetectionManualDescription =>
+      'For special cases or when automatic detection found nothing.';
+
+  @override
+  String get setupDetectionExchangeOnPremisesDescription =>
+      'This version doesn\'t support on-premises Exchange servers yet. Ask your administrator for IMAP access.';
+
+  @override
+  String get setupDetectionMicrosoftGraphTechnical =>
+      'OAuth 2.0 with PKCE, Microsoft Graph API (Mail.ReadWrite, Mail.Send). No push notifications; periodic sync.';
+
+  @override
+  String get setupDetectionMicrosoftImapTechnical =>
+      'OAuth 2.0 with PKCE, IMAP and SMTP with XOAUTH2 via outlook.office365.com and smtp.office365.com.';
+
+  @override
+  String get setupDetectionGoogleTechnical =>
+      'OAuth 2.0 with PKCE, IMAP and SMTP with XOAUTH2 via imap.gmail.com and smtp.gmail.com.';
+
+  @override
+  String get setupDetectionImapPasswordTechnical =>
+      'IMAP and SMTP with password. Servers from domain autoconfiguration, DNS, or the provider database.';
+
+  @override
+  String get setupDetectionManualTechnical =>
+      'IMAP and SMTP with password, servers entered manually.';
+
+  @override
+  String get setupDetectionExchangeOnPremisesTechnical =>
+      'Found DNS record _autodiscover._tcp. EWS isn\'t supported.';
+
+  @override
+  String setupDetectionStoredSetup(String method) {
+    return 'Saved setup: $method';
+  }
+
+  @override
+  String get setupDetectionMicrosoftAccountDetected =>
+      'Microsoft account detected.';
+
+  @override
+  String setupDetectionMicrosoft365Domain(String domain) {
+    return 'The domain $domain is registered with Microsoft 365.';
+  }
+
+  @override
+  String get setupDetectionGoogleAccountDetected => 'Google account detected.';
+
+  @override
+  String get setupDetectionGoogleAppPasswordNeeded =>
+      'Google account detected. This version can\'t sign in to Google in the browser yet: create an app password in your Google account settings and use it as the password here.';
+
+  @override
+  String setupDetectionServerSettingsFound(String domain, String source) {
+    return 'Found server settings for $domain ($source).';
+  }
+
+  @override
+  String setupDetectionNoProviderDetected(String domain) {
+    return 'No provider was detected automatically for $domain.';
+  }
+
+  @override
+  String get setupDetectionGoogleDefaultServers => 'Google default servers';
+
+  @override
+  String get autodiscoveryInvalidEmail => 'The email address is invalid.';
+
+  @override
+  String get autodiscoveryInvalidDomain => 'The email domain is invalid.';
+
+  @override
+  String get autodiscoverySourceDomainAutoconfig => 'Domain autoconfiguration';
+
+  @override
+  String get autodiscoverySourceProviderDatabase => 'Provider database';
+
+  @override
+  String get autodiscoverySourceKnownProvider => 'Known provider';
+
+  @override
+  String get autodiscoverySourceStandardHostNames => 'Standard host names';
+
+  @override
+  String get autodiscoverySourceMxHint => 'DNS MX hint';
+
+  @override
+  String get mailTitleAppModules => 'MAICENTA modules';
+
+  @override
+  String get mailTitleLogo => 'MAICENTA logo';
+
+  @override
+  String get mailSyncAllFolders => 'Sync all folders';
+
+  @override
+  String get mailSearchHintWithContent =>
+      'Search subjects, people, content, and attachments';
+
+  @override
+  String get mailSearchHint => 'Search subject, sender, or recipient';
+
+  @override
+  String get mailSearchIncludesContent =>
+      'Message text and attachment names are searched';
+
+  @override
+  String get mailSearchIncludeContent =>
+      'Also search message text and attachment names';
+
+  @override
+  String get mailNotifications => 'Notifications';
+
+  @override
+  String get mailSettings => 'Settings';
+
+  @override
+  String get mailLocalProfile => 'Local profile';
+
+  @override
+  String get mailModuleCalendar => 'Calendar';
+
+  @override
+  String get mailModuleTasks => 'Tasks';
+
+  @override
+  String get mailModuleContacts => 'Contacts';
+
+  @override
+  String get mailModuleMoreApps => 'More apps';
+
+  @override
+  String get mailMyCalendar => 'My Calendar';
+
+  @override
+  String get mailMyTasks => 'My Tasks';
+
+  @override
+  String get mailMyContacts => 'My Contacts';
+
+  @override
+  String get ribbonTabFile => 'File';
+
+  @override
+  String get ribbonTabHome => 'Home';
+
+  @override
+  String get ribbonTabSendReceive => 'Send / Receive';
+
+  @override
+  String get ribbonTabFolder => 'Folder';
+
+  @override
+  String get ribbonTabView => 'View';
+
+  @override
+  String get ribbonNewMail => 'New Email';
+
+  @override
+  String get ribbonNewEvent => 'New Event';
+
+  @override
+  String get ribbonNewTask => 'New Task';
+
+  @override
+  String get ribbonNewContact => 'New Contact';
+
+  @override
+  String get ribbonGroupNew => 'New';
+
+  @override
+  String get ribbonGroupActions => 'Actions';
+
+  @override
+  String get ribbonRefresh => 'Refresh';
+
+  @override
+  String get ribbonOptions => 'Options';
+
+  @override
+  String get ribbonGroupSendReceive => 'Send and Receive';
+
+  @override
+  String get ribbonAllFolders => 'All Folders';
+
+  @override
+  String get ribbonUpdateFolder => 'Update Folder';
+
+  @override
+  String get ribbonGroupConnection => 'Connection';
+
+  @override
+  String get ribbonWorkOnline => 'Work Online';
+
+  @override
+  String get ribbonWorkOffline => 'Work Offline';
+
+  @override
+  String get ribbonShowProgress => 'Show Progress';
+
+  @override
+  String get ribbonNewFolder => 'New Folder';
+
+  @override
+  String get ribbonGroupFolderActions => 'Folder Actions';
+
+  @override
+  String get ribbonRename => 'Rename';
+
+  @override
+  String get ribbonDeleteFolder => 'Delete Folder';
+
+  @override
+  String get ribbonMarkAllRead => 'Mark All as Read';
+
+  @override
+  String get ribbonGroupLayout => 'Layout';
+
+  @override
+  String get ribbonFolderPane => 'Folder Pane';
+
+  @override
+  String get ribbonReadingPane => 'Reading Pane';
+
+  @override
+  String get ribbonGroupCurrentView => 'Current View';
+
+  @override
+  String get ribbonSort => 'Sort';
+
+  @override
+  String get ribbonZoom => 'Zoom';
+
+  @override
+  String get ribbonGroupProfile => 'Profile';
+
+  @override
+  String get ribbonImportExport => 'Import/Export';
+
+  @override
+  String get ribbonGroupApplication => 'Application';
+
+  @override
+  String get ribbonGroupDraft => 'Draft';
+
+  @override
+  String get ribbonGroupRespond => 'Respond';
+
+  @override
+  String get ribbonGroupDelete => 'Delete';
+
+  @override
+  String get ribbonGroupTags => 'Tags';
+
+  @override
+  String get ribbonFollowUp => 'Follow Up';
+
+  @override
+  String get ribbonSynchronize => 'Sync';
+
+  @override
+  String get folderShowSubfolders => 'Show subfolders';
+
+  @override
+  String get folderHideSubfolders => 'Hide subfolders';
+
+  @override
+  String messageListCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '$count item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String messageListCountOfTotal(int shown, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$shown of $total items',
+      one: '$shown of $total item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get messageFilterAll => 'All';
+
+  @override
+  String get messageFilterUnread => 'Unread';
+
+  @override
+  String get messageSortByDate => 'By Date';
+
+  @override
+  String get messageFilterMenu => 'Sort and filter';
+
+  @override
+  String get messageFilterAllMessages => 'All messages';
+
+  @override
+  String get messageFilterUnreadOnly => 'Unread only';
+
+  @override
+  String get messageFilterFlaggedOnly => 'Flagged only';
+
+  @override
+  String get messageListEmpty => 'No messages found';
+
+  @override
+  String get messageLoadingOlder => 'Loading older messages…';
+
+  @override
+  String get messageLoadOlder => 'Load older messages';
+
+  @override
+  String get messageEditDraft => 'Edit Draft';
+
+  @override
+  String get messageOpen => 'Open';
+
+  @override
+  String get messageReply => 'Reply';
+
+  @override
+  String get messageReplyAll => 'Reply All';
+
+  @override
+  String get messageForward => 'Forward';
+
+  @override
+  String get messageMarkRead => 'Mark as Read';
+
+  @override
+  String get messageMarkUnread => 'Mark as Unread';
+
+  @override
+  String get messageClearFlag => 'Clear Flag';
+
+  @override
+  String get messageFlagForFollowUp => 'Flag for Follow Up';
+
+  @override
+  String get messageArchive => 'Archive';
+
+  @override
+  String get messageMove => 'Move';
+
+  @override
+  String get messageNotJunk => 'Not Junk';
+
+  @override
+  String get messageMarkJunk => 'Mark as Junk';
+
+  @override
+  String get messageDelete => 'Delete';
+
+  @override
+  String get messageMoveToTrash => 'Move to Trash';
+
+  @override
+  String messageQuoteHeader(String sender, String email, String subject) {
+    return '--- Original Message ---\nFrom: $sender <$email>\nSubject: $subject';
+  }
+
+  @override
+  String mailPersonalAccountSender(String address) {
+    return 'Personal account <$address>';
+  }
+
+  @override
+  String get mailPromptCancel => 'Cancel';
+
+  @override
+  String get mailPromptSave => 'Save';
+
+  @override
+  String get readingNoDisplayableRemoteImages =>
+      'The server copy contains no external images that can be displayed.';
+
+  @override
+  String get readingNoMessageSelected => 'No message selected';
+
+  @override
+  String get readingImapDraftSynced =>
+      'IMAP draft · Editable locally and synced';
+
+  @override
+  String get readingLocalDraftPending => 'Local draft · IMAP sync pending';
+
+  @override
+  String get readingServerDraft =>
+      'Server draft · Remote parts protect the message from incomplete editing';
+
+  @override
+  String get readingSafeHtmlImagesLoaded =>
+      'Safe HTML view · External images loaded for this message · Scripts blocked';
+
+  @override
+  String get readingSafeHtmlImagesBlocked =>
+      'Safe HTML view · External images and scripts are blocked';
+
+  @override
+  String get readingSafeHtmlContentBlocked =>
+      'Safe HTML view · Scripts and external content are blocked';
+
+  @override
+  String get readingLoadImages => 'Load images';
+
+  @override
+  String get readingReloadContent => 'Reload content';
+
+  @override
+  String get readingOnlyRemoteImages =>
+      'This message contains no text that can be displayed locally. It may consist only of external images.';
+
+  @override
+  String get readingNoLocalText =>
+      'No displayable text is stored locally for this message. The content can be reloaded from the mail server.';
+
+  @override
+  String readingExternalLinkNotOpened(String url) {
+    return 'External link was not opened automatically: $url';
+  }
+
+  @override
+  String readingAttachmentDetails(String type, String size) {
+    return '$type · $size';
+  }
+
+  @override
+  String readingAttachmentDetailsOnServer(String type, String size) {
+    return '$type · $size · On server';
+  }
+
+  @override
+  String get readingSaveAs => 'Save as…';
+
+  @override
+  String get readingDownloadAndSave => 'Download from server and save…';
+
+  @override
+  String get readingAttachmentPending =>
+      'The attachment is on the mail server but not yet available locally. Sync again or check the size limit.';
+
+  @override
+  String readingDraftTo(String recipients) {
+    return 'To: $recipients';
+  }
+
+  @override
+  String get readingNoRecipientYet => 'No recipient yet';
+
+  @override
+  String readingSenderToMe(String email) {
+    return '$email  ·  to me';
+  }
+
+  @override
+  String get readingMoreActions => 'More actions';
+
+  @override
+  String statusMailCounts(int items, int unread) {
+    return 'Items: $items · Unread: $unread';
+  }
+
+  @override
+  String statusMailCountsPending(int items, int unread, int pending) {
+    return 'Items: $items · Unread: $unread · $pending pending';
+  }
+
+  @override
+  String statusSyncRemaining(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Syncing · $count messages left',
+      one: 'Syncing · 1 message left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statusSyncRunning => 'Syncing…';
+
+  @override
+  String get statusOfflineLocalData => 'Offline · local data';
+
+  @override
+  String get statusAllFoldersAvailable => 'All folders are available';
+
+  @override
+  String statusZoom(int percent) {
+    return '$percent%';
+  }
+
+  @override
+  String get statusLocalOfflineMode => 'Local offline mode';
+
+  @override
+  String get statusLocalOnlineMode => 'Local online mode';
+
+  @override
+  String get startupLogoLabel => 'MAICENTA logo';
+
+  @override
+  String get startupFailedTitle => 'MAICENTA could not be started';
+
+  @override
+  String get startupFailedExplanation =>
+      'The local profile database or the Rust core could not be opened.';
+
+  @override
+  String get startupDownloadCurrentVersion => 'Download current version';
+
+  @override
+  String shellSearchFailed(String error) {
+    return 'The local profile search failed: $error';
+  }
+
+  @override
+  String get shellSearchIncludesContent =>
+      'Locally stored message text and attachment names are now searched as well.';
+
+  @override
+  String get shellContentNotAvailableOffline =>
+      'The content of this cataloged message is not available locally yet.';
+
+  @override
+  String get shellLoadingContent =>
+      'Securely loading message content from the IMAP server…';
+
+  @override
+  String get shellMessageRemovedOnServer =>
+      'The message has since been removed from the IMAP server and was deleted from the local catalog.';
+
+  @override
+  String get shellContentUnavailableTitle => 'Message content unavailable';
+
+  @override
+  String shellContentUnavailableMessage(String error) {
+    return 'The metadata remains searchable. The content could not be loaded from the IMAP server.\n\n$error';
+  }
+
+  @override
+  String shellLoadOlderFailed(String error) {
+    return 'Older messages could not be loaded: $error';
+  }
+
+  @override
+  String get shellDraftsOpenWithEdit => 'Drafts open with “Edit draft”.';
+
+  @override
+  String get shellDraftCannotBeForwarded => 'A draft can\'t be forwarded.';
+
+  @override
+  String get shellDraftNotEditableTitle => 'Draft can\'t be edited locally';
+
+  @override
+  String get shellDraftNotEditableMessage =>
+      'This IMAP draft contains parts that are not available locally yet. It stays read-only so that no attachment on the server is lost while editing.';
+
+  @override
+  String get shellOfflineSavedAsDraft =>
+      'Offline mode: The message will be saved as a local draft.';
+
+  @override
+  String get shellSmtpSendFailedTitle => 'SMTP sending failed';
+
+  @override
+  String shellSmtpSendFailedMessage(String error) {
+    return 'The message was not filed as sent.\n\n$error';
+  }
+
+  @override
+  String get shellEmptyMessage => '(Empty message)';
+
+  @override
+  String get shellSenderMe => 'Me';
+
+  @override
+  String get shellSenderDraft => 'Draft';
+
+  @override
+  String get shellTimeNow => 'Now';
+
+  @override
+  String get shellSentViaSmtp =>
+      'The message was sent via SMTP and filed locally.';
+
+  @override
+  String get shellSentLocally => 'The message was filed locally in “Sent”.';
+
+  @override
+  String get shellDraftSavedQueued =>
+      'The draft was saved locally and queued for IMAP.';
+
+  @override
+  String get shellDraftSavedLocally => 'The draft was saved locally.';
+
+  @override
+  String get shellDraftSavedImap =>
+      'The draft was saved locally and in the IMAP account.';
+
+  @override
+  String shellOldImapDraftRemoved(String notice) {
+    return '$notice The old IMAP draft was removed.';
+  }
+
+  @override
+  String shellImapWarning(String notice, String warning) {
+    return '$notice IMAP: $warning';
+  }
+
+  @override
+  String shellImapRetryLater(String notice, String error) {
+    return '$notice IMAP sync will be retried later: $error';
+  }
+
+  @override
+  String shellMessageMovedToFolder(String subject, String folder) {
+    return '“$subject” was moved to “$folder”.';
+  }
+
+  @override
+  String get shellFolderFallback => 'Folder';
+
+  @override
+  String get shellMoveAcrossAccounts =>
+      'Messages can currently only be moved within the same account.';
+
+  @override
+  String shellMessageArchived(String subject) {
+    return '“$subject” was archived.';
+  }
+
+  @override
+  String shellMessageTrashed(String subject) {
+    return '“$subject” was moved to Trash.';
+  }
+
+  @override
+  String shellMessageMarkedJunk(String subject) {
+    return '“$subject” was marked as junk.';
+  }
+
+  @override
+  String shellMessageMarkedNotJunk(String subject) {
+    return '“$subject” was marked as not junk.';
+  }
+
+  @override
+  String get shellNoMatchingImapFolder =>
+      'No matching IMAP folder is available for this account.';
+
+  @override
+  String get shellNoMessageSelected => 'No message selected.';
+
+  @override
+  String get shellFlagRemoved => 'Flag removed.';
+
+  @override
+  String get shellMessageFlagged => 'Message flagged.';
+
+  @override
+  String shellMarkedAllRead(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count messages were marked as read.',
+      one: '1 message was marked as read.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shellAccountRemovalInProgress =>
+      'An account is being removed. You can sync again afterward.';
+
+  @override
+  String get shellSyncAlreadyRunning => 'Sync is already running.';
+
+  @override
+  String get shellOfflineSyncUnavailable =>
+      'Offline mode is on: Local data is available.';
+
+  @override
+  String get shellSetUpAccountFirst => 'Please set up an account first.';
+
+  @override
+  String get shellSyncRunning => 'Syncing…';
+
+  @override
+  String get shellCatalogStalled =>
+      'The message catalog is not making further progress right now. It will be retried at the next sync.';
+
+  @override
+  String shellCatalogContinues(int remaining) {
+    String _temp0 = intl.Intl.pluralLogic(
+      remaining,
+      locale: localeName,
+      other:
+          'The search catalog continues in the background: $remaining messages left.',
+      one: 'The search catalog continues in the background: 1 message left.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String shellDavSummary(int uploaded, int downloaded, int removed) {
+    return 'Calendars and contacts: $uploaded sent, $downloaded received, $removed removed.';
+  }
+
+  @override
+  String shellCatalogSummary(int catalogued, int delta, int full, int qresync) {
+    String _temp0 = intl.Intl.pluralLogic(
+      catalogued,
+      locale: localeName,
+      other:
+          '$catalogued messages are cataloged locally ($delta delta, $full full reconciliation, $qresync QRESYNC).',
+      one:
+          '1 message is cataloged locally ($delta delta, $full full reconciliation, $qresync QRESYNC).',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shellSyncCompletedTitle => 'Sync complete';
+
+  @override
+  String shellSyncCompletedWarnings(String warnings) {
+    return 'The available accounts were updated. Notes on the search catalog, content, or individual accounts:\n\n$warnings';
+  }
+
+  @override
+  String get shellSyncFailedTitle => 'Sync failed';
+
+  @override
+  String shellSyncFailedMessage(String error) {
+    return 'Local data remains available.\n\n$error';
+  }
+
+  @override
+  String get shellOfflineEnabled => 'Offline mode turned on.';
+
+  @override
+  String get shellOnlinePrepared => 'Online mode ready.';
+
+  @override
+  String shellSortNotice(String label) {
+    return 'Sort by: $label';
+  }
+
+  @override
+  String get shellSortReceived => 'Date received';
+
+  @override
+  String get shellSortSender => 'From';
+
+  @override
+  String get shellSortSubject => 'Subject';
+
+  @override
+  String shellReadingZoom(int percent) {
+    return 'Reading zoom: $percent%';
+  }
+
+  @override
+  String get shellNewFolderTitle => 'New folder';
+
+  @override
+  String get shellFolderNameLabel => 'Folder name';
+
+  @override
+  String get shellVirtualFavoritesNoRename =>
+      'Virtual favorites can\'t be renamed.';
+
+  @override
+  String get shellOnlyOwnFoldersRename =>
+      'Only local folders you created can be renamed.';
+
+  @override
+  String get shellRenameFolderTitle => 'Rename folder';
+
+  @override
+  String get shellNewNameLabel => 'New name';
+
+  @override
+  String get shellOnlyOwnFoldersDelete =>
+      'Only local folders you created can be deleted.';
+
+  @override
+  String get shellLocalFolderDeleted =>
+      'The local folder was deleted; its messages are now in the Inbox.';
+
+  @override
+  String get shellEventSaved => 'The event was saved.';
+
+  @override
+  String get shellEventDeleted => 'The event was deleted.';
+
+  @override
+  String get workspaceTaskCreated => 'Task created.';
+
+  @override
+  String get workspaceTaskDeleted => 'Task deleted.';
+
+  @override
+  String get workspaceDeleteTaskTitle => 'Delete task?';
+
+  @override
+  String workspaceDeletedPermanently(String name) {
+    return '“$name” will be permanently deleted.';
+  }
+
+  @override
+  String get workspaceContactSaved => 'Contact saved.';
+
+  @override
+  String get workspaceContactDeleted => 'Contact deleted.';
+
+  @override
+  String get workspaceDeleteContactTitle => 'Delete contact?';
+
+  @override
+  String get workspaceCancel => 'Cancel';
+
+  @override
+  String get workspaceDelete => 'Delete';
+
+  @override
+  String get workspaceClose => 'Close';
+
+  @override
+  String get workspaceSave => 'Save';
+
+  @override
+  String workspaceReminderAllDay(String date) {
+    return 'All day on $date';
+  }
+
+  @override
+  String workspaceReminderStarts(String dateTime) {
+    return 'Starts: $dateTime';
+  }
+
+  @override
+  String get workspaceReminderNoDueDate => 'Task without a due date';
+
+  @override
+  String workspaceReminderDue(String date) {
+    return 'Due $date';
+  }
+
+  @override
+  String get workspaceUpdatesOffline =>
+      'Updates are not checked in offline mode.';
+
+  @override
+  String get workspaceUpToDate => 'MAICENTA is up to date.';
+
+  @override
+  String get workspaceUpdateCheckFailedTitle => 'Update check failed';
+
+  @override
+  String workspaceUpdateCheckFailedMessage(String error) {
+    return 'The list of releases could not be retrieved.\n\n$error';
+  }
+
+  @override
+  String get workspaceChangeNotSavedTitle => 'Change not saved';
+
+  @override
+  String workspaceChangeNotSavedMessage(String error) {
+    return 'The local database could not save the change.\n\n$error';
+  }
+
+  @override
+  String workspaceAttachmentSaved(String fileName) {
+    return '“$fileName” was saved.';
+  }
+
+  @override
+  String get workspaceAttachmentNotSaved => 'Attachment could not be saved';
+
+  @override
+  String get workspaceModuleCalendar => 'Calendar';
+
+  @override
+  String get workspaceModuleTasks => 'Tasks';
+
+  @override
+  String get workspaceModuleContacts => 'Contacts';
+
+  @override
+  String get workspaceNotificationsTitle => 'Notifications';
+
+  @override
+  String get workspaceNotificationsMessage =>
+      'No new notifications. The local workspace is ready.';
+
+  @override
+  String get workspaceSettingsTitle => 'Settings';
+
+  @override
+  String get workspaceSettingsMessage =>
+      'Privacy: External email content is blocked. Offline mode can be changed on the “Send/Receive” tab.';
+
+  @override
+  String get workspaceAppModulesTitle => 'MAICENTA modules';
+
+  @override
+  String get workspaceAppModulesMessage =>
+      'Mail, Calendar, Tasks, and Contacts are available in the classic navigation area at the bottom.';
+
+  @override
+  String get workspaceSyncStatusTitle => 'Sync status';
+
+  @override
+  String get workspaceSyncNoPending => 'No pending server changes.';
+
+  @override
+  String workspaceSyncPending(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count server changes are waiting for the next IMAP sync.',
+      one: '1 server change is waiting for the next IMAP sync.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get workspaceSyncRunning =>
+      'Syncing with the accounts is in progress.';
+
+  @override
+  String workspaceSyncCatalogRemaining(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Metadata of $count messages is still being cataloged.',
+      one: 'Metadata of 1 message is still being cataloged.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String workspaceSyncLastPass(int delta, int full) {
+    String _temp0 = intl.Intl.pluralLogic(
+      delta,
+      locale: localeName,
+      other: '$delta folders',
+      one: '1 folder',
+    );
+    return 'Last sync: $_temp0 by delta, $full as a full sync.';
+  }
+
+  @override
+  String workspaceSyncQresync(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count folders used QRESYNC for deletion changes.',
+      one: '1 folder used QRESYNC for deletion changes.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get workspaceMyCalendars => 'MY CALENDARS';
+
+  @override
+  String get workspacePersonalCalendar => 'Personal calendar';
+
+  @override
+  String get workspaceConnectCalendarAccount => 'Connect calendar account';
+
+  @override
+  String get workspaceTaskLists => 'TASK LISTS';
+
+  @override
+  String get workspaceAddressBooks => 'ADDRESS BOOKS';
+
+  @override
+  String get workspaceMyContacts => 'My contacts';
+
+  @override
+  String workspaceCalendarSummary(int events, int today) {
+    String _temp0 = intl.Intl.pluralLogic(
+      events,
+      locale: localeName,
+      other: '$events events',
+      one: '1 event',
+    );
+    return '$_temp0 · $today today';
+  }
+
+  @override
+  String workspaceTasksSummary(int open) {
+    String _temp0 = intl.Intl.pluralLogic(
+      open,
+      locale: localeName,
+      other: '$open open tasks',
+      one: '1 open task',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String workspaceTasksSummaryOverdue(int open, int overdue) {
+    String _temp0 = intl.Intl.pluralLogic(
+      open,
+      locale: localeName,
+      other: '$open open tasks',
+      one: '1 open task',
+    );
+    return '$_temp0 · $overdue overdue';
+  }
+
+  @override
+  String workspaceContactsSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count contacts',
+      one: '1 contact',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get workspaceMoreAppsTitle => 'More apps';
+
+  @override
+  String get workspaceMoreAppsMessage =>
+      'Notes, Vault, Assistant, and extensions will follow in later roadmap phases.';
+
+  @override
+  String get accountsRemoveTitle => 'Remove account?';
+
+  @override
+  String accountsRemoveMailMessage(String name) {
+    return '“$name” and all locally cached messages of this account will be removed. The messages on the mail server stay unchanged.';
+  }
+
+  @override
+  String get accountsRemoveConfirm => 'Remove account';
+
+  @override
+  String get accountsNotSavedTitle => 'Account not saved';
+
+  @override
+  String accountsNotSavedMailMessage(String error) {
+    return 'Saving the configuration or the encrypted profile failed.\n\n$error';
+  }
+
+  @override
+  String get accountsSavedSyncStarts =>
+      'Account saved. The first sync is starting.';
+
+  @override
+  String accountsNotSavedDavMessage(String error) {
+    return 'The server could not be reached, or the encrypted profile did not accept the change.\n\n$error';
+  }
+
+  @override
+  String get accountsDavSaved =>
+      'Account saved. Calendars and contacts are being synced.';
+
+  @override
+  String accountsRemoveDavMessage(String name) {
+    return '“$name” will be removed along with all locally stored calendars, task lists, and address books of this account. Nothing changes on the server.';
+  }
+
+  @override
+  String get accountsRemoved => 'Account removed.';
+
+  @override
+  String get accountsAliasesNotSavedTitle => 'Sender addresses not saved';
+
+  @override
+  String accountsAliasesNotSavedMessage(String error) {
+    return 'The encrypted profile could not be updated.\n\n$error';
+  }
+
+  @override
+  String accountsNoAliasesLeft(String name) {
+    return 'No aliases left for $name.';
+  }
+
+  @override
+  String get accountsAliasesSaved =>
+      'Sender addresses saved. Choose them in the “From” field when composing.';
+
+  @override
+  String get accountsNotRemovedTitle => 'Account not removed';
+
+  @override
+  String accountsNotRemovedMessage(String name, String error) {
+    return 'The encrypted profile did not accept the change. “$name” remains set up.\n\n$error';
+  }
+
+  @override
+  String accountsRemovedFromProfile(String name) {
+    return '“$name” and its credentials were removed from the profile.';
+  }
+
+  @override
+  String get accountsMailSection => 'EMAIL ACCOUNTS';
+
+  @override
+  String get accountsNoMailAccount =>
+      'No real email account set up yet. Add an IMAP/SMTP account to sync messages.';
+
+  @override
+  String accountsAliasCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count aliases',
+      one: '1 alias',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get accountsNotSyncedYet => 'Not synced yet';
+
+  @override
+  String accountsLastSynced(String dateTime) {
+    return 'Last synced: $dateTime';
+  }
+
+  @override
+  String accountsDavLastSynced(String dateTime) {
+    return 'Last synced: $dateTime';
+  }
+
+  @override
+  String get accountsEdit => 'Edit';
+
+  @override
+  String get accountsSenderAddresses => 'Sender addresses';
+
+  @override
+  String get accountsRemove => 'Remove';
+
+  @override
+  String get accountsDavSection =>
+      'CALENDAR AND CONTACT ACCOUNTS (CALDAV/CARDDAV)';
+
+  @override
+  String get accountsNoDavAccount =>
+      'No calendar or contact account connected yet. A CalDAV/CardDAV account syncs calendars, task lists, and address books in both directions.';
+
+  @override
+  String get accountsConnectDav => 'Connect calendar/contacts';
+
+  @override
+  String get accountsAddMail => 'Add email account';
+
+  @override
+  String get profileTransferTitle => 'Back up or restore profile';
+
+  @override
+  String get profileTransferMessage =>
+      'A full profile backup contains accounts, messages, attachments, calendars, tasks, contacts, and credentials. It is always encrypted with its own export password.';
+
+  @override
+  String get profileImport => 'Import';
+
+  @override
+  String get profileCreateBackup => 'Create backup';
+
+  @override
+  String get profileFileType => 'MAICENTA profile';
+
+  @override
+  String get profileBackupCreatedTitle => 'Profile backup created';
+
+  @override
+  String profileBackupCreatedMessage(String path) {
+    return 'The full encrypted profile was saved to:\n\n$path\n\nKeep the export password in a separate place. Without it, the backup cannot be restored.';
+  }
+
+  @override
+  String get profileExportFailed => 'Export failed';
+
+  @override
+  String get profileReplaceTitle => 'Replace current profile?';
+
+  @override
+  String get profileReplaceMessage =>
+      'The selected backup replaces the local profile that is currently open. A rollback copy is kept during the import.';
+
+  @override
+  String get profileRestore => 'Restore profile';
+
+  @override
+  String get profileRestoredTitle => 'Profile restored';
+
+  @override
+  String get profileRestoredMessage =>
+      'Accounts, local data, and included credentials were restored from the encrypted backup.';
+
+  @override
+  String get profileImportFailed => 'Import failed';
+
+  @override
+  String get profileSetExportPassword => 'Set export password';
+
+  @override
+  String get profileExportPassword => 'Export password';
+
+  @override
+  String get profilePassword => 'Password';
+
+  @override
+  String get profilePasswordHelper =>
+      'At least 12 characters; cannot be recovered';
+
+  @override
+  String get profileRepeatPassword => 'Confirm password';
+
+  @override
+  String get profilePasswordTooShort => 'At least 12 characters required';
+
+  @override
+  String get profilePasswordsDoNotMatch => 'The passwords do not match';
+
+  @override
+  String get profileEncrypt => 'Encrypt';
+
+  @override
+  String get profileUnlock => 'Unlock';
+
+  @override
+  String get profileLocalTitle => 'Local profile';
+
+  @override
+  String get profileNoMailAccount =>
+      'No email account set up yet.\n\nAdd an account under File → Account Settings.';
+
+  @override
+  String get optionsTitle => 'Options';
+
+  @override
+  String get optionsDarkMode => 'Dark mode';
+
+  @override
+  String get optionsDarkModeSubtitle => 'Use this appearance for this profile';
+
+  @override
+  String get optionsOfflineMode => 'Offline mode';
+
+  @override
+  String get optionsOfflineModeSubtitle =>
+      'Don\'t open any network connections';
+
+  @override
+  String get optionsShowFolderPane => 'Show folder pane';
+
+  @override
+  String get optionsShowReadingPane => 'Show reading pane';
+
+  @override
+  String get optionsHtmlFilter => 'HTML security filter';
+
+  @override
+  String get optionsAlwaysOn => 'Always on';
+
+  @override
+  String get optionsAutomaticUpdates => 'Check for updates automatically';
+
+  @override
+  String get optionsAutomaticUpdatesSubtitle =>
+      'Check the releases on GitHub once a day';
+
+  @override
+  String get optionsAutomaticUpdatesUnsupported =>
+      'Only available in versions set up with the installer';
+
+  @override
+  String get optionsCheckForUpdates => 'Check for updates';
+
+  @override
+  String get optionsAbout => 'About MAICENTA';
+
+  @override
+  String get optionsAboutSubtitle =>
+      'Version, platform, licenses, and bug reports';
+
+  @override
+  String get optionsDone => 'Done';
+
+  @override
+  String composePersonalSender(String address) {
+    return 'Personal account <$address>';
+  }
+
+  @override
+  String get composeEditorPlaceholder => 'Write your message…';
+
+  @override
+  String get composeDropFilesHere => 'Drop files here';
+
+  @override
+  String get composeDropFilesHint => 'The files will be added as attachments.';
+
+  @override
+  String get composeSend => 'Send';
+
+  @override
+  String get composeFrom => 'From';
+
+  @override
+  String get composeTo => 'To';
+
+  @override
+  String get composeToHint => 'Enter a name or email address';
+
+  @override
+  String get composeCcHint => 'Add Cc recipients';
+
+  @override
+  String get composeBccHint => 'Add Bcc recipients';
+
+  @override
+  String get composeSubject => 'Subject';
+
+  @override
+  String get composeSubjectHint => 'Add a subject';
+
+  @override
+  String get composeGroupDraft => 'Draft';
+
+  @override
+  String get composeSave => 'Save';
+
+  @override
+  String get composeClose => 'Close';
+
+  @override
+  String get composeGroupShowFields => 'Show Fields';
+
+  @override
+  String get composeGroupFollowUp => 'Tracking';
+
+  @override
+  String get composeGroupInclude => 'Include';
+
+  @override
+  String get composeAttachFile => 'Attach File';
+
+  @override
+  String get composeSignature => 'Signature';
+
+  @override
+  String get composeGroupTextAndLinks => 'Text and Links';
+
+  @override
+  String get composeGroupFontAndParagraph => 'Font and Paragraph';
+
+  @override
+  String get composeGroupTags => 'Tags';
+
+  @override
+  String get composeGroupText => 'Text';
+
+  @override
+  String get composeHighPriority => 'High Priority';
+
+  @override
+  String get composeImportance => 'Importance';
+
+  @override
+  String get composeMarkedImportant =>
+      'This message is marked as high importance.';
+
+  @override
+  String get composeSignatureClosing => 'Best regards';
+
+  @override
+  String get composeAttachConfirm => 'Attach';
+
+  @override
+  String composeFilePickerFailed(String error) {
+    return 'Couldn\'t select files: $error';
+  }
+
+  @override
+  String get composeFoldersNotAttachable =>
+      'Folders can\'t be added as attachments.';
+
+  @override
+  String get composeTooManyAttachments => 'You can attach up to 10 files.';
+
+  @override
+  String composeFileUnreadable(String name, String error) {
+    return '“$name” couldn\'t be read: $error';
+  }
+
+  @override
+  String get composeAttachmentsTooLarge =>
+      'Attachments can\'t exceed 18 MiB in total.';
+
+  @override
+  String get composeRecipientRequired => 'Please enter at least one recipient.';
+
+  @override
+  String get composeSubjectRequired => 'Please enter a subject.';
+
+  @override
+  String get composeNoSubject => '(No subject)';
+
+  @override
+  String get composeSaveDraftQuestion => 'Save draft?';
+
+  @override
+  String get composeSaveDraftPrompt =>
+      'Do you want to keep this message as a draft or discard it?';
+
+  @override
+  String get composeDiscard => 'Discard';
+
+  @override
+  String get composeSaveDraft => 'Save draft';
+
+  @override
+  String get composeWindowTitle => 'New Message · HTML';
+
+  @override
+  String get composeCloseWindow => 'Close window';
+
+  @override
+  String get composeTabFile => 'File';
+
+  @override
+  String get composeTabMessage => 'Message';
+
+  @override
+  String get composeTabFormatText => 'Format Text';
+
+  @override
+  String get composeTabInsert => 'Insert';
+
+  @override
+  String get composeTabOptions => 'Options';
+
+  @override
+  String get composeRemoveAttachment => 'Remove attachment';
+
+  @override
+  String get composeHtmlMail => 'HTML email';
+
+  @override
+  String composeWordCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count words',
+      one: '1 word',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get composeDraftLocal => 'Draft stored locally';
+
+  @override
+  String get composeNoExternalContent => 'No external content';
+
+  @override
+  String get composeUnsupportedContent => '[Unsupported content]';
+
+  @override
+  String get messageWindowNoDisplayableExternalImages =>
+      'The copy on the server contains no external images that can be displayed.';
+
+  @override
+  String get messageWindowNoSubject => '(No subject)';
+
+  @override
+  String messageWindowTitle(String subject) {
+    return '$subject – Message';
+  }
+
+  @override
+  String get messageWindowClose => 'Close';
+
+  @override
+  String get messageWindowTabFile => 'File';
+
+  @override
+  String get messageWindowTabMessage => 'Message';
+
+  @override
+  String get messageWindowTabView => 'View';
+
+  @override
+  String get messageWindowGroupWindow => 'Window';
+
+  @override
+  String get messageWindowGroupAttachments => 'Attachments';
+
+  @override
+  String get messageWindowSaveAll => 'Save All';
+
+  @override
+  String get messageWindowGroupZoom => 'Zoom';
+
+  @override
+  String get messageWindowZoomOut => 'Smaller';
+
+  @override
+  String messageWindowZoomPercent(int percent) {
+    return '$percent%';
+  }
+
+  @override
+  String get messageWindowZoomIn => 'Larger';
+
+  @override
+  String get messageWindowGroupHeaders => 'Headers';
+
+  @override
+  String get messageWindowLessDetails => 'Less';
+
+  @override
+  String get messageWindowMoreDetails => 'Details';
+
+  @override
+  String get messageWindowGroupDraft => 'Draft';
+
+  @override
+  String get messageWindowEditDraft => 'Edit';
+
+  @override
+  String get messageWindowGroupRespond => 'Respond';
+
+  @override
+  String get messageWindowReply => 'Reply';
+
+  @override
+  String get messageWindowReplyAll => 'Reply All';
+
+  @override
+  String get messageWindowForward => 'Forward';
+
+  @override
+  String get messageWindowGroupTags => 'Tags';
+
+  @override
+  String get messageWindowMarkRead => 'Mark Read';
+
+  @override
+  String get messageWindowMarkUnread => 'Mark Unread';
+
+  @override
+  String get messageWindowFlagged => 'Flagged';
+
+  @override
+  String get messageWindowFlag => 'Flag';
+
+  @override
+  String get messageWindowGroupMove => 'Move';
+
+  @override
+  String get messageWindowArchive => 'Archive';
+
+  @override
+  String get messageWindowMoveToFolder => 'Move to folder';
+
+  @override
+  String get messageWindowMove => 'Move';
+
+  @override
+  String get messageWindowDelete => 'Delete';
+
+  @override
+  String get messageWindowTo => 'To';
+
+  @override
+  String messageWindowAddressLine(String label, String value) {
+    return '$label: $value';
+  }
+
+  @override
+  String get messageWindowNotSpecified => 'Not specified';
+
+  @override
+  String get messageWindowImapDraftSynchronized => 'IMAP draft · Synchronized';
+
+  @override
+  String get messageWindowLocalDraftPending => 'Local draft · Sync pending';
+
+  @override
+  String get messageWindowSafeViewImagesLoaded =>
+      'Safe standard HTML view · External images loaded · Scripts blocked';
+
+  @override
+  String get messageWindowSafeViewImagesBlocked =>
+      'Safe standard HTML view · External images and scripts blocked';
+
+  @override
+  String get messageWindowSafeViewContentBlocked =>
+      'Safe standard HTML view · External content blocked';
+
+  @override
+  String get messageWindowLoadImages => 'Load images';
+
+  @override
+  String get messageWindowReloadContent => 'Reload content';
+
+  @override
+  String get messageWindowOnlyExternalImages =>
+      'This message contains no text that can be displayed locally. It may consist only of external images.';
+
+  @override
+  String get messageWindowNoLocalText =>
+      'No displayable text is stored locally for this message. The content can be loaded again from the mail server.';
+
+  @override
+  String messageWindowExternalLinkBlocked(String url) {
+    return 'External link blocked: $url';
+  }
+
+  @override
+  String get messageWindowStatusUnread => 'Unread';
+
+  @override
+  String get messageWindowStatusRead => 'Read';
+
+  @override
+  String aliasesInvalidAddress(String address) {
+    return '“$address” is not a valid email address.';
+  }
+
+  @override
+  String aliasesAlreadyPrimary(String address) {
+    return '“$address” is already the primary address of this account.';
+  }
+
+  @override
+  String aliasesDuplicate(String address) {
+    return '“$address” is listed more than once.';
+  }
+
+  @override
+  String aliasesTitle(String accountName) {
+    return 'Sender addresses · $accountName';
+  }
+
+  @override
+  String get aliasesIntro =>
+      'Enter aliases your provider has enabled for this mailbox, for example at Strato, IONOS or mailbox.org. When writing a message, choose one in the “From” field. The mail server decides whether an address may actually send.';
+
+  @override
+  String aliasesPrimaryAddress(String accountName) {
+    return 'Primary address · $accountName';
+  }
+
+  @override
+  String get aliasesAddressLabel => 'Alias address';
+
+  @override
+  String get aliasesAddressHint => 'contact@example.com';
+
+  @override
+  String get aliasesDisplayNameLabel => 'Display name (optional)';
+
+  @override
+  String get aliasesRemove => 'Remove';
+
+  @override
+  String get aliasesAddAddress => 'Add address';
+
+  @override
+  String get aliasesCancel => 'Cancel';
+
+  @override
+  String get aliasesSave => 'Save';
 }
