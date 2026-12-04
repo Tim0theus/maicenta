@@ -427,6 +427,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   List<DemoMessage>? profileSearchResults;
   bool searchInProgress = false;
   bool searchIncludesContent = false;
+
   /// Messages whose missing text was already requested in this session, so
   /// a message that has none is not fetched again on every selection.
   final Set<String> contentReloadsTried = {};
