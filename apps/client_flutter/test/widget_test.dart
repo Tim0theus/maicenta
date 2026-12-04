@@ -3064,6 +3064,72 @@ void main() {
     expect(find.byKey(const Key('account-method-step')), findsNothing);
   });
 
+  testWidgets('a browser sign-in can be cancelled and started again', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var signIns = 0;
+    var dialogClosed = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            key: const Key('open-oauth-account'),
+            onPressed: () async {
+              await showDialog<AccountSetupResult>(
+                context: context,
+                builder: (_) => AccountSetupDialog(
+                  onDetect: (email) async => _microsoftDetection(email),
+                  onTest: (_, _) async {},
+                  // The browser window was closed: no redirect ever arrives.
+                  onAuthorizeOAuth: (provider, address) {
+                    signIns++;
+                    return Completer<MailOAuthTokens>().future;
+                  },
+                  onTestOAuth: (_, _) async {},
+                ),
+              );
+              dialogClosed = true;
+            },
+            child: const Text('Öffnen'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('open-oauth-account')));
+    await tester.pumpAndSettle();
+    await _enterIdentity(tester, 'Exchange', 'alex@example.org');
+    await tester.tap(find.byKey(const Key('account-continue')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('account-oauth-login')));
+    await tester.pump();
+    expect(signIns, 1);
+    expect(find.byKey(const Key('account-oauth-login')), findsNothing);
+    final back = tester.widget<TextButton>(
+      find.byKey(const Key('account-back')),
+    );
+    expect(back.onPressed, isNotNull);
+
+    await tester.tap(find.byKey(const Key('account-oauth-cancel')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Anmeldung abgebrochen.'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+
+    await tester.tap(find.byKey(const Key('account-oauth-login')));
+    await tester.pump();
+    expect(signIns, 2);
+    await tester.tap(find.byKey(const Key('account-cancel')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(dialogClosed, isTrue);
+  });
+
   testWidgets('recommends the Microsoft Graph API for Microsoft 365 domains', (
     tester,
   ) async {

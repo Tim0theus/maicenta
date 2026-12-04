@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -151,6 +152,21 @@ void main() {
       await receiver.close();
     }
   });
+
+  test(
+    'loopback receiver stops waiting when the sign-in is cancelled',
+    () async {
+      final receiver = await LoopbackRedirectReceiver.start();
+      final cancelled = Completer<void>();
+      try {
+        final received = receiver.waitForRedirect(cancelled: cancelled.future);
+        cancelled.complete();
+        await expectLater(received, throwsA(isA<OAuthSignInCancelled>()));
+      } finally {
+        await receiver.close();
+      }
+    },
+  );
 
   test('accepts provider-normalized callbacks and rejects foreign ones', () {
     final callback = Uri.parse('com.maicenta.app://oauth2redirect');
