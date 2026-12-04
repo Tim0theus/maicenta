@@ -3389,6 +3389,1775 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Speichern'**
   String get aliasesSave;
+
+  /// No description provided for @datesMonday.
+  ///
+  /// In de, this message translates to:
+  /// **'Montag'**
+  String get datesMonday;
+
+  /// No description provided for @datesTuesday.
+  ///
+  /// In de, this message translates to:
+  /// **'Dienstag'**
+  String get datesTuesday;
+
+  /// No description provided for @datesWednesday.
+  ///
+  /// In de, this message translates to:
+  /// **'Mittwoch'**
+  String get datesWednesday;
+
+  /// No description provided for @datesThursday.
+  ///
+  /// In de, this message translates to:
+  /// **'Donnerstag'**
+  String get datesThursday;
+
+  /// No description provided for @datesFriday.
+  ///
+  /// In de, this message translates to:
+  /// **'Freitag'**
+  String get datesFriday;
+
+  /// No description provided for @datesSaturday.
+  ///
+  /// In de, this message translates to:
+  /// **'Samstag'**
+  String get datesSaturday;
+
+  /// No description provided for @datesSunday.
+  ///
+  /// In de, this message translates to:
+  /// **'Sonntag'**
+  String get datesSunday;
+
+  /// No description provided for @datesMondayShort.
+  ///
+  /// In de, this message translates to:
+  /// **'Mo'**
+  String get datesMondayShort;
+
+  /// No description provided for @datesTuesdayShort.
+  ///
+  /// In de, this message translates to:
+  /// **'Di'**
+  String get datesTuesdayShort;
+
+  /// No description provided for @datesWednesdayShort.
+  ///
+  /// In de, this message translates to:
+  /// **'Mi'**
+  String get datesWednesdayShort;
+
+  /// No description provided for @datesThursdayShort.
+  ///
+  /// In de, this message translates to:
+  /// **'Do'**
+  String get datesThursdayShort;
+
+  /// No description provided for @datesFridayShort.
+  ///
+  /// In de, this message translates to:
+  /// **'Fr'**
+  String get datesFridayShort;
+
+  /// No description provided for @datesSaturdayShort.
+  ///
+  /// In de, this message translates to:
+  /// **'Sa'**
+  String get datesSaturdayShort;
+
+  /// No description provided for @datesSundayShort.
+  ///
+  /// In de, this message translates to:
+  /// **'So'**
+  String get datesSundayShort;
+
+  /// No description provided for @datesJanuary.
+  ///
+  /// In de, this message translates to:
+  /// **'Januar'**
+  String get datesJanuary;
+
+  /// No description provided for @datesFebruary.
+  ///
+  /// In de, this message translates to:
+  /// **'Februar'**
+  String get datesFebruary;
+
+  /// No description provided for @datesMarch.
+  ///
+  /// In de, this message translates to:
+  /// **'März'**
+  String get datesMarch;
+
+  /// No description provided for @datesApril.
+  ///
+  /// In de, this message translates to:
+  /// **'April'**
+  String get datesApril;
+
+  /// No description provided for @datesMay.
+  ///
+  /// In de, this message translates to:
+  /// **'Mai'**
+  String get datesMay;
+
+  /// No description provided for @datesJune.
+  ///
+  /// In de, this message translates to:
+  /// **'Juni'**
+  String get datesJune;
+
+  /// No description provided for @datesJuly.
+  ///
+  /// In de, this message translates to:
+  /// **'Juli'**
+  String get datesJuly;
+
+  /// No description provided for @datesAugust.
+  ///
+  /// In de, this message translates to:
+  /// **'August'**
+  String get datesAugust;
+
+  /// No description provided for @datesSeptember.
+  ///
+  /// In de, this message translates to:
+  /// **'September'**
+  String get datesSeptember;
+
+  /// No description provided for @datesOctober.
+  ///
+  /// In de, this message translates to:
+  /// **'Oktober'**
+  String get datesOctober;
+
+  /// No description provided for @datesNovember.
+  ///
+  /// In de, this message translates to:
+  /// **'November'**
+  String get datesNovember;
+
+  /// No description provided for @datesDecember.
+  ///
+  /// In de, this message translates to:
+  /// **'Dezember'**
+  String get datesDecember;
+
+  /// No description provided for @datesShortDate.
+  ///
+  /// In de, this message translates to:
+  /// **'{day}.{month}.{year}'**
+  String datesShortDate(String day, String month, String year);
+
+  /// No description provided for @datesDateTime.
+  ///
+  /// In de, this message translates to:
+  /// **'{date} {time}'**
+  String datesDateTime(String date, String time);
+
+  /// No description provided for @datesLongDate.
+  ///
+  /// In de, this message translates to:
+  /// **'{weekday}, {day}. {month} {year}'**
+  String datesLongDate(String weekday, String day, String month, String year);
+
+  /// No description provided for @datesMediumDate.
+  ///
+  /// In de, this message translates to:
+  /// **'{day}. {month} {year}'**
+  String datesMediumDate(String day, String month, String year);
+
+  /// No description provided for @datesMonthYear.
+  ///
+  /// In de, this message translates to:
+  /// **'{month} {year}'**
+  String datesMonthYear(String month, String year);
+
+  /// No description provided for @datesToday.
+  ///
+  /// In de, this message translates to:
+  /// **'Heute'**
+  String get datesToday;
+
+  /// No description provided for @datesTomorrow.
+  ///
+  /// In de, this message translates to:
+  /// **'Morgen'**
+  String get datesTomorrow;
+
+  /// No description provided for @datesYesterday.
+  ///
+  /// In de, this message translates to:
+  /// **'Gestern'**
+  String get datesYesterday;
+
+  /// No description provided for @datesDateHint.
+  ///
+  /// In de, this message translates to:
+  /// **'TT.MM.JJJJ'**
+  String get datesDateHint;
+
+  /// No description provided for @datesPickDate.
+  ///
+  /// In de, this message translates to:
+  /// **'Datum wählen'**
+  String get datesPickDate;
+
+  /// No description provided for @datesDateRequired.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte ein Datum eingeben.'**
+  String get datesDateRequired;
+
+  /// No description provided for @datesDateFormatError.
+  ///
+  /// In de, this message translates to:
+  /// **'Format: TT.MM.JJJJ'**
+  String get datesDateFormatError;
+
+  /// No description provided for @datesTimeHint.
+  ///
+  /// In de, this message translates to:
+  /// **'HH:MM'**
+  String get datesTimeHint;
+
+  /// No description provided for @datesPickTime.
+  ///
+  /// In de, this message translates to:
+  /// **'Uhrzeit wählen'**
+  String get datesPickTime;
+
+  /// No description provided for @datesTimeRequired.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte eine Uhrzeit eingeben.'**
+  String get datesTimeRequired;
+
+  /// No description provided for @datesTimeFormatError.
+  ///
+  /// In de, this message translates to:
+  /// **'Format: HH:MM'**
+  String get datesTimeFormatError;
+
+  /// No description provided for @calendarViewDay.
+  ///
+  /// In de, this message translates to:
+  /// **'Tag'**
+  String get calendarViewDay;
+
+  /// No description provided for @calendarViewWorkWeek.
+  ///
+  /// In de, this message translates to:
+  /// **'Arbeitswoche'**
+  String get calendarViewWorkWeek;
+
+  /// No description provided for @calendarViewWeek.
+  ///
+  /// In de, this message translates to:
+  /// **'Woche'**
+  String get calendarViewWeek;
+
+  /// No description provided for @calendarViewMonth.
+  ///
+  /// In de, this message translates to:
+  /// **'Monat'**
+  String get calendarViewMonth;
+
+  /// No description provided for @calendarRangeSameMonth.
+  ///
+  /// In de, this message translates to:
+  /// **'{startDay}. – {endDay}. {month} {year}'**
+  String calendarRangeSameMonth(
+    String startDay,
+    String endDay,
+    String month,
+    String year,
+  );
+
+  /// No description provided for @calendarRangeSameYear.
+  ///
+  /// In de, this message translates to:
+  /// **'{startDay}. {startMonth} – {endDay}. {endMonth} {year}'**
+  String calendarRangeSameYear(
+    String startDay,
+    String startMonth,
+    String endDay,
+    String endMonth,
+    String year,
+  );
+
+  /// No description provided for @calendarRange.
+  ///
+  /// In de, this message translates to:
+  /// **'{start} – {end}'**
+  String calendarRange(String start, String end);
+
+  /// No description provided for @calendarPreviousMonth.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorheriger Monat'**
+  String get calendarPreviousMonth;
+
+  /// No description provided for @calendarNextMonth.
+  ///
+  /// In de, this message translates to:
+  /// **'Nächster Monat'**
+  String get calendarNextMonth;
+
+  /// No description provided for @calendarPrevious.
+  ///
+  /// In de, this message translates to:
+  /// **'Zurück'**
+  String get calendarPrevious;
+
+  /// No description provided for @calendarNext.
+  ///
+  /// In de, this message translates to:
+  /// **'Weiter'**
+  String get calendarNext;
+
+  /// No description provided for @calendarDayHeader.
+  ///
+  /// In de, this message translates to:
+  /// **'{weekday}, {day}.'**
+  String calendarDayHeader(String weekday, String day);
+
+  /// No description provided for @calendarAllDayRow.
+  ///
+  /// In de, this message translates to:
+  /// **'ganztägig'**
+  String get calendarAllDayRow;
+
+  /// No description provided for @calendarMoreEvents.
+  ///
+  /// In de, this message translates to:
+  /// **'+{count} weitere'**
+  String calendarMoreEvents(int count);
+
+  /// No description provided for @eventEditTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Termin bearbeiten'**
+  String get eventEditTitle;
+
+  /// No description provided for @eventNewTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Neuer Termin'**
+  String get eventNewTitle;
+
+  /// No description provided for @eventDeleteOccurrence.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur diesen Termin'**
+  String get eventDeleteOccurrence;
+
+  /// No description provided for @eventDeleteSeries.
+  ///
+  /// In de, this message translates to:
+  /// **'Ganze Serie'**
+  String get eventDeleteSeries;
+
+  /// No description provided for @eventDelete.
+  ///
+  /// In de, this message translates to:
+  /// **'Löschen'**
+  String get eventDelete;
+
+  /// No description provided for @eventCancel.
+  ///
+  /// In de, this message translates to:
+  /// **'Abbrechen'**
+  String get eventCancel;
+
+  /// No description provided for @eventSave.
+  ///
+  /// In de, this message translates to:
+  /// **'Speichern'**
+  String get eventSave;
+
+  /// No description provided for @eventDeleteSeriesTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Gesamte Serie löschen?'**
+  String get eventDeleteSeriesTitle;
+
+  /// No description provided for @eventDeleteTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Termin löschen?'**
+  String get eventDeleteTitle;
+
+  /// No description provided for @eventDeleteSeriesMessage.
+  ///
+  /// In de, this message translates to:
+  /// **'„{title}“ wird mit allen Wiederholungen entfernt.'**
+  String eventDeleteSeriesMessage(String title);
+
+  /// No description provided for @eventDeleteMessage.
+  ///
+  /// In de, this message translates to:
+  /// **'„{title}“ wird endgültig entfernt.'**
+  String eventDeleteMessage(String title);
+
+  /// No description provided for @eventDeleteOccurrenceTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur diesen Termin löschen?'**
+  String get eventDeleteOccurrenceTitle;
+
+  /// No description provided for @eventDeleteOccurrenceMessage.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Termin am {date} wird aus der Serie entfernt; alle anderen Wiederholungen bleiben.'**
+  String eventDeleteOccurrenceMessage(String date);
+
+  /// No description provided for @eventEndBeforeStart.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Ende muss nach dem Beginn liegen.'**
+  String get eventEndBeforeStart;
+
+  /// No description provided for @eventWeekdayRequired.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte mindestens einen Wochentag wählen.'**
+  String get eventWeekdayRequired;
+
+  /// No description provided for @eventSeriesEndRequired.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte ein Enddatum der Serie eingeben.'**
+  String get eventSeriesEndRequired;
+
+  /// No description provided for @eventSubject.
+  ///
+  /// In de, this message translates to:
+  /// **'Betreff'**
+  String get eventSubject;
+
+  /// No description provided for @eventSubjectRequired.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte einen Betreff eingeben.'**
+  String get eventSubjectRequired;
+
+  /// No description provided for @eventLocation.
+  ///
+  /// In de, this message translates to:
+  /// **'Ort'**
+  String get eventLocation;
+
+  /// No description provided for @eventCalendar.
+  ///
+  /// In de, this message translates to:
+  /// **'Kalender'**
+  String get eventCalendar;
+
+  /// No description provided for @eventPersonalCalendar.
+  ///
+  /// In de, this message translates to:
+  /// **'Persönlicher Kalender'**
+  String get eventPersonalCalendar;
+
+  /// No description provided for @eventAllDay.
+  ///
+  /// In de, this message translates to:
+  /// **'Ganztägiges Ereignis'**
+  String get eventAllDay;
+
+  /// No description provided for @eventStart.
+  ///
+  /// In de, this message translates to:
+  /// **'Beginn'**
+  String get eventStart;
+
+  /// No description provided for @eventTime.
+  ///
+  /// In de, this message translates to:
+  /// **'Uhrzeit'**
+  String get eventTime;
+
+  /// No description provided for @eventEnd.
+  ///
+  /// In de, this message translates to:
+  /// **'Ende'**
+  String get eventEnd;
+
+  /// No description provided for @eventReminder.
+  ///
+  /// In de, this message translates to:
+  /// **'Erinnerung'**
+  String get eventReminder;
+
+  /// No description provided for @eventDescription.
+  ///
+  /// In de, this message translates to:
+  /// **'Beschreibung'**
+  String get eventDescription;
+
+  /// No description provided for @eventRepeat.
+  ///
+  /// In de, this message translates to:
+  /// **'Wiederholung'**
+  String get eventRepeat;
+
+  /// No description provided for @eventRepeatEvery.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle'**
+  String get eventRepeatEvery;
+
+  /// No description provided for @eventRepeatUnitDays.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, other{Tage}}'**
+  String eventRepeatUnitDays(int count);
+
+  /// No description provided for @eventRepeatUnitWeeks.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, other{Wochen}}'**
+  String eventRepeatUnitWeeks(int count);
+
+  /// No description provided for @eventRepeatUnitMonths.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, other{Monate}}'**
+  String eventRepeatUnitMonths(int count);
+
+  /// No description provided for @eventRepeatUnitYears.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, other{Jahre}}'**
+  String eventRepeatUnitYears(int count);
+
+  /// No description provided for @eventNumberRequired.
+  ///
+  /// In de, this message translates to:
+  /// **'Zahl ab 1'**
+  String get eventNumberRequired;
+
+  /// No description provided for @eventRepeatEnd.
+  ///
+  /// In de, this message translates to:
+  /// **'Ende'**
+  String get eventRepeatEnd;
+
+  /// No description provided for @eventRepeatEndNever.
+  ///
+  /// In de, this message translates to:
+  /// **'Nie'**
+  String get eventRepeatEndNever;
+
+  /// No description provided for @eventRepeatEndOnDate.
+  ///
+  /// In de, this message translates to:
+  /// **'Am Datum'**
+  String get eventRepeatEndOnDate;
+
+  /// No description provided for @eventRepeatEndAfterCount.
+  ///
+  /// In de, this message translates to:
+  /// **'Nach Anzahl'**
+  String get eventRepeatEndAfterCount;
+
+  /// No description provided for @eventRepeatUntil.
+  ///
+  /// In de, this message translates to:
+  /// **'Bis'**
+  String get eventRepeatUntil;
+
+  /// No description provided for @eventRepeatCount.
+  ///
+  /// In de, this message translates to:
+  /// **'Termine'**
+  String get eventRepeatCount;
+
+  /// No description provided for @recurrenceNone.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Wiederholung'**
+  String get recurrenceNone;
+
+  /// No description provided for @recurrenceDaily.
+  ///
+  /// In de, this message translates to:
+  /// **'Täglich'**
+  String get recurrenceDaily;
+
+  /// No description provided for @recurrenceWeekly.
+  ///
+  /// In de, this message translates to:
+  /// **'Wöchentlich'**
+  String get recurrenceWeekly;
+
+  /// No description provided for @recurrenceMonthly.
+  ///
+  /// In de, this message translates to:
+  /// **'Monatlich'**
+  String get recurrenceMonthly;
+
+  /// No description provided for @recurrenceYearly.
+  ///
+  /// In de, this message translates to:
+  /// **'Jährlich'**
+  String get recurrenceYearly;
+
+  /// No description provided for @recurrenceEveryDays.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{Täglich} other{Alle {count} Tage}}'**
+  String recurrenceEveryDays(int count);
+
+  /// No description provided for @recurrenceEveryWeeks.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{Wöchentlich} other{Alle {count} Wochen}}'**
+  String recurrenceEveryWeeks(int count);
+
+  /// No description provided for @recurrenceEveryMonths.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{Monatlich} other{Alle {count} Monate}}'**
+  String recurrenceEveryMonths(int count);
+
+  /// No description provided for @recurrenceEveryYears.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{Jährlich} other{Alle {count} Jahre}}'**
+  String recurrenceEveryYears(int count);
+
+  /// No description provided for @recurrenceOnWeekdays.
+  ///
+  /// In de, this message translates to:
+  /// **'{rule} am {weekdays}'**
+  String recurrenceOnWeekdays(String rule, String weekdays);
+
+  /// No description provided for @recurrenceUntil.
+  ///
+  /// In de, this message translates to:
+  /// **'{rule} bis {date}'**
+  String recurrenceUntil(String rule, String date);
+
+  /// No description provided for @recurrenceCount.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, other{{rule}, {count} Termine}}'**
+  String recurrenceCount(String rule, int count);
+
+  /// No description provided for @reminderCount.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Erinnerung} other{{count} Erinnerungen}}'**
+  String reminderCount(int count);
+
+  /// No description provided for @reminderSnoozeTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Erneut erinnern'**
+  String get reminderSnoozeTooltip;
+
+  /// No description provided for @reminderSnoozeMinutes.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, other{In {count} Minuten erneut erinnern}}'**
+  String reminderSnoozeMinutes(int count);
+
+  /// No description provided for @reminderSnoozeHours.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{In 1 Stunde erneut erinnern} other{In {count} Stunden erneut erinnern}}'**
+  String reminderSnoozeHours(int count);
+
+  /// No description provided for @reminderSnoozeDays.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{In 1 Tag erneut erinnern} other{In {count} Tagen erneut erinnern}}'**
+  String reminderSnoozeDays(int count);
+
+  /// No description provided for @reminderDueNow.
+  ///
+  /// In de, this message translates to:
+  /// **'Fällig jetzt'**
+  String get reminderDueNow;
+
+  /// No description provided for @reminderDueMinutes.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, other{Fällig seit {count} Minuten}}'**
+  String reminderDueMinutes(int count);
+
+  /// No description provided for @reminderDueHours.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, other{Fällig seit {count} Stunden}}'**
+  String reminderDueHours(int count);
+
+  /// No description provided for @reminderDueDays.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{Fällig seit 1 Tag} other{Fällig seit {count} Tagen}}'**
+  String reminderDueDays(int count);
+
+  /// No description provided for @reminderLater.
+  ///
+  /// In de, this message translates to:
+  /// **'Später'**
+  String get reminderLater;
+
+  /// No description provided for @reminderDismiss.
+  ///
+  /// In de, this message translates to:
+  /// **'Schließen'**
+  String get reminderDismiss;
+
+  /// No description provided for @reminderHideAll.
+  ///
+  /// In de, this message translates to:
+  /// **'Ausblenden'**
+  String get reminderHideAll;
+
+  /// No description provided for @reminderDismissAll.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle schließen'**
+  String get reminderDismissAll;
+
+  /// No description provided for @notificationOpen.
+  ///
+  /// In de, this message translates to:
+  /// **'Öffnen'**
+  String get notificationOpen;
+
+  /// No description provided for @itemsPriorityLow.
+  ///
+  /// In de, this message translates to:
+  /// **'Niedrig'**
+  String get itemsPriorityLow;
+
+  /// No description provided for @itemsPriorityNormal.
+  ///
+  /// In de, this message translates to:
+  /// **'Normal'**
+  String get itemsPriorityNormal;
+
+  /// No description provided for @itemsPriorityHigh.
+  ///
+  /// In de, this message translates to:
+  /// **'Hoch'**
+  String get itemsPriorityHigh;
+
+  /// No description provided for @itemsStatusNotStarted.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht begonnen'**
+  String get itemsStatusNotStarted;
+
+  /// No description provided for @itemsStatusInProgress.
+  ///
+  /// In de, this message translates to:
+  /// **'In Bearbeitung'**
+  String get itemsStatusInProgress;
+
+  /// No description provided for @itemsStatusWaiting.
+  ///
+  /// In de, this message translates to:
+  /// **'Wartet auf jemand anderen'**
+  String get itemsStatusWaiting;
+
+  /// No description provided for @itemsStatusDeferred.
+  ///
+  /// In de, this message translates to:
+  /// **'Zurückgestellt'**
+  String get itemsStatusDeferred;
+
+  /// No description provided for @itemsStatusCompleted.
+  ///
+  /// In de, this message translates to:
+  /// **'Erledigt'**
+  String get itemsStatusCompleted;
+
+  /// No description provided for @itemsContactWork.
+  ///
+  /// In de, this message translates to:
+  /// **'Geschäftlich'**
+  String get itemsContactWork;
+
+  /// No description provided for @itemsContactHome.
+  ///
+  /// In de, this message translates to:
+  /// **'Privat'**
+  String get itemsContactHome;
+
+  /// No description provided for @itemsContactMobile.
+  ///
+  /// In de, this message translates to:
+  /// **'Mobil'**
+  String get itemsContactMobile;
+
+  /// No description provided for @itemsContactFax.
+  ///
+  /// In de, this message translates to:
+  /// **'Fax'**
+  String get itemsContactFax;
+
+  /// No description provided for @itemsContactOther.
+  ///
+  /// In de, this message translates to:
+  /// **'Sonstige'**
+  String get itemsContactOther;
+
+  /// No description provided for @itemsCollectionCalendar.
+  ///
+  /// In de, this message translates to:
+  /// **'Kalender'**
+  String get itemsCollectionCalendar;
+
+  /// No description provided for @itemsCollectionTaskList.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufgabenliste'**
+  String get itemsCollectionTaskList;
+
+  /// No description provided for @itemsCollectionAddressBook.
+  ///
+  /// In de, this message translates to:
+  /// **'Adressbuch'**
+  String get itemsCollectionAddressBook;
+
+  /// No description provided for @itemsReminderNone.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine'**
+  String get itemsReminderNone;
+
+  /// No description provided for @itemsReminderAtStart.
+  ///
+  /// In de, this message translates to:
+  /// **'Zum Beginn'**
+  String get itemsReminderAtStart;
+
+  /// No description provided for @itemsReminderMinutesBefore.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, other{{count} Minuten vorher}}'**
+  String itemsReminderMinutesBefore(int count);
+
+  /// No description provided for @itemsReminderHoursBefore.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Stunde vorher} other{{count} Stunden vorher}}'**
+  String itemsReminderHoursBefore(int count);
+
+  /// No description provided for @itemsReminderDaysBefore.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Tag vorher} other{{count} Tage vorher}}'**
+  String itemsReminderDaysBefore(int count);
+
+  /// No description provided for @itemsAllDay.
+  ///
+  /// In de, this message translates to:
+  /// **'Ganztägig'**
+  String get itemsAllDay;
+
+  /// No description provided for @itemsDueNoDate.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Datum'**
+  String get itemsDueNoDate;
+
+  /// No description provided for @tasksFilterAll.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle Aufgaben'**
+  String get tasksFilterAll;
+
+  /// No description provided for @tasksFilterToday.
+  ///
+  /// In de, this message translates to:
+  /// **'Heute'**
+  String get tasksFilterToday;
+
+  /// No description provided for @tasksFilterOverdue.
+  ///
+  /// In de, this message translates to:
+  /// **'Überfällig'**
+  String get tasksFilterOverdue;
+
+  /// No description provided for @tasksFilterUpcoming.
+  ///
+  /// In de, this message translates to:
+  /// **'Nächste 7 Tage'**
+  String get tasksFilterUpcoming;
+
+  /// No description provided for @tasksFilterCompleted.
+  ///
+  /// In de, this message translates to:
+  /// **'Erledigt'**
+  String get tasksFilterCompleted;
+
+  /// No description provided for @tasksGroupOverdue.
+  ///
+  /// In de, this message translates to:
+  /// **'Überfällig'**
+  String get tasksGroupOverdue;
+
+  /// No description provided for @tasksGroupToday.
+  ///
+  /// In de, this message translates to:
+  /// **'Heute'**
+  String get tasksGroupToday;
+
+  /// No description provided for @tasksGroupTomorrow.
+  ///
+  /// In de, this message translates to:
+  /// **'Morgen'**
+  String get tasksGroupTomorrow;
+
+  /// No description provided for @tasksGroupThisWeek.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Woche'**
+  String get tasksGroupThisWeek;
+
+  /// No description provided for @tasksGroupLater.
+  ///
+  /// In de, this message translates to:
+  /// **'Später'**
+  String get tasksGroupLater;
+
+  /// No description provided for @tasksGroupUndated.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Fälligkeitsdatum'**
+  String get tasksGroupUndated;
+
+  /// No description provided for @tasksGroupCompleted.
+  ///
+  /// In de, this message translates to:
+  /// **'Erledigt'**
+  String get tasksGroupCompleted;
+
+  /// No description provided for @tasksGroupHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'{group} ({count})'**
+  String tasksGroupHeading(String group, int count);
+
+  /// No description provided for @tasksOpenCount.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, one{1 offene Aufgabe} other{{count} offene Aufgaben}}'**
+  String tasksOpenCount(int count);
+
+  /// No description provided for @tasksQuickAddHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Neue Aufgabe eingeben und Eingabe drücken'**
+  String get tasksQuickAddHint;
+
+  /// No description provided for @tasksQuickAddTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufgabe anlegen'**
+  String get tasksQuickAddTooltip;
+
+  /// No description provided for @tasksEmptyList.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Aufgaben in dieser Liste.'**
+  String get tasksEmptyList;
+
+  /// No description provided for @tasksNoneSelected.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Aufgabe ausgewählt.'**
+  String get tasksNoneSelected;
+
+  /// No description provided for @taskReopen.
+  ///
+  /// In de, this message translates to:
+  /// **'Erneut öffnen'**
+  String get taskReopen;
+
+  /// No description provided for @taskMarkDone.
+  ///
+  /// In de, this message translates to:
+  /// **'Als erledigt markieren'**
+  String get taskMarkDone;
+
+  /// No description provided for @taskEdit.
+  ///
+  /// In de, this message translates to:
+  /// **'Bearbeiten'**
+  String get taskEdit;
+
+  /// No description provided for @taskDelete.
+  ///
+  /// In de, this message translates to:
+  /// **'Löschen'**
+  String get taskDelete;
+
+  /// No description provided for @taskStatus.
+  ///
+  /// In de, this message translates to:
+  /// **'Status'**
+  String get taskStatus;
+
+  /// No description provided for @taskPriority.
+  ///
+  /// In de, this message translates to:
+  /// **'Priorität'**
+  String get taskPriority;
+
+  /// No description provided for @taskStartsOn.
+  ///
+  /// In de, this message translates to:
+  /// **'Beginnt am'**
+  String get taskStartsOn;
+
+  /// No description provided for @taskDueOn.
+  ///
+  /// In de, this message translates to:
+  /// **'Fällig am'**
+  String get taskDueOn;
+
+  /// No description provided for @taskNoDate.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Datum'**
+  String get taskNoDate;
+
+  /// No description provided for @taskDueOverdue.
+  ///
+  /// In de, this message translates to:
+  /// **'{date} · überfällig'**
+  String taskDueOverdue(String date);
+
+  /// No description provided for @taskReminder.
+  ///
+  /// In de, this message translates to:
+  /// **'Erinnerung'**
+  String get taskReminder;
+
+  /// No description provided for @taskReminderNone.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine'**
+  String get taskReminderNone;
+
+  /// No description provided for @taskReminderDismissed.
+  ///
+  /// In de, this message translates to:
+  /// **'{dateTime} · geschlossen'**
+  String taskReminderDismissed(String dateTime);
+
+  /// No description provided for @taskCompletedOn.
+  ///
+  /// In de, this message translates to:
+  /// **'Erledigt am'**
+  String get taskCompletedOn;
+
+  /// No description provided for @taskNotesHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'NOTIZEN'**
+  String get taskNotesHeading;
+
+  /// No description provided for @taskNoNotes.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Notizen.'**
+  String get taskNoNotes;
+
+  /// No description provided for @taskRangeError.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Fälligkeitsdatum darf nicht vor dem Beginn liegen.'**
+  String get taskRangeError;
+
+  /// No description provided for @taskDeleteTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufgabe löschen?'**
+  String get taskDeleteTitle;
+
+  /// No description provided for @taskDeleteContent.
+  ///
+  /// In de, this message translates to:
+  /// **'„{title}“ wird endgültig entfernt.'**
+  String taskDeleteContent(String title);
+
+  /// No description provided for @taskCancel.
+  ///
+  /// In de, this message translates to:
+  /// **'Abbrechen'**
+  String get taskCancel;
+
+  /// No description provided for @taskSave.
+  ///
+  /// In de, this message translates to:
+  /// **'Speichern'**
+  String get taskSave;
+
+  /// No description provided for @taskEditTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufgabe bearbeiten'**
+  String get taskEditTitle;
+
+  /// No description provided for @taskNewTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Neue Aufgabe'**
+  String get taskNewTitle;
+
+  /// No description provided for @taskSubject.
+  ///
+  /// In de, this message translates to:
+  /// **'Betreff'**
+  String get taskSubject;
+
+  /// No description provided for @taskSubjectRequired.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte einen Betreff eingeben.'**
+  String get taskSubjectRequired;
+
+  /// No description provided for @taskList.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufgabenliste'**
+  String get taskList;
+
+  /// No description provided for @taskListLocal.
+  ///
+  /// In de, this message translates to:
+  /// **'Meine Aufgaben (lokal)'**
+  String get taskListLocal;
+
+  /// No description provided for @taskReminderOn.
+  ///
+  /// In de, this message translates to:
+  /// **'Erinnerung am'**
+  String get taskReminderOn;
+
+  /// No description provided for @taskReminderTime.
+  ///
+  /// In de, this message translates to:
+  /// **'Uhrzeit'**
+  String get taskReminderTime;
+
+  /// No description provided for @taskNotes.
+  ///
+  /// In de, this message translates to:
+  /// **'Notizen'**
+  String get taskNotes;
+
+  /// No description provided for @contactsTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Kontakte'**
+  String get contactsTitle;
+
+  /// No description provided for @contactsCount.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, one{1 Kontakt} other{{count} Kontakte}}'**
+  String contactsCount(int count);
+
+  /// No description provided for @contactsSearchHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Kontakte durchsuchen'**
+  String get contactsSearchHint;
+
+  /// No description provided for @contactsEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Kontakte.'**
+  String get contactsEmpty;
+
+  /// No description provided for @contactsNoMatches.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Treffer.'**
+  String get contactsNoMatches;
+
+  /// No description provided for @contactsNoneSelected.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Kontakt ausgewählt.'**
+  String get contactsNoneSelected;
+
+  /// No description provided for @contactSendMail.
+  ///
+  /// In de, this message translates to:
+  /// **'E-Mail senden'**
+  String get contactSendMail;
+
+  /// No description provided for @contactEdit.
+  ///
+  /// In de, this message translates to:
+  /// **'Bearbeiten'**
+  String get contactEdit;
+
+  /// No description provided for @contactDelete.
+  ///
+  /// In de, this message translates to:
+  /// **'Löschen'**
+  String get contactDelete;
+
+  /// No description provided for @contactSectionEmail.
+  ///
+  /// In de, this message translates to:
+  /// **'E-MAIL'**
+  String get contactSectionEmail;
+
+  /// No description provided for @contactSendMailTo.
+  ///
+  /// In de, this message translates to:
+  /// **'E-Mail an {address}'**
+  String contactSendMailTo(String address);
+
+  /// No description provided for @contactSectionPhone.
+  ///
+  /// In de, this message translates to:
+  /// **'TELEFON'**
+  String get contactSectionPhone;
+
+  /// No description provided for @contactSectionAddress.
+  ///
+  /// In de, this message translates to:
+  /// **'ADRESSE'**
+  String get contactSectionAddress;
+
+  /// No description provided for @contactSectionMore.
+  ///
+  /// In de, this message translates to:
+  /// **'WEITERES'**
+  String get contactSectionMore;
+
+  /// No description provided for @contactBirthday.
+  ///
+  /// In de, this message translates to:
+  /// **'Geburtstag'**
+  String get contactBirthday;
+
+  /// No description provided for @contactWebsite.
+  ///
+  /// In de, this message translates to:
+  /// **'Webseite'**
+  String get contactWebsite;
+
+  /// No description provided for @contactSectionNotes.
+  ///
+  /// In de, this message translates to:
+  /// **'NOTIZEN'**
+  String get contactSectionNotes;
+
+  /// No description provided for @contactNoNotes.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Notizen.'**
+  String get contactNoNotes;
+
+  /// No description provided for @contactDeleteTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Kontakt löschen?'**
+  String get contactDeleteTitle;
+
+  /// No description provided for @contactDeleteContent.
+  ///
+  /// In de, this message translates to:
+  /// **'„{name}“ wird endgültig entfernt.'**
+  String contactDeleteContent(String name);
+
+  /// No description provided for @contactCancel.
+  ///
+  /// In de, this message translates to:
+  /// **'Abbrechen'**
+  String get contactCancel;
+
+  /// No description provided for @contactSave.
+  ///
+  /// In de, this message translates to:
+  /// **'Speichern'**
+  String get contactSave;
+
+  /// No description provided for @contactEditTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Kontakt bearbeiten'**
+  String get contactEditTitle;
+
+  /// No description provided for @contactNewTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Neuer Kontakt'**
+  String get contactNewTitle;
+
+  /// No description provided for @contactName.
+  ///
+  /// In de, this message translates to:
+  /// **'Name'**
+  String get contactName;
+
+  /// No description provided for @contactNameRequired.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte einen Namen eingeben.'**
+  String get contactNameRequired;
+
+  /// No description provided for @contactCompany.
+  ///
+  /// In de, this message translates to:
+  /// **'Firma'**
+  String get contactCompany;
+
+  /// No description provided for @contactJobTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Position'**
+  String get contactJobTitle;
+
+  /// No description provided for @contactAddressBook.
+  ///
+  /// In de, this message translates to:
+  /// **'Adressbuch'**
+  String get contactAddressBook;
+
+  /// No description provided for @contactAddressBookLocal.
+  ///
+  /// In de, this message translates to:
+  /// **'Meine Kontakte (lokal)'**
+  String get contactAddressBookLocal;
+
+  /// No description provided for @contactEmailAddresses.
+  ///
+  /// In de, this message translates to:
+  /// **'E-Mail-Adressen'**
+  String get contactEmailAddresses;
+
+  /// No description provided for @contactInvalidEmail.
+  ///
+  /// In de, this message translates to:
+  /// **'Ungültige E-Mail-Adresse'**
+  String get contactInvalidEmail;
+
+  /// No description provided for @contactAddEmail.
+  ///
+  /// In de, this message translates to:
+  /// **'E-Mail-Adresse hinzufügen'**
+  String get contactAddEmail;
+
+  /// No description provided for @contactPhoneNumbers.
+  ///
+  /// In de, this message translates to:
+  /// **'Telefonnummern'**
+  String get contactPhoneNumbers;
+
+  /// No description provided for @contactAddPhone.
+  ///
+  /// In de, this message translates to:
+  /// **'Telefonnummer hinzufügen'**
+  String get contactAddPhone;
+
+  /// No description provided for @contactAddresses.
+  ///
+  /// In de, this message translates to:
+  /// **'Adressen'**
+  String get contactAddresses;
+
+  /// No description provided for @contactAddAddress.
+  ///
+  /// In de, this message translates to:
+  /// **'Adresse hinzufügen'**
+  String get contactAddAddress;
+
+  /// No description provided for @contactMore.
+  ///
+  /// In de, this message translates to:
+  /// **'Weiteres'**
+  String get contactMore;
+
+  /// No description provided for @contactNotes.
+  ///
+  /// In de, this message translates to:
+  /// **'Notizen'**
+  String get contactNotes;
+
+  /// No description provided for @contactRemove.
+  ///
+  /// In de, this message translates to:
+  /// **'Entfernen'**
+  String get contactRemove;
+
+  /// No description provided for @contactRemoveAddress.
+  ///
+  /// In de, this message translates to:
+  /// **'Adresse entfernen'**
+  String get contactRemoveAddress;
+
+  /// No description provided for @contactStreet.
+  ///
+  /// In de, this message translates to:
+  /// **'Straße und Hausnummer'**
+  String get contactStreet;
+
+  /// No description provided for @contactPostalCode.
+  ///
+  /// In de, this message translates to:
+  /// **'PLZ'**
+  String get contactPostalCode;
+
+  /// No description provided for @contactCity.
+  ///
+  /// In de, this message translates to:
+  /// **'Ort'**
+  String get contactCity;
+
+  /// No description provided for @contactCountry.
+  ///
+  /// In de, this message translates to:
+  /// **'Land'**
+  String get contactCountry;
+
+  /// No description provided for @davEditTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Kalender- und Kontaktkonto bearbeiten'**
+  String get davEditTitle;
+
+  /// No description provided for @davAddTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Kalender- und Kontaktkonto hinzufügen'**
+  String get davAddTitle;
+
+  /// No description provided for @davCancel.
+  ///
+  /// In de, this message translates to:
+  /// **'Abbrechen'**
+  String get davCancel;
+
+  /// No description provided for @davTestConnection.
+  ///
+  /// In de, this message translates to:
+  /// **'Verbindung testen'**
+  String get davTestConnection;
+
+  /// No description provided for @davSave.
+  ///
+  /// In de, this message translates to:
+  /// **'Speichern'**
+  String get davSave;
+
+  /// No description provided for @davIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Verbindet einen CalDAV/CardDAV-Server wie Nextcloud, iCloud, Posteo, mailbox.org, Synology oder Radicale. Kalender, Aufgabenlisten und Adressbücher des Kontos werden in beide Richtungen abgeglichen.'**
+  String get davIntro;
+
+  /// No description provided for @davAccountName.
+  ///
+  /// In de, this message translates to:
+  /// **'Kontoname'**
+  String get davAccountName;
+
+  /// No description provided for @davNameRequired.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte einen Namen eingeben.'**
+  String get davNameRequired;
+
+  /// No description provided for @davServerAddress.
+  ///
+  /// In de, this message translates to:
+  /// **'Server-Adresse'**
+  String get davServerAddress;
+
+  /// No description provided for @davServerRequired.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte die Server-Adresse eingeben.'**
+  String get davServerRequired;
+
+  /// No description provided for @davHttpsOnly.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur https:// wird unterstützt.'**
+  String get davHttpsOnly;
+
+  /// No description provided for @davUsername.
+  ///
+  /// In de, this message translates to:
+  /// **'Benutzername'**
+  String get davUsername;
+
+  /// No description provided for @davUsernameRequired.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte den Benutzernamen eingeben.'**
+  String get davUsernameRequired;
+
+  /// No description provided for @davPasswordUnchanged.
+  ///
+  /// In de, this message translates to:
+  /// **'Passwort (leer = unverändert)'**
+  String get davPasswordUnchanged;
+
+  /// No description provided for @davPasswordOrAppPassword.
+  ///
+  /// In de, this message translates to:
+  /// **'Passwort oder App-Passwort'**
+  String get davPasswordOrAppPassword;
+
+  /// No description provided for @davPasswordRequired.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte das Passwort eingeben.'**
+  String get davPasswordRequired;
+
+  /// No description provided for @davTestSuccessEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Verbindung erfolgreich, aber keine Kalender oder Adressbücher gefunden.'**
+  String get davTestSuccessEmpty;
+
+  /// No description provided for @davTestSuccessFound.
+  ///
+  /// In de, this message translates to:
+  /// **'Verbindung erfolgreich. Gefunden:'**
+  String get davTestSuccessFound;
+
+  /// No description provided for @updateDownloadLinkFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Download-Link konnte nicht geöffnet werden: {link}'**
+  String updateDownloadLinkFailed(String link);
+
+  /// No description provided for @updateTitleReady.
+  ///
+  /// In de, this message translates to:
+  /// **'Update bereit'**
+  String get updateTitleReady;
+
+  /// No description provided for @updateTitleFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Update fehlgeschlagen'**
+  String get updateTitleFailed;
+
+  /// No description provided for @updateTitleAvailable.
+  ///
+  /// In de, this message translates to:
+  /// **'Neue Version verfügbar'**
+  String get updateTitleAvailable;
+
+  /// No description provided for @updateVersionAvailable.
+  ///
+  /// In de, this message translates to:
+  /// **'MAICENTA {version} ist verfügbar. Installiert ist {currentVersion}.'**
+  String updateVersionAvailable(String version, String currentVersion);
+
+  /// No description provided for @updateDownloadSize.
+  ///
+  /// In de, this message translates to:
+  /// **'Download: {size}'**
+  String updateDownloadSize(String size);
+
+  /// No description provided for @updateReleaseNotes.
+  ///
+  /// In de, this message translates to:
+  /// **'Neu in dieser Version'**
+  String get updateReleaseNotes;
+
+  /// No description provided for @updateManualInstallHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Nach dem Download MAICENTA beenden, die DMG öffnen und die App in den Ordner „Programme“ ziehen, um die alte Version zu ersetzen. Das Profil bleibt erhalten.'**
+  String get updateManualInstallHint;
+
+  /// No description provided for @updateRestartHint.
+  ///
+  /// In de, this message translates to:
+  /// **'MAICENTA startet für das Update neu. Das Profil wird von der neuen Version übernommen. Bei Beta-Versionen empfiehlt sich vorher ein Profil-Export (Datei → Import/Export).'**
+  String get updateRestartHint;
+
+  /// No description provided for @updateDownloading.
+  ///
+  /// In de, this message translates to:
+  /// **'Wird heruntergeladen … {progress} %'**
+  String updateDownloading(int progress);
+
+  /// No description provided for @updateReadyHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Update ist heruntergeladen und geprüft. Jetzt neu starten oder beim nächsten Start von MAICENTA installieren.'**
+  String get updateReadyHint;
+
+  /// No description provided for @updateRestarting.
+  ///
+  /// In de, this message translates to:
+  /// **'MAICENTA wird neu gestartet …'**
+  String get updateRestarting;
+
+  /// No description provided for @updateUnknownError.
+  ///
+  /// In de, this message translates to:
+  /// **'Unbekannter Fehler'**
+  String get updateUnknownError;
+
+  /// No description provided for @updateSkipVersion.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Version überspringen'**
+  String get updateSkipVersion;
+
+  /// No description provided for @updateLater.
+  ///
+  /// In de, this message translates to:
+  /// **'Später'**
+  String get updateLater;
+
+  /// No description provided for @updateNow.
+  ///
+  /// In de, this message translates to:
+  /// **'Jetzt aktualisieren'**
+  String get updateNow;
+
+  /// No description provided for @updateDownload.
+  ///
+  /// In de, this message translates to:
+  /// **'Herunterladen'**
+  String get updateDownload;
+
+  /// No description provided for @updateOnNextStart.
+  ///
+  /// In de, this message translates to:
+  /// **'Beim nächsten Start'**
+  String get updateOnNextStart;
+
+  /// No description provided for @updateRestartNow.
+  ///
+  /// In de, this message translates to:
+  /// **'Jetzt neu starten'**
+  String get updateRestartNow;
+
+  /// No description provided for @updateClose.
+  ///
+  /// In de, this message translates to:
+  /// **'Schließen'**
+  String get updateClose;
+
+  /// No description provided for @updateRetry.
+  ///
+  /// In de, this message translates to:
+  /// **'Erneut versuchen'**
+  String get updateRetry;
+
+  /// No description provided for @aboutTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Über MAICENTA'**
+  String get aboutTitle;
+
+  /// No description provided for @aboutVersion.
+  ///
+  /// In de, this message translates to:
+  /// **'Version {version}'**
+  String aboutVersion(String version);
+
+  /// No description provided for @aboutBeta.
+  ///
+  /// In de, this message translates to:
+  /// **'Beta'**
+  String get aboutBeta;
+
+  /// No description provided for @aboutDescription.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokaler, modularer Arbeitsplatz für E-Mail, Kalender, Aufgaben und Kontakte. Lizenz: Mozilla Public License 2.0.'**
+  String get aboutDescription;
+
+  /// No description provided for @aboutDiagnosticsHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte gib in Fehlerberichten diese Zeile an:'**
+  String get aboutDiagnosticsHint;
+
+  /// No description provided for @aboutCopyToClipboard.
+  ///
+  /// In de, this message translates to:
+  /// **'In die Zwischenablage kopieren'**
+  String get aboutCopyToClipboard;
+
+  /// No description provided for @aboutSourceCode.
+  ///
+  /// In de, this message translates to:
+  /// **'Quellcode'**
+  String get aboutSourceCode;
+
+  /// No description provided for @aboutReleases.
+  ///
+  /// In de, this message translates to:
+  /// **'Versionen und Hinweise'**
+  String get aboutReleases;
+
+  /// No description provided for @aboutReportIssue.
+  ///
+  /// In de, this message translates to:
+  /// **'Fehler melden oder Idee vorschlagen'**
+  String get aboutReportIssue;
+
+  /// No description provided for @aboutReportSecurity.
+  ///
+  /// In de, this message translates to:
+  /// **'Sicherheitslücke vertraulich melden'**
+  String get aboutReportSecurity;
+
+  /// No description provided for @aboutLicenses.
+  ///
+  /// In de, this message translates to:
+  /// **'Open-Source-Lizenzen'**
+  String get aboutLicenses;
+
+  /// No description provided for @aboutClose.
+  ///
+  /// In de, this message translates to:
+  /// **'Schließen'**
+  String get aboutClose;
+
+  /// No description provided for @newerProfileTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Profil stammt aus einer neueren Version'**
+  String get newerProfileTitle;
+
+  /// No description provided for @newerProfileStartupExplanation.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieses Profil wurde zuletzt mit einer neueren MAICENTA-Version geöffnet und kann von dieser Version nicht gelesen werden. Deine Daten sind unverändert. Installiere die aktuelle Version, um weiterzuarbeiten.'**
+  String get newerProfileStartupExplanation;
+
+  /// No description provided for @newerProfileImportExplanation.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Sicherung wurde mit einer neueren MAICENTA-Version erstellt und kann von dieser Version nicht gelesen werden. Dein aktuelles Profil ist unverändert. Installiere die aktuelle Version und importiere die Sicherung dann erneut.'**
+  String get newerProfileImportExplanation;
+
+  /// No description provided for @newerProfileDetails.
+  ///
+  /// In de, this message translates to:
+  /// **'Profilschema {profileSchema}, diese Version unterstützt bis Schema {supportedSchema}.'**
+  String newerProfileDetails(int profileSchema, int supportedSchema);
 }
 
 class _AppLocalizationsDelegate

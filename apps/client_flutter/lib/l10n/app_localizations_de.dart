@@ -1991,4 +1991,1117 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get aliasesSave => 'Speichern';
+
+  @override
+  String get datesMonday => 'Montag';
+
+  @override
+  String get datesTuesday => 'Dienstag';
+
+  @override
+  String get datesWednesday => 'Mittwoch';
+
+  @override
+  String get datesThursday => 'Donnerstag';
+
+  @override
+  String get datesFriday => 'Freitag';
+
+  @override
+  String get datesSaturday => 'Samstag';
+
+  @override
+  String get datesSunday => 'Sonntag';
+
+  @override
+  String get datesMondayShort => 'Mo';
+
+  @override
+  String get datesTuesdayShort => 'Di';
+
+  @override
+  String get datesWednesdayShort => 'Mi';
+
+  @override
+  String get datesThursdayShort => 'Do';
+
+  @override
+  String get datesFridayShort => 'Fr';
+
+  @override
+  String get datesSaturdayShort => 'Sa';
+
+  @override
+  String get datesSundayShort => 'So';
+
+  @override
+  String get datesJanuary => 'Januar';
+
+  @override
+  String get datesFebruary => 'Februar';
+
+  @override
+  String get datesMarch => 'März';
+
+  @override
+  String get datesApril => 'April';
+
+  @override
+  String get datesMay => 'Mai';
+
+  @override
+  String get datesJune => 'Juni';
+
+  @override
+  String get datesJuly => 'Juli';
+
+  @override
+  String get datesAugust => 'August';
+
+  @override
+  String get datesSeptember => 'September';
+
+  @override
+  String get datesOctober => 'Oktober';
+
+  @override
+  String get datesNovember => 'November';
+
+  @override
+  String get datesDecember => 'Dezember';
+
+  @override
+  String datesShortDate(String day, String month, String year) {
+    return '$day.$month.$year';
+  }
+
+  @override
+  String datesDateTime(String date, String time) {
+    return '$date $time';
+  }
+
+  @override
+  String datesLongDate(String weekday, String day, String month, String year) {
+    return '$weekday, $day. $month $year';
+  }
+
+  @override
+  String datesMediumDate(String day, String month, String year) {
+    return '$day. $month $year';
+  }
+
+  @override
+  String datesMonthYear(String month, String year) {
+    return '$month $year';
+  }
+
+  @override
+  String get datesToday => 'Heute';
+
+  @override
+  String get datesTomorrow => 'Morgen';
+
+  @override
+  String get datesYesterday => 'Gestern';
+
+  @override
+  String get datesDateHint => 'TT.MM.JJJJ';
+
+  @override
+  String get datesPickDate => 'Datum wählen';
+
+  @override
+  String get datesDateRequired => 'Bitte ein Datum eingeben.';
+
+  @override
+  String get datesDateFormatError => 'Format: TT.MM.JJJJ';
+
+  @override
+  String get datesTimeHint => 'HH:MM';
+
+  @override
+  String get datesPickTime => 'Uhrzeit wählen';
+
+  @override
+  String get datesTimeRequired => 'Bitte eine Uhrzeit eingeben.';
+
+  @override
+  String get datesTimeFormatError => 'Format: HH:MM';
+
+  @override
+  String get calendarViewDay => 'Tag';
+
+  @override
+  String get calendarViewWorkWeek => 'Arbeitswoche';
+
+  @override
+  String get calendarViewWeek => 'Woche';
+
+  @override
+  String get calendarViewMonth => 'Monat';
+
+  @override
+  String calendarRangeSameMonth(
+    String startDay,
+    String endDay,
+    String month,
+    String year,
+  ) {
+    return '$startDay. – $endDay. $month $year';
+  }
+
+  @override
+  String calendarRangeSameYear(
+    String startDay,
+    String startMonth,
+    String endDay,
+    String endMonth,
+    String year,
+  ) {
+    return '$startDay. $startMonth – $endDay. $endMonth $year';
+  }
+
+  @override
+  String calendarRange(String start, String end) {
+    return '$start – $end';
+  }
+
+  @override
+  String get calendarPreviousMonth => 'Vorheriger Monat';
+
+  @override
+  String get calendarNextMonth => 'Nächster Monat';
+
+  @override
+  String get calendarPrevious => 'Zurück';
+
+  @override
+  String get calendarNext => 'Weiter';
+
+  @override
+  String calendarDayHeader(String weekday, String day) {
+    return '$weekday, $day.';
+  }
+
+  @override
+  String get calendarAllDayRow => 'ganztägig';
+
+  @override
+  String calendarMoreEvents(int count) {
+    return '+$count weitere';
+  }
+
+  @override
+  String get eventEditTitle => 'Termin bearbeiten';
+
+  @override
+  String get eventNewTitle => 'Neuer Termin';
+
+  @override
+  String get eventDeleteOccurrence => 'Nur diesen Termin';
+
+  @override
+  String get eventDeleteSeries => 'Ganze Serie';
+
+  @override
+  String get eventDelete => 'Löschen';
+
+  @override
+  String get eventCancel => 'Abbrechen';
+
+  @override
+  String get eventSave => 'Speichern';
+
+  @override
+  String get eventDeleteSeriesTitle => 'Gesamte Serie löschen?';
+
+  @override
+  String get eventDeleteTitle => 'Termin löschen?';
+
+  @override
+  String eventDeleteSeriesMessage(String title) {
+    return '„$title“ wird mit allen Wiederholungen entfernt.';
+  }
+
+  @override
+  String eventDeleteMessage(String title) {
+    return '„$title“ wird endgültig entfernt.';
+  }
+
+  @override
+  String get eventDeleteOccurrenceTitle => 'Nur diesen Termin löschen?';
+
+  @override
+  String eventDeleteOccurrenceMessage(String date) {
+    return 'Der Termin am $date wird aus der Serie entfernt; alle anderen Wiederholungen bleiben.';
+  }
+
+  @override
+  String get eventEndBeforeStart => 'Das Ende muss nach dem Beginn liegen.';
+
+  @override
+  String get eventWeekdayRequired => 'Bitte mindestens einen Wochentag wählen.';
+
+  @override
+  String get eventSeriesEndRequired => 'Bitte ein Enddatum der Serie eingeben.';
+
+  @override
+  String get eventSubject => 'Betreff';
+
+  @override
+  String get eventSubjectRequired => 'Bitte einen Betreff eingeben.';
+
+  @override
+  String get eventLocation => 'Ort';
+
+  @override
+  String get eventCalendar => 'Kalender';
+
+  @override
+  String get eventPersonalCalendar => 'Persönlicher Kalender';
+
+  @override
+  String get eventAllDay => 'Ganztägiges Ereignis';
+
+  @override
+  String get eventStart => 'Beginn';
+
+  @override
+  String get eventTime => 'Uhrzeit';
+
+  @override
+  String get eventEnd => 'Ende';
+
+  @override
+  String get eventReminder => 'Erinnerung';
+
+  @override
+  String get eventDescription => 'Beschreibung';
+
+  @override
+  String get eventRepeat => 'Wiederholung';
+
+  @override
+  String get eventRepeatEvery => 'Alle';
+
+  @override
+  String eventRepeatUnitDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Tage',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String eventRepeatUnitWeeks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Wochen',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String eventRepeatUnitMonths(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Monate',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String eventRepeatUnitYears(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Jahre',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get eventNumberRequired => 'Zahl ab 1';
+
+  @override
+  String get eventRepeatEnd => 'Ende';
+
+  @override
+  String get eventRepeatEndNever => 'Nie';
+
+  @override
+  String get eventRepeatEndOnDate => 'Am Datum';
+
+  @override
+  String get eventRepeatEndAfterCount => 'Nach Anzahl';
+
+  @override
+  String get eventRepeatUntil => 'Bis';
+
+  @override
+  String get eventRepeatCount => 'Termine';
+
+  @override
+  String get recurrenceNone => 'Keine Wiederholung';
+
+  @override
+  String get recurrenceDaily => 'Täglich';
+
+  @override
+  String get recurrenceWeekly => 'Wöchentlich';
+
+  @override
+  String get recurrenceMonthly => 'Monatlich';
+
+  @override
+  String get recurrenceYearly => 'Jährlich';
+
+  @override
+  String recurrenceEveryDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Alle $count Tage',
+      one: 'Täglich',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String recurrenceEveryWeeks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Alle $count Wochen',
+      one: 'Wöchentlich',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String recurrenceEveryMonths(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Alle $count Monate',
+      one: 'Monatlich',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String recurrenceEveryYears(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Alle $count Jahre',
+      one: 'Jährlich',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String recurrenceOnWeekdays(String rule, String weekdays) {
+    return '$rule am $weekdays';
+  }
+
+  @override
+  String recurrenceUntil(String rule, String date) {
+    return '$rule bis $date';
+  }
+
+  @override
+  String recurrenceCount(String rule, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$rule, $count Termine',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String reminderCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Erinnerungen',
+      one: '1 Erinnerung',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get reminderSnoozeTooltip => 'Erneut erinnern';
+
+  @override
+  String reminderSnoozeMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'In $count Minuten erneut erinnern',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String reminderSnoozeHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'In $count Stunden erneut erinnern',
+      one: 'In 1 Stunde erneut erinnern',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String reminderSnoozeDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'In $count Tagen erneut erinnern',
+      one: 'In 1 Tag erneut erinnern',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get reminderDueNow => 'Fällig jetzt';
+
+  @override
+  String reminderDueMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Fällig seit $count Minuten',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String reminderDueHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Fällig seit $count Stunden',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String reminderDueDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Fällig seit $count Tagen',
+      one: 'Fällig seit 1 Tag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get reminderLater => 'Später';
+
+  @override
+  String get reminderDismiss => 'Schließen';
+
+  @override
+  String get reminderHideAll => 'Ausblenden';
+
+  @override
+  String get reminderDismissAll => 'Alle schließen';
+
+  @override
+  String get notificationOpen => 'Öffnen';
+
+  @override
+  String get itemsPriorityLow => 'Niedrig';
+
+  @override
+  String get itemsPriorityNormal => 'Normal';
+
+  @override
+  String get itemsPriorityHigh => 'Hoch';
+
+  @override
+  String get itemsStatusNotStarted => 'Nicht begonnen';
+
+  @override
+  String get itemsStatusInProgress => 'In Bearbeitung';
+
+  @override
+  String get itemsStatusWaiting => 'Wartet auf jemand anderen';
+
+  @override
+  String get itemsStatusDeferred => 'Zurückgestellt';
+
+  @override
+  String get itemsStatusCompleted => 'Erledigt';
+
+  @override
+  String get itemsContactWork => 'Geschäftlich';
+
+  @override
+  String get itemsContactHome => 'Privat';
+
+  @override
+  String get itemsContactMobile => 'Mobil';
+
+  @override
+  String get itemsContactFax => 'Fax';
+
+  @override
+  String get itemsContactOther => 'Sonstige';
+
+  @override
+  String get itemsCollectionCalendar => 'Kalender';
+
+  @override
+  String get itemsCollectionTaskList => 'Aufgabenliste';
+
+  @override
+  String get itemsCollectionAddressBook => 'Adressbuch';
+
+  @override
+  String get itemsReminderNone => 'Keine';
+
+  @override
+  String get itemsReminderAtStart => 'Zum Beginn';
+
+  @override
+  String itemsReminderMinutesBefore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Minuten vorher',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String itemsReminderHoursBefore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Stunden vorher',
+      one: '1 Stunde vorher',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String itemsReminderDaysBefore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Tage vorher',
+      one: '1 Tag vorher',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get itemsAllDay => 'Ganztägig';
+
+  @override
+  String get itemsDueNoDate => 'Ohne Datum';
+
+  @override
+  String get tasksFilterAll => 'Alle Aufgaben';
+
+  @override
+  String get tasksFilterToday => 'Heute';
+
+  @override
+  String get tasksFilterOverdue => 'Überfällig';
+
+  @override
+  String get tasksFilterUpcoming => 'Nächste 7 Tage';
+
+  @override
+  String get tasksFilterCompleted => 'Erledigt';
+
+  @override
+  String get tasksGroupOverdue => 'Überfällig';
+
+  @override
+  String get tasksGroupToday => 'Heute';
+
+  @override
+  String get tasksGroupTomorrow => 'Morgen';
+
+  @override
+  String get tasksGroupThisWeek => 'Diese Woche';
+
+  @override
+  String get tasksGroupLater => 'Später';
+
+  @override
+  String get tasksGroupUndated => 'Ohne Fälligkeitsdatum';
+
+  @override
+  String get tasksGroupCompleted => 'Erledigt';
+
+  @override
+  String tasksGroupHeading(String group, int count) {
+    return '$group ($count)';
+  }
+
+  @override
+  String tasksOpenCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count offene Aufgaben',
+      one: '1 offene Aufgabe',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tasksQuickAddHint => 'Neue Aufgabe eingeben und Eingabe drücken';
+
+  @override
+  String get tasksQuickAddTooltip => 'Aufgabe anlegen';
+
+  @override
+  String get tasksEmptyList => 'Keine Aufgaben in dieser Liste.';
+
+  @override
+  String get tasksNoneSelected => 'Keine Aufgabe ausgewählt.';
+
+  @override
+  String get taskReopen => 'Erneut öffnen';
+
+  @override
+  String get taskMarkDone => 'Als erledigt markieren';
+
+  @override
+  String get taskEdit => 'Bearbeiten';
+
+  @override
+  String get taskDelete => 'Löschen';
+
+  @override
+  String get taskStatus => 'Status';
+
+  @override
+  String get taskPriority => 'Priorität';
+
+  @override
+  String get taskStartsOn => 'Beginnt am';
+
+  @override
+  String get taskDueOn => 'Fällig am';
+
+  @override
+  String get taskNoDate => 'Kein Datum';
+
+  @override
+  String taskDueOverdue(String date) {
+    return '$date · überfällig';
+  }
+
+  @override
+  String get taskReminder => 'Erinnerung';
+
+  @override
+  String get taskReminderNone => 'Keine';
+
+  @override
+  String taskReminderDismissed(String dateTime) {
+    return '$dateTime · geschlossen';
+  }
+
+  @override
+  String get taskCompletedOn => 'Erledigt am';
+
+  @override
+  String get taskNotesHeading => 'NOTIZEN';
+
+  @override
+  String get taskNoNotes => 'Keine Notizen.';
+
+  @override
+  String get taskRangeError =>
+      'Das Fälligkeitsdatum darf nicht vor dem Beginn liegen.';
+
+  @override
+  String get taskDeleteTitle => 'Aufgabe löschen?';
+
+  @override
+  String taskDeleteContent(String title) {
+    return '„$title“ wird endgültig entfernt.';
+  }
+
+  @override
+  String get taskCancel => 'Abbrechen';
+
+  @override
+  String get taskSave => 'Speichern';
+
+  @override
+  String get taskEditTitle => 'Aufgabe bearbeiten';
+
+  @override
+  String get taskNewTitle => 'Neue Aufgabe';
+
+  @override
+  String get taskSubject => 'Betreff';
+
+  @override
+  String get taskSubjectRequired => 'Bitte einen Betreff eingeben.';
+
+  @override
+  String get taskList => 'Aufgabenliste';
+
+  @override
+  String get taskListLocal => 'Meine Aufgaben (lokal)';
+
+  @override
+  String get taskReminderOn => 'Erinnerung am';
+
+  @override
+  String get taskReminderTime => 'Uhrzeit';
+
+  @override
+  String get taskNotes => 'Notizen';
+
+  @override
+  String get contactsTitle => 'Kontakte';
+
+  @override
+  String contactsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Kontakte',
+      one: '1 Kontakt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get contactsSearchHint => 'Kontakte durchsuchen';
+
+  @override
+  String get contactsEmpty => 'Noch keine Kontakte.';
+
+  @override
+  String get contactsNoMatches => 'Keine Treffer.';
+
+  @override
+  String get contactsNoneSelected => 'Kein Kontakt ausgewählt.';
+
+  @override
+  String get contactSendMail => 'E-Mail senden';
+
+  @override
+  String get contactEdit => 'Bearbeiten';
+
+  @override
+  String get contactDelete => 'Löschen';
+
+  @override
+  String get contactSectionEmail => 'E-MAIL';
+
+  @override
+  String contactSendMailTo(String address) {
+    return 'E-Mail an $address';
+  }
+
+  @override
+  String get contactSectionPhone => 'TELEFON';
+
+  @override
+  String get contactSectionAddress => 'ADRESSE';
+
+  @override
+  String get contactSectionMore => 'WEITERES';
+
+  @override
+  String get contactBirthday => 'Geburtstag';
+
+  @override
+  String get contactWebsite => 'Webseite';
+
+  @override
+  String get contactSectionNotes => 'NOTIZEN';
+
+  @override
+  String get contactNoNotes => 'Keine Notizen.';
+
+  @override
+  String get contactDeleteTitle => 'Kontakt löschen?';
+
+  @override
+  String contactDeleteContent(String name) {
+    return '„$name“ wird endgültig entfernt.';
+  }
+
+  @override
+  String get contactCancel => 'Abbrechen';
+
+  @override
+  String get contactSave => 'Speichern';
+
+  @override
+  String get contactEditTitle => 'Kontakt bearbeiten';
+
+  @override
+  String get contactNewTitle => 'Neuer Kontakt';
+
+  @override
+  String get contactName => 'Name';
+
+  @override
+  String get contactNameRequired => 'Bitte einen Namen eingeben.';
+
+  @override
+  String get contactCompany => 'Firma';
+
+  @override
+  String get contactJobTitle => 'Position';
+
+  @override
+  String get contactAddressBook => 'Adressbuch';
+
+  @override
+  String get contactAddressBookLocal => 'Meine Kontakte (lokal)';
+
+  @override
+  String get contactEmailAddresses => 'E-Mail-Adressen';
+
+  @override
+  String get contactInvalidEmail => 'Ungültige E-Mail-Adresse';
+
+  @override
+  String get contactAddEmail => 'E-Mail-Adresse hinzufügen';
+
+  @override
+  String get contactPhoneNumbers => 'Telefonnummern';
+
+  @override
+  String get contactAddPhone => 'Telefonnummer hinzufügen';
+
+  @override
+  String get contactAddresses => 'Adressen';
+
+  @override
+  String get contactAddAddress => 'Adresse hinzufügen';
+
+  @override
+  String get contactMore => 'Weiteres';
+
+  @override
+  String get contactNotes => 'Notizen';
+
+  @override
+  String get contactRemove => 'Entfernen';
+
+  @override
+  String get contactRemoveAddress => 'Adresse entfernen';
+
+  @override
+  String get contactStreet => 'Straße und Hausnummer';
+
+  @override
+  String get contactPostalCode => 'PLZ';
+
+  @override
+  String get contactCity => 'Ort';
+
+  @override
+  String get contactCountry => 'Land';
+
+  @override
+  String get davEditTitle => 'Kalender- und Kontaktkonto bearbeiten';
+
+  @override
+  String get davAddTitle => 'Kalender- und Kontaktkonto hinzufügen';
+
+  @override
+  String get davCancel => 'Abbrechen';
+
+  @override
+  String get davTestConnection => 'Verbindung testen';
+
+  @override
+  String get davSave => 'Speichern';
+
+  @override
+  String get davIntro =>
+      'Verbindet einen CalDAV/CardDAV-Server wie Nextcloud, iCloud, Posteo, mailbox.org, Synology oder Radicale. Kalender, Aufgabenlisten und Adressbücher des Kontos werden in beide Richtungen abgeglichen.';
+
+  @override
+  String get davAccountName => 'Kontoname';
+
+  @override
+  String get davNameRequired => 'Bitte einen Namen eingeben.';
+
+  @override
+  String get davServerAddress => 'Server-Adresse';
+
+  @override
+  String get davServerRequired => 'Bitte die Server-Adresse eingeben.';
+
+  @override
+  String get davHttpsOnly => 'Nur https:// wird unterstützt.';
+
+  @override
+  String get davUsername => 'Benutzername';
+
+  @override
+  String get davUsernameRequired => 'Bitte den Benutzernamen eingeben.';
+
+  @override
+  String get davPasswordUnchanged => 'Passwort (leer = unverändert)';
+
+  @override
+  String get davPasswordOrAppPassword => 'Passwort oder App-Passwort';
+
+  @override
+  String get davPasswordRequired => 'Bitte das Passwort eingeben.';
+
+  @override
+  String get davTestSuccessEmpty =>
+      'Verbindung erfolgreich, aber keine Kalender oder Adressbücher gefunden.';
+
+  @override
+  String get davTestSuccessFound => 'Verbindung erfolgreich. Gefunden:';
+
+  @override
+  String updateDownloadLinkFailed(String link) {
+    return 'Der Download-Link konnte nicht geöffnet werden: $link';
+  }
+
+  @override
+  String get updateTitleReady => 'Update bereit';
+
+  @override
+  String get updateTitleFailed => 'Update fehlgeschlagen';
+
+  @override
+  String get updateTitleAvailable => 'Neue Version verfügbar';
+
+  @override
+  String updateVersionAvailable(String version, String currentVersion) {
+    return 'MAICENTA $version ist verfügbar. Installiert ist $currentVersion.';
+  }
+
+  @override
+  String updateDownloadSize(String size) {
+    return 'Download: $size';
+  }
+
+  @override
+  String get updateReleaseNotes => 'Neu in dieser Version';
+
+  @override
+  String get updateManualInstallHint =>
+      'Nach dem Download MAICENTA beenden, die DMG öffnen und die App in den Ordner „Programme“ ziehen, um die alte Version zu ersetzen. Das Profil bleibt erhalten.';
+
+  @override
+  String get updateRestartHint =>
+      'MAICENTA startet für das Update neu. Das Profil wird von der neuen Version übernommen. Bei Beta-Versionen empfiehlt sich vorher ein Profil-Export (Datei → Import/Export).';
+
+  @override
+  String updateDownloading(int progress) {
+    return 'Wird heruntergeladen … $progress %';
+  }
+
+  @override
+  String get updateReadyHint =>
+      'Das Update ist heruntergeladen und geprüft. Jetzt neu starten oder beim nächsten Start von MAICENTA installieren.';
+
+  @override
+  String get updateRestarting => 'MAICENTA wird neu gestartet …';
+
+  @override
+  String get updateUnknownError => 'Unbekannter Fehler';
+
+  @override
+  String get updateSkipVersion => 'Diese Version überspringen';
+
+  @override
+  String get updateLater => 'Später';
+
+  @override
+  String get updateNow => 'Jetzt aktualisieren';
+
+  @override
+  String get updateDownload => 'Herunterladen';
+
+  @override
+  String get updateOnNextStart => 'Beim nächsten Start';
+
+  @override
+  String get updateRestartNow => 'Jetzt neu starten';
+
+  @override
+  String get updateClose => 'Schließen';
+
+  @override
+  String get updateRetry => 'Erneut versuchen';
+
+  @override
+  String get aboutTitle => 'Über MAICENTA';
+
+  @override
+  String aboutVersion(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String get aboutBeta => 'Beta';
+
+  @override
+  String get aboutDescription =>
+      'Lokaler, modularer Arbeitsplatz für E-Mail, Kalender, Aufgaben und Kontakte. Lizenz: Mozilla Public License 2.0.';
+
+  @override
+  String get aboutDiagnosticsHint =>
+      'Bitte gib in Fehlerberichten diese Zeile an:';
+
+  @override
+  String get aboutCopyToClipboard => 'In die Zwischenablage kopieren';
+
+  @override
+  String get aboutSourceCode => 'Quellcode';
+
+  @override
+  String get aboutReleases => 'Versionen und Hinweise';
+
+  @override
+  String get aboutReportIssue => 'Fehler melden oder Idee vorschlagen';
+
+  @override
+  String get aboutReportSecurity => 'Sicherheitslücke vertraulich melden';
+
+  @override
+  String get aboutLicenses => 'Open-Source-Lizenzen';
+
+  @override
+  String get aboutClose => 'Schließen';
+
+  @override
+  String get newerProfileTitle => 'Profil stammt aus einer neueren Version';
+
+  @override
+  String get newerProfileStartupExplanation =>
+      'Dieses Profil wurde zuletzt mit einer neueren MAICENTA-Version geöffnet und kann von dieser Version nicht gelesen werden. Deine Daten sind unverändert. Installiere die aktuelle Version, um weiterzuarbeiten.';
+
+  @override
+  String get newerProfileImportExplanation =>
+      'Diese Sicherung wurde mit einer neueren MAICENTA-Version erstellt und kann von dieser Version nicht gelesen werden. Dein aktuelles Profil ist unverändert. Installiere die aktuelle Version und importiere die Sicherung dann erneut.';
+
+  @override
+  String newerProfileDetails(int profileSchema, int supportedSchema) {
+    return 'Profilschema $profileSchema, diese Version unterstützt bis Schema $supportedSchema.';
+  }
 }
