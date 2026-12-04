@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:http/http.dart' as http;
@@ -193,6 +194,18 @@ class MailOAuthService {
 
   final http.Client _client;
   final OAuthBrowserLauncher _openBrowser;
+
+  /// The authorization address the browser opens, for tests.
+  @visibleForTesting
+  static Uri authorizationUriFor({
+    required MailOAuthProvider provider,
+    required String loginHint,
+  }) => _AuthorizationRequest(
+    provider: provider,
+    clientId: 'test-client',
+    redirectUri: 'http://127.0.0.1:1/',
+    loginHint: loginHint,
+  ).authorizationUri;
 
   /// Completing [cancelled] stops a sign-in that still waits for the
   /// browser and makes this throw [OAuthSignInCancelled].
@@ -424,6 +437,11 @@ class _AuthorizationRequest {
         'code_challenge_method': 'S256',
         'login_hint': _loginHint,
         'prompt': google ? 'consent select_account' : 'select_account',
+        // Google's and Microsoft's sign-in pages follow the app language.
+        if (google)
+          'hl': appL10n.localeName
+        else
+          'ui_locales': appL10n.localeName,
         if (google) 'access_type': 'offline',
         if (google) 'include_granted_scopes': 'true',
       },
