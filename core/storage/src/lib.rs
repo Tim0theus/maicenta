@@ -28,7 +28,7 @@ use maicenta_domain::{
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
-const CURRENT_SCHEMA_VERSION: u32 = 19;
+const CURRENT_SCHEMA_VERSION: u32 = 20;
 const SQLITE_HEADER: &[u8; 16] = b"SQLite format 3\0";
 const FAVORITE_MAILBOXES_KEY: &str = "favorite_mailbox_ids";
 const COLLAPSED_MAILBOXES_KEY: &str = "collapsed_mailbox_ids";
@@ -3793,6 +3793,10 @@ fn migrate(
         apply_migration_v19(connection)?;
     }
 
+    if version < 20 {
+        apply_migration_v20(connection)?;
+    }
+
     Ok(())
 }
 
@@ -4988,6 +4992,202 @@ fn apply_migration_v19(connection: &mut Connection) -> Result<(), ApplicationErr
     transaction.commit().map_err(storage_error)
 }
 
+/// Keys the search index by an indexed row ID.
+///
+/// `message_search.message_id` is an UNINDEXED FTS5 column, so every trigger
+/// that looked a row up by it scanned the whole index. Saving or deleting one
+/// message therefore cost time proportional to the whole mailbox cache, and
+/// removing an account or caching a large mailbox grew quadratically.
+/// `message_search_keys` maps each message to the FTS row ID; its INTEGER
+/// PRIMARY KEY stays stable across `VACUUM`, unlike the implicit row IDs of
+/// `messages`. The existing index is kept: its row IDs are adopted as keys.
+#[allow(clippy::too_many_lines)]
+fn apply_migration_v20(connection: &mut Connection) -> Result<(), ApplicationError> {
+    let transaction = connection.transaction().map_err(storage_error)?;
+    transaction
+        .execute_batch(
+            "
+            CREATE TABLE IF NOT EXISTS message_search_keys (
+                search_rowid INTEGER PRIMARY KEY,
+                message_id TEXT NOT NULL UNIQUE
+            ) STRICT;
+
+            INSERT OR IGNORE INTO message_search_keys (search_rowid, message_id)
+            SELECT rowid, message_id FROM message_search ORDER BY rowid;
+
+            DROP TRIGGER IF EXISTS messages_search_insert;
+            DROP TRIGGER IF EXISTS messages_search_update;
+            DROP TRIGGER IF EXISTS messages_search_delete;
+            DROP TRIGGER IF EXISTS message_bodies_search_insert;
+            DROP TRIGGER IF EXISTS message_bodies_search_update;
+            DROP TRIGGER IF EXISTS message_bodies_search_delete;
+            DROP TRIGGER IF EXISTS message_recipients_search_insert;
+            DROP TRIGGER IF EXISTS message_recipients_search_update;
+            DROP TRIGGER IF EXISTS message_recipients_search_delete;
+            DROP TRIGGER IF EXISTS message_attachments_search_insert;
+            DROP TRIGGER IF EXISTS message_attachments_search_update;
+            DROP TRIGGER IF EXISTS message_attachments_search_delete;
+
+            CREATE TRIGGER messages_search_insert
+            AFTER INSERT ON messages BEGIN
+                INSERT OR IGNORE INTO message_search_keys (message_id) VALUES (new.id);
+                DELETE FROM message_search WHERE rowid = (
+                    SELECT search_rowid FROM message_search_keys WHERE message_id = new.id
+                );
+                INSERT INTO message_search (
+                    rowid, message_id, subject, sender, email, recipients,
+                    attachment_names, preview, body
+                ) VALUES (
+                    (SELECT search_rowid FROM message_search_keys WHERE message_id = new.id),
+                    new.id,
+                    new.subject,
+                    COALESCE(new.from_display_name, ''),
+                    new.from_address,
+                    '',
+                    '',
+                    new.preview,
+                    ''
+                );
+            END;
+
+            CREATE TRIGGER messages_search_update
+            AFTER UPDATE OF from_address, from_display_name, subject, preview ON messages BEGIN
+                UPDATE message_search SET
+                    subject = new.subject,
+                    sender = COALESCE(new.from_display_name, ''),
+                    email = new.from_address,
+                    preview = new.preview
+                WHERE rowid = (
+                    SELECT search_rowid FROM message_search_keys WHERE message_id = old.id
+                );
+            END;
+
+            CREATE TRIGGER messages_search_delete
+            AFTER DELETE ON messages BEGIN
+                DELETE FROM message_search WHERE rowid = (
+                    SELECT search_rowid FROM message_search_keys WHERE message_id = old.id
+                );
+                DELETE FROM message_search_keys WHERE message_id = old.id;
+            END;
+
+            CREATE TRIGGER message_bodies_search_insert
+            AFTER INSERT ON message_bodies BEGIN
+                UPDATE message_search
+                SET body = COALESCE(new.plain_text, new.sanitized_html, '')
+                WHERE rowid = (
+                    SELECT search_rowid FROM message_search_keys
+                    WHERE message_id = new.message_id
+                );
+            END;
+
+            CREATE TRIGGER message_bodies_search_update
+            AFTER UPDATE OF plain_text, sanitized_html ON message_bodies BEGIN
+                UPDATE message_search
+                SET body = COALESCE(new.plain_text, new.sanitized_html, '')
+                WHERE rowid = (
+                    SELECT search_rowid FROM message_search_keys
+                    WHERE message_id = new.message_id
+                );
+            END;
+
+            CREATE TRIGGER message_bodies_search_delete
+            AFTER DELETE ON message_bodies BEGIN
+                UPDATE message_search SET body = ''
+                WHERE rowid = (
+                    SELECT search_rowid FROM message_search_keys
+                    WHERE message_id = old.message_id
+                );
+            END;
+
+            CREATE TRIGGER message_recipients_search_insert
+            AFTER INSERT ON message_recipients BEGIN
+                UPDATE message_search SET recipients =
+                    new.to_recipients || ' ' ||
+                    new.cc_recipients || ' ' ||
+                    new.bcc_recipients
+                WHERE rowid = (
+                    SELECT search_rowid FROM message_search_keys
+                    WHERE message_id = new.message_id
+                );
+            END;
+
+            CREATE TRIGGER message_recipients_search_update
+            AFTER UPDATE OF to_recipients, cc_recipients, bcc_recipients
+            ON message_recipients BEGIN
+                UPDATE message_search SET recipients =
+                    new.to_recipients || ' ' ||
+                    new.cc_recipients || ' ' ||
+                    new.bcc_recipients
+                WHERE rowid = (
+                    SELECT search_rowid FROM message_search_keys
+                    WHERE message_id = new.message_id
+                );
+            END;
+
+            CREATE TRIGGER message_recipients_search_delete
+            AFTER DELETE ON message_recipients BEGIN
+                UPDATE message_search SET recipients = ''
+                WHERE rowid = (
+                    SELECT search_rowid FROM message_search_keys
+                    WHERE message_id = old.message_id
+                );
+            END;
+
+            CREATE TRIGGER message_attachments_search_insert
+            AFTER INSERT ON message_attachments BEGIN
+                UPDATE message_search SET attachment_names = COALESCE((
+                    SELECT group_concat(file_name, ' ')
+                    FROM message_attachments
+                    WHERE message_id = new.message_id
+                ), '')
+                WHERE rowid = (
+                    SELECT search_rowid FROM message_search_keys
+                    WHERE message_id = new.message_id
+                );
+            END;
+
+            CREATE TRIGGER message_attachments_search_update
+            AFTER UPDATE OF message_id, file_name ON message_attachments BEGIN
+                UPDATE message_search SET attachment_names = COALESCE((
+                    SELECT group_concat(file_name, ' ')
+                    FROM message_attachments
+                    WHERE message_id = old.message_id
+                ), '')
+                WHERE rowid = (
+                    SELECT search_rowid FROM message_search_keys
+                    WHERE message_id = old.message_id
+                );
+                UPDATE message_search SET attachment_names = COALESCE((
+                    SELECT group_concat(file_name, ' ')
+                    FROM message_attachments
+                    WHERE message_id = new.message_id
+                ), '')
+                WHERE rowid = (
+                    SELECT search_rowid FROM message_search_keys
+                    WHERE message_id = new.message_id
+                );
+            END;
+
+            CREATE TRIGGER message_attachments_search_delete
+            AFTER DELETE ON message_attachments BEGIN
+                UPDATE message_search SET attachment_names = COALESCE((
+                    SELECT group_concat(file_name, ' ')
+                    FROM message_attachments
+                    WHERE message_id = old.message_id
+                ), '')
+                WHERE rowid = (
+                    SELECT search_rowid FROM message_search_keys
+                    WHERE message_id = old.message_id
+                );
+            END;
+
+            PRAGMA user_version = 20;
+            ",
+        )
+        .map_err(storage_error)?;
+    transaction.commit().map_err(storage_error)
+}
+
 fn search_expression(
     query: &str,
     include_content: bool,
@@ -6108,6 +6308,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::too_many_lines)]
     fn migrates_existing_password_rows_to_named_secrets() {
         let connection = Connection::open_in_memory().expect("database");
         connection
@@ -6129,6 +6330,26 @@ mod tests {
                     display_name TEXT NOT NULL
                 ) STRICT;
                 CREATE TABLE messages (id TEXT PRIMARY KEY NOT NULL) STRICT;
+                CREATE TABLE message_bodies (
+                    message_id TEXT PRIMARY KEY NOT NULL,
+                    plain_text TEXT,
+                    sanitized_html TEXT
+                ) STRICT;
+                CREATE TABLE message_recipients (
+                    message_id TEXT PRIMARY KEY NOT NULL,
+                    to_recipients TEXT NOT NULL DEFAULT '',
+                    cc_recipients TEXT NOT NULL DEFAULT '',
+                    bcc_recipients TEXT NOT NULL DEFAULT ''
+                ) STRICT;
+                CREATE TABLE message_attachments (
+                    id TEXT PRIMARY KEY NOT NULL,
+                    message_id TEXT NOT NULL,
+                    file_name TEXT NOT NULL
+                ) STRICT;
+                CREATE VIRTUAL TABLE message_search USING fts5(
+                    message_id UNINDEXED, subject, sender, email, recipients,
+                    attachment_names, preview, body
+                );
                 CREATE TABLE remote_messages (
                     message_id TEXT PRIMARY KEY NOT NULL
                         REFERENCES messages(id) ON DELETE CASCADE,
@@ -7356,6 +7577,91 @@ mod tests {
             .expect("stored account");
         assert_eq!(stored_account.display_name, account.display_name);
         assert_eq!(stored_account.last_sync_at_ms, Some(1_785_830_400_000));
+    }
+
+    #[test]
+    fn keyed_search_index_survives_the_migration_and_deletions() {
+        let path = TemporaryDatabase::new();
+        let mut store = SqliteMailStore::open(&path.path).expect("open database");
+        let account = mail_account();
+        let mailbox = Mailbox {
+            id: MailboxId::parse("work-account.inbox").expect("mailbox id"),
+            account_id: account.id.clone(),
+            display_name: "Posteingang".into(),
+            remote_name: None,
+            role: MailboxRole::Inbox,
+            unread_count: 0,
+            total_count: 0,
+        };
+        store.save_mail_account(&account).expect("save account");
+        store
+            .save_mailboxes(std::slice::from_ref(&mailbox))
+            .expect("save mailbox");
+        let mut ids = Vec::new();
+        for (index, word) in ["alpha", "bravo"].into_iter().enumerate() {
+            let id = MessageId::parse(format!("work-account.message.{index}")).expect("id");
+            store
+                .save_message(
+                    &MessageSummary {
+                        id: id.clone(),
+                        account_id: account.id.clone(),
+                        mailbox_id: mailbox.id.clone(),
+                        from: MailAddress::new("sender@example.org", Some("Sender".into()))
+                            .expect("sender"),
+                        subject: format!("Subject {index}"),
+                        preview: "Preview".into(),
+                        received_at_ms: 1_785_830_400_000,
+                        flags: Vec::new(),
+                        has_attachments: false,
+                    },
+                    &MessageBody {
+                        message_id: id.clone(),
+                        plain_text: Some(format!("{word} content")),
+                        sanitized_html: None,
+                    },
+                )
+                .expect("save message");
+            ids.push(id);
+        }
+        // A schema 19 profile has the search index but no key table.
+        store
+            .connection()
+            .expect("connection")
+            .execute_batch("DROP TABLE message_search_keys; PRAGMA user_version = 19;")
+            .expect("simulate schema 19");
+        drop(store);
+
+        let store = SqliteMailStore::open(&path.path).expect("migrated store");
+        let found = |word: &str| -> Vec<MessageId> {
+            store
+                .search_messages(word, true, 10)
+                .expect("search")
+                .into_iter()
+                .map(|message| message.id)
+                .collect()
+        };
+        assert_eq!(found("alpha"), vec![ids[0].clone()]);
+        assert_eq!(found("bravo"), vec![ids[1].clone()]);
+        let mut store = store;
+        store
+            .delete_mail_account(&account.id)
+            .expect("delete account");
+        let connection = store.connection().expect("connection");
+        let count = |table: &str| -> i64 {
+            connection
+                .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| {
+                    row.get(0)
+                })
+                .expect("count")
+        };
+        assert_eq!(count("message_search"), 0);
+        assert_eq!(count("message_search_keys"), 0);
+        assert_eq!(
+            connection
+                .query_row("PRAGMA user_version", [], |row| row.get::<_, u32>(0))
+                .expect("version"),
+            CURRENT_SCHEMA_VERSION
+        );
     }
 
     #[test]
