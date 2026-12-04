@@ -32,6 +32,10 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- Opening a mail whose cached copy holds no readable text loads its content
+  from the server right away, instead of showing "No displayable text is
+  stored locally" until "Reload content" is clicked. Each mail is fetched at
+  most once per session, and not in offline mode.
 - HTML mails that center their content in a width-limited table, such as
   Google's account security alerts and many newsletters, no longer show
   their text as a narrow column of single letters. Such tables now take the

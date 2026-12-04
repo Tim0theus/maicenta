@@ -427,6 +427,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   List<DemoMessage>? profileSearchResults;
   bool searchInProgress = false;
   bool searchIncludesContent = false;
+  /// Messages whose missing text was already requested in this session, so
+  /// a message that has none is not fetched again on every selection.
+  final Set<String> contentReloadsTried = {};
   final Set<String> loadingMessageContents = <String>{};
   final Set<String> markingMessagesRead = <String>{};
   bool loadingMoreMessages = false;
@@ -729,11 +732,16 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       }
       if (!mounted) return;
     }
-    if (message.body.isNotEmpty ||
-        message.plainText.isNotEmpty ||
-        message.accountId == 'personal') {
+    if (message.accountId == 'personal' ||
+        offlineMode ||
+        hasDisplayableMessageText(message.body, message.plainText) ||
+        hasBlockedRemoteImages(message.body) ||
+        !contentReloadsTried.add(message.id)) {
       return;
     }
+    // Synchronization caches only part of each mailbox's content, and an
+    // older cache entry may hold no readable text. Load it from the server
+    // once instead of waiting for "Reload content".
     await reloadMessageContent(message);
   }
 
