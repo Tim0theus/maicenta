@@ -151,7 +151,7 @@
   "accountSetupPort": "Port",
   "accountSetupSecurity": "Security",
   "mailDataYesterday": "Yesterday",
-  "mailDataShortDate": "{month}/{day}",
+  "mailDataShortDate": "{day}/{month}",
   "oauthSignInCancelled": "Sign-in was canceled.",
   "oauthMissingClientId": "This build doesn't include an OAuth app ID for {provider} yet. Official builds include the MAICENTA registration; for your own build, run with --dart-define={defineName}=<Client-ID>.",
   "oauthMissingClientSecret": "This build doesn't include a client secret for {provider}. For your own build, run with --dart-define=MAICENTA_GOOGLE_OAUTH_CLIENT_SECRET=<Secret>.",
