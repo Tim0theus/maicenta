@@ -464,6 +464,13 @@ abstract interface class MailDataSource {
     List<MailSenderAlias> aliases,
   );
   Future<WorkspaceDataSnapshot> synchronizeAccounts();
+
+  /// Asks a running mail, calendar, or contacts synchronization to stop at
+  /// its next safe point: before the next account or IMAP folder.
+  void requestSynchronizationStop();
+
+  /// Clears an earlier stop request before a synchronization starts.
+  void resetSynchronizationStop();
   Future<DraftSyncOutcome> synchronizeDrafts(String accountId);
   Future<String> sendAccountMessage({
     required String accountId,
@@ -740,6 +747,12 @@ class DemoMailDataSource implements MailDataSource {
       syncWarnings: const [],
     );
   }
+
+  @override
+  void requestSynchronizationStop() {}
+
+  @override
+  void resetSynchronizationStop() {}
 
   @override
   Future<WorkspaceDataSnapshot> synchronizeAccounts() async {
@@ -1327,6 +1340,12 @@ class RustMailDataSource implements MailDataSource {
     );
     return _workspaceData(snapshot);
   }
+
+  @override
+  void requestSynchronizationStop() => rust.requestSynchronizationStop();
+
+  @override
+  void resetSynchronizationStop() => rust.resetSynchronizationStop();
 
   @override
   Future<DraftSyncOutcome> synchronizeDrafts(String accountId) async {

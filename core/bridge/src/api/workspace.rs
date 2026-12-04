@@ -3,7 +3,10 @@ use std::{
     fs::{self, OpenOptions},
     io::{Read, Write},
     path::{Component, Path, PathBuf},
-    sync::{Arc, Mutex, OnceLock},
+    sync::{
+        Arc, Mutex, OnceLock,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -2240,6 +2243,9 @@ pub async fn synchronize_dav_accounts(database_path: String) -> Result<DavSyncDt
     let mut removed = 0_u32;
     let mut warnings = Vec::new();
     for account in accounts {
+        if SYNCHRONIZATION_STOP_REQUESTED.load(Ordering::SeqCst) {
+            break;
+        }
         let password = match store.dav_secret(&account.id, ACCOUNT_PASSWORD_KEY) {
             Ok(Some(password)) => password,
             Ok(None) => {
@@ -2618,8 +2624,33 @@ pub async fn synchronize_mail_account_drafts(
 ///
 /// Returns a credential, network, MIME, or storage error. Existing cached data
 /// remains available when synchronization fails.
+/// Set while a running synchronization should stop at its next safe point:
+/// before the next account and, for IMAP, before the next mailbox. What a
+/// pass has already fetched is still saved consistently.
+static SYNCHRONIZATION_STOP_REQUESTED: AtomicBool = AtomicBool::new(false);
+
+/// Asks a running mail, calendar, or contacts synchronization to stop at its
+/// next safe point, for example before an account is removed.
+#[flutter_rust_bridge::frb(sync)]
+pub fn request_synchronization_stop() {
+    SYNCHRONIZATION_STOP_REQUESTED.store(true, Ordering::SeqCst);
+}
+
+/// Clears an earlier stop request; called before a synchronization starts.
+#[flutter_rust_bridge::frb(sync)]
+pub fn reset_synchronization_stop() {
+    SYNCHRONIZATION_STOP_REQUESTED.store(false, Ordering::SeqCst);
+}
+
 pub async fn synchronize_mail_accounts(database_path: String) -> Result<WorkspaceSnapshot, String> {
-    let accounts = open_profile_store(&database_path)?
+    synchronize_mail_accounts_until(&database_path, &SYNCHRONIZATION_STOP_REQUESTED).await
+}
+
+async fn synchronize_mail_accounts_until(
+    database_path: &str,
+    stop: &AtomicBool,
+) -> Result<WorkspaceSnapshot, String> {
+    let accounts = open_profile_store(database_path)?
         .list_mail_accounts()
         .map_err(|error| error.to_string())?;
     let mut sync_warnings = Vec::new();
@@ -2628,7 +2659,10 @@ pub async fn synchronize_mail_accounts(database_path: String) -> Result<Workspac
     let mut full_mailboxes_reconciled = 0_u32;
     let mut qresync_mailboxes_synchronized = 0_u32;
     for account in accounts {
-        match synchronize_account(&database_path, &account).await {
+        if stop.load(Ordering::SeqCst) {
+            break;
+        }
+        match synchronize_account(database_path, &account, stop).await {
             Ok(report) => {
                 catalog_messages_remaining =
                     catalog_messages_remaining.saturating_add(report.catalog_messages_remaining);
@@ -3145,11 +3179,12 @@ fn draft_recipient_list(value: &str) -> Vec<String> {
 async fn synchronize_account(
     database_path: &str,
     account: &MailAccount,
+    stop: &AtomicBool,
 ) -> Result<AccountSyncReport, String> {
     let credential = load_account_credential(Path::new(database_path), &account.id).await?;
     match account.provider {
         MailProvider::ImapSmtp => {
-            synchronize_imap_account(database_path, account, &credential).await
+            synchronize_imap_account(database_path, account, &credential, stop).await
         }
         MailProvider::MicrosoftGraph => {
             synchronize_graph_account(database_path, account, &credential).await
@@ -3369,6 +3404,7 @@ async fn synchronize_imap_account(
     database_path: &str,
     account: &MailAccount,
     credential: &StoredMailCredential,
+    stop: &AtomicBool,
 ) -> Result<AccountSyncReport, String> {
     let (_, mut warnings) = synchronize_pending_drafts(database_path, account, credential).await?;
     let pending = open_profile_store(database_path)?
@@ -3463,6 +3499,7 @@ async fn synchronize_imap_account(
         &known_messages,
         &mailbox_checkpoints,
         25,
+        stop,
     )
     .await
     .map_err(|error| error.to_string())?;
@@ -4656,7 +4693,7 @@ mod tests {
     use std::{
         fs,
         path::PathBuf,
-        sync::atomic::{AtomicU64, Ordering},
+        sync::atomic::{AtomicBool, AtomicU64, Ordering},
         time::SystemTime,
     };
 
@@ -4673,7 +4710,7 @@ mod tests {
         save_collapsed_mailboxes, save_dark_mode, save_favorite_mailboxes,
         save_local_calendar_event, save_local_contact, save_local_message, save_local_task,
         save_mail_account, save_mail_account_aliases, save_mailbox_order, save_oauth_mail_account,
-        search_profile_messages, update_local_message,
+        search_profile_messages, synchronize_mail_accounts_until, update_local_message,
     };
     use maicenta_application::{MailAccountStore, MailStore, SecretStore};
     use maicenta_domain::{AccountId, MailAddress, Mailbox, MailboxId, MailboxRole, MessageId};
@@ -5569,6 +5606,58 @@ aW5jb21pbmcgYnl0ZXM=
                 .expect("password"),
             None
         );
+
+        for suffix in ["", "-shm", "-wal"] {
+            let _ = fs::remove_file(format!("{}{suffix}", path.display()));
+        }
+        let _ = fs::remove_dir_all(path.with_extension("objects"));
+    }
+
+    #[test]
+    fn a_stop_request_skips_the_remaining_accounts() {
+        let path = temporary_database_path();
+        let database_path = path.to_string_lossy().into_owned();
+        open_workspace(database_path.clone()).expect("workspace");
+        for id in ["first-account", "second-account"] {
+            save_mail_account(
+                database_path.clone(),
+                MailAccountInput {
+                    id: id.into(),
+                    provider: "imap".into(),
+                    display_name: id.into(),
+                    email: format!("{id}@example.org"),
+                    // Nothing listens on port 1, so each pass fails fast.
+                    imap_host: "127.0.0.1".into(),
+                    imap_port: 1,
+                    imap_security: "tls".into(),
+                    imap_username: format!("{id}@example.org"),
+                    smtp_host: "127.0.0.1".into(),
+                    smtp_port: 1,
+                    smtp_security: "tls".into(),
+                    smtp_username: format!("{id}@example.org"),
+                    aliases: Vec::new(),
+                },
+                "password-marker".into(),
+            )
+            .expect("save account");
+        }
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("runtime");
+        let stop = AtomicBool::new(false);
+
+        let unstopped = runtime
+            .block_on(synchronize_mail_accounts_until(&database_path, &stop))
+            .expect("pass");
+        assert_eq!(unstopped.sync_warnings.len(), 2);
+
+        stop.store(true, Ordering::SeqCst);
+        let stopped = runtime
+            .block_on(synchronize_mail_accounts_until(&database_path, &stop))
+            .expect("stopped pass");
+        assert_eq!(stopped.sync_warnings, Vec::<String>::new());
+        assert_eq!(stopped.mail_accounts.len(), 2);
 
         for suffix in ["", "-shm", "-wal"] {
             let _ = fs::remove_file(format!("{}{suffix}", path.display()));

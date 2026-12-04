@@ -24,6 +24,10 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- Removing an account during a synchronization no longer waits for the whole
+  pass over every account plus calendars and contacts. The synchronization
+  now stops before the next account or IMAP folder, saves what it has already
+  fetched, and the account is removed right after.
 - The account dialog recommended Microsoft 365 for Gmail addresses because
   Microsoft's tenant lookup also answers for `gmail.com`. Gmail domains and
   mail servers at Google now take precedence.
