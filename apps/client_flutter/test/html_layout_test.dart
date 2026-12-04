@@ -67,6 +67,8 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  darkModeTests();
+
   test('only the size limits of tables change', () {
     expect(
       relaxMailTableSizing(
@@ -81,5 +83,76 @@ void main() {
     const untouched =
         '<table style="width:600px"><tr><td style="min-width:20px">x</td></tr></table>';
     expect(relaxMailTableSizing(untouched), untouched);
+  });
+}
+
+void darkModeTests() {
+  test('mails with their own colors are recognized', () {
+    expect(mailSetsOwnColors(googleSecurityAlert), isFalse);
+    expect(
+      mailSetsOwnColors('<div style="font-size:14px;color:rgba(0,0,0,0.87)">x'),
+      isTrue,
+    );
+    expect(mailSetsOwnColors('<td bgcolor="#ffffff">x</td>'), isTrue);
+    expect(mailSetsOwnColors('<p>Hallo</p>'), isFalse);
+    expect(mailSetsOwnColors('<div style="border-color:#dadce0">x'), isFalse);
+  });
+
+  test('a dark background removes only the sender colors', () {
+    expect(
+      withoutMailColors(
+        '<td bgcolor="#fff" width="8" style="color:#000;padding:4px;background-color:#eee">x</td>',
+      ),
+      '<td width="8" style="padding:4px">x</td>',
+    );
+  });
+
+  test('the light background follows theme, mail and choice', () {
+    const styled = '<p style="color:#000">x</p>';
+    expect(showMailOnLightBackground(darkTheme: false, html: styled), isTrue);
+    expect(showMailOnLightBackground(darkTheme: true, html: styled), isTrue);
+    expect(
+      showMailOnLightBackground(darkTheme: true, html: '<p>x</p>'),
+      isFalse,
+    );
+    expect(
+      showMailOnLightBackground(darkTheme: true, html: styled, choice: false),
+      isFalse,
+    );
+  });
+
+  testWidgets('sun and moon switch a mail between light and dark', (
+    tester,
+  ) async {
+    var light = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(brightness: Brightness.dark),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => Column(
+              children: [
+                MailBodyAppearanceToggle(
+                  light: light,
+                  onChanged: (value) => setState(() => light = value),
+                ),
+                MailBodySurface(
+                  light: light,
+                  padding: EdgeInsets.zero,
+                  child: const Text('Inhalt'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byKey(const Key('mail-body-light-surface')), findsOneWidget);
+    expect(find.byIcon(Icons.dark_mode_outlined), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('mail-body-appearance-toggle')));
+    await tester.pump();
+    expect(find.byKey(const Key('mail-body-light-surface')), findsNothing);
+    expect(find.byIcon(Icons.light_mode_outlined), findsOneWidget);
   });
 }

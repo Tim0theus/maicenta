@@ -1740,5 +1740,10 @@
         "type": "int"
       }
     }
-  }
+  },
+  "mailBodyShowLight": "Show mail on a light background",
+  "mailBodyShowDark": "Show mail on a dark background",
+  "ribbonGroupAppearance": "Appearance",
+  "ribbonDarkMode": "Dark Mode",
+  "ribbonLightMode": "Light Mode"
 }

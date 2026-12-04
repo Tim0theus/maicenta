@@ -404,6 +404,26 @@ void main() {
     expect(find.text('Datei'), findsNothing);
   });
 
+  testWidgets('the view ribbon switches between light and dark mode', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final dataSource = RecordingMailDataSource();
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    await tester.tap(find.byKey(const Key('ribbon-tab-Ansicht')));
+    await tester.pump();
+    expect(find.text('Dunkler Modus'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('ribbon-action-Dunkler Modus')));
+    await tester.pumpAndSettle();
+
+    expect(dataSource.darkModeSaves, [true]);
+    expect(find.text('Heller Modus'), findsOneWidget);
+  });
+
   testWidgets('moves a message to a mailbox by drag and drop', (tester) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1;

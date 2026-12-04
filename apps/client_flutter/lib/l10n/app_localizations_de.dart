@@ -3104,4 +3104,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String newerProfileDetails(int profileSchema, int supportedSchema) {
     return 'Profilschema $profileSchema, diese Version unterstützt bis Schema $supportedSchema.';
   }
+
+  @override
+  String get mailBodyShowLight => 'Mail auf hellem Hintergrund anzeigen';
+
+  @override
+  String get mailBodyShowDark => 'Mail auf dunklem Hintergrund anzeigen';
+
+  @override
+  String get ribbonGroupAppearance => 'Darstellung';
+
+  @override
+  String get ribbonDarkMode => 'Dunkler Modus';
+
+  @override
+  String get ribbonLightMode => 'Heller Modus';
 }

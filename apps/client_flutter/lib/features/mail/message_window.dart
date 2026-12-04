@@ -80,6 +80,9 @@ class _MessageWindowState extends State<_MessageWindow> {
   bool busy = false;
   bool externalImagesAllowed = false;
 
+  /// The user's light or dark background choice for this message.
+  bool? lightBodyChoice;
+
   @override
   void initState() {
     super.initState();
@@ -490,6 +493,11 @@ class _MessageWindowState extends State<_MessageWindow> {
     final cc = message.draft ? message.draftCc : message.ccRecipients;
     final bcc = message.draft ? message.draftBcc : message.bccRecipients;
     final blockedRemoteImages = hasBlockedRemoteImages(message.body);
+    final lightBody = showMailOnLightBackground(
+      darkTheme: Theme.of(context).brightness == Brightness.dark,
+      html: message.body,
+      choice: lightBodyChoice,
+    );
     final unresolvedImages = hasUnresolvedMessageImages(message.body);
     final hasVisibleText = hasDisplayableMessageText(
       message.body,
@@ -599,49 +607,64 @@ class _MessageWindowState extends State<_MessageWindow> {
                     style: const TextStyle(fontSize: 11),
                   ),
                 ),
+              MailBodyAppearanceToggle(
+                light: lightBody,
+                onChanged: (light) => setState(() => lightBodyChoice = light),
+              ),
             ],
           ),
         ),
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(28, 24, 36, 32),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (!hasVisibleText && !externalImagesAllowed) ...[
-                  Text(
-                    blockedRemoteImages
-                        ? l10n.messageWindowOnlyExternalImages
-                        : l10n.messageWindowNoLocalText,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: MaicentaPalette.of(context).mutedText,
+            child: MailBodySurface(
+              light: lightBody,
+              padding: const EdgeInsets.fromLTRB(28, 24, 36, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!hasVisibleText && !externalImagesAllowed) ...[
+                    Text(
+                      blockedRemoteImages
+                          ? l10n.messageWindowOnlyExternalImages
+                          : l10n.messageWindowNoLocalText,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: MaicentaPalette.of(context).mutedText,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-                SelectionArea(
-                  child: HtmlWidget(
-                    key: const Key('message-window-html-body'),
-                    relaxMailTableSizing(message.body),
-                    factoryBuilder: () => SafeMailWidgetFactory(
-                      allowRemoteImages: () => externalImagesAllowed,
-                    ),
-                    rebuildTriggers: [externalImagesAllowed, message.body],
-                    textStyle: TextStyle(fontSize: 13.5 * zoom, height: 1.5),
-                    onTapUrl: (url) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            l10n.messageWindowExternalLinkBlocked(url),
+                    const SizedBox(height: 16),
+                  ],
+                  SelectionArea(
+                    child: HtmlWidget(
+                      key: const Key('message-window-html-body'),
+                      relaxMailTableSizing(
+                        lightBody
+                            ? message.body
+                            : withoutMailColors(message.body),
+                      ),
+                      factoryBuilder: () => SafeMailWidgetFactory(
+                        allowRemoteImages: () => externalImagesAllowed,
+                      ),
+                      rebuildTriggers: [
+                        externalImagesAllowed,
+                        message.body,
+                        lightBody,
+                      ],
+                      textStyle: TextStyle(fontSize: 13.5 * zoom, height: 1.5),
+                      onTapUrl: (url) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              l10n.messageWindowExternalLinkBlocked(url),
+                            ),
                           ),
-                        ),
-                      );
-                      return true;
-                    },
+                        );
+                        return true;
+                      },
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

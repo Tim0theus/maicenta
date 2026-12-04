@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 
+import '../../app_theme.dart';
+import '../../l10n/l10n.dart';
+
 /// Matches the inert scheme emitted by the Rust renderer for remote images.
 ///
 /// The original HTTP(S) URL is percent encoded. It remains locally available
@@ -66,6 +69,112 @@ String relaxMailTableSizing(String html) => html.replaceAllMapped(
 
 RegExp _cssProperty(String name) =>
     RegExp('^\\s*$name\\s*:', caseSensitive: false);
+
+final _ownColorPattern = RegExp(
+  r'''(\bbgcolor\s*=|<font\b[^>]*\bcolor\s*=|style\s*=\s*"(?:[^"]*[;\s])?(background-color|background|color)\s*:)''',
+  caseSensitive: false,
+);
+
+/// Whether the sender styled the mail with its own text or background
+/// colors. Such mails are designed for a light background: dark text without
+/// a background of its own becomes unreadable on a dark reading pane.
+bool mailSetsOwnColors(String html) => _ownColorPattern.hasMatch(html);
+
+/// Whether to show [html] on a light background: always in a light theme,
+/// in a dark theme when the mail brings its own colors, unless the user
+/// chose otherwise for this message ([choice]).
+bool showMailOnLightBackground({
+  required bool darkTheme,
+  required String html,
+  bool? choice,
+}) => !darkTheme || (choice ?? mailSetsOwnColors(html));
+
+/// Removes the sender's text and background colors so a styled mail takes
+/// the colors of the dark theme when the user asks for a dark background.
+String withoutMailColors(String html) => html
+    .replaceAllMapped(RegExp(r'(\bstyle=")([^"]*)(")', caseSensitive: false), (
+      match,
+    ) {
+      final declarations = match[2]!
+          .split(';')
+          .where((declaration) => declaration.trim().isNotEmpty)
+          .where(
+            (declaration) => !RegExp(
+              r'^\s*(color|background|background-color)\s*:',
+              caseSensitive: false,
+            ).hasMatch(declaration),
+          );
+      return '${match[1]}${declarations.join(';')}${match[3]}';
+    })
+    .replaceAll(
+      RegExp(
+        r'''\s(bgcolor|color)\s*=\s*("[^"]*"|'[^']*'|\S+)''',
+        caseSensitive: false,
+      ),
+      '',
+    );
+
+/// Shows a mail body on paper in the light theme, or in the current theme.
+class MailBodySurface extends StatelessWidget {
+  const MailBodySurface({
+    super.key,
+    required this.light,
+    required this.padding,
+    required this.child,
+  });
+
+  final bool light;
+  final EdgeInsets padding;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!light || Theme.of(context).brightness == Brightness.light) {
+      return Padding(padding: padding, child: child);
+    }
+    final theme = buildMaicentaTheme(Brightness.light);
+    return Theme(
+      data: theme,
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: theme.colorScheme.onSurface),
+        child: ColoredBox(
+          key: const Key('mail-body-light-surface'),
+          color: Colors.white,
+          child: Padding(padding: padding, child: child),
+        ),
+      ),
+    );
+  }
+}
+
+/// Sun and moon button that switches one mail between a light and a dark
+/// background. It only appears in the dark theme.
+class MailBodyAppearanceToggle extends StatelessWidget {
+  const MailBodyAppearanceToggle({
+    super.key,
+    required this.light,
+    required this.onChanged,
+  });
+
+  final bool light;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    if (Theme.of(context).brightness == Brightness.light) {
+      return const SizedBox.shrink();
+    }
+    final l10n = context.l10n;
+    return IconButton(
+      key: const Key('mail-body-appearance-toggle'),
+      visualDensity: VisualDensity.compact,
+      iconSize: 16,
+      tooltip: light ? l10n.mailBodyShowDark : l10n.mailBodyShowLight,
+      icon: Icon(light ? Icons.dark_mode_outlined : Icons.light_mode_outlined),
+      onPressed: () => onChanged(!light),
+    );
+  }
+}
 
 /// Widget factory that treats all network images as blocked until explicitly
 /// allowed. Even then, only the HTTP(S) URL encoded by the trusted Rust

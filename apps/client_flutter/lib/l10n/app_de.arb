@@ -1972,5 +1972,10 @@
         "type": "int"
       }
     }
-  }
+  },
+  "mailBodyShowLight": "Mail auf hellem Hintergrund anzeigen",
+  "mailBodyShowDark": "Mail auf dunklem Hintergrund anzeigen",
+  "ribbonGroupAppearance": "Darstellung",
+  "ribbonDarkMode": "Dunkler Modus",
+  "ribbonLightMode": "Heller Modus"
 }
