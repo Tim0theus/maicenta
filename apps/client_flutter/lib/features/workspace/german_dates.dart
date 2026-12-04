@@ -1,36 +1,70 @@
-/// German date and time formatting shared by the calendar, task, and
-/// contact modules, plus text fields that accept typed dates and times and
-/// offer the Material pickers as a shortcut.
+/// Date and time formatting shared by the calendar, task, and contact
+/// modules in the language the app shows, plus text fields that accept typed
+/// dates and times and offer the Material pickers as a shortcut.
+///
+/// German uses `27.07.2026` and `Montag, 27. Juli 2026`; English keeps the
+/// same day-month-year order with slashes (`27/07/2026`,
+/// `Monday, 27 July 2026`). Times use the 24-hour clock in both languages,
+/// and weeks start on Monday.
 library;
 
 import 'package:flutter/material.dart';
 
-const germanWeekdays = [
-  'Montag',
-  'Dienstag',
-  'Mittwoch',
-  'Donnerstag',
-  'Freitag',
-  'Samstag',
-  'Sonntag',
-];
+import '../../l10n/l10n.dart';
 
-const germanWeekdaysShort = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+/// Weekday names, Monday first, in the current language.
+List<String> get weekdayNames {
+  final l10n = appL10n;
+  return [
+    l10n.datesMonday,
+    l10n.datesTuesday,
+    l10n.datesWednesday,
+    l10n.datesThursday,
+    l10n.datesFriday,
+    l10n.datesSaturday,
+    l10n.datesSunday,
+  ];
+}
 
-const germanMonths = [
-  'Januar',
-  'Februar',
-  'März',
-  'April',
-  'Mai',
-  'Juni',
-  'Juli',
-  'August',
-  'September',
-  'Oktober',
-  'November',
-  'Dezember',
-];
+/// Short weekday names (`Mo`, `Mon`), Monday first, in the current
+/// language.
+List<String> get weekdayShortNames {
+  final l10n = appL10n;
+  return [
+    l10n.datesMondayShort,
+    l10n.datesTuesdayShort,
+    l10n.datesWednesdayShort,
+    l10n.datesThursdayShort,
+    l10n.datesFridayShort,
+    l10n.datesSaturdayShort,
+    l10n.datesSundayShort,
+  ];
+}
+
+/// Month names, January first, in the current language.
+List<String> get monthNames {
+  final l10n = appL10n;
+  return [
+    l10n.datesJanuary,
+    l10n.datesFebruary,
+    l10n.datesMarch,
+    l10n.datesApril,
+    l10n.datesMay,
+    l10n.datesJune,
+    l10n.datesJuly,
+    l10n.datesAugust,
+    l10n.datesSeptember,
+    l10n.datesOctober,
+    l10n.datesNovember,
+    l10n.datesDecember,
+  ];
+}
+
+/// Name of the month of `value` in the current language.
+String monthName(DateTime value) => monthNames[value.month - 1];
+
+/// Name of the weekday of `value` in the current language.
+String weekdayName(DateTime value) => weekdayNames[value.weekday - 1];
 
 String _two(int value) => value.toString().padLeft(2, '0');
 
@@ -45,9 +79,9 @@ DateTime startOfWeek(DateTime value) =>
 bool isSameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
 
-/// `27.07.2026`
+/// `27.07.2026` (German) or `27/07/2026` (English).
 String formatDate(DateTime value) =>
-    '${_two(value.day)}.${_two(value.month)}.${value.year}';
+    appL10n.datesShortDate(_two(value.day), _two(value.month), '${value.year}');
 
 /// `09:30`
 String formatClock(DateTime value) =>
@@ -55,40 +89,44 @@ String formatClock(DateTime value) =>
 
 /// `27.07.2026 09:30`
 String formatDateTime(DateTime value) =>
-    '${formatDate(value)} ${formatClock(value)}';
+    appL10n.datesDateTime(formatDate(value), formatClock(value));
 
-/// `Montag, 27. Juli 2026`
-String formatLongDate(DateTime value) =>
-    '${germanWeekdays[value.weekday - 1]}, ${value.day}. '
-    '${germanMonths[value.month - 1]} ${value.year}';
+/// `Montag, 27. Juli 2026` or `Monday, 27 July 2026`
+String formatLongDate(DateTime value) => appL10n.datesLongDate(
+  weekdayName(value),
+  '${value.day}',
+  monthName(value),
+  '${value.year}',
+);
 
-/// `27. Juli 2026`
+/// `27. Juli 2026` or `27 July 2026`
 String formatMediumDate(DateTime value) =>
-    '${value.day}. ${germanMonths[value.month - 1]} ${value.year}';
+    appL10n.datesMediumDate('${value.day}', monthName(value), '${value.year}');
 
-/// `Juli 2026`
+/// `Juli 2026` or `July 2026`
 String formatMonthYear(DateTime value) =>
-    '${germanMonths[value.month - 1]} ${value.year}';
+    appL10n.datesMonthYear(monthName(value), '${value.year}');
 
 /// `Heute`, `Morgen`, `Gestern`, or a short date.
 String relativeDayLabel(DateTime value, {DateTime? now}) {
   final today = dateOnly(now ?? DateTime.now());
   final difference = dateOnly(value).difference(today).inDays;
-  if (difference == 0) return 'Heute';
-  if (difference == 1) return 'Morgen';
-  if (difference == -1) return 'Gestern';
+  if (difference == 0) return appL10n.datesToday;
+  if (difference == 1) return appL10n.datesTomorrow;
+  if (difference == -1) return appL10n.datesYesterday;
   return formatDate(value);
 }
 
-/// Parses `d.M.yyyy` or `dd.MM.yyyy`; returns null for anything else.
+/// Parses a typed date as day, month, and year separated by dots
+/// (`27.07.2026`, `d.M.yyyy`) or slashes (`27/07/2026`), the forms the
+/// German and English interface show; returns null for anything else.
 DateTime? parseGermanDate(String input) {
-  final match = RegExp(
-    r'^\s*(\d{1,2})\.(\d{1,2})\.(\d{4})\s*$',
-  ).firstMatch(input);
+  final match = RegExp(r'^\s*(\d{1,2})([./])(\d{1,2})\2(\d{4})\s*$')
+      .firstMatch(input);
   if (match == null) return null;
   final day = int.parse(match.group(1)!);
-  final month = int.parse(match.group(2)!);
-  final year = int.parse(match.group(3)!);
+  final month = int.parse(match.group(3)!);
+  final year = int.parse(match.group(4)!);
   if (month < 1 || month > 12 || day < 1 || day > 31) return null;
   final parsed = DateTime(year, month, day);
   if (parsed.month != month || parsed.day != day) return null;
@@ -124,7 +162,8 @@ String formatIsoDate(DateTime value) =>
 DateTime combine(DateTime day, TimeOfDay time) =>
     DateTime(day.year, day.month, day.day, time.hour, time.minute);
 
-/// Text field for a date in `dd.MM.yyyy` form with a calendar picker.
+/// Text field for a date in the form the current language shows
+/// (`dd.MM.yyyy` or `dd/MM/yyyy`) with a calendar picker.
 class DateField extends StatelessWidget {
   const DateField({
     super.key,
@@ -145,15 +184,16 @@ class DateField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return TextFormField(
       key: fieldKey,
       controller: controller,
       enabled: enabled,
       decoration: InputDecoration(
         labelText: label,
-        hintText: 'TT.MM.JJJJ',
+        hintText: l10n.datesDateHint,
         suffixIcon: IconButton(
-          tooltip: 'Datum wählen',
+          tooltip: l10n.datesPickDate,
           icon: const Icon(Icons.calendar_today_outlined, size: 18),
           onPressed: enabled
               ? () async {
@@ -176,9 +216,9 @@ class DateField extends StatelessWidget {
       validator: (value) {
         final text = value?.trim() ?? '';
         if (text.isEmpty) {
-          return required ? 'Bitte ein Datum eingeben.' : null;
+          return required ? l10n.datesDateRequired : null;
         }
-        return parseGermanDate(text) == null ? 'Format: TT.MM.JJJJ' : null;
+        return parseGermanDate(text) == null ? l10n.datesDateFormatError : null;
       },
     );
   }
@@ -205,15 +245,16 @@ class TimeField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return TextFormField(
       key: fieldKey,
       controller: controller,
       enabled: enabled,
       decoration: InputDecoration(
         labelText: label,
-        hintText: 'HH:MM',
+        hintText: l10n.datesTimeHint,
         suffixIcon: IconButton(
-          tooltip: 'Uhrzeit wählen',
+          tooltip: l10n.datesPickTime,
           icon: const Icon(Icons.schedule_outlined, size: 18),
           onPressed: enabled
               ? () async {
@@ -236,9 +277,9 @@ class TimeField extends StatelessWidget {
       validator: (value) {
         final text = value?.trim() ?? '';
         if (text.isEmpty) {
-          return required ? 'Bitte eine Uhrzeit eingeben.' : null;
+          return required ? l10n.datesTimeRequired : null;
         }
-        return parseClock(text) == null ? 'Format: HH:MM' : null;
+        return parseClock(text) == null ? l10n.datesTimeFormatError : null;
       },
     );
   }

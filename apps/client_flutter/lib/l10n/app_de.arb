@@ -1271,5 +1271,451 @@
   "aliasesRemove": "Entfernen",
   "aliasesAddAddress": "Adresse hinzufügen",
   "aliasesCancel": "Abbrechen",
-  "aliasesSave": "Speichern"
+  "aliasesSave": "Speichern",
+  "datesMonday": "Montag",
+  "datesTuesday": "Dienstag",
+  "datesWednesday": "Mittwoch",
+  "datesThursday": "Donnerstag",
+  "datesFriday": "Freitag",
+  "datesSaturday": "Samstag",
+  "datesSunday": "Sonntag",
+  "datesMondayShort": "Mo",
+  "datesTuesdayShort": "Di",
+  "datesWednesdayShort": "Mi",
+  "datesThursdayShort": "Do",
+  "datesFridayShort": "Fr",
+  "datesSaturdayShort": "Sa",
+  "datesSundayShort": "So",
+  "datesJanuary": "Januar",
+  "datesFebruary": "Februar",
+  "datesMarch": "März",
+  "datesApril": "April",
+  "datesMay": "Mai",
+  "datesJune": "Juni",
+  "datesJuly": "Juli",
+  "datesAugust": "August",
+  "datesSeptember": "September",
+  "datesOctober": "Oktober",
+  "datesNovember": "November",
+  "datesDecember": "Dezember",
+  "datesShortDate": "{day}.{month}.{year}",
+  "@datesShortDate": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "datesDateTime": "{date} {time}",
+  "@datesDateTime": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "datesLongDate": "{weekday}, {day}. {month} {year}",
+  "@datesLongDate": {
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "datesMediumDate": "{day}. {month} {year}",
+  "@datesMediumDate": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "datesMonthYear": "{month} {year}",
+  "@datesMonthYear": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "datesToday": "Heute",
+  "datesTomorrow": "Morgen",
+  "datesYesterday": "Gestern",
+  "datesDateHint": "TT.MM.JJJJ",
+  "datesPickDate": "Datum wählen",
+  "datesDateRequired": "Bitte ein Datum eingeben.",
+  "datesDateFormatError": "Format: TT.MM.JJJJ",
+  "datesTimeHint": "HH:MM",
+  "datesPickTime": "Uhrzeit wählen",
+  "datesTimeRequired": "Bitte eine Uhrzeit eingeben.",
+  "datesTimeFormatError": "Format: HH:MM",
+  "calendarViewDay": "Tag",
+  "calendarViewWorkWeek": "Arbeitswoche",
+  "calendarViewWeek": "Woche",
+  "calendarViewMonth": "Monat",
+  "calendarRangeSameMonth": "{startDay}. – {endDay}. {month} {year}",
+  "@calendarRangeSameMonth": {
+    "placeholders": {
+      "startDay": {
+        "type": "String"
+      },
+      "endDay": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarRangeSameYear": "{startDay}. {startMonth} – {endDay}. {endMonth} {year}",
+  "@calendarRangeSameYear": {
+    "placeholders": {
+      "startDay": {
+        "type": "String"
+      },
+      "startMonth": {
+        "type": "String"
+      },
+      "endDay": {
+        "type": "String"
+      },
+      "endMonth": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarRange": "{start} – {end}",
+  "@calendarRange": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarPreviousMonth": "Vorheriger Monat",
+  "calendarNextMonth": "Nächster Monat",
+  "calendarPrevious": "Zurück",
+  "calendarNext": "Weiter",
+  "calendarDayHeader": "{weekday}, {day}.",
+  "@calendarDayHeader": {
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarAllDayRow": "ganztägig",
+  "calendarMoreEvents": "+{count} weitere",
+  "@calendarMoreEvents": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventEditTitle": "Termin bearbeiten",
+  "eventNewTitle": "Neuer Termin",
+  "eventDeleteOccurrence": "Nur diesen Termin",
+  "eventDeleteSeries": "Ganze Serie",
+  "eventDelete": "Löschen",
+  "eventCancel": "Abbrechen",
+  "eventSave": "Speichern",
+  "eventDeleteSeriesTitle": "Gesamte Serie löschen?",
+  "eventDeleteTitle": "Termin löschen?",
+  "eventDeleteSeriesMessage": "„{title}“ wird mit allen Wiederholungen entfernt.",
+  "@eventDeleteSeriesMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "eventDeleteMessage": "„{title}“ wird endgültig entfernt.",
+  "@eventDeleteMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "eventDeleteOccurrenceTitle": "Nur diesen Termin löschen?",
+  "eventDeleteOccurrenceMessage": "Der Termin am {date} wird aus der Serie entfernt; alle anderen Wiederholungen bleiben.",
+  "@eventDeleteOccurrenceMessage": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "eventEndBeforeStart": "Das Ende muss nach dem Beginn liegen.",
+  "eventWeekdayRequired": "Bitte mindestens einen Wochentag wählen.",
+  "eventSeriesEndRequired": "Bitte ein Enddatum der Serie eingeben.",
+  "eventSubject": "Betreff",
+  "eventSubjectRequired": "Bitte einen Betreff eingeben.",
+  "eventLocation": "Ort",
+  "eventCalendar": "Kalender",
+  "eventPersonalCalendar": "Persönlicher Kalender",
+  "eventAllDay": "Ganztägiges Ereignis",
+  "eventStart": "Beginn",
+  "eventTime": "Uhrzeit",
+  "eventEnd": "Ende",
+  "eventReminder": "Erinnerung",
+  "eventDescription": "Beschreibung",
+  "eventRepeat": "Wiederholung",
+  "eventRepeatEvery": "Alle",
+  "eventRepeatUnitDays": "{count, plural, other{Tage}}",
+  "@eventRepeatUnitDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRepeatUnitWeeks": "{count, plural, other{Wochen}}",
+  "@eventRepeatUnitWeeks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRepeatUnitMonths": "{count, plural, other{Monate}}",
+  "@eventRepeatUnitMonths": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRepeatUnitYears": "{count, plural, other{Jahre}}",
+  "@eventRepeatUnitYears": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventNumberRequired": "Zahl ab 1",
+  "eventRepeatEnd": "Ende",
+  "eventRepeatEndNever": "Nie",
+  "eventRepeatEndOnDate": "Am Datum",
+  "eventRepeatEndAfterCount": "Nach Anzahl",
+  "eventRepeatUntil": "Bis",
+  "eventRepeatCount": "Termine",
+  "recurrenceNone": "Keine Wiederholung",
+  "recurrenceDaily": "Täglich",
+  "recurrenceWeekly": "Wöchentlich",
+  "recurrenceMonthly": "Monatlich",
+  "recurrenceYearly": "Jährlich",
+  "recurrenceEveryDays": "{count, plural, =1{Täglich} other{Alle {count} Tage}}",
+  "@recurrenceEveryDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recurrenceEveryWeeks": "{count, plural, =1{Wöchentlich} other{Alle {count} Wochen}}",
+  "@recurrenceEveryWeeks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recurrenceEveryMonths": "{count, plural, =1{Monatlich} other{Alle {count} Monate}}",
+  "@recurrenceEveryMonths": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recurrenceEveryYears": "{count, plural, =1{Jährlich} other{Alle {count} Jahre}}",
+  "@recurrenceEveryYears": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recurrenceOnWeekdays": "{rule} am {weekdays}",
+  "@recurrenceOnWeekdays": {
+    "placeholders": {
+      "rule": {
+        "type": "String"
+      },
+      "weekdays": {
+        "type": "String"
+      }
+    }
+  },
+  "recurrenceUntil": "{rule} bis {date}",
+  "@recurrenceUntil": {
+    "placeholders": {
+      "rule": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "recurrenceCount": "{count, plural, other{{rule}, {count} Termine}}",
+  "@recurrenceCount": {
+    "placeholders": {
+      "rule": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderCount": "{count, plural, =1{1 Erinnerung} other{{count} Erinnerungen}}",
+  "@reminderCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderSnoozeTooltip": "Erneut erinnern",
+  "reminderSnoozeMinutes": "{count, plural, other{In {count} Minuten erneut erinnern}}",
+  "@reminderSnoozeMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderSnoozeHours": "{count, plural, =1{In 1 Stunde erneut erinnern} other{In {count} Stunden erneut erinnern}}",
+  "@reminderSnoozeHours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderSnoozeDays": "{count, plural, =1{In 1 Tag erneut erinnern} other{In {count} Tagen erneut erinnern}}",
+  "@reminderSnoozeDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderDueNow": "Fällig jetzt",
+  "reminderDueMinutes": "{count, plural, other{Fällig seit {count} Minuten}}",
+  "@reminderDueMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderDueHours": "{count, plural, other{Fällig seit {count} Stunden}}",
+  "@reminderDueHours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderDueDays": "{count, plural, =1{Fällig seit 1 Tag} other{Fällig seit {count} Tagen}}",
+  "@reminderDueDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderLater": "Später",
+  "reminderDismiss": "Schließen",
+  "reminderHideAll": "Ausblenden",
+  "reminderDismissAll": "Alle schließen",
+  "notificationOpen": "Öffnen",
+  "itemsPriorityLow": "Niedrig",
+  "itemsPriorityNormal": "Normal",
+  "itemsPriorityHigh": "Hoch",
+  "itemsStatusNotStarted": "Nicht begonnen",
+  "itemsStatusInProgress": "In Bearbeitung",
+  "itemsStatusWaiting": "Wartet auf jemand anderen",
+  "itemsStatusDeferred": "Zurückgestellt",
+  "itemsStatusCompleted": "Erledigt",
+  "itemsContactWork": "Geschäftlich",
+  "itemsContactHome": "Privat",
+  "itemsContactMobile": "Mobil",
+  "itemsContactFax": "Fax",
+  "itemsContactOther": "Sonstige",
+  "itemsCollectionCalendar": "Kalender",
+  "itemsCollectionTaskList": "Aufgabenliste",
+  "itemsCollectionAddressBook": "Adressbuch",
+  "itemsReminderNone": "Keine",
+  "itemsReminderAtStart": "Zum Beginn",
+  "itemsReminderMinutesBefore": "{count, plural, other{{count} Minuten vorher}}",
+  "@itemsReminderMinutesBefore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "itemsReminderHoursBefore": "{count, plural, =1{1 Stunde vorher} other{{count} Stunden vorher}}",
+  "@itemsReminderHoursBefore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "itemsReminderDaysBefore": "{count, plural, =1{1 Tag vorher} other{{count} Tage vorher}}",
+  "@itemsReminderDaysBefore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "itemsAllDay": "Ganztägig",
+  "itemsDueNoDate": "Ohne Datum"
 }

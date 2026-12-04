@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/l10n.dart';
 import '../workspace/german_dates.dart';
 import '../workspace/workspace_items.dart';
 import 'recurrence.dart';
@@ -51,15 +52,19 @@ DateTime _nextHalfHour(DateTime value) {
 
 /// Repetition choices offered in the window.
 enum _RepeatChoice {
-  none('Keine Wiederholung'),
-  daily('Täglich'),
-  weekly('Wöchentlich'),
-  monthly('Monatlich'),
-  yearly('Jährlich');
+  none,
+  daily,
+  weekly,
+  monthly,
+  yearly;
 
-  const _RepeatChoice(this.label);
-
-  final String label;
+  String label(AppLocalizations l10n) => switch (this) {
+    none => l10n.recurrenceNone,
+    daily => l10n.recurrenceDaily,
+    weekly => l10n.recurrenceWeekly,
+    monthly => l10n.recurrenceMonthly,
+    yearly => l10n.recurrenceYearly,
+  };
 
   RecurrenceFrequency? get frequency => switch (this) {
     _RepeatChoice.none => null,
@@ -80,13 +85,15 @@ enum _RepeatChoice {
 }
 
 enum _EndChoice {
-  never('Nie'),
-  onDate('Am Datum'),
-  afterCount('Nach Anzahl');
+  never,
+  onDate,
+  afterCount;
 
-  const _EndChoice(this.label);
-
-  final String label;
+  String label(AppLocalizations l10n) => switch (this) {
+    never => l10n.eventRepeatEndNever,
+    onDate => l10n.eventRepeatEndOnDate,
+    afterCount => l10n.eventRepeatEndAfterCount,
+  };
 }
 
 class _EventEditor extends StatefulWidget {
@@ -223,9 +230,8 @@ class _EventEditorState extends State<_EventEditor> {
           ? (weekdays.toList()..sort())
           : const [],
       until: endChoice == _EndChoice.onDate
-          ? parseGermanDate(
-              untilDate.text,
-            )?.add(const Duration(hours: 23, minutes: 59))
+          ? parseGermanDate(untilDate.text)
+                ?.add(const Duration(hours: 23, minutes: 59))
           : null,
       count: endChoice == _EndChoice.afterCount
           ? int.tryParse(count.text.trim())?.clamp(1, 9999)
@@ -239,20 +245,20 @@ class _EventEditorState extends State<_EventEditor> {
     if (range == null) return;
     final (start, end) = range;
     if (!end.isAfter(start)) {
-      setState(() => rangeError = 'Das Ende muss nach dem Beginn liegen.');
+      setState(() => rangeError = context.l10n.eventEndBeforeStart);
       return;
     }
     final recurrence = resolvedRecurrence();
     if (recurrence != null &&
         recurrence.frequency == RecurrenceFrequency.weekly &&
         recurrence.weekdays.isEmpty) {
-      setState(() => rangeError = 'Bitte mindestens einen Wochentag wählen.');
+      setState(() => rangeError = context.l10n.eventWeekdayRequired);
       return;
     }
     if (endChoice == _EndChoice.onDate &&
         recurrence != null &&
         recurrence.until == null) {
-      setState(() => rangeError = 'Bitte ein Enddatum der Serie eingeben.');
+      setState(() => rangeError = context.l10n.eventSeriesEndRequired);
       return;
     }
     final original = widget.event;
@@ -294,12 +300,12 @@ class _EventEditorState extends State<_EventEditor> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Abbrechen'),
+            child: Text(dialogContext.l10n.eventCancel),
           ),
           FilledButton(
             key: key,
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Löschen'),
+            child: Text(dialogContext.l10n.eventDelete),
           ),
         ],
       ),
@@ -310,11 +316,12 @@ class _EventEditorState extends State<_EventEditor> {
   Future<void> deleteSeries() async {
     final event = widget.event;
     if (event == null) return;
+    final l10n = context.l10n;
     final confirmed = await confirm(
-      event.recurring ? 'Gesamte Serie löschen?' : 'Termin löschen?',
+      event.recurring ? l10n.eventDeleteSeriesTitle : l10n.eventDeleteTitle,
       event.recurring
-          ? '„${event.title}“ wird mit allen Wiederholungen entfernt.'
-          : '„${event.title}“ wird endgültig entfernt.',
+          ? l10n.eventDeleteSeriesMessage(event.title)
+          : l10n.eventDeleteMessage(event.title),
       const Key('event-delete-confirm'),
     );
     if (!confirmed || !mounted) return;
@@ -325,10 +332,10 @@ class _EventEditorState extends State<_EventEditor> {
     final event = widget.event;
     final date = widget.occurrenceDate;
     if (event == null || date == null) return;
+    final l10n = context.l10n;
     final confirmed = await confirm(
-      'Nur diesen Termin löschen?',
-      'Der Termin am ${formatDate(date)} wird aus der Serie entfernt; '
-          'alle anderen Wiederholungen bleiben.',
+      l10n.eventDeleteOccurrenceTitle,
+      l10n.eventDeleteOccurrenceMessage(formatDate(date)),
       const Key('event-delete-occurrence-confirm'),
     );
     if (!confirmed || !mounted) return;
@@ -341,11 +348,12 @@ class _EventEditorState extends State<_EventEditor> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final editing = widget.event != null;
     final recurringOccurrence =
         editing && widget.event!.recurring && widget.occurrenceDate != null;
     return EditorDialog(
-      title: editing ? 'Termin bearbeiten' : 'Neuer Termin',
+      title: editing ? l10n.eventEditTitle : l10n.eventNewTitle,
       icon: Icons.event_outlined,
       leading: [
         if (recurringOccurrence)
@@ -353,25 +361,27 @@ class _EventEditorState extends State<_EventEditor> {
             key: const Key('event-delete-occurrence'),
             onPressed: deleteOccurrence,
             icon: const Icon(Icons.event_busy_outlined, size: 18),
-            label: const Text('Nur diesen Termin'),
+            label: Text(l10n.eventDeleteOccurrence),
           ),
         if (editing)
           TextButton.icon(
             key: const Key('event-delete'),
             onPressed: deleteSeries,
             icon: const Icon(Icons.delete_outline, size: 18),
-            label: Text(recurringOccurrence ? 'Ganze Serie' : 'Löschen'),
+            label: Text(
+              recurringOccurrence ? l10n.eventDeleteSeries : l10n.eventDelete,
+            ),
           ),
       ],
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          child: Text(l10n.eventCancel),
         ),
         FilledButton(
           key: const Key('event-save'),
           onPressed: save,
-          child: const Text('Speichern'),
+          child: Text(l10n.eventSave),
         ),
       ],
       children: [
@@ -384,10 +394,10 @@ class _EventEditorState extends State<_EventEditor> {
                 key: const Key('event-title'),
                 controller: title,
                 autofocus: !editing,
-                decoration: const InputDecoration(labelText: 'Betreff'),
+                decoration: InputDecoration(labelText: l10n.eventSubject),
                 textInputAction: TextInputAction.next,
                 validator: (value) => (value?.trim().isEmpty ?? true)
-                    ? 'Bitte einen Betreff eingeben.'
+                    ? l10n.eventSubjectRequired
                     : null,
               ),
               const SizedBox(height: 12),
@@ -399,9 +409,9 @@ class _EventEditorState extends State<_EventEditor> {
                     child: TextFormField(
                       key: const Key('event-location'),
                       controller: location,
-                      decoration: const InputDecoration(
-                        labelText: 'Ort',
-                        prefixIcon: Icon(Icons.place_outlined, size: 18),
+                      decoration: InputDecoration(
+                        labelText: l10n.eventLocation,
+                        prefixIcon: const Icon(Icons.place_outlined, size: 18),
                       ),
                     ),
                   ),
@@ -413,13 +423,13 @@ class _EventEditorState extends State<_EventEditor> {
                         key: const Key('event-calendar'),
                         isExpanded: true,
                         initialValue: collectionId,
-                        decoration: const InputDecoration(
-                          labelText: 'Kalender',
+                        decoration: InputDecoration(
+                          labelText: l10n.eventCalendar,
                         ),
                         items: [
-                          const DropdownMenuItem<String?>(
+                          DropdownMenuItem<String?>(
                             value: null,
-                            child: Text('Persönlicher Kalender'),
+                            child: Text(l10n.eventPersonalCalendar),
                           ),
                           for (final calendar in widget.calendars)
                             DropdownMenuItem<String?>(
@@ -444,7 +454,7 @@ class _EventEditorState extends State<_EventEditor> {
                 dense: true,
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
-                title: const Text('Ganztägiges Ereignis'),
+                title: Text(l10n.eventAllDay),
                 onChanged: (value) => setState(() {
                   allDay = value ?? false;
                   rangeError = null;
@@ -459,7 +469,7 @@ class _EventEditorState extends State<_EventEditor> {
                     child: DateField(
                       fieldKey: const Key('event-start-date'),
                       controller: startDate,
-                      label: 'Beginn',
+                      label: l10n.eventStart,
                       required: true,
                       onChanged: () => setState(() => rangeError = null),
                     ),
@@ -470,7 +480,7 @@ class _EventEditorState extends State<_EventEditor> {
                     child: TimeField(
                       fieldKey: const Key('event-start-time'),
                       controller: startTime,
-                      label: 'Uhrzeit',
+                      label: l10n.eventTime,
                       enabled: !allDay,
                       required: !allDay,
                       onChanged: () => setState(() => rangeError = null),
@@ -487,7 +497,7 @@ class _EventEditorState extends State<_EventEditor> {
                     child: DateField(
                       fieldKey: const Key('event-end-date'),
                       controller: endDate,
-                      label: 'Ende',
+                      label: l10n.eventEnd,
                       required: true,
                       onChanged: () => setState(() => rangeError = null),
                     ),
@@ -498,7 +508,7 @@ class _EventEditorState extends State<_EventEditor> {
                     child: TimeField(
                       fieldKey: const Key('event-end-time'),
                       controller: endTime,
-                      label: 'Uhrzeit',
+                      label: l10n.eventTime,
                       enabled: !allDay,
                       required: !allDay,
                       onChanged: () => setState(() => rangeError = null),
@@ -525,14 +535,17 @@ class _EventEditorState extends State<_EventEditor> {
                 key: const Key('event-reminder'),
                 isExpanded: true,
                 initialValue: reminderMinutes,
-                decoration: const InputDecoration(
-                  labelText: 'Erinnerung',
-                  prefixIcon: Icon(Icons.notifications_outlined, size: 18),
+                decoration: InputDecoration(
+                  labelText: l10n.eventReminder,
+                  prefixIcon: const Icon(
+                    Icons.notifications_outlined,
+                    size: 18,
+                  ),
                 ),
                 items: [
-                  const DropdownMenuItem<int?>(
+                  DropdownMenuItem<int?>(
                     value: null,
-                    child: Text('Keine'),
+                    child: Text(reminderLeadLabel(null)),
                   ),
                   for (final minutes in eventReminderChoices)
                     DropdownMenuItem<int?>(
@@ -546,8 +559,8 @@ class _EventEditorState extends State<_EventEditor> {
               TextFormField(
                 key: const Key('event-description'),
                 controller: description,
-                decoration: const InputDecoration(
-                  labelText: 'Beschreibung',
+                decoration: InputDecoration(
+                  labelText: l10n.eventDescription,
                   alignLabelWithHint: true,
                 ),
                 minLines: 4,
@@ -562,6 +575,8 @@ class _EventEditorState extends State<_EventEditor> {
 
   Widget _recurrenceSection(BuildContext context) {
     final palette = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
+    final every = int.tryParse(interval.text.trim()) ?? 2;
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
@@ -579,15 +594,15 @@ class _EventEditorState extends State<_EventEditor> {
                   key: const Key('event-repeat'),
                   isExpanded: true,
                   initialValue: repeat,
-                  decoration: const InputDecoration(
-                    labelText: 'Wiederholung',
-                    prefixIcon: Icon(Icons.repeat, size: 18),
+                  decoration: InputDecoration(
+                    labelText: l10n.eventRepeat,
+                    prefixIcon: const Icon(Icons.repeat, size: 18),
                   ),
                   items: [
                     for (final choice in _RepeatChoice.values)
                       DropdownMenuItem(
                         value: choice,
-                        child: Text(choice.label),
+                        child: Text(choice.label(l10n)),
                       ),
                   ],
                   onChanged: (value) => setState(() {
@@ -604,12 +619,18 @@ class _EventEditorState extends State<_EventEditor> {
                     key: const Key('event-repeat-interval'),
                     controller: interval,
                     decoration: InputDecoration(
-                      labelText: 'Alle',
+                      labelText: l10n.eventRepeatEvery,
                       suffixText: switch (repeat) {
-                        _RepeatChoice.daily => 'Tage',
-                        _RepeatChoice.weekly => 'Wochen',
-                        _RepeatChoice.monthly => 'Monate',
-                        _RepeatChoice.yearly => 'Jahre',
+                        _RepeatChoice.daily => l10n.eventRepeatUnitDays(every),
+                        _RepeatChoice.weekly => l10n.eventRepeatUnitWeeks(
+                          every,
+                        ),
+                        _RepeatChoice.monthly => l10n.eventRepeatUnitMonths(
+                          every,
+                        ),
+                        _RepeatChoice.yearly => l10n.eventRepeatUnitYears(
+                          every,
+                        ),
                         _RepeatChoice.none => '',
                       },
                     ),
@@ -617,7 +638,9 @@ class _EventEditorState extends State<_EventEditor> {
                     onChanged: (_) => setState(() {}),
                     validator: (value) {
                       final parsed = int.tryParse(value?.trim() ?? '');
-                      return parsed == null || parsed < 1 ? 'Zahl ab 1' : null;
+                      return parsed == null || parsed < 1
+                          ? l10n.eventNumberRequired
+                          : null;
                     },
                   ),
                 ),
@@ -632,7 +655,7 @@ class _EventEditorState extends State<_EventEditor> {
                 for (var day = 1; day <= 7; day++)
                   FilterChip(
                     key: Key('event-weekday-$day'),
-                    label: Text(germanWeekdaysShort[day - 1]),
+                    label: Text(weekdayShortNames[day - 1]),
                     selected: weekdays.contains(day),
                     onSelected: (selected) => setState(() {
                       if (selected) {
@@ -657,12 +680,12 @@ class _EventEditorState extends State<_EventEditor> {
                     key: const Key('event-repeat-end'),
                     isExpanded: true,
                     initialValue: endChoice,
-                    decoration: const InputDecoration(labelText: 'Ende'),
+                    decoration: InputDecoration(labelText: l10n.eventRepeatEnd),
                     items: [
                       for (final choice in _EndChoice.values)
                         DropdownMenuItem(
                           value: choice,
-                          child: Text(choice.label),
+                          child: Text(choice.label(l10n)),
                         ),
                     ],
                     onChanged: (value) => setState(() {
@@ -678,20 +701,22 @@ class _EventEditorState extends State<_EventEditor> {
                     _EndChoice.onDate => DateField(
                       fieldKey: const Key('event-repeat-until'),
                       controller: untilDate,
-                      label: 'Bis',
+                      label: l10n.eventRepeatUntil,
                       required: true,
                       onChanged: () => setState(() => rangeError = null),
                     ),
                     _EndChoice.afterCount => TextFormField(
                       key: const Key('event-repeat-count'),
                       controller: count,
-                      decoration: const InputDecoration(labelText: 'Termine'),
+                      decoration: InputDecoration(
+                        labelText: l10n.eventRepeatCount,
+                      ),
                       keyboardType: TextInputType.number,
                       onChanged: (_) => setState(() {}),
                       validator: (value) {
                         final parsed = int.tryParse(value?.trim() ?? '');
                         return parsed == null || parsed < 1
-                            ? 'Zahl ab 1'
+                            ? l10n.eventNumberRequired
                             : null;
                       },
                     ),

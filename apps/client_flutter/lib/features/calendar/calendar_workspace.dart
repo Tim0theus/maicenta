@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app_theme.dart';
+import '../../l10n/l10n.dart';
 import '../workspace/double_click.dart';
 import '../workspace/german_dates.dart';
 import '../workspace/workspace_items.dart';
@@ -8,14 +9,18 @@ import 'recurrence.dart';
 
 /// Layouts offered by the calendar module.
 enum CalendarView {
-  day('Tag'),
-  workWeek('Arbeitswoche'),
-  week('Woche'),
-  month('Monat');
+  day,
+  workWeek,
+  week,
+  month;
 
-  const CalendarView(this.label);
-
-  final String label;
+  /// Name of the layout shown on its toolbar button.
+  String label(AppLocalizations l10n) => switch (this) {
+    day => l10n.calendarViewDay,
+    workWeek => l10n.calendarViewWorkWeek,
+    week => l10n.calendarViewWeek,
+    month => l10n.calendarViewMonth,
+  };
 }
 
 /// Days shown for `view` around `focused`, Monday first for the week views.
@@ -69,14 +74,26 @@ String rangeLabel(CalendarView view, DateTime focused) {
       final first = days.first;
       final last = days.last;
       if (first.month == last.month) {
-        return '${first.day}. – ${last.day}. '
-            '${germanMonths[first.month - 1]} ${first.year}';
+        return appL10n.calendarRangeSameMonth(
+          '${first.day}',
+          '${last.day}',
+          monthName(first),
+          '${first.year}',
+        );
       }
       if (first.year == last.year) {
-        return '${first.day}. ${germanMonths[first.month - 1]} – '
-            '${last.day}. ${germanMonths[last.month - 1]} ${first.year}';
+        return appL10n.calendarRangeSameYear(
+          '${first.day}',
+          monthName(first),
+          '${last.day}',
+          monthName(last),
+          '${first.year}',
+        );
       }
-      return '${formatMediumDate(first)} – ${formatMediumDate(last)}';
+      return appL10n.calendarRange(
+        formatMediumDate(first),
+        formatMediumDate(last),
+      );
   }
 }
 
@@ -113,6 +130,7 @@ class MiniCalendar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = MaicentaPalette.of(context);
+    final l10n = context.l10n;
     final now = dateOnly(today ?? DateTime.now());
     final days = visibleDays(CalendarView.month, focused);
     final occurrences = expandEvents(
@@ -140,14 +158,14 @@ class MiniCalendar extends StatelessWidget {
             _NavIcon(
               key: const Key('mini-calendar-previous'),
               icon: Icons.chevron_left,
-              tooltip: 'Vorheriger Monat',
+              tooltip: l10n.calendarPreviousMonth,
               onTap: () =>
                   onSelected(shiftFocus(CalendarView.month, focused, -1)),
             ),
             _NavIcon(
               key: const Key('mini-calendar-next'),
               icon: Icons.chevron_right,
-              tooltip: 'Nächster Monat',
+              tooltip: l10n.calendarNextMonth,
               onTap: () =>
                   onSelected(shiftFocus(CalendarView.month, focused, 1)),
             ),
@@ -156,7 +174,7 @@ class MiniCalendar extends StatelessWidget {
         const SizedBox(height: 8),
         Row(
           children: [
-            for (final name in germanWeekdaysShort)
+            for (final name in weekdayShortNames)
               Expanded(
                 child: Center(
                   child: Text(
@@ -327,6 +345,7 @@ class _CalendarWorkspaceState extends State<CalendarWorkspace> {
   @override
   Widget build(BuildContext context) {
     final palette = MaicentaPalette.of(context);
+    final l10n = context.l10n;
     final days = visibleDays(widget.view, widget.focused);
     final occurrences = visibleOccurrences(days);
     return Column(
@@ -345,13 +364,13 @@ class _CalendarWorkspaceState extends State<CalendarWorkspace> {
                 key: const Key('calendar-today'),
                 onPressed: () =>
                     widget.onFocusedChanged(widget.today ?? DateTime.now()),
-                child: const Text('Heute'),
+                child: Text(l10n.datesToday),
               ),
               const SizedBox(width: 6),
               _NavIcon(
                 key: const Key('calendar-previous'),
                 icon: Icons.chevron_left,
-                tooltip: 'Zurück',
+                tooltip: l10n.calendarPrevious,
                 onTap: () => widget.onFocusedChanged(
                   shiftFocus(widget.view, widget.focused, -1),
                 ),
@@ -359,7 +378,7 @@ class _CalendarWorkspaceState extends State<CalendarWorkspace> {
               _NavIcon(
                 key: const Key('calendar-next'),
                 icon: Icons.chevron_right,
-                tooltip: 'Weiter',
+                tooltip: l10n.calendarNext,
                 onTap: () => widget.onFocusedChanged(
                   shiftFocus(widget.view, widget.focused, 1),
                 ),
@@ -443,7 +462,7 @@ class _ViewButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(2),
         ),
         child: Text(
-          view.label,
+          view.label(context.l10n),
           style: TextStyle(
             fontSize: 12,
             fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
@@ -607,7 +626,10 @@ class _TimeGrid extends StatelessWidget {
                     child: Text(
                       days.length == 1
                           ? formatLongDate(day)
-                          : '${germanWeekdays[day.weekday - 1]}, ${day.day}.',
+                          : context.l10n.calendarDayHeader(
+                              weekdayName(day),
+                              '${day.day}',
+                            ),
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12,
@@ -631,7 +653,7 @@ class _TimeGrid extends StatelessWidget {
                   width: gutterWidth,
                   child: Center(
                     child: Text(
-                      'ganztägig',
+                      context.l10n.calendarAllDayRow,
                       style: TextStyle(fontSize: 9, color: palette.mutedText),
                     ),
                   ),
@@ -964,7 +986,7 @@ class _MonthGrid extends StatelessWidget {
       children: [
         Row(
           children: [
-            for (final name in germanWeekdays)
+            for (final name in weekdayNames)
               Expanded(
                 child: Container(
                   height: 28,
@@ -1125,7 +1147,7 @@ class _MonthCell extends StatelessWidget {
                   SizedBox(
                     height: chipHeight,
                     child: Text(
-                      '+$hidden weitere',
+                      context.l10n.calendarMoreEvents(hidden),
                       style: TextStyle(fontSize: 10, color: palette.mutedText),
                     ),
                   ),

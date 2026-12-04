@@ -4,19 +4,25 @@
 /// to and from the Unix milliseconds stored by the Rust core.
 library;
 
+import '../../l10n/l10n.dart';
 import 'german_dates.dart';
 
 /// Importance of a task, mirroring the three classic levels.
 enum TaskPriority {
-  low('low', 'Niedrig'),
-  normal('normal', 'Normal'),
-  high('high', 'Hoch');
+  low('low'),
+  normal('normal'),
+  high('high');
 
-  const TaskPriority(this.key, this.label);
+  const TaskPriority(this.key);
 
   /// Stable key exchanged with the Rust core.
   final String key;
-  final String label;
+
+  String get label => switch (this) {
+    low => appL10n.itemsPriorityLow,
+    normal => appL10n.itemsPriorityNormal,
+    high => appL10n.itemsPriorityHigh,
+  };
 
   static TaskPriority fromKey(String key) => values.firstWhere(
     (value) => value.key == key,
@@ -26,16 +32,23 @@ enum TaskPriority {
 
 /// Progress state of a task.
 enum TaskStatus {
-  notStarted('not_started', 'Nicht begonnen'),
-  inProgress('in_progress', 'In Bearbeitung'),
-  waiting('waiting', 'Wartet auf jemand anderen'),
-  deferred('deferred', 'Zurückgestellt'),
-  completed('completed', 'Erledigt');
+  notStarted('not_started'),
+  inProgress('in_progress'),
+  waiting('waiting'),
+  deferred('deferred'),
+  completed('completed');
 
-  const TaskStatus(this.key, this.label);
+  const TaskStatus(this.key);
 
   final String key;
-  final String label;
+
+  String get label => switch (this) {
+    notStarted => appL10n.itemsStatusNotStarted,
+    inProgress => appL10n.itemsStatusInProgress,
+    waiting => appL10n.itemsStatusWaiting,
+    deferred => appL10n.itemsStatusDeferred,
+    completed => appL10n.itemsStatusCompleted,
+  };
 
   static TaskStatus fromKey(String key) => values.firstWhere(
     (value) => value.key == key,
@@ -45,16 +58,23 @@ enum TaskStatus {
 
 /// Kind of a contact detail such as an email address or phone number.
 enum ContactLabel {
-  work('work', 'Geschäftlich'),
-  home('home', 'Privat'),
-  mobile('mobile', 'Mobil'),
-  fax('fax', 'Fax'),
-  other('other', 'Sonstige');
+  work('work'),
+  home('home'),
+  mobile('mobile'),
+  fax('fax'),
+  other('other');
 
-  const ContactLabel(this.key, this.label);
+  const ContactLabel(this.key);
 
   final String key;
-  final String label;
+
+  String get label => switch (this) {
+    work => appL10n.itemsContactWork,
+    home => appL10n.itemsContactHome,
+    mobile => appL10n.itemsContactMobile,
+    fax => appL10n.itemsContactFax,
+    other => appL10n.itemsContactOther,
+  };
 
   static ContactLabel fromKey(String key) => values.firstWhere(
     (value) => value.key == key,
@@ -73,15 +93,21 @@ enum ContactLabel {
 
 /// How often a recurring event repeats.
 enum RecurrenceFrequency {
-  daily('daily', 'Täglich'),
-  weekly('weekly', 'Wöchentlich'),
-  monthly('monthly', 'Monatlich'),
-  yearly('yearly', 'Jährlich');
+  daily('daily'),
+  weekly('weekly'),
+  monthly('monthly'),
+  yearly('yearly');
 
-  const RecurrenceFrequency(this.key, this.label);
+  const RecurrenceFrequency(this.key);
 
   final String key;
-  final String label;
+
+  String get label => switch (this) {
+    daily => appL10n.recurrenceDaily,
+    weekly => appL10n.recurrenceWeekly,
+    monthly => appL10n.recurrenceMonthly,
+    yearly => appL10n.recurrenceYearly,
+  };
 
   static RecurrenceFrequency fromKey(String key) => values.firstWhere(
     (value) => value.key == key,
@@ -117,14 +143,19 @@ class Recurrence {
 
 /// What a synchronized collection holds.
 enum CollectionKind {
-  calendar('calendar', 'Kalender'),
-  taskList('task_list', 'Aufgabenliste'),
-  addressBook('address_book', 'Adressbuch');
+  calendar('calendar'),
+  taskList('task_list'),
+  addressBook('address_book');
 
-  const CollectionKind(this.key, this.label);
+  const CollectionKind(this.key);
 
   final String key;
-  final String label;
+
+  String get label => switch (this) {
+    calendar => appL10n.itemsCollectionCalendar,
+    taskList => appL10n.itemsCollectionTaskList,
+    addressBook => appL10n.itemsCollectionAddressBook,
+  };
 
   static CollectionKind fromKey(String key) => values.firstWhere(
     (value) => value.key == key,
@@ -207,18 +238,17 @@ const eventReminderChoices = <int>[0, 5, 10, 15, 30, 60, 120, 1440, 2880];
 
 /// Human-readable label for a reminder lead time in minutes.
 String reminderLeadLabel(int? minutes) {
-  if (minutes == null) return 'Keine';
-  if (minutes == 0) return 'Zum Beginn';
-  if (minutes < 60) return '$minutes Minuten vorher';
+  final l10n = appL10n;
+  if (minutes == null) return l10n.itemsReminderNone;
+  if (minutes == 0) return l10n.itemsReminderAtStart;
+  if (minutes < 60) return l10n.itemsReminderMinutesBefore(minutes);
   if (minutes % 1440 == 0) {
-    final days = minutes ~/ 1440;
-    return days == 1 ? '1 Tag vorher' : '$days Tage vorher';
+    return l10n.itemsReminderDaysBefore(minutes ~/ 1440);
   }
   if (minutes % 60 == 0) {
-    final hours = minutes ~/ 60;
-    return hours == 1 ? '1 Stunde vorher' : '$hours Stunden vorher';
+    return l10n.itemsReminderHoursBefore(minutes ~/ 60);
   }
-  return '$minutes Minuten vorher';
+  return l10n.itemsReminderMinutesBefore(minutes);
 }
 
 class LocalCalendarItem {
@@ -308,7 +338,7 @@ class LocalCalendarItem {
 
   /// Compact time range such as `09:30–10:00` or `Ganztägig`.
   String get time {
-    if (allDay) return 'Ganztägig';
+    if (allDay) return appL10n.itemsAllDay;
     return '${formatClock(startsAt)}–${formatClock(endsAt)}';
   }
 
@@ -391,7 +421,9 @@ class LocalTaskItem {
   /// Short due label: `Heute`, `Morgen`, a date, or the state.
   String get due {
     final value = dueAt;
-    if (value == null) return done ? 'Erledigt' : 'Ohne Datum';
+    if (value == null) {
+      return done ? appL10n.itemsStatusCompleted : appL10n.itemsDueNoDate;
+    }
     return relativeDayLabel(value);
   }
 

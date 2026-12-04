@@ -4,6 +4,7 @@
 /// an optional end by date or count, minus exception dates.
 library;
 
+import '../../l10n/l10n.dart';
 import '../workspace/german_dates.dart';
 import '../workspace/workspace_items.dart';
 
@@ -53,8 +54,9 @@ class EventOccurrence {
   }
 
   /// Compact time range such as `09:30–10:00` or `Ganztägig`.
-  String get time =>
-      allDay ? 'Ganztägig' : '${formatClock(startsAt)}–${formatClock(endsAt)}';
+  String get time => allDay
+      ? appL10n.itemsAllDay
+      : '${formatClock(startsAt)}–${formatClock(endsAt)}';
 
   /// Moment at which the reminder for this occurrence is due, if any.
   DateTime? get reminderAt {
@@ -225,26 +227,28 @@ EventOccurrence? nextOccurrence(LocalCalendarItem event, DateTime from) {
 
 /// Human-readable summary of a rule, e.g. `Alle 2 Wochen am Mo, Mi`.
 String describeRecurrence(Recurrence? rule) {
-  if (rule == null) return 'Keine Wiederholung';
+  final l10n = appL10n;
+  if (rule == null) return l10n.recurrenceNone;
   final interval = rule.interval;
-  final base = switch (rule.frequency) {
-    RecurrenceFrequency.daily =>
-      interval == 1 ? 'Täglich' : 'Alle $interval Tage',
-    RecurrenceFrequency.weekly =>
-      interval == 1 ? 'Wöchentlich' : 'Alle $interval Wochen',
-    RecurrenceFrequency.monthly =>
-      interval == 1 ? 'Monatlich' : 'Alle $interval Monate',
-    RecurrenceFrequency.yearly =>
-      interval == 1 ? 'Jährlich' : 'Alle $interval Jahre',
+  var summary = switch (rule.frequency) {
+    RecurrenceFrequency.daily => l10n.recurrenceEveryDays(interval),
+    RecurrenceFrequency.weekly => l10n.recurrenceEveryWeeks(interval),
+    RecurrenceFrequency.monthly => l10n.recurrenceEveryMonths(interval),
+    RecurrenceFrequency.yearly => l10n.recurrenceEveryYears(interval),
   };
-  final days =
-      rule.frequency == RecurrenceFrequency.weekly && rule.weekdays.isNotEmpty
-      ? ' am ${rule.weekdays.map((day) => germanWeekdaysShort[day - 1]).join(', ')}'
-      : '';
-  final end = rule.until != null
-      ? ' bis ${formatDate(rule.until!)}'
-      : rule.count != null
-      ? ', ${rule.count} Termine'
-      : '';
-  return '$base$days$end';
+  if (rule.frequency == RecurrenceFrequency.weekly &&
+      rule.weekdays.isNotEmpty) {
+    final names = weekdayShortNames;
+    summary = l10n.recurrenceOnWeekdays(
+      summary,
+      rule.weekdays.map((day) => names[day - 1]).join(', '),
+    );
+  }
+  if (rule.until case final until?) {
+    return l10n.recurrenceUntil(summary, formatDate(until));
+  }
+  if (rule.count case final count?) {
+    return l10n.recurrenceCount(summary, count);
+  }
+  return summary;
 }
