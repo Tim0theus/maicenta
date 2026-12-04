@@ -24,5 +24,1721 @@
   "mailboxTrash": "Trash",
   "mailboxJunk": "Junk Email",
   "virtualFlagged": "Flagged",
-  "virtualUnread": "Unread"
+  "virtualUnread": "Unread",
+  "optionsLanguage": "Language",
+  "optionsLanguageSystem": "System language",
+  "accountSetupStoredSource": "Saved",
+  "accountSetupIdentityAndPasswordRequired": "Please enter an account name, a valid email address, and a password.",
+  "accountSetupIdentityRequired": "Please enter an account name and a valid email address.",
+  "accountSetupServerFieldsRequired": "Please fill in all server fields and enter valid ports between 1 and 65535.",
+  "accountSetupDetectingProvider": "Detecting the provider for {address}…",
+  "@accountSetupDetectingProvider": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupDetectionFailed": "Automatic detection was not possible. Please enter the server settings manually.\n\n{error}",
+  "@accountSetupDetectionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupOpeningBrowser": "Opening {provider} in your browser… Closed the window? Click “Cancel sign-in” and start again.",
+  "@accountSetupOpeningBrowser": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupOAuthTestUnavailable": "The OAuth connection test is not available.",
+  "accountSetupSignedInCheckingMailbox": "Signed in. Checking mailbox access…",
+  "accountSetupSignedInCheckingServers": "Signed in. Checking incoming and outgoing mail…",
+  "accountSetupProviderConnected": "{provider} connected successfully.",
+  "@accountSetupProviderConnected": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupSignInCancelled": "Sign-in canceled.",
+  "accountSetupSignInFailed": "Sign-in failed: {error}",
+  "@accountSetupSignInFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupNoServersFound": "No server settings were found for this address. Please enter the servers manually.",
+  "accountSetupCheckingHosts": "Checking {imapHost} and {smtpHost}…",
+  "@accountSetupCheckingHosts": {
+    "placeholders": {
+      "imapHost": {
+        "type": "String"
+      },
+      "smtpHost": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupConnectionVerified": "Connection verified successfully.",
+  "accountSetupDetectedServersRejected": "The detected servers did not accept the sign-in. Please check your password or enter the servers manually.\n\n{error}",
+  "@accountSetupDetectedServersRejected": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupCheckingServers": "Checking incoming and outgoing mail…",
+  "accountSetupConnectionFailed": "Connection failed: {error}",
+  "@accountSetupConnectionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupEditTitle": "Edit Account",
+  "accountSetupAddTitle": "Add Email Account",
+  "accountSetupCancel": "Cancel",
+  "accountSetupContinue": "Next",
+  "accountSetupBack": "Back",
+  "accountSetupSignInAndTest": "Sign in and test",
+  "accountSetupTestConnection": "Test connection",
+  "accountSetupSave": "Save",
+  "accountSetupAddAccount": "Add account",
+  "accountSetupIdentityIntro": "Enter your email address. MAICENTA detects the right way to connect and suggests it. You can change the choice at any time.",
+  "accountSetupAccountName": "Account name",
+  "accountSetupEmailAddress": "Email address",
+  "accountSetupAdvanced": "Advanced",
+  "accountSetupEditServersManually": "Edit servers manually",
+  "accountSetupSignInWithMicrosoft": "Sign in with Microsoft",
+  "accountSetupSignInWithGoogle": "Sign in with Google",
+  "accountSetupCancelSignIn": "Cancel sign-in",
+  "accountSetupSignInAgain": "Sign in again in browser",
+  "accountSetupOAuthEditHint": "Sign-in opens your system browser. MAICENTA never sees your password; it only stores the access tokens in your encrypted profile.",
+  "accountSetupOAuthAddHint": "Sign-in opens your system browser. After you confirm, MAICENTA checks access and adds the account. MAICENTA never sees your password; it only stores the access tokens in your encrypted profile.",
+  "accountSetupMailboxPassword": "Password for your mailbox",
+  "accountSetupDetectedServers": "Incoming {imapHost}, outgoing {smtpHost} ({source}). Your password is only sent to these servers and stored in your encrypted profile.",
+  "@accountSetupDetectedServers": {
+    "placeholders": {
+      "imapHost": {
+        "type": "String"
+      },
+      "smtpHost": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupPasswordOrAppPassword": "Password or app password",
+  "accountSetupKeepPasswordHint": "When editing, you can leave the password blank to keep the saved one.",
+  "accountSetupIncomingImap": "Incoming mail (IMAP)",
+  "accountSetupImapUsername": "IMAP username",
+  "accountSetupOutgoingSmtp": "Outgoing mail (SMTP)",
+  "accountSetupSmtpUsername": "SMTP username",
+  "accountSetupRecommended": "Recommended",
+  "accountSetupServer": "Server",
+  "accountSetupPort": "Port",
+  "accountSetupSecurity": "Security",
+  "mailDataYesterday": "Yesterday",
+  "mailDataShortDate": "{day}/{month}",
+  "oauthSignInCancelled": "Sign-in was canceled.",
+  "oauthMissingClientId": "This build doesn't include an OAuth app ID for {provider} yet. Official builds include the MAICENTA registration; for your own build, run with --dart-define={defineName}=<Client-ID>.",
+  "oauthMissingClientSecret": "This build doesn't include a client secret for {provider}. For your own build, run with --dart-define=MAICENTA_GOOGLE_OAUTH_CLIENT_SECRET=<Secret>.",
+  "oauthInvalidRedirectUri": "The OAuth redirect URI isn't valid for this app.",
+  "oauthInvalidCallback": "The OAuth response used an invalid redirect ({returned} instead of {expected}).",
+  "oauthBrowserLaunchFailed": "Couldn't open the browser to sign in.",
+  "oauthInvalidState": "The OAuth response had an invalid state value.",
+  "oauthMissingAuthorizationCode": "The OAuth provider didn't return an authorization code.",
+  "oauthTokenExchangeRejected": "The OAuth provider rejected the token exchange.",
+  "oauthIncompleteTokens": "The OAuth provider didn't return a complete, renewable set of tokens.",
+  "oauthBrowserTimeout": "Sign-in in the browser wasn't completed in time.",
+  "oauthCompletionCancelled": "Sign-in was canceled. You can close this window and return to MAICENTA.",
+  "oauthCompletionSucceeded": "Sign-in complete. You can close this window and return to MAICENTA.",
+  "setupDetectionMicrosoftImapTitle": "Microsoft 365 classic (IMAP/SMTP)",
+  "setupDetectionImapPasswordTitle": "Mail server with password",
+  "setupDetectionManualTitle": "Enter server settings manually",
+  "setupDetectionExchangeOnPremisesTitle": "On-premises Exchange server detected",
+  "setupDetectionMicrosoftGraphDescription": "Sign in with your Microsoft account in the browser. Works even if your organization has turned off classic mail access.",
+  "setupDetectionMicrosoftImapDescription": "Sign in with your Microsoft account and get mail over the classic mail protocols. Only needed if the recommended option isn't enabled.",
+  "setupDetectionGoogleDescription": "Sign in with your Google account in the browser. No app password needed.",
+  "setupDetectionImapPasswordDescription": "The servers were detected automatically. You sign in with the password of your mailbox.",
+  "setupDetectionManualDescription": "For special cases or when automatic detection found nothing.",
+  "setupDetectionExchangeOnPremisesDescription": "This version doesn't support on-premises Exchange servers yet. Ask your administrator for IMAP access.",
+  "setupDetectionMicrosoftGraphTechnical": "OAuth 2.0 with PKCE, Microsoft Graph API (Mail.ReadWrite, Mail.Send). No push notifications; periodic sync.",
+  "setupDetectionMicrosoftImapTechnical": "OAuth 2.0 with PKCE, IMAP and SMTP with XOAUTH2 via outlook.office365.com and smtp.office365.com.",
+  "setupDetectionGoogleTechnical": "OAuth 2.0 with PKCE, IMAP and SMTP with XOAUTH2 via imap.gmail.com and smtp.gmail.com.",
+  "setupDetectionImapPasswordTechnical": "IMAP and SMTP with password. Servers from domain autoconfiguration, DNS, or the provider database.",
+  "setupDetectionManualTechnical": "IMAP and SMTP with password, servers entered manually.",
+  "setupDetectionExchangeOnPremisesTechnical": "Found DNS record _autodiscover._tcp. EWS isn't supported.",
+  "setupDetectionStoredSetup": "Saved setup: {method}",
+  "setupDetectionMicrosoftAccountDetected": "Microsoft account detected.",
+  "setupDetectionMicrosoft365Domain": "The domain {domain} is registered with Microsoft 365.",
+  "setupDetectionGoogleAccountDetected": "Google account detected.",
+  "setupDetectionGoogleAppPasswordNeeded": "Google account detected. This version can't sign in to Google in the browser yet: create an app password in your Google account settings and use it as the password here.",
+  "setupDetectionServerSettingsFound": "Found server settings for {domain} ({source}).",
+  "setupDetectionNoProviderDetected": "No provider was detected automatically for {domain}.",
+  "setupDetectionGoogleDefaultServers": "Google default servers",
+  "autodiscoveryInvalidEmail": "The email address is invalid.",
+  "autodiscoveryInvalidDomain": "The email domain is invalid.",
+  "autodiscoverySourceDomainAutoconfig": "Domain autoconfiguration",
+  "autodiscoverySourceProviderDatabase": "Provider database",
+  "autodiscoverySourceKnownProvider": "Known provider",
+  "autodiscoverySourceStandardHostNames": "Standard host names",
+  "autodiscoverySourceMxHint": "DNS MX hint",
+  "mailTitleAppModules": "MAICENTA modules",
+  "mailTitleLogo": "MAICENTA logo",
+  "mailSyncAllFolders": "Sync all folders",
+  "mailSearchHintWithContent": "Search subjects, people, content, and attachments",
+  "mailSearchHint": "Search subject, sender, or recipient",
+  "mailSearchIncludesContent": "Message text and attachment names are searched",
+  "mailSearchIncludeContent": "Also search message text and attachment names",
+  "mailNotifications": "Notifications",
+  "mailSettings": "Settings",
+  "mailLocalProfile": "Local profile",
+  "mailModuleCalendar": "Calendar",
+  "mailModuleTasks": "Tasks",
+  "mailModuleContacts": "Contacts",
+  "mailModuleMoreApps": "More apps",
+  "mailMyCalendar": "My Calendar",
+  "mailMyTasks": "My Tasks",
+  "mailMyContacts": "My Contacts",
+  "ribbonTabFile": "File",
+  "ribbonTabHome": "Home",
+  "ribbonTabSendReceive": "Send / Receive",
+  "ribbonTabFolder": "Folder",
+  "ribbonTabView": "View",
+  "ribbonNewMail": "New Email",
+  "ribbonNewEvent": "New Event",
+  "ribbonNewTask": "New Task",
+  "ribbonNewContact": "New Contact",
+  "ribbonGroupNew": "New",
+  "ribbonGroupActions": "Actions",
+  "ribbonRefresh": "Refresh",
+  "ribbonOptions": "Options",
+  "ribbonGroupSendReceive": "Send and Receive",
+  "ribbonAllFolders": "All Folders",
+  "ribbonUpdateFolder": "Update Folder",
+  "ribbonGroupConnection": "Connection",
+  "ribbonWorkOnline": "Work Online",
+  "ribbonWorkOffline": "Work Offline",
+  "ribbonShowProgress": "Show Progress",
+  "ribbonNewFolder": "New Folder",
+  "ribbonGroupFolderActions": "Folder Actions",
+  "ribbonRename": "Rename",
+  "ribbonDeleteFolder": "Delete Folder",
+  "ribbonMarkAllRead": "Mark All as Read",
+  "ribbonGroupLayout": "Layout",
+  "ribbonFolderPane": "Folder Pane",
+  "ribbonReadingPane": "Reading Pane",
+  "ribbonGroupCurrentView": "Current View",
+  "ribbonSort": "Sort",
+  "ribbonZoom": "Zoom",
+  "ribbonGroupProfile": "Profile",
+  "ribbonImportExport": "Import/Export",
+  "ribbonGroupApplication": "Application",
+  "ribbonGroupDraft": "Draft",
+  "ribbonGroupRespond": "Respond",
+  "ribbonGroupDelete": "Delete",
+  "ribbonGroupTags": "Tags",
+  "ribbonFollowUp": "Follow Up",
+  "ribbonSynchronize": "Sync",
+  "folderShowSubfolders": "Show subfolders",
+  "folderHideSubfolders": "Hide subfolders",
+  "messageListCount": "{count, plural, one{{count} item} other{{count} items}}",
+  "@messageListCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "messageListCountOfTotal": "{total, plural, one{{shown} of {total} item} other{{shown} of {total} items}}",
+  "@messageListCountOfTotal": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "messageFilterAll": "All",
+  "messageFilterUnread": "Unread",
+  "messageSortByDate": "By Date",
+  "messageFilterMenu": "Sort and filter",
+  "messageFilterAllMessages": "All messages",
+  "messageFilterUnreadOnly": "Unread only",
+  "messageFilterFlaggedOnly": "Flagged only",
+  "messageListEmpty": "No messages found",
+  "messageLoadingOlder": "Loading older messages…",
+  "messageLoadOlder": "Load older messages",
+  "messageEditDraft": "Edit Draft",
+  "messageOpen": "Open",
+  "messageReply": "Reply",
+  "messageReplyAll": "Reply All",
+  "messageForward": "Forward",
+  "messageMarkRead": "Mark as Read",
+  "messageMarkUnread": "Mark as Unread",
+  "messageClearFlag": "Clear Flag",
+  "messageFlagForFollowUp": "Flag for Follow Up",
+  "messageArchive": "Archive",
+  "messageMove": "Move",
+  "messageNotJunk": "Not Junk",
+  "messageMarkJunk": "Mark as Junk",
+  "messageDelete": "Delete",
+  "messageMoveToTrash": "Move to Trash",
+  "messageQuoteHeader": "--- Original Message ---\nFrom: {sender} <{email}>\nSubject: {subject}",
+  "@messageQuoteHeader": {
+    "placeholders": {
+      "sender": {
+        "type": "String"
+      },
+      "email": {
+        "type": "String"
+      },
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "mailPersonalAccountSender": "Personal account <{address}>",
+  "@mailPersonalAccountSender": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "mailPromptCancel": "Cancel",
+  "mailPromptSave": "Save",
+  "readingNoDisplayableRemoteImages": "The server copy contains no external images that can be displayed.",
+  "readingNoMessageSelected": "No message selected",
+  "readingImapDraftSynced": "IMAP draft · Editable locally and synced",
+  "readingLocalDraftPending": "Local draft · IMAP sync pending",
+  "readingServerDraft": "Server draft · Remote parts protect the message from incomplete editing",
+  "readingSafeHtmlImagesLoaded": "Safe HTML view · External images loaded for this message · Scripts blocked",
+  "readingSafeHtmlImagesBlocked": "Safe HTML view · External images and scripts are blocked",
+  "readingSafeHtmlContentBlocked": "Safe HTML view · Scripts and external content are blocked",
+  "readingLoadImages": "Load images",
+  "readingReloadContent": "Reload content",
+  "readingOnlyRemoteImages": "This message contains no text that can be displayed locally. It may consist only of external images.",
+  "readingNoLocalText": "No displayable text is stored locally for this message. The content can be reloaded from the mail server.",
+  "readingExternalLinkNotOpened": "External link was not opened automatically: {url}",
+  "@readingExternalLinkNotOpened": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "readingAttachmentDetails": "{type} · {size}",
+  "@readingAttachmentDetails": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "readingAttachmentDetailsOnServer": "{type} · {size} · On server",
+  "@readingAttachmentDetailsOnServer": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "readingSaveAs": "Save as…",
+  "readingDownloadAndSave": "Download from server and save…",
+  "readingAttachmentPending": "The attachment is on the mail server but not yet available locally. Sync again or check the size limit.",
+  "readingDraftTo": "To: {recipients}",
+  "@readingDraftTo": {
+    "placeholders": {
+      "recipients": {
+        "type": "String"
+      }
+    }
+  },
+  "readingNoRecipientYet": "No recipient yet",
+  "readingSenderToMe": "{email}  ·  to me",
+  "@readingSenderToMe": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "readingMoreActions": "More actions",
+  "statusMailCounts": "Items: {items} · Unread: {unread}",
+  "@statusMailCounts": {
+    "placeholders": {
+      "items": {
+        "type": "int"
+      },
+      "unread": {
+        "type": "int"
+      }
+    }
+  },
+  "statusMailCountsPending": "Items: {items} · Unread: {unread} · {pending} pending",
+  "@statusMailCountsPending": {
+    "placeholders": {
+      "items": {
+        "type": "int"
+      },
+      "unread": {
+        "type": "int"
+      },
+      "pending": {
+        "type": "int"
+      }
+    }
+  },
+  "statusSyncRemaining": "{count, plural, one{Syncing · 1 message left} other{Syncing · {count} messages left}}",
+  "@statusSyncRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statusSyncRunning": "Syncing…",
+  "statusOfflineLocalData": "Offline · local data",
+  "statusAllFoldersAvailable": "All folders are available",
+  "statusZoom": "{percent}%",
+  "@statusZoom": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "statusLocalOfflineMode": "Local offline mode",
+  "statusLocalOnlineMode": "Local online mode",
+  "startupLogoLabel": "MAICENTA logo",
+  "startupFailedTitle": "MAICENTA could not be started",
+  "startupFailedExplanation": "The local profile database or the Rust core could not be opened.",
+  "startupDownloadCurrentVersion": "Download current version",
+  "shellSearchFailed": "The local profile search failed: {error}",
+  "shellSearchIncludesContent": "Locally stored message text and attachment names are now searched as well.",
+  "shellContentNotAvailableOffline": "The content of this cataloged message is not available locally yet.",
+  "shellLoadingContent": "Securely loading message content from the IMAP server…",
+  "shellMessageRemovedOnServer": "The message has since been removed from the IMAP server and was deleted from the local catalog.",
+  "shellContentUnavailableTitle": "Message content unavailable",
+  "shellContentUnavailableMessage": "The metadata remains searchable. The content could not be loaded from the IMAP server.\n\n{error}",
+  "shellLoadOlderFailed": "Older messages could not be loaded: {error}",
+  "shellDraftsOpenWithEdit": "Drafts open with “Edit draft”.",
+  "shellDraftCannotBeForwarded": "A draft can't be forwarded.",
+  "shellDraftNotEditableTitle": "Draft can't be edited locally",
+  "shellDraftNotEditableMessage": "This IMAP draft contains parts that are not available locally yet. It stays read-only so that no attachment on the server is lost while editing.",
+  "shellOfflineSavedAsDraft": "Offline mode: The message will be saved as a local draft.",
+  "shellSmtpSendFailedTitle": "SMTP sending failed",
+  "shellSmtpSendFailedMessage": "The message was not filed as sent.\n\n{error}",
+  "shellEmptyMessage": "(Empty message)",
+  "shellSenderMe": "Me",
+  "shellSenderDraft": "Draft",
+  "shellTimeNow": "Now",
+  "shellSentViaSmtp": "The message was sent via SMTP and filed locally.",
+  "shellSentLocally": "The message was filed locally in “Sent”.",
+  "shellDraftSavedQueued": "The draft was saved locally and queued for IMAP.",
+  "shellDraftSavedLocally": "The draft was saved locally.",
+  "shellDraftSavedImap": "The draft was saved locally and in the IMAP account.",
+  "shellOldImapDraftRemoved": "{notice} The old IMAP draft was removed.",
+  "shellImapWarning": "{notice} IMAP: {warning}",
+  "shellImapRetryLater": "{notice} IMAP sync will be retried later: {error}",
+  "shellMessageMovedToFolder": "“{subject}” was moved to “{folder}”.",
+  "shellFolderFallback": "Folder",
+  "shellMoveAcrossAccounts": "Messages can currently only be moved within the same account.",
+  "shellMessageArchived": "“{subject}” was archived.",
+  "shellMessageTrashed": "“{subject}” was moved to Trash.",
+  "shellMessageMarkedJunk": "“{subject}” was marked as junk.",
+  "shellMessageMarkedNotJunk": "“{subject}” was marked as not junk.",
+  "shellNoMatchingImapFolder": "No matching IMAP folder is available for this account.",
+  "shellNoMessageSelected": "No message selected.",
+  "shellFlagRemoved": "Flag removed.",
+  "shellMessageFlagged": "Message flagged.",
+  "shellMarkedAllRead": "{count, plural, one{1 message was marked as read.} other{{count} messages were marked as read.}}",
+  "shellAccountRemovalInProgress": "An account is being removed. You can sync again afterward.",
+  "shellSyncAlreadyRunning": "Sync is already running.",
+  "shellOfflineSyncUnavailable": "Offline mode is on: Local data is available.",
+  "shellSetUpAccountFirst": "Please set up an account first.",
+  "shellSyncRunning": "Syncing…",
+  "shellCatalogStalled": "The message catalog is not making further progress right now. It will be retried at the next sync.",
+  "shellCatalogContinues": "{remaining, plural, one{The search catalog continues in the background: 1 message left.} other{The search catalog continues in the background: {remaining} messages left.}}",
+  "shellDavSummary": "Calendars and contacts: {uploaded} sent, {downloaded} received, {removed} removed.",
+  "shellCatalogSummary": "{catalogued, plural, one{1 message is cataloged locally ({delta} delta, {full} full reconciliation, {qresync} QRESYNC).} other{{catalogued} messages are cataloged locally ({delta} delta, {full} full reconciliation, {qresync} QRESYNC).}}",
+  "shellSyncCompletedTitle": "Sync complete",
+  "shellSyncCompletedWarnings": "The available accounts were updated. Notes on the search catalog, content, or individual accounts:\n\n{warnings}",
+  "shellSyncFailedTitle": "Sync failed",
+  "shellSyncFailedMessage": "Local data remains available.\n\n{error}",
+  "shellOfflineEnabled": "Offline mode turned on.",
+  "shellOnlinePrepared": "Online mode ready.",
+  "shellSortNotice": "Sort by: {label}",
+  "shellSortReceived": "Date received",
+  "shellSortSender": "From",
+  "shellSortSubject": "Subject",
+  "shellReadingZoom": "Reading zoom: {percent}%",
+  "shellNewFolderTitle": "New folder",
+  "shellFolderNameLabel": "Folder name",
+  "shellVirtualFavoritesNoRename": "Virtual favorites can't be renamed.",
+  "shellOnlyOwnFoldersRename": "Only local folders you created can be renamed.",
+  "shellRenameFolderTitle": "Rename folder",
+  "shellNewNameLabel": "New name",
+  "shellOnlyOwnFoldersDelete": "Only local folders you created can be deleted.",
+  "shellLocalFolderDeleted": "The local folder was deleted; its messages are now in the Inbox.",
+  "shellEventSaved": "The event was saved.",
+  "shellEventDeleted": "The event was deleted.",
+  "workspaceTaskCreated": "Task created.",
+  "workspaceTaskDeleted": "Task deleted.",
+  "workspaceDeleteTaskTitle": "Delete task?",
+  "workspaceDeletedPermanently": "“{name}” will be permanently deleted.",
+  "@workspaceDeletedPermanently": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceContactSaved": "Contact saved.",
+  "workspaceContactDeleted": "Contact deleted.",
+  "workspaceDeleteContactTitle": "Delete contact?",
+  "workspaceCancel": "Cancel",
+  "workspaceDelete": "Delete",
+  "workspaceClose": "Close",
+  "workspaceSave": "Save",
+  "workspaceReminderAllDay": "All day on {date}",
+  "@workspaceReminderAllDay": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceReminderStarts": "Starts: {dateTime}",
+  "@workspaceReminderStarts": {
+    "placeholders": {
+      "dateTime": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceReminderNoDueDate": "Task without a due date",
+  "workspaceReminderDue": "Due {date}",
+  "@workspaceReminderDue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceUpdatesOffline": "Updates are not checked in offline mode.",
+  "workspaceUpToDate": "MAICENTA is up to date.",
+  "workspaceUpdateCheckFailedTitle": "Update check failed",
+  "workspaceUpdateCheckFailedMessage": "The list of releases could not be retrieved.\n\n{error}",
+  "@workspaceUpdateCheckFailedMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceChangeNotSavedTitle": "Change not saved",
+  "workspaceChangeNotSavedMessage": "The local database could not save the change.\n\n{error}",
+  "@workspaceChangeNotSavedMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceAttachmentSaved": "“{fileName}” was saved.",
+  "@workspaceAttachmentSaved": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceAttachmentNotSaved": "Attachment could not be saved",
+  "workspaceModuleCalendar": "Calendar",
+  "workspaceModuleTasks": "Tasks",
+  "workspaceModuleContacts": "Contacts",
+  "workspaceNotificationsTitle": "Notifications",
+  "workspaceNotificationsMessage": "No new notifications. The local workspace is ready.",
+  "workspaceSettingsTitle": "Settings",
+  "workspaceSettingsMessage": "Privacy: External email content is blocked. Offline mode can be changed on the “Send/Receive” tab.",
+  "workspaceAppModulesTitle": "MAICENTA modules",
+  "workspaceAppModulesMessage": "Mail, Calendar, Tasks, and Contacts are available in the classic navigation area at the bottom.",
+  "workspaceSyncStatusTitle": "Sync status",
+  "workspaceSyncNoPending": "No pending server changes.",
+  "workspaceSyncPending": "{count, plural, one{1 server change is waiting for the next IMAP sync.} other{{count} server changes are waiting for the next IMAP sync.}}",
+  "@workspaceSyncPending": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceSyncRunning": "Syncing with the accounts is in progress.",
+  "workspaceSyncCatalogRemaining": "{count, plural, one{Metadata of 1 message is still being cataloged.} other{Metadata of {count} messages is still being cataloged.}}",
+  "@workspaceSyncCatalogRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceSyncLastPass": "Last sync: {delta, plural, one{1 folder} other{{delta} folders}} by delta, {full} as a full sync.",
+  "@workspaceSyncLastPass": {
+    "placeholders": {
+      "delta": {
+        "type": "int"
+      },
+      "full": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceSyncQresync": "{count, plural, one{1 folder used QRESYNC for deletion changes.} other{{count} folders used QRESYNC for deletion changes.}}",
+  "@workspaceSyncQresync": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceMyCalendars": "MY CALENDARS",
+  "workspacePersonalCalendar": "Personal calendar",
+  "workspaceConnectCalendarAccount": "Connect calendar account",
+  "workspaceTaskLists": "TASK LISTS",
+  "workspaceAddressBooks": "ADDRESS BOOKS",
+  "workspaceMyContacts": "My contacts",
+  "workspaceCalendarSummary": "{events, plural, one{1 event} other{{events} events}} · {today} today",
+  "@workspaceCalendarSummary": {
+    "placeholders": {
+      "events": {
+        "type": "int"
+      },
+      "today": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceTasksSummary": "{open, plural, one{1 open task} other{{open} open tasks}}",
+  "@workspaceTasksSummary": {
+    "placeholders": {
+      "open": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceTasksSummaryOverdue": "{open, plural, one{1 open task} other{{open} open tasks}} · {overdue} overdue",
+  "@workspaceTasksSummaryOverdue": {
+    "placeholders": {
+      "open": {
+        "type": "int"
+      },
+      "overdue": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceContactsSummary": "{count, plural, one{1 contact} other{{count} contacts}}",
+  "@workspaceContactsSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceMoreAppsTitle": "More apps",
+  "workspaceMoreAppsMessage": "Notes, Vault, Assistant, and extensions will follow in later roadmap phases.",
+  "accountsRemoveTitle": "Remove account?",
+  "accountsRemoveMailMessage": "“{name}” and all locally cached messages of this account will be removed. The messages on the mail server stay unchanged.",
+  "@accountsRemoveMailMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsRemoveConfirm": "Remove account",
+  "accountsNotSavedTitle": "Account not saved",
+  "accountsNotSavedMailMessage": "Saving the configuration or the encrypted profile failed.\n\n{error}",
+  "@accountsNotSavedMailMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsSavedSyncStarts": "Account saved. The first sync is starting.",
+  "accountsNotSavedDavMessage": "The server could not be reached, or the encrypted profile did not accept the change.\n\n{error}",
+  "@accountsNotSavedDavMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsDavSaved": "Account saved. Calendars and contacts are being synced.",
+  "accountsRemoveDavMessage": "“{name}” will be removed along with all locally stored calendars, task lists, and address books of this account. Nothing changes on the server.",
+  "@accountsRemoveDavMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsRemoved": "Account removed.",
+  "accountsAliasesNotSavedTitle": "Sender addresses not saved",
+  "accountsAliasesNotSavedMessage": "The encrypted profile could not be updated.\n\n{error}",
+  "@accountsAliasesNotSavedMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsNoAliasesLeft": "No aliases left for {name}.",
+  "@accountsNoAliasesLeft": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsAliasesSaved": "Sender addresses saved. Choose them in the “From” field when composing.",
+  "accountsNotRemovedTitle": "Account not removed",
+  "accountsNotRemovedMessage": "The encrypted profile did not accept the change. “{name}” remains set up.\n\n{error}",
+  "@accountsNotRemovedMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsRemovedFromProfile": "“{name}” and its credentials were removed from the profile.",
+  "@accountsRemovedFromProfile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsMailSection": "EMAIL ACCOUNTS",
+  "accountsNoMailAccount": "No real email account set up yet. Add an IMAP/SMTP account to sync messages.",
+  "accountsAliasCount": "{count, plural, one{1 alias} other{{count} aliases}}",
+  "@accountsAliasCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountsNotSyncedYet": "Not synced yet",
+  "accountsLastSynced": "Last synced: {dateTime}",
+  "@accountsLastSynced": {
+    "placeholders": {
+      "dateTime": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsDavLastSynced": "Last synced: {dateTime}",
+  "@accountsDavLastSynced": {
+    "placeholders": {
+      "dateTime": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsEdit": "Edit",
+  "accountsSenderAddresses": "Sender addresses",
+  "accountsRemove": "Remove",
+  "accountsDavSection": "CALENDAR AND CONTACT ACCOUNTS (CALDAV/CARDDAV)",
+  "accountsNoDavAccount": "No calendar or contact account connected yet. A CalDAV/CardDAV account syncs calendars, task lists, and address books in both directions.",
+  "accountsConnectDav": "Connect calendar/contacts",
+  "accountsAddMail": "Add email account",
+  "profileTransferTitle": "Back up or restore profile",
+  "profileTransferMessage": "A full profile backup contains accounts, messages, attachments, calendars, tasks, contacts, and credentials. It is always encrypted with its own export password.",
+  "profileImport": "Import",
+  "profileCreateBackup": "Create backup",
+  "profileFileType": "MAICENTA profile",
+  "profileBackupCreatedTitle": "Profile backup created",
+  "profileBackupCreatedMessage": "The full encrypted profile was saved to:\n\n{path}\n\nKeep the export password in a separate place. Without it, the backup cannot be restored.",
+  "@profileBackupCreatedMessage": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "profileExportFailed": "Export failed",
+  "profileReplaceTitle": "Replace current profile?",
+  "profileReplaceMessage": "The selected backup replaces the local profile that is currently open. A rollback copy is kept during the import.",
+  "profileRestore": "Restore profile",
+  "profileRestoredTitle": "Profile restored",
+  "profileRestoredMessage": "Accounts, local data, and included credentials were restored from the encrypted backup.",
+  "profileImportFailed": "Import failed",
+  "profileSetExportPassword": "Set export password",
+  "profileExportPassword": "Export password",
+  "profilePassword": "Password",
+  "profilePasswordHelper": "At least 12 characters; cannot be recovered",
+  "profileRepeatPassword": "Confirm password",
+  "profilePasswordTooShort": "At least 12 characters required",
+  "profilePasswordsDoNotMatch": "The passwords do not match",
+  "profileEncrypt": "Encrypt",
+  "profileUnlock": "Unlock",
+  "profileLocalTitle": "Local profile",
+  "profileNoMailAccount": "No email account set up yet.\n\nAdd an account under File → Account Settings.",
+  "optionsTitle": "Options",
+  "optionsDarkMode": "Dark mode",
+  "optionsDarkModeSubtitle": "Use this appearance for this profile",
+  "optionsOfflineMode": "Offline mode",
+  "optionsOfflineModeSubtitle": "Don't open any network connections",
+  "optionsShowFolderPane": "Show folder pane",
+  "optionsShowReadingPane": "Show reading pane",
+  "optionsHtmlFilter": "HTML security filter",
+  "optionsAlwaysOn": "Always on",
+  "optionsAutomaticUpdates": "Check for updates automatically",
+  "optionsAutomaticUpdatesSubtitle": "Check the releases on GitHub once a day",
+  "optionsAutomaticUpdatesUnsupported": "Only available in versions set up with the installer",
+  "optionsCheckForUpdates": "Check for updates",
+  "optionsAbout": "About MAICENTA",
+  "optionsAboutSubtitle": "Version, platform, licenses, and bug reports",
+  "optionsDone": "Done",
+  "composePersonalSender": "Personal account <{address}>",
+  "@composePersonalSender": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "composeEditorPlaceholder": "Write your message…",
+  "composeDropFilesHere": "Drop files here",
+  "composeDropFilesHint": "The files will be added as attachments.",
+  "composeSend": "Send",
+  "composeFrom": "From",
+  "composeTo": "To",
+  "composeToHint": "Enter a name or email address",
+  "composeCcHint": "Add Cc recipients",
+  "composeBccHint": "Add Bcc recipients",
+  "composeSubject": "Subject",
+  "composeSubjectHint": "Add a subject",
+  "composeGroupDraft": "Draft",
+  "composeSave": "Save",
+  "composeClose": "Close",
+  "composeGroupShowFields": "Show Fields",
+  "composeGroupFollowUp": "Tracking",
+  "composeGroupInclude": "Include",
+  "composeAttachFile": "Attach File",
+  "composeSignature": "Signature",
+  "composeGroupTextAndLinks": "Text and Links",
+  "composeGroupFontAndParagraph": "Font and Paragraph",
+  "composeGroupTags": "Tags",
+  "composeGroupText": "Text",
+  "composeHighPriority": "High Priority",
+  "composeImportance": "Importance",
+  "composeMarkedImportant": "This message is marked as high importance.",
+  "composeSignatureClosing": "Best regards",
+  "composeAttachConfirm": "Attach",
+  "composeFilePickerFailed": "Couldn't select files: {error}",
+  "@composeFilePickerFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "composeFoldersNotAttachable": "Folders can't be added as attachments.",
+  "composeTooManyAttachments": "You can attach up to 10 files.",
+  "composeFileUnreadable": "“{name}” couldn't be read: {error}",
+  "@composeFileUnreadable": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "composeAttachmentsTooLarge": "Attachments can't exceed 18 MiB in total.",
+  "composeRecipientRequired": "Please enter at least one recipient.",
+  "composeSubjectRequired": "Please enter a subject.",
+  "composeNoSubject": "(No subject)",
+  "composeSaveDraftQuestion": "Save draft?",
+  "composeSaveDraftPrompt": "Do you want to keep this message as a draft or discard it?",
+  "composeDiscard": "Discard",
+  "composeSaveDraft": "Save draft",
+  "composeWindowTitle": "New Message · HTML",
+  "composeCloseWindow": "Close window",
+  "composeTabFile": "File",
+  "composeTabMessage": "Message",
+  "composeTabFormatText": "Format Text",
+  "composeTabInsert": "Insert",
+  "composeTabOptions": "Options",
+  "composeRemoveAttachment": "Remove attachment",
+  "composeHtmlMail": "HTML email",
+  "composeWordCount": "{count, plural, one{1 word} other{{count} words}}",
+  "@composeWordCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "composeDraftLocal": "Draft stored locally",
+  "composeNoExternalContent": "No external content",
+  "composeUnsupportedContent": "[Unsupported content]",
+  "messageWindowNoDisplayableExternalImages": "The copy on the server contains no external images that can be displayed.",
+  "messageWindowNoSubject": "(No subject)",
+  "messageWindowTitle": "{subject} – Message",
+  "@messageWindowTitle": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "messageWindowClose": "Close",
+  "messageWindowTabFile": "File",
+  "messageWindowTabMessage": "Message",
+  "messageWindowTabView": "View",
+  "messageWindowGroupWindow": "Window",
+  "messageWindowGroupAttachments": "Attachments",
+  "messageWindowSaveAll": "Save All",
+  "messageWindowGroupZoom": "Zoom",
+  "messageWindowZoomOut": "Smaller",
+  "messageWindowZoomPercent": "{percent}%",
+  "@messageWindowZoomPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "messageWindowZoomIn": "Larger",
+  "messageWindowGroupHeaders": "Headers",
+  "messageWindowLessDetails": "Less",
+  "messageWindowMoreDetails": "Details",
+  "messageWindowGroupDraft": "Draft",
+  "messageWindowEditDraft": "Edit",
+  "messageWindowGroupRespond": "Respond",
+  "messageWindowReply": "Reply",
+  "messageWindowReplyAll": "Reply All",
+  "messageWindowForward": "Forward",
+  "messageWindowGroupTags": "Tags",
+  "messageWindowMarkRead": "Mark Read",
+  "messageWindowMarkUnread": "Mark Unread",
+  "messageWindowFlagged": "Flagged",
+  "messageWindowFlag": "Flag",
+  "messageWindowGroupMove": "Move",
+  "messageWindowArchive": "Archive",
+  "messageWindowMoveToFolder": "Move to folder",
+  "messageWindowMove": "Move",
+  "messageWindowDelete": "Delete",
+  "messageWindowTo": "To",
+  "messageWindowAddressLine": "{label}: {value}",
+  "@messageWindowAddressLine": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "messageWindowNotSpecified": "Not specified",
+  "messageWindowImapDraftSynchronized": "IMAP draft · Synchronized",
+  "messageWindowLocalDraftPending": "Local draft · Sync pending",
+  "messageWindowSafeViewImagesLoaded": "Safe standard HTML view · External images loaded · Scripts blocked",
+  "messageWindowSafeViewImagesBlocked": "Safe standard HTML view · External images and scripts blocked",
+  "messageWindowSafeViewContentBlocked": "Safe standard HTML view · External content blocked",
+  "messageWindowLoadImages": "Load images",
+  "messageWindowReloadContent": "Reload content",
+  "messageWindowOnlyExternalImages": "This message contains no text that can be displayed locally. It may consist only of external images.",
+  "messageWindowNoLocalText": "No displayable text is stored locally for this message. The content can be loaded again from the mail server.",
+  "messageWindowExternalLinkBlocked": "External link blocked: {url}",
+  "@messageWindowExternalLinkBlocked": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "messageWindowStatusUnread": "Unread",
+  "messageWindowStatusRead": "Read",
+  "aliasesInvalidAddress": "“{address}” is not a valid email address.",
+  "@aliasesInvalidAddress": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "aliasesAlreadyPrimary": "“{address}” is already the primary address of this account.",
+  "@aliasesAlreadyPrimary": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "aliasesDuplicate": "“{address}” is listed more than once.",
+  "@aliasesDuplicate": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "aliasesTitle": "Sender addresses · {accountName}",
+  "@aliasesTitle": {
+    "placeholders": {
+      "accountName": {
+        "type": "String"
+      }
+    }
+  },
+  "aliasesIntro": "Enter aliases your provider has enabled for this mailbox, for example at Strato, IONOS or mailbox.org. When writing a message, choose one in the “From” field. The mail server decides whether an address may actually send.",
+  "aliasesPrimaryAddress": "Primary address · {accountName}",
+  "@aliasesPrimaryAddress": {
+    "placeholders": {
+      "accountName": {
+        "type": "String"
+      }
+    }
+  },
+  "aliasesAddressLabel": "Alias address",
+  "aliasesAddressHint": "contact@example.com",
+  "aliasesDisplayNameLabel": "Display name (optional)",
+  "aliasesRemove": "Remove",
+  "aliasesAddAddress": "Add address",
+  "aliasesCancel": "Cancel",
+  "aliasesSave": "Save",
+  "datesMonday": "Monday",
+  "datesTuesday": "Tuesday",
+  "datesWednesday": "Wednesday",
+  "datesThursday": "Thursday",
+  "datesFriday": "Friday",
+  "datesSaturday": "Saturday",
+  "datesSunday": "Sunday",
+  "datesMondayShort": "Mon",
+  "datesTuesdayShort": "Tue",
+  "datesWednesdayShort": "Wed",
+  "datesThursdayShort": "Thu",
+  "datesFridayShort": "Fri",
+  "datesSaturdayShort": "Sat",
+  "datesSundayShort": "Sun",
+  "datesJanuary": "January",
+  "datesFebruary": "February",
+  "datesMarch": "March",
+  "datesApril": "April",
+  "datesMay": "May",
+  "datesJune": "June",
+  "datesJuly": "July",
+  "datesAugust": "August",
+  "datesSeptember": "September",
+  "datesOctober": "October",
+  "datesNovember": "November",
+  "datesDecember": "December",
+  "datesShortDate": "{day}/{month}/{year}",
+  "@datesShortDate": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "datesDateTime": "{date} {time}",
+  "@datesDateTime": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "datesLongDate": "{weekday}, {day} {month} {year}",
+  "@datesLongDate": {
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "datesMediumDate": "{day} {month} {year}",
+  "@datesMediumDate": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "datesMonthYear": "{month} {year}",
+  "@datesMonthYear": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "datesToday": "Today",
+  "datesTomorrow": "Tomorrow",
+  "datesYesterday": "Yesterday",
+  "datesDateHint": "DD/MM/YYYY",
+  "datesPickDate": "Choose date",
+  "datesDateRequired": "Please enter a date.",
+  "datesDateFormatError": "Format: DD/MM/YYYY",
+  "datesTimeHint": "HH:MM",
+  "datesPickTime": "Choose time",
+  "datesTimeRequired": "Please enter a time.",
+  "datesTimeFormatError": "Format: HH:MM",
+  "calendarViewDay": "Day",
+  "calendarViewWorkWeek": "Work Week",
+  "calendarViewWeek": "Week",
+  "calendarViewMonth": "Month",
+  "calendarRangeSameMonth": "{startDay} – {endDay} {month} {year}",
+  "@calendarRangeSameMonth": {
+    "placeholders": {
+      "startDay": {
+        "type": "String"
+      },
+      "endDay": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarRangeSameYear": "{startDay} {startMonth} – {endDay} {endMonth} {year}",
+  "@calendarRangeSameYear": {
+    "placeholders": {
+      "startDay": {
+        "type": "String"
+      },
+      "startMonth": {
+        "type": "String"
+      },
+      "endDay": {
+        "type": "String"
+      },
+      "endMonth": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarRange": "{start} – {end}",
+  "@calendarRange": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarPreviousMonth": "Previous month",
+  "calendarNextMonth": "Next month",
+  "calendarPrevious": "Back",
+  "calendarNext": "Forward",
+  "calendarDayHeader": "{weekday} {day}",
+  "@calendarDayHeader": {
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarAllDayRow": "all day",
+  "calendarMoreEvents": "+{count} more",
+  "@calendarMoreEvents": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventEditTitle": "Edit Event",
+  "eventNewTitle": "New Event",
+  "eventDeleteOccurrence": "This occurrence only",
+  "eventDeleteSeries": "Entire series",
+  "eventDelete": "Delete",
+  "eventCancel": "Cancel",
+  "eventSave": "Save",
+  "eventDeleteSeriesTitle": "Delete entire series?",
+  "eventDeleteTitle": "Delete event?",
+  "eventDeleteSeriesMessage": "“{title}” and all of its occurrences will be removed.",
+  "@eventDeleteSeriesMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "eventDeleteMessage": "“{title}” will be permanently deleted.",
+  "@eventDeleteMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "eventDeleteOccurrenceTitle": "Delete this occurrence only?",
+  "eventDeleteOccurrenceMessage": "The occurrence on {date} will be removed from the series; all other occurrences remain.",
+  "@eventDeleteOccurrenceMessage": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "eventEndBeforeStart": "The end must be after the start.",
+  "eventWeekdayRequired": "Please choose at least one weekday.",
+  "eventSeriesEndRequired": "Please enter an end date for the series.",
+  "eventSubject": "Title",
+  "eventSubjectRequired": "Please enter a title.",
+  "eventLocation": "Location",
+  "eventCalendar": "Calendar",
+  "eventPersonalCalendar": "Personal calendar",
+  "eventAllDay": "All-day event",
+  "eventStart": "Start",
+  "eventTime": "Time",
+  "eventEnd": "End",
+  "eventReminder": "Reminder",
+  "eventDescription": "Description",
+  "eventRepeat": "Repeat",
+  "eventRepeatEvery": "Every",
+  "eventRepeatUnitDays": "{count, plural, =1{day} other{days}}",
+  "@eventRepeatUnitDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRepeatUnitWeeks": "{count, plural, =1{week} other{weeks}}",
+  "@eventRepeatUnitWeeks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRepeatUnitMonths": "{count, plural, =1{month} other{months}}",
+  "@eventRepeatUnitMonths": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRepeatUnitYears": "{count, plural, =1{year} other{years}}",
+  "@eventRepeatUnitYears": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventNumberRequired": "Number from 1",
+  "eventRepeatEnd": "Ends",
+  "eventRepeatEndNever": "Never",
+  "eventRepeatEndOnDate": "On date",
+  "eventRepeatEndAfterCount": "After occurrences",
+  "eventRepeatUntil": "Until",
+  "eventRepeatCount": "Occurrences",
+  "recurrenceNone": "Does not repeat",
+  "recurrenceDaily": "Daily",
+  "recurrenceWeekly": "Weekly",
+  "recurrenceMonthly": "Monthly",
+  "recurrenceYearly": "Yearly",
+  "recurrenceEveryDays": "{count, plural, =1{Daily} other{Every {count} days}}",
+  "@recurrenceEveryDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recurrenceEveryWeeks": "{count, plural, =1{Weekly} other{Every {count} weeks}}",
+  "@recurrenceEveryWeeks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recurrenceEveryMonths": "{count, plural, =1{Monthly} other{Every {count} months}}",
+  "@recurrenceEveryMonths": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recurrenceEveryYears": "{count, plural, =1{Yearly} other{Every {count} years}}",
+  "@recurrenceEveryYears": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recurrenceOnWeekdays": "{rule} on {weekdays}",
+  "@recurrenceOnWeekdays": {
+    "placeholders": {
+      "rule": {
+        "type": "String"
+      },
+      "weekdays": {
+        "type": "String"
+      }
+    }
+  },
+  "recurrenceUntil": "{rule} until {date}",
+  "@recurrenceUntil": {
+    "placeholders": {
+      "rule": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "recurrenceCount": "{count, plural, =1{{rule}, once} other{{rule}, {count} times}}",
+  "@recurrenceCount": {
+    "placeholders": {
+      "rule": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderCount": "{count, plural, =1{1 Reminder} other{{count} Reminders}}",
+  "@reminderCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderSnoozeTooltip": "Remind again",
+  "reminderSnoozeMinutes": "{count, plural, =1{Remind me in 1 minute} other{Remind me in {count} minutes}}",
+  "@reminderSnoozeMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderSnoozeHours": "{count, plural, =1{Remind me in 1 hour} other{Remind me in {count} hours}}",
+  "@reminderSnoozeHours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderSnoozeDays": "{count, plural, =1{Remind me in 1 day} other{Remind me in {count} days}}",
+  "@reminderSnoozeDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderDueNow": "Due now",
+  "reminderDueMinutes": "{count, plural, =1{Due 1 minute ago} other{Due {count} minutes ago}}",
+  "@reminderDueMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderDueHours": "{count, plural, =1{Due 1 hour ago} other{Due {count} hours ago}}",
+  "@reminderDueHours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderDueDays": "{count, plural, =1{Due 1 day ago} other{Due {count} days ago}}",
+  "@reminderDueDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderLater": "Snooze",
+  "reminderDismiss": "Dismiss",
+  "reminderHideAll": "Hide",
+  "reminderDismissAll": "Dismiss All",
+  "notificationOpen": "Open",
+  "itemsPriorityLow": "Low",
+  "itemsPriorityNormal": "Normal",
+  "itemsPriorityHigh": "High",
+  "itemsStatusNotStarted": "Not Started",
+  "itemsStatusInProgress": "In Progress",
+  "itemsStatusWaiting": "Waiting on someone else",
+  "itemsStatusDeferred": "Deferred",
+  "itemsStatusCompleted": "Completed",
+  "itemsContactWork": "Work",
+  "itemsContactHome": "Home",
+  "itemsContactMobile": "Mobile",
+  "itemsContactFax": "Fax",
+  "itemsContactOther": "Other",
+  "itemsCollectionCalendar": "Calendar",
+  "itemsCollectionTaskList": "Task list",
+  "itemsCollectionAddressBook": "Address book",
+  "itemsReminderNone": "None",
+  "itemsReminderAtStart": "At start time",
+  "itemsReminderMinutesBefore": "{count, plural, =1{1 minute before} other{{count} minutes before}}",
+  "@itemsReminderMinutesBefore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "itemsReminderHoursBefore": "{count, plural, =1{1 hour before} other{{count} hours before}}",
+  "@itemsReminderHoursBefore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "itemsReminderDaysBefore": "{count, plural, =1{1 day before} other{{count} days before}}",
+  "@itemsReminderDaysBefore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "itemsAllDay": "All day",
+  "itemsDueNoDate": "No date",
+  "tasksFilterAll": "All Tasks",
+  "tasksFilterToday": "Today",
+  "tasksFilterOverdue": "Overdue",
+  "tasksFilterUpcoming": "Next 7 Days",
+  "tasksFilterCompleted": "Completed",
+  "tasksGroupOverdue": "Overdue",
+  "tasksGroupToday": "Today",
+  "tasksGroupTomorrow": "Tomorrow",
+  "tasksGroupThisWeek": "This Week",
+  "tasksGroupLater": "Later",
+  "tasksGroupUndated": "No Due Date",
+  "tasksGroupCompleted": "Completed",
+  "tasksGroupHeading": "{group} ({count})",
+  "@tasksGroupHeading": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tasksOpenCount": "{count, plural, one{1 open task} other{{count} open tasks}}",
+  "@tasksOpenCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tasksQuickAddHint": "Type a new task and press Enter",
+  "tasksQuickAddTooltip": "Add task",
+  "tasksEmptyList": "No tasks in this list.",
+  "tasksNoneSelected": "No task selected.",
+  "taskReopen": "Reopen",
+  "taskMarkDone": "Mark as Completed",
+  "taskEdit": "Edit",
+  "taskDelete": "Delete",
+  "taskStatus": "Status",
+  "taskPriority": "Priority",
+  "taskStartsOn": "Starts",
+  "taskDueOn": "Due",
+  "taskNoDate": "No date",
+  "taskDueOverdue": "{date} · overdue",
+  "@taskDueOverdue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "taskReminder": "Reminder",
+  "taskReminderNone": "None",
+  "taskReminderDismissed": "{dateTime} · dismissed",
+  "@taskReminderDismissed": {
+    "placeholders": {
+      "dateTime": {
+        "type": "String"
+      }
+    }
+  },
+  "taskCompletedOn": "Completed",
+  "taskNotesHeading": "NOTES",
+  "taskNoNotes": "No notes.",
+  "taskRangeError": "The due date can't be before the start date.",
+  "taskDeleteTitle": "Delete task?",
+  "taskDeleteContent": "“{title}” will be permanently deleted.",
+  "@taskDeleteContent": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "taskCancel": "Cancel",
+  "taskSave": "Save",
+  "taskEditTitle": "Edit Task",
+  "taskNewTitle": "New Task",
+  "taskSubject": "Subject",
+  "taskSubjectRequired": "Please enter a subject.",
+  "taskList": "Task list",
+  "taskListLocal": "My Tasks (local)",
+  "taskReminderOn": "Remind on",
+  "taskReminderTime": "Time",
+  "taskNotes": "Notes",
+  "contactsTitle": "Contacts",
+  "contactsCount": "{count, plural, one{1 contact} other{{count} contacts}}",
+  "@contactsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "contactsSearchHint": "Search contacts",
+  "contactsEmpty": "No contacts yet.",
+  "contactsNoMatches": "No matches.",
+  "contactsNoneSelected": "No contact selected.",
+  "contactSendMail": "Send Email",
+  "contactEdit": "Edit",
+  "contactDelete": "Delete",
+  "contactSectionEmail": "EMAIL",
+  "contactSendMailTo": "Email {address}",
+  "@contactSendMailTo": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "contactSectionPhone": "PHONE",
+  "contactSectionAddress": "ADDRESS",
+  "contactSectionMore": "MORE",
+  "contactBirthday": "Birthday",
+  "contactWebsite": "Website",
+  "contactSectionNotes": "NOTES",
+  "contactNoNotes": "No notes.",
+  "contactDeleteTitle": "Delete contact?",
+  "contactDeleteContent": "“{name}” will be permanently deleted.",
+  "@contactDeleteContent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactCancel": "Cancel",
+  "contactSave": "Save",
+  "contactEditTitle": "Edit Contact",
+  "contactNewTitle": "New Contact",
+  "contactName": "Name",
+  "contactNameRequired": "Please enter a name.",
+  "contactCompany": "Company",
+  "contactJobTitle": "Job title",
+  "contactAddressBook": "Address book",
+  "contactAddressBookLocal": "My Contacts (local)",
+  "contactEmailAddresses": "Email addresses",
+  "contactInvalidEmail": "Invalid email address",
+  "contactAddEmail": "Add email address",
+  "contactPhoneNumbers": "Phone numbers",
+  "contactAddPhone": "Add phone number",
+  "contactAddresses": "Addresses",
+  "contactAddAddress": "Add address",
+  "contactMore": "More",
+  "contactNotes": "Notes",
+  "contactRemove": "Remove",
+  "contactRemoveAddress": "Remove address",
+  "contactStreet": "Street address",
+  "contactPostalCode": "ZIP code",
+  "contactCity": "City",
+  "contactCountry": "Country",
+  "davEditTitle": "Edit Calendar and Contacts Account",
+  "davAddTitle": "Add Calendar and Contacts Account",
+  "davCancel": "Cancel",
+  "davTestConnection": "Test Connection",
+  "davSave": "Save",
+  "davIntro": "Connects a CalDAV/CardDAV server such as Nextcloud, iCloud, Posteo, mailbox.org, Synology, or Radicale. The account's calendars, task lists, and address books are synchronized in both directions.",
+  "davAccountName": "Account name",
+  "davNameRequired": "Please enter a name.",
+  "davServerAddress": "Server address",
+  "davServerRequired": "Please enter the server address.",
+  "davHttpsOnly": "Only https:// is supported.",
+  "davUsername": "Username",
+  "davUsernameRequired": "Please enter the username.",
+  "davPasswordUnchanged": "Password (leave empty to keep)",
+  "davPasswordOrAppPassword": "Password or app password",
+  "davPasswordRequired": "Please enter the password.",
+  "davTestSuccessEmpty": "Connection successful, but no calendars or address books were found.",
+  "davTestSuccessFound": "Connection successful. Found:",
+  "updateDownloadLinkFailed": "Couldn't open the download link: {link}",
+  "@updateDownloadLinkFailed": {
+    "placeholders": {
+      "link": {
+        "type": "String"
+      }
+    }
+  },
+  "updateTitleReady": "Update Ready",
+  "updateTitleFailed": "Update Failed",
+  "updateTitleAvailable": "New Version Available",
+  "updateVersionAvailable": "MAICENTA {version} is available. You have {currentVersion} installed.",
+  "@updateVersionAvailable": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "currentVersion": {
+        "type": "String"
+      }
+    }
+  },
+  "updateDownloadSize": "Download: {size}",
+  "@updateDownloadSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "updateReleaseNotes": "What's New",
+  "updateManualInstallHint": "After the download, quit MAICENTA, open the DMG, and drag the app into the Applications folder to replace the old version. Your profile is kept.",
+  "updateRestartHint": "MAICENTA restarts to install the update. The new version takes over your profile. For beta versions, export your profile first (File → Import/Export).",
+  "updateDownloading": "Downloading … {progress}%",
+  "@updateDownloading": {
+    "placeholders": {
+      "progress": {
+        "type": "int"
+      }
+    }
+  },
+  "updateReadyHint": "The update has been downloaded and verified. Restart now, or install it the next time MAICENTA starts.",
+  "updateRestarting": "Restarting MAICENTA …",
+  "updateUnknownError": "Unknown error",
+  "updateSkipVersion": "Skip This Version",
+  "updateLater": "Later",
+  "updateNow": "Update Now",
+  "updateDownload": "Download",
+  "updateOnNextStart": "On Next Start",
+  "updateRestartNow": "Restart Now",
+  "updateClose": "Close",
+  "updateRetry": "Try Again",
+  "aboutTitle": "About MAICENTA",
+  "aboutVersion": "Version {version}",
+  "@aboutVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutBeta": "Beta",
+  "aboutDescription": "Local, modular workspace for mail, calendar, tasks, and contacts. License: Mozilla Public License 2.0.",
+  "aboutDiagnosticsHint": "Please include this line in bug reports:",
+  "aboutCopyToClipboard": "Copy to clipboard",
+  "aboutSourceCode": "Source code",
+  "aboutReleases": "Releases and notes",
+  "aboutReportIssue": "Report a bug or suggest an idea",
+  "aboutReportSecurity": "Report a security vulnerability privately",
+  "aboutLicenses": "Open-Source Licenses",
+  "aboutClose": "Close",
+  "newerProfileTitle": "Profile Is From a Newer Version",
+  "newerProfileStartupExplanation": "This profile was last opened with a newer version of MAICENTA and can't be read by this version. Your data is unchanged. Install the current version to continue.",
+  "newerProfileImportExplanation": "This backup was created with a newer version of MAICENTA and can't be read by this version. Your current profile is unchanged. Install the current version, then import the backup again.",
+  "newerProfileDetails": "Profile schema {profileSchema}; this version supports up to schema {supportedSchema}.",
+  "@newerProfileDetails": {
+    "placeholders": {
+      "profileSchema": {
+        "type": "int"
+      },
+      "supportedSchema": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -16,6 +16,12 @@ section of the tagged version into the GitHub Release notes.
   Google has verified the app, only registered test users can sign in.
 - A trash button on every mail in the list moves it to the trash with one
   click.
+- An English user interface. File → Options → Language switches between
+  the system language, German, and English without a restart; "System
+  language" shows German on German systems and English everywhere else.
+  Dates follow the language (`27/07/2026` and `Monday, 27 July 2026` in
+  English), and so do synchronization warnings from the core and the
+  welcome message of a new profile.
 
 ### Changed
 

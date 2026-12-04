@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:intl/intl.dart';
+
+import '../../l10n/l10n.dart';
 import '../../src/rust/api/updates.dart' as rust;
 
 /// A newer MAICENTA release offered to the user.
@@ -284,12 +287,18 @@ class AppUpdateService {
   }
 }
 
-/// `42,5 MB`; empty when the size is unknown.
+/// `42,5 MB` (with the decimal separator of the app language); empty when
+/// the size is unknown.
 String formatDownloadSize(int bytes) {
   if (bytes <= 0) return '';
   final megabytes = bytes / (1024 * 1024);
   final text = megabytes >= 10
       ? megabytes.toStringAsFixed(0)
-      : megabytes.toStringAsFixed(1).replaceAll('.', ',');
+      : megabytes
+            .toStringAsFixed(1)
+            .replaceAll('.', _decimalSeparator(appL10n.localeName));
   return '$text MB';
 }
+
+String _decimalSeparator(String locale) =>
+    NumberFormat.decimalPattern(locale).symbols.DECIMAL_SEP;

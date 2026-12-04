@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 
 import '../../app_theme.dart';
+import '../../l10n/l10n.dart';
 import 'mail_data.dart';
 import 'mailbox_labels.dart';
 import 'safe_message_html.dart';
@@ -128,9 +129,9 @@ class _MessageWindowState extends State<_MessageWindow> {
       });
       if (!externalImagesAllowed) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'Die Serverkopie enthält keine darstellbaren externen Bilder.',
+              context.l10n.messageWindowNoDisplayableExternalImages,
             ),
           ),
         );
@@ -184,14 +185,18 @@ class _MessageWindowState extends State<_MessageWindow> {
           const SizedBox(width: 9),
           Expanded(
             child: Text(
-              '${message.subject.isEmpty ? '(Kein Betreff)' : message.subject} – Nachricht',
+              context.l10n.messageWindowTitle(
+                message.subject.isEmpty
+                    ? context.l10n.messageWindowNoSubject
+                    : message.subject,
+              ),
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 12.5),
             ),
           ),
           IconButton(
             key: const Key('message-window-close'),
-            tooltip: 'Schließen',
+            tooltip: context.l10n.messageWindowClose,
             onPressed: () => Navigator.pop(context),
             icon: const Icon(Icons.close, size: 19),
           ),
@@ -232,7 +237,10 @@ class _MessageWindowState extends State<_MessageWindow> {
                     ),
                   ),
                 ),
-                child: Text(tab, style: const TextStyle(fontSize: 11.5)),
+                child: Text(
+                  _tabLabel(tab),
+                  style: const TextStyle(fontSize: 11.5),
+                ),
               ),
             ),
         ],
@@ -240,28 +248,36 @@ class _MessageWindowState extends State<_MessageWindow> {
     );
   }
 
+  /// Tabs are identified by their German names, which also form their keys.
+  String _tabLabel(String tab) => switch (tab) {
+    'Datei' => context.l10n.messageWindowTabFile,
+    'Ansicht' => context.l10n.messageWindowTabView,
+    _ => context.l10n.messageWindowTabMessage,
+  };
+
   Widget _ribbon() {
+    final l10n = context.l10n;
     final groups = switch (selectedTab) {
       'Datei' => [
         _MessageRibbonGroup(
-          label: 'Fenster',
+          label: l10n.messageWindowGroupWindow,
           children: [
             _command(
               key: 'message-file-close',
               icon: Icons.close,
-              label: 'Schließen',
+              label: l10n.messageWindowClose,
               onTap: () => Navigator.pop(context),
             ),
           ],
         ),
         if (message.attachments.isNotEmpty)
           _MessageRibbonGroup(
-            label: 'Anlagen',
+            label: l10n.messageWindowGroupAttachments,
             children: [
               _command(
                 key: 'message-save-all-attachments',
                 icon: Icons.download_outlined,
-                label: 'Alle speichern',
+                label: l10n.messageWindowSaveAll,
                 onTap: () async {
                   for (final attachment in message.attachments) {
                     await widget.onSaveAttachment(attachment);
@@ -273,35 +289,37 @@ class _MessageWindowState extends State<_MessageWindow> {
       ],
       'Ansicht' => [
         _MessageRibbonGroup(
-          label: 'Zoom',
+          label: l10n.messageWindowGroupZoom,
           children: [
             _command(
               key: 'message-zoom-out',
               icon: Icons.zoom_out,
-              label: 'Kleiner',
+              label: l10n.messageWindowZoomOut,
               onTap: () => setState(() => zoom = (zoom - .1).clamp(.8, 1.6)),
             ),
             _command(
               key: 'message-zoom-reset',
               icon: Icons.filter_center_focus,
-              label: '100 %',
+              label: l10n.messageWindowZoomPercent(100),
               onTap: () => setState(() => zoom = 1),
             ),
             _command(
               key: 'message-zoom-in',
               icon: Icons.zoom_in,
-              label: 'Größer',
+              label: l10n.messageWindowZoomIn,
               onTap: () => setState(() => zoom = (zoom + .1).clamp(.8, 1.6)),
             ),
           ],
         ),
         _MessageRibbonGroup(
-          label: 'Kopfzeilen',
+          label: l10n.messageWindowGroupHeaders,
           children: [
             _command(
               key: 'message-toggle-details',
               icon: showDetails ? Icons.expand_less : Icons.expand_more,
-              label: showDetails ? 'Weniger' : 'Details',
+              label: showDetails
+                  ? l10n.messageWindowLessDetails
+                  : l10n.messageWindowMoreDetails,
               onTap: () => setState(() => showDetails = !showDetails),
             ),
           ],
@@ -327,15 +345,16 @@ class _MessageWindowState extends State<_MessageWindow> {
   }
 
   List<Widget> _messageGroups() {
+    final l10n = context.l10n;
     if (message.draft) {
       return [
         _MessageRibbonGroup(
-          label: 'Entwurf',
+          label: l10n.messageWindowGroupDraft,
           children: [
             _command(
               key: 'message-edit-draft',
               icon: Icons.edit_outlined,
-              label: 'Bearbeiten',
+              label: l10n.messageWindowEditDraft,
               onTap: () => widget.onEditDraft(message),
             ),
           ],
@@ -345,45 +364,49 @@ class _MessageWindowState extends State<_MessageWindow> {
     }
     return [
       _MessageRibbonGroup(
-        label: 'Antworten',
+        label: l10n.messageWindowGroupRespond,
         children: [
           _command(
             key: 'message-window-reply',
             icon: Icons.reply,
-            label: 'Antworten',
+            label: l10n.messageWindowReply,
             onTap: () => widget.onReply(message),
           ),
           _command(
             key: 'message-window-reply-all',
             icon: Icons.reply_all,
-            label: 'Allen antworten',
+            label: l10n.messageWindowReplyAll,
             onTap: () => widget.onReplyAll(message),
           ),
           _command(
             key: 'message-window-forward',
             icon: Icons.forward,
-            label: 'Weiterleiten',
+            label: l10n.messageWindowForward,
             onTap: () => widget.onForward(message),
           ),
         ],
       ),
       _organizationGroup(),
       _MessageRibbonGroup(
-        label: 'Markierungen',
+        label: l10n.messageWindowGroupTags,
         children: [
           _command(
             key: 'message-window-toggle-read',
             icon: message.unread
                 ? Icons.mark_email_read_outlined
                 : Icons.mark_email_unread_outlined,
-            label: message.unread ? 'Gelesen' : 'Ungelesen',
+            label: message.unread
+                ? l10n.messageWindowMarkRead
+                : l10n.messageWindowMarkUnread,
             onTap: () =>
                 updateMessage(message.copyWith(unread: !message.unread)),
           ),
           _command(
             key: 'message-window-toggle-flag',
             icon: message.flagged ? Icons.flag : Icons.outlined_flag,
-            label: message.flagged ? 'Markiert' : 'Markieren',
+            label: message.flagged
+                ? l10n.messageWindowFlagged
+                : l10n.messageWindowFlag,
             active: message.flagged,
             onTap: () =>
                 updateMessage(message.copyWith(flagged: !message.flagged)),
@@ -403,19 +426,20 @@ class _MessageWindowState extends State<_MessageWindow> {
               folder.id != message.mailboxId,
         )
         .toList(growable: false);
+    final l10n = context.l10n;
     return _MessageRibbonGroup(
-      label: 'Verschieben',
+      label: l10n.messageWindowGroupMove,
       children: [
         _command(
           key: 'message-window-archive',
           icon: Icons.archive_outlined,
-          label: 'Archivieren',
+          label: l10n.messageWindowArchive,
           enabled: archive != null,
           onTap: archive == null ? null : () => moveTo(archive.id, close: true),
         ),
         PopupMenuButton<String>(
           key: const Key('message-window-move'),
-          tooltip: 'In Ordner verschieben',
+          tooltip: l10n.messageWindowMoveToFolder,
           enabled: destinations.isNotEmpty,
           onSelected: (mailboxId) => moveTo(mailboxId, close: true),
           itemBuilder: (_) => [
@@ -425,15 +449,15 @@ class _MessageWindowState extends State<_MessageWindow> {
                 child: Text(mailboxDisplayName(context, folder)),
               ),
           ],
-          child: const _MessageCommandBody(
+          child: _MessageCommandBody(
             icon: Icons.drive_file_move_outlined,
-            label: 'Verschieben',
+            label: l10n.messageWindowMove,
           ),
         ),
         _command(
           key: 'message-window-delete',
           icon: Icons.delete_outline,
-          label: 'Löschen',
+          label: l10n.messageWindowDelete,
           enabled: trash != null,
           onTap: trash == null ? null : () => moveTo(trash.id, close: true),
         ),
@@ -471,6 +495,7 @@ class _MessageWindowState extends State<_MessageWindow> {
       message.body,
       message.plainText,
     );
+    final l10n = context.l10n;
     final canRequestRemoteContent =
         !message.draft &&
         message.accountId != 'personal' &&
@@ -490,7 +515,9 @@ class _MessageWindowState extends State<_MessageWindow> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                message.subject.isEmpty ? '(Kein Betreff)' : message.subject,
+                message.subject.isEmpty
+                    ? l10n.messageWindowNoSubject
+                    : message.subject,
                 style: TextStyle(
                   fontSize: 21 * zoom,
                   fontWeight: FontWeight.w500,
@@ -521,7 +548,7 @@ class _MessageWindowState extends State<_MessageWindow> {
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                         if (showDetails) ...[
-                          _addressLine('An', to),
+                          _addressLine(l10n.messageWindowTo, to),
                           if (cc.isNotEmpty) _addressLine('Cc', cc),
                           if (bcc.isNotEmpty) _addressLine('Bcc', bcc),
                         ],
@@ -550,13 +577,13 @@ class _MessageWindowState extends State<_MessageWindow> {
                 child: Text(
                   message.draft
                       ? message.draftSynchronized
-                            ? 'IMAP-Entwurf · Synchronisiert'
-                            : 'Lokaler Entwurf · Synchronisierung ausstehend'
+                            ? l10n.messageWindowImapDraftSynchronized
+                            : l10n.messageWindowLocalDraftPending
                       : externalImagesAllowed
-                      ? 'Sichere Standard-HTML-Ansicht · Externe Bilder geladen · Skripte blockiert'
+                      ? l10n.messageWindowSafeViewImagesLoaded
                       : blockedRemoteImages
-                      ? 'Sichere Standard-HTML-Ansicht · Externe Bilder und Skripte blockiert'
-                      : 'Sichere Standard-HTML-Ansicht · Externe Inhalte blockiert',
+                      ? l10n.messageWindowSafeViewImagesBlocked
+                      : l10n.messageWindowSafeViewContentBlocked,
                   style: const TextStyle(fontSize: 10.5),
                 ),
               ),
@@ -567,8 +594,8 @@ class _MessageWindowState extends State<_MessageWindow> {
                   icon: const Icon(Icons.image_outlined, size: 16),
                   label: Text(
                     blockedRemoteImages || unresolvedImages
-                        ? 'Bilder laden'
-                        : 'Inhalt erneut laden',
+                        ? l10n.messageWindowLoadImages
+                        : l10n.messageWindowReloadContent,
                     style: const TextStyle(fontSize: 11),
                   ),
                 ),
@@ -584,8 +611,8 @@ class _MessageWindowState extends State<_MessageWindow> {
                 if (!hasVisibleText && !externalImagesAllowed) ...[
                   Text(
                     blockedRemoteImages
-                        ? 'Diese Nachricht enthält keinen lokal darstellbaren Text. Sie besteht möglicherweise nur aus externen Bildern.'
-                        : 'Für diese Nachricht ist kein darstellbarer Text lokal gespeichert. Der Inhalt kann erneut vom Mailserver geladen werden.',
+                        ? l10n.messageWindowOnlyExternalImages
+                        : l10n.messageWindowNoLocalText,
                     style: TextStyle(
                       fontSize: 12,
                       color: MaicentaPalette.of(context).mutedText,
@@ -605,7 +632,9 @@ class _MessageWindowState extends State<_MessageWindow> {
                     onTapUrl: (url) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('Externer Link blockiert: $url'),
+                          content: Text(
+                            l10n.messageWindowExternalLinkBlocked(url),
+                          ),
                         ),
                       );
                       return true;
@@ -625,7 +654,10 @@ class _MessageWindowState extends State<_MessageWindow> {
     return Padding(
       padding: const EdgeInsets.only(top: 3),
       child: SelectableText(
-        '$label: ${value.isEmpty ? 'Nicht angegeben' : value}',
+        context.l10n.messageWindowAddressLine(
+          label,
+          value.isEmpty ? context.l10n.messageWindowNotSpecified : value,
+        ),
         style: TextStyle(
           fontSize: 11,
           color: MaicentaPalette.of(context).mutedText,
@@ -676,18 +708,23 @@ class _MessageWindowState extends State<_MessageWindow> {
       child: Row(
         children: [
           Text(
-            message.unread ? 'Ungelesen' : 'Gelesen',
+            message.unread
+                ? context.l10n.messageWindowStatusUnread
+                : context.l10n.messageWindowStatusRead,
             style: const TextStyle(fontSize: 10),
           ),
           if (message.flagged) ...[
             const SizedBox(width: 12),
             const Icon(Icons.flag, size: 13, color: Color(0xFFC74432)),
             const SizedBox(width: 3),
-            const Text('Markiert', style: TextStyle(fontSize: 10)),
+            Text(
+              context.l10n.messageWindowFlagged,
+              style: const TextStyle(fontSize: 10),
+            ),
           ],
           const Spacer(),
           Text(
-            '${(zoom * 100).round()} %',
+            context.l10n.messageWindowZoomPercent((zoom * 100).round()),
             style: const TextStyle(fontSize: 10),
           ),
         ],

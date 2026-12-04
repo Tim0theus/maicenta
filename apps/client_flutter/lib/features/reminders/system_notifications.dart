@@ -11,6 +11,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../l10n/l10n.dart';
+
 /// One reminder the system should announce.
 class PlannedNotification {
   const PlannedNotification({
@@ -136,14 +138,16 @@ class LocalSystemNotifier implements SystemNotifier {
       tz_data.initializeTimeZones();
       final plugin = FlutterLocalNotificationsPlugin();
       final initialized = await plugin.initialize(
-        settings: const InitializationSettings(
-          macOS: DarwinInitializationSettings(
+        settings: InitializationSettings(
+          macOS: const DarwinInitializationSettings(
             requestAlertPermission: true,
             requestSoundPermission: true,
             requestBadgePermission: false,
           ),
-          linux: LinuxInitializationSettings(defaultActionName: 'Öffnen'),
-          windows: WindowsInitializationSettings(
+          linux: LinuxInitializationSettings(
+            defaultActionName: appL10n.notificationOpen,
+          ),
+          windows: const WindowsInitializationSettings(
             appName: 'MAICENTA',
             appUserModelId: 'eu.be-rich.maicenta',
             guid: '7f1c4c2e-5b1a-4b7a-9c7e-3d9a8f6e2b10',
