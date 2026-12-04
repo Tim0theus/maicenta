@@ -26,5 +26,260 @@
   "virtualFlagged": "Flagged",
   "virtualUnread": "Unread",
   "optionsLanguage": "Language",
-  "optionsLanguageSystem": "System language"
+  "optionsLanguageSystem": "System language",
+  "tasksFilterAll": "All Tasks",
+  "tasksFilterToday": "Today",
+  "tasksFilterOverdue": "Overdue",
+  "tasksFilterUpcoming": "Next 7 Days",
+  "tasksFilterCompleted": "Completed",
+  "tasksGroupOverdue": "Overdue",
+  "tasksGroupToday": "Today",
+  "tasksGroupTomorrow": "Tomorrow",
+  "tasksGroupThisWeek": "This Week",
+  "tasksGroupLater": "Later",
+  "tasksGroupUndated": "No Due Date",
+  "tasksGroupCompleted": "Completed",
+  "tasksGroupHeading": "{group} ({count})",
+  "@tasksGroupHeading": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tasksOpenCount": "{count, plural, one{1 open task} other{{count} open tasks}}",
+  "@tasksOpenCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tasksQuickAddHint": "Type a new task and press Enter",
+  "tasksQuickAddTooltip": "Add task",
+  "tasksEmptyList": "No tasks in this list.",
+  "tasksNoneSelected": "No task selected.",
+  "taskReopen": "Reopen",
+  "taskMarkDone": "Mark as Completed",
+  "taskEdit": "Edit",
+  "taskDelete": "Delete",
+  "taskStatus": "Status",
+  "taskPriority": "Priority",
+  "taskStartsOn": "Starts",
+  "taskDueOn": "Due",
+  "taskNoDate": "No date",
+  "taskDueOverdue": "{date} · overdue",
+  "@taskDueOverdue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "taskReminder": "Reminder",
+  "taskReminderNone": "None",
+  "taskReminderDismissed": "{dateTime} · dismissed",
+  "@taskReminderDismissed": {
+    "placeholders": {
+      "dateTime": {
+        "type": "String"
+      }
+    }
+  },
+  "taskCompletedOn": "Completed",
+  "taskNotesHeading": "NOTES",
+  "taskNoNotes": "No notes.",
+  "taskRangeError": "The due date can't be before the start date.",
+  "taskDeleteTitle": "Delete task?",
+  "taskDeleteContent": "“{title}” will be permanently deleted.",
+  "@taskDeleteContent": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "taskCancel": "Cancel",
+  "taskSave": "Save",
+  "taskEditTitle": "Edit Task",
+  "taskNewTitle": "New Task",
+  "taskSubject": "Subject",
+  "taskSubjectRequired": "Please enter a subject.",
+  "taskList": "Task list",
+  "taskListLocal": "My Tasks (local)",
+  "taskReminderOn": "Remind on",
+  "taskReminderTime": "Time",
+  "taskNotes": "Notes",
+  "contactsTitle": "Contacts",
+  "contactsCount": "{count, plural, one{1 contact} other{{count} contacts}}",
+  "@contactsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "contactsSearchHint": "Search contacts",
+  "contactsEmpty": "No contacts yet.",
+  "contactsNoMatches": "No matches.",
+  "contactsNoneSelected": "No contact selected.",
+  "contactSendMail": "Send Email",
+  "contactEdit": "Edit",
+  "contactDelete": "Delete",
+  "contactSectionEmail": "EMAIL",
+  "contactSendMailTo": "Email {address}",
+  "@contactSendMailTo": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "contactSectionPhone": "PHONE",
+  "contactSectionAddress": "ADDRESS",
+  "contactSectionMore": "MORE",
+  "contactBirthday": "Birthday",
+  "contactWebsite": "Website",
+  "contactSectionNotes": "NOTES",
+  "contactNoNotes": "No notes.",
+  "contactDeleteTitle": "Delete contact?",
+  "contactDeleteContent": "“{name}” will be permanently deleted.",
+  "@contactDeleteContent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactCancel": "Cancel",
+  "contactSave": "Save",
+  "contactEditTitle": "Edit Contact",
+  "contactNewTitle": "New Contact",
+  "contactName": "Name",
+  "contactNameRequired": "Please enter a name.",
+  "contactCompany": "Company",
+  "contactJobTitle": "Job title",
+  "contactAddressBook": "Address book",
+  "contactAddressBookLocal": "My Contacts (local)",
+  "contactEmailAddresses": "Email addresses",
+  "contactInvalidEmail": "Invalid email address",
+  "contactAddEmail": "Add email address",
+  "contactPhoneNumbers": "Phone numbers",
+  "contactAddPhone": "Add phone number",
+  "contactAddresses": "Addresses",
+  "contactAddAddress": "Add address",
+  "contactMore": "More",
+  "contactNotes": "Notes",
+  "contactRemove": "Remove",
+  "contactRemoveAddress": "Remove address",
+  "contactStreet": "Street address",
+  "contactPostalCode": "ZIP code",
+  "contactCity": "City",
+  "contactCountry": "Country",
+  "davEditTitle": "Edit Calendar and Contacts Account",
+  "davAddTitle": "Add Calendar and Contacts Account",
+  "davCancel": "Cancel",
+  "davTestConnection": "Test Connection",
+  "davSave": "Save",
+  "davIntro": "Connects a CalDAV/CardDAV server such as Nextcloud, iCloud, Posteo, mailbox.org, Synology, or Radicale. The account's calendars, task lists, and address books are synchronized in both directions.",
+  "davAccountName": "Account name",
+  "davNameRequired": "Please enter a name.",
+  "davServerAddress": "Server address",
+  "davServerRequired": "Please enter the server address.",
+  "davHttpsOnly": "Only https:// is supported.",
+  "davUsername": "Username",
+  "davUsernameRequired": "Please enter the username.",
+  "davPasswordUnchanged": "Password (leave empty to keep)",
+  "davPasswordOrAppPassword": "Password or app password",
+  "davPasswordRequired": "Please enter the password.",
+  "davTestSuccessEmpty": "Connection successful, but no calendars or address books were found.",
+  "davTestSuccessFound": "Connection successful. Found:",
+  "updateDownloadLinkFailed": "Couldn't open the download link: {link}",
+  "@updateDownloadLinkFailed": {
+    "placeholders": {
+      "link": {
+        "type": "String"
+      }
+    }
+  },
+  "updateTitleReady": "Update Ready",
+  "updateTitleFailed": "Update Failed",
+  "updateTitleAvailable": "New Version Available",
+  "updateVersionAvailable": "MAICENTA {version} is available. You have {currentVersion} installed.",
+  "@updateVersionAvailable": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "currentVersion": {
+        "type": "String"
+      }
+    }
+  },
+  "updateDownloadSize": "Download: {size}",
+  "@updateDownloadSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "updateReleaseNotes": "What's New",
+  "updateManualInstallHint": "After the download, quit MAICENTA, open the DMG, and drag the app into the Applications folder to replace the old version. Your profile is kept.",
+  "updateRestartHint": "MAICENTA restarts to install the update. The new version takes over your profile. For beta versions, export your profile first (File → Import/Export).",
+  "updateDownloading": "Downloading … {progress}%",
+  "@updateDownloading": {
+    "placeholders": {
+      "progress": {
+        "type": "int"
+      }
+    }
+  },
+  "updateReadyHint": "The update has been downloaded and verified. Restart now, or install it the next time MAICENTA starts.",
+  "updateRestarting": "Restarting MAICENTA …",
+  "updateUnknownError": "Unknown error",
+  "updateSkipVersion": "Skip This Version",
+  "updateLater": "Later",
+  "updateNow": "Update Now",
+  "updateDownload": "Download",
+  "updateOnNextStart": "On Next Start",
+  "updateRestartNow": "Restart Now",
+  "updateClose": "Close",
+  "updateRetry": "Try Again",
+  "aboutTitle": "About MAICENTA",
+  "aboutVersion": "Version {version}",
+  "@aboutVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutBeta": "Beta",
+  "aboutDescription": "Local, modular workspace for mail, calendar, tasks, and contacts. License: Mozilla Public License 2.0.",
+  "aboutDiagnosticsHint": "Please include this line in bug reports:",
+  "aboutCopyToClipboard": "Copy to clipboard",
+  "aboutSourceCode": "Source code",
+  "aboutReleases": "Releases and notes",
+  "aboutReportIssue": "Report a bug or suggest an idea",
+  "aboutReportSecurity": "Report a security vulnerability privately",
+  "aboutLicenses": "Open-Source Licenses",
+  "aboutClose": "Close",
+  "newerProfileTitle": "Profile Is From a Newer Version",
+  "newerProfileStartupExplanation": "This profile was last opened with a newer version of MAICENTA and can't be read by this version. Your data is unchanged. Install the current version to continue.",
+  "newerProfileImportExplanation": "This backup was created with a newer version of MAICENTA and can't be read by this version. Your current profile is unchanged. Install the current version, then import the backup again.",
+  "newerProfileDetails": "Profile schema {profileSchema}; this version supports up to schema {supportedSchema}.",
+  "@newerProfileDetails": {
+    "placeholders": {
+      "profileSchema": {
+        "type": "int"
+      },
+      "supportedSchema": {
+        "type": "int"
+      }
+    }
+  }
 }

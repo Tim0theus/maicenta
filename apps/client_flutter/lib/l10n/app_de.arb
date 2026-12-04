@@ -26,5 +26,260 @@
   "virtualFlagged": "Markiert",
   "virtualUnread": "Ungelesen",
   "optionsLanguage": "Sprache",
-  "optionsLanguageSystem": "Systemsprache"
+  "optionsLanguageSystem": "Systemsprache",
+  "tasksFilterAll": "Alle Aufgaben",
+  "tasksFilterToday": "Heute",
+  "tasksFilterOverdue": "Überfällig",
+  "tasksFilterUpcoming": "Nächste 7 Tage",
+  "tasksFilterCompleted": "Erledigt",
+  "tasksGroupOverdue": "Überfällig",
+  "tasksGroupToday": "Heute",
+  "tasksGroupTomorrow": "Morgen",
+  "tasksGroupThisWeek": "Diese Woche",
+  "tasksGroupLater": "Später",
+  "tasksGroupUndated": "Ohne Fälligkeitsdatum",
+  "tasksGroupCompleted": "Erledigt",
+  "tasksGroupHeading": "{group} ({count})",
+  "@tasksGroupHeading": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tasksOpenCount": "{count, plural, one{1 offene Aufgabe} other{{count} offene Aufgaben}}",
+  "@tasksOpenCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tasksQuickAddHint": "Neue Aufgabe eingeben und Eingabe drücken",
+  "tasksQuickAddTooltip": "Aufgabe anlegen",
+  "tasksEmptyList": "Keine Aufgaben in dieser Liste.",
+  "tasksNoneSelected": "Keine Aufgabe ausgewählt.",
+  "taskReopen": "Erneut öffnen",
+  "taskMarkDone": "Als erledigt markieren",
+  "taskEdit": "Bearbeiten",
+  "taskDelete": "Löschen",
+  "taskStatus": "Status",
+  "taskPriority": "Priorität",
+  "taskStartsOn": "Beginnt am",
+  "taskDueOn": "Fällig am",
+  "taskNoDate": "Kein Datum",
+  "taskDueOverdue": "{date} · überfällig",
+  "@taskDueOverdue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "taskReminder": "Erinnerung",
+  "taskReminderNone": "Keine",
+  "taskReminderDismissed": "{dateTime} · geschlossen",
+  "@taskReminderDismissed": {
+    "placeholders": {
+      "dateTime": {
+        "type": "String"
+      }
+    }
+  },
+  "taskCompletedOn": "Erledigt am",
+  "taskNotesHeading": "NOTIZEN",
+  "taskNoNotes": "Keine Notizen.",
+  "taskRangeError": "Das Fälligkeitsdatum darf nicht vor dem Beginn liegen.",
+  "taskDeleteTitle": "Aufgabe löschen?",
+  "taskDeleteContent": "„{title}“ wird endgültig entfernt.",
+  "@taskDeleteContent": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "taskCancel": "Abbrechen",
+  "taskSave": "Speichern",
+  "taskEditTitle": "Aufgabe bearbeiten",
+  "taskNewTitle": "Neue Aufgabe",
+  "taskSubject": "Betreff",
+  "taskSubjectRequired": "Bitte einen Betreff eingeben.",
+  "taskList": "Aufgabenliste",
+  "taskListLocal": "Meine Aufgaben (lokal)",
+  "taskReminderOn": "Erinnerung am",
+  "taskReminderTime": "Uhrzeit",
+  "taskNotes": "Notizen",
+  "contactsTitle": "Kontakte",
+  "contactsCount": "{count, plural, one{1 Kontakt} other{{count} Kontakte}}",
+  "@contactsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "contactsSearchHint": "Kontakte durchsuchen",
+  "contactsEmpty": "Noch keine Kontakte.",
+  "contactsNoMatches": "Keine Treffer.",
+  "contactsNoneSelected": "Kein Kontakt ausgewählt.",
+  "contactSendMail": "E-Mail senden",
+  "contactEdit": "Bearbeiten",
+  "contactDelete": "Löschen",
+  "contactSectionEmail": "E-MAIL",
+  "contactSendMailTo": "E-Mail an {address}",
+  "@contactSendMailTo": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "contactSectionPhone": "TELEFON",
+  "contactSectionAddress": "ADRESSE",
+  "contactSectionMore": "WEITERES",
+  "contactBirthday": "Geburtstag",
+  "contactWebsite": "Webseite",
+  "contactSectionNotes": "NOTIZEN",
+  "contactNoNotes": "Keine Notizen.",
+  "contactDeleteTitle": "Kontakt löschen?",
+  "contactDeleteContent": "„{name}“ wird endgültig entfernt.",
+  "@contactDeleteContent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactCancel": "Abbrechen",
+  "contactSave": "Speichern",
+  "contactEditTitle": "Kontakt bearbeiten",
+  "contactNewTitle": "Neuer Kontakt",
+  "contactName": "Name",
+  "contactNameRequired": "Bitte einen Namen eingeben.",
+  "contactCompany": "Firma",
+  "contactJobTitle": "Position",
+  "contactAddressBook": "Adressbuch",
+  "contactAddressBookLocal": "Meine Kontakte (lokal)",
+  "contactEmailAddresses": "E-Mail-Adressen",
+  "contactInvalidEmail": "Ungültige E-Mail-Adresse",
+  "contactAddEmail": "E-Mail-Adresse hinzufügen",
+  "contactPhoneNumbers": "Telefonnummern",
+  "contactAddPhone": "Telefonnummer hinzufügen",
+  "contactAddresses": "Adressen",
+  "contactAddAddress": "Adresse hinzufügen",
+  "contactMore": "Weiteres",
+  "contactNotes": "Notizen",
+  "contactRemove": "Entfernen",
+  "contactRemoveAddress": "Adresse entfernen",
+  "contactStreet": "Straße und Hausnummer",
+  "contactPostalCode": "PLZ",
+  "contactCity": "Ort",
+  "contactCountry": "Land",
+  "davEditTitle": "Kalender- und Kontaktkonto bearbeiten",
+  "davAddTitle": "Kalender- und Kontaktkonto hinzufügen",
+  "davCancel": "Abbrechen",
+  "davTestConnection": "Verbindung testen",
+  "davSave": "Speichern",
+  "davIntro": "Verbindet einen CalDAV/CardDAV-Server wie Nextcloud, iCloud, Posteo, mailbox.org, Synology oder Radicale. Kalender, Aufgabenlisten und Adressbücher des Kontos werden in beide Richtungen abgeglichen.",
+  "davAccountName": "Kontoname",
+  "davNameRequired": "Bitte einen Namen eingeben.",
+  "davServerAddress": "Server-Adresse",
+  "davServerRequired": "Bitte die Server-Adresse eingeben.",
+  "davHttpsOnly": "Nur https:// wird unterstützt.",
+  "davUsername": "Benutzername",
+  "davUsernameRequired": "Bitte den Benutzernamen eingeben.",
+  "davPasswordUnchanged": "Passwort (leer = unverändert)",
+  "davPasswordOrAppPassword": "Passwort oder App-Passwort",
+  "davPasswordRequired": "Bitte das Passwort eingeben.",
+  "davTestSuccessEmpty": "Verbindung erfolgreich, aber keine Kalender oder Adressbücher gefunden.",
+  "davTestSuccessFound": "Verbindung erfolgreich. Gefunden:",
+  "updateDownloadLinkFailed": "Der Download-Link konnte nicht geöffnet werden: {link}",
+  "@updateDownloadLinkFailed": {
+    "placeholders": {
+      "link": {
+        "type": "String"
+      }
+    }
+  },
+  "updateTitleReady": "Update bereit",
+  "updateTitleFailed": "Update fehlgeschlagen",
+  "updateTitleAvailable": "Neue Version verfügbar",
+  "updateVersionAvailable": "MAICENTA {version} ist verfügbar. Installiert ist {currentVersion}.",
+  "@updateVersionAvailable": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "currentVersion": {
+        "type": "String"
+      }
+    }
+  },
+  "updateDownloadSize": "Download: {size}",
+  "@updateDownloadSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "updateReleaseNotes": "Neu in dieser Version",
+  "updateManualInstallHint": "Nach dem Download MAICENTA beenden, die DMG öffnen und die App in den Ordner „Programme“ ziehen, um die alte Version zu ersetzen. Das Profil bleibt erhalten.",
+  "updateRestartHint": "MAICENTA startet für das Update neu. Das Profil wird von der neuen Version übernommen. Bei Beta-Versionen empfiehlt sich vorher ein Profil-Export (Datei → Import/Export).",
+  "updateDownloading": "Wird heruntergeladen … {progress} %",
+  "@updateDownloading": {
+    "placeholders": {
+      "progress": {
+        "type": "int"
+      }
+    }
+  },
+  "updateReadyHint": "Das Update ist heruntergeladen und geprüft. Jetzt neu starten oder beim nächsten Start von MAICENTA installieren.",
+  "updateRestarting": "MAICENTA wird neu gestartet …",
+  "updateUnknownError": "Unbekannter Fehler",
+  "updateSkipVersion": "Diese Version überspringen",
+  "updateLater": "Später",
+  "updateNow": "Jetzt aktualisieren",
+  "updateDownload": "Herunterladen",
+  "updateOnNextStart": "Beim nächsten Start",
+  "updateRestartNow": "Jetzt neu starten",
+  "updateClose": "Schließen",
+  "updateRetry": "Erneut versuchen",
+  "aboutTitle": "Über MAICENTA",
+  "aboutVersion": "Version {version}",
+  "@aboutVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutBeta": "Beta",
+  "aboutDescription": "Lokaler, modularer Arbeitsplatz für E-Mail, Kalender, Aufgaben und Kontakte. Lizenz: Mozilla Public License 2.0.",
+  "aboutDiagnosticsHint": "Bitte gib in Fehlerberichten diese Zeile an:",
+  "aboutCopyToClipboard": "In die Zwischenablage kopieren",
+  "aboutSourceCode": "Quellcode",
+  "aboutReleases": "Versionen und Hinweise",
+  "aboutReportIssue": "Fehler melden oder Idee vorschlagen",
+  "aboutReportSecurity": "Sicherheitslücke vertraulich melden",
+  "aboutLicenses": "Open-Source-Lizenzen",
+  "aboutClose": "Schließen",
+  "newerProfileTitle": "Profil stammt aus einer neueren Version",
+  "newerProfileStartupExplanation": "Dieses Profil wurde zuletzt mit einer neueren MAICENTA-Version geöffnet und kann von dieser Version nicht gelesen werden. Deine Daten sind unverändert. Installiere die aktuelle Version, um weiterzuarbeiten.",
+  "newerProfileImportExplanation": "Diese Sicherung wurde mit einer neueren MAICENTA-Version erstellt und kann von dieser Version nicht gelesen werden. Dein aktuelles Profil ist unverändert. Installiere die aktuelle Version und importiere die Sicherung dann erneut.",
+  "newerProfileDetails": "Profilschema {profileSchema}, diese Version unterstützt bis Schema {supportedSchema}.",
+  "@newerProfileDetails": {
+    "placeholders": {
+      "profileSchema": {
+        "type": "int"
+      },
+      "supportedSchema": {
+        "type": "int"
+      }
+    }
+  }
 }

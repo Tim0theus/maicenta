@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 /// The Rust core refused a profile that a newer MAICENTA version has already
 /// migrated (`ApplicationError::ProfileNewerThanApp`). Nothing was changed;
 /// installing the current version opens it again.
@@ -27,24 +29,16 @@ class NewerProfileFailure {
   }
 
   /// Title for the startup screen and the import error.
-  static const title = 'Profil stammt aus einer neueren Version';
+  static String get title => appL10n.newerProfileTitle;
 
   /// Explanation shown when the profile on this device cannot be opened.
-  static const startupExplanation =
-      'Dieses Profil wurde zuletzt mit einer neueren MAICENTA-Version '
-      'geöffnet und kann von dieser Version nicht gelesen werden. Deine '
-      'Daten sind unverändert. Installiere die aktuelle Version, um '
-      'weiterzuarbeiten.';
+  static String get startupExplanation =>
+      appL10n.newerProfileStartupExplanation;
 
   /// Explanation shown when an imported backup is too new.
-  static const importExplanation =
-      'Diese Sicherung wurde mit einer neueren MAICENTA-Version erstellt und '
-      'kann von dieser Version nicht gelesen werden. Dein aktuelles Profil '
-      'ist unverändert. Installiere die aktuelle Version und importiere die '
-      'Sicherung dann erneut.';
+  static String get importExplanation => appL10n.newerProfileImportExplanation;
 
   /// One line for bug reports.
   String get details =>
-      'Profilschema $profileSchema, diese Version unterstützt bis '
-      'Schema $supportedSchema.';
+      appL10n.newerProfileDetails(profileSchema, supportedSchema);
 }
