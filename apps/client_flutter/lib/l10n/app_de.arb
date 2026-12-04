@@ -26,5 +26,128 @@
   "virtualFlagged": "Markiert",
   "virtualUnread": "Ungelesen",
   "optionsLanguage": "Sprache",
-  "optionsLanguageSystem": "Systemsprache"
+  "optionsLanguageSystem": "Systemsprache",
+  "accountSetupStoredSource": "Gespeichert",
+  "accountSetupIdentityAndPasswordRequired": "Bitte Kontoname, gültige E-Mail-Adresse und Passwort angeben.",
+  "accountSetupIdentityRequired": "Bitte Kontoname und eine gültige E-Mail-Adresse angeben.",
+  "accountSetupServerFieldsRequired": "Bitte alle Serverfelder und gültige Ports zwischen 1 und 65535 angeben.",
+  "accountSetupDetectingProvider": "Anbieter für {address} wird erkannt …",
+  "@accountSetupDetectingProvider": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupDetectionFailed": "Die automatische Erkennung war nicht möglich. Bitte die Servereinstellungen manuell eingeben.\n\n{error}",
+  "@accountSetupDetectionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupOpeningBrowser": "{provider} wird im Browser geöffnet … Fenster geschlossen? Dann „Anmeldung abbrechen“ und neu starten.",
+  "@accountSetupOpeningBrowser": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupOAuthTestUnavailable": "OAuth-Verbindungstest ist nicht verfügbar.",
+  "accountSetupSignedInCheckingMailbox": "Anmeldung erfolgreich. Zugriff auf das Postfach wird geprüft …",
+  "accountSetupSignedInCheckingServers": "Anmeldung erfolgreich. Posteingang und Postausgang werden geprüft …",
+  "accountSetupProviderConnected": "{provider} wurde erfolgreich verbunden.",
+  "@accountSetupProviderConnected": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupSignInCancelled": "Anmeldung abgebrochen.",
+  "accountSetupSignInFailed": "Anmeldung fehlgeschlagen: {error}",
+  "@accountSetupSignInFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupNoServersFound": "Für diese Adresse wurden keine Servereinstellungen gefunden. Bitte die Server manuell eingeben.",
+  "accountSetupCheckingHosts": "{imapHost} und {smtpHost} werden geprüft …",
+  "@accountSetupCheckingHosts": {
+    "placeholders": {
+      "imapHost": {
+        "type": "String"
+      },
+      "smtpHost": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupConnectionVerified": "Verbindung erfolgreich geprüft.",
+  "accountSetupDetectedServersRejected": "Die erkannten Server haben die Anmeldung nicht bestätigt. Bitte Passwort prüfen oder die Server manuell eingeben.\n\n{error}",
+  "@accountSetupDetectedServersRejected": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupCheckingServers": "Posteingang und Postausgang werden geprüft …",
+  "accountSetupConnectionFailed": "Verbindung fehlgeschlagen: {error}",
+  "@accountSetupConnectionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupEditTitle": "Konto bearbeiten",
+  "accountSetupAddTitle": "E-Mail-Konto hinzufügen",
+  "accountSetupCancel": "Abbrechen",
+  "accountSetupContinue": "Weiter",
+  "accountSetupBack": "Zurück",
+  "accountSetupSignInAndTest": "Anmelden und testen",
+  "accountSetupTestConnection": "Verbindung testen",
+  "accountSetupSave": "Speichern",
+  "accountSetupAddAccount": "Konto hinzufügen",
+  "accountSetupIdentityIntro": "Gib deine E-Mail-Adresse ein. MAICENTA erkennt den passenden Zugang automatisch und schlägt ihn dir vor. Du kannst die Auswahl danach jederzeit ändern.",
+  "accountSetupAccountName": "Kontoname",
+  "accountSetupEmailAddress": "E-Mail-Adresse",
+  "accountSetupAdvanced": "Erweitert",
+  "accountSetupEditServersManually": "Server manuell anpassen",
+  "accountSetupSignInWithMicrosoft": "Mit Microsoft anmelden",
+  "accountSetupSignInWithGoogle": "Mit Google anmelden",
+  "accountSetupCancelSignIn": "Anmeldung abbrechen",
+  "accountSetupSignInAgain": "Erneut im Browser anmelden",
+  "accountSetupOAuthEditHint": "Die Anmeldung öffnet den Browser deines Systems. MAICENTA sieht dein Passwort nie; es speichert nur die Zugangsschlüssel im verschlüsselten Profil.",
+  "accountSetupOAuthAddHint": "Die Anmeldung öffnet den Browser deines Systems. Nach der Bestätigung prüft MAICENTA den Zugriff und legt das Konto an. Dein Passwort sieht MAICENTA nie; es speichert nur die Zugangsschlüssel im verschlüsselten Profil.",
+  "accountSetupMailboxPassword": "Passwort deines E-Mail-Postfachs",
+  "accountSetupDetectedServers": "Posteingang {imapHost}, Postausgang {smtpHost} ({source}). Das Passwort wird nur an diese Server gesendet und im verschlüsselten Profil gespeichert.",
+  "@accountSetupDetectedServers": {
+    "placeholders": {
+      "imapHost": {
+        "type": "String"
+      },
+      "smtpHost": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupPasswordOrAppPassword": "Passwort oder App-Passwort",
+  "accountSetupKeepPasswordHint": "Beim Bearbeiten kann das Passwort leer bleiben; das gespeicherte bleibt dann erhalten.",
+  "accountSetupIncomingImap": "Posteingang (IMAP)",
+  "accountSetupImapUsername": "IMAP-Benutzername",
+  "accountSetupOutgoingSmtp": "Postausgang (SMTP)",
+  "accountSetupSmtpUsername": "SMTP-Benutzername",
+  "accountSetupRecommended": "Empfohlen",
+  "accountSetupServer": "Server",
+  "accountSetupPort": "Port",
+  "accountSetupSecurity": "Sicherheit"
 }

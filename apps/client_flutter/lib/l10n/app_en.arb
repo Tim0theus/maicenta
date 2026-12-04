@@ -26,5 +26,128 @@
   "virtualFlagged": "Flagged",
   "virtualUnread": "Unread",
   "optionsLanguage": "Language",
-  "optionsLanguageSystem": "System language"
+  "optionsLanguageSystem": "System language",
+  "accountSetupStoredSource": "Saved",
+  "accountSetupIdentityAndPasswordRequired": "Please enter an account name, a valid email address, and a password.",
+  "accountSetupIdentityRequired": "Please enter an account name and a valid email address.",
+  "accountSetupServerFieldsRequired": "Please fill in all server fields and enter valid ports between 1 and 65535.",
+  "accountSetupDetectingProvider": "Detecting the provider for {address}…",
+  "@accountSetupDetectingProvider": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupDetectionFailed": "Automatic detection was not possible. Please enter the server settings manually.\n\n{error}",
+  "@accountSetupDetectionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupOpeningBrowser": "Opening {provider} in your browser… Closed the window? Click “Cancel sign-in” and start again.",
+  "@accountSetupOpeningBrowser": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupOAuthTestUnavailable": "The OAuth connection test is not available.",
+  "accountSetupSignedInCheckingMailbox": "Signed in. Checking mailbox access…",
+  "accountSetupSignedInCheckingServers": "Signed in. Checking incoming and outgoing mail…",
+  "accountSetupProviderConnected": "{provider} connected successfully.",
+  "@accountSetupProviderConnected": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupSignInCancelled": "Sign-in canceled.",
+  "accountSetupSignInFailed": "Sign-in failed: {error}",
+  "@accountSetupSignInFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupNoServersFound": "No server settings were found for this address. Please enter the servers manually.",
+  "accountSetupCheckingHosts": "Checking {imapHost} and {smtpHost}…",
+  "@accountSetupCheckingHosts": {
+    "placeholders": {
+      "imapHost": {
+        "type": "String"
+      },
+      "smtpHost": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupConnectionVerified": "Connection verified successfully.",
+  "accountSetupDetectedServersRejected": "The detected servers did not accept the sign-in. Please check your password or enter the servers manually.\n\n{error}",
+  "@accountSetupDetectedServersRejected": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupCheckingServers": "Checking incoming and outgoing mail…",
+  "accountSetupConnectionFailed": "Connection failed: {error}",
+  "@accountSetupConnectionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupEditTitle": "Edit Account",
+  "accountSetupAddTitle": "Add Email Account",
+  "accountSetupCancel": "Cancel",
+  "accountSetupContinue": "Next",
+  "accountSetupBack": "Back",
+  "accountSetupSignInAndTest": "Sign in and test",
+  "accountSetupTestConnection": "Test connection",
+  "accountSetupSave": "Save",
+  "accountSetupAddAccount": "Add account",
+  "accountSetupIdentityIntro": "Enter your email address. MAICENTA detects the right way to connect and suggests it. You can change the choice at any time.",
+  "accountSetupAccountName": "Account name",
+  "accountSetupEmailAddress": "Email address",
+  "accountSetupAdvanced": "Advanced",
+  "accountSetupEditServersManually": "Edit servers manually",
+  "accountSetupSignInWithMicrosoft": "Sign in with Microsoft",
+  "accountSetupSignInWithGoogle": "Sign in with Google",
+  "accountSetupCancelSignIn": "Cancel sign-in",
+  "accountSetupSignInAgain": "Sign in again in browser",
+  "accountSetupOAuthEditHint": "Sign-in opens your system browser. MAICENTA never sees your password; it only stores the access tokens in your encrypted profile.",
+  "accountSetupOAuthAddHint": "Sign-in opens your system browser. After you confirm, MAICENTA checks access and adds the account. MAICENTA never sees your password; it only stores the access tokens in your encrypted profile.",
+  "accountSetupMailboxPassword": "Password for your mailbox",
+  "accountSetupDetectedServers": "Incoming {imapHost}, outgoing {smtpHost} ({source}). Your password is only sent to these servers and stored in your encrypted profile.",
+  "@accountSetupDetectedServers": {
+    "placeholders": {
+      "imapHost": {
+        "type": "String"
+      },
+      "smtpHost": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSetupPasswordOrAppPassword": "Password or app password",
+  "accountSetupKeepPasswordHint": "When editing, you can leave the password blank to keep the saved one.",
+  "accountSetupIncomingImap": "Incoming mail (IMAP)",
+  "accountSetupImapUsername": "IMAP username",
+  "accountSetupOutgoingSmtp": "Outgoing mail (SMTP)",
+  "accountSetupSmtpUsername": "SMTP username",
+  "accountSetupRecommended": "Recommended",
+  "accountSetupServer": "Server",
+  "accountSetupPort": "Port",
+  "accountSetupSecurity": "Security"
 }

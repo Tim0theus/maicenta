@@ -217,6 +217,316 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Systemsprache'**
   String get optionsLanguageSystem;
+
+  /// No description provided for @accountSetupStoredSource.
+  ///
+  /// In de, this message translates to:
+  /// **'Gespeichert'**
+  String get accountSetupStoredSource;
+
+  /// No description provided for @accountSetupIdentityAndPasswordRequired.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte Kontoname, gültige E-Mail-Adresse und Passwort angeben.'**
+  String get accountSetupIdentityAndPasswordRequired;
+
+  /// No description provided for @accountSetupIdentityRequired.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte Kontoname und eine gültige E-Mail-Adresse angeben.'**
+  String get accountSetupIdentityRequired;
+
+  /// No description provided for @accountSetupServerFieldsRequired.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte alle Serverfelder und gültige Ports zwischen 1 und 65535 angeben.'**
+  String get accountSetupServerFieldsRequired;
+
+  /// No description provided for @accountSetupDetectingProvider.
+  ///
+  /// In de, this message translates to:
+  /// **'Anbieter für {address} wird erkannt …'**
+  String accountSetupDetectingProvider(String address);
+
+  /// No description provided for @accountSetupDetectionFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Die automatische Erkennung war nicht möglich. Bitte die Servereinstellungen manuell eingeben.\n\n{error}'**
+  String accountSetupDetectionFailed(String error);
+
+  /// No description provided for @accountSetupOpeningBrowser.
+  ///
+  /// In de, this message translates to:
+  /// **'{provider} wird im Browser geöffnet … Fenster geschlossen? Dann „Anmeldung abbrechen“ und neu starten.'**
+  String accountSetupOpeningBrowser(String provider);
+
+  /// No description provided for @accountSetupOAuthTestUnavailable.
+  ///
+  /// In de, this message translates to:
+  /// **'OAuth-Verbindungstest ist nicht verfügbar.'**
+  String get accountSetupOAuthTestUnavailable;
+
+  /// No description provided for @accountSetupSignedInCheckingMailbox.
+  ///
+  /// In de, this message translates to:
+  /// **'Anmeldung erfolgreich. Zugriff auf das Postfach wird geprüft …'**
+  String get accountSetupSignedInCheckingMailbox;
+
+  /// No description provided for @accountSetupSignedInCheckingServers.
+  ///
+  /// In de, this message translates to:
+  /// **'Anmeldung erfolgreich. Posteingang und Postausgang werden geprüft …'**
+  String get accountSetupSignedInCheckingServers;
+
+  /// No description provided for @accountSetupProviderConnected.
+  ///
+  /// In de, this message translates to:
+  /// **'{provider} wurde erfolgreich verbunden.'**
+  String accountSetupProviderConnected(String provider);
+
+  /// No description provided for @accountSetupSignInCancelled.
+  ///
+  /// In de, this message translates to:
+  /// **'Anmeldung abgebrochen.'**
+  String get accountSetupSignInCancelled;
+
+  /// No description provided for @accountSetupSignInFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Anmeldung fehlgeschlagen: {error}'**
+  String accountSetupSignInFailed(String error);
+
+  /// No description provided for @accountSetupNoServersFound.
+  ///
+  /// In de, this message translates to:
+  /// **'Für diese Adresse wurden keine Servereinstellungen gefunden. Bitte die Server manuell eingeben.'**
+  String get accountSetupNoServersFound;
+
+  /// No description provided for @accountSetupCheckingHosts.
+  ///
+  /// In de, this message translates to:
+  /// **'{imapHost} und {smtpHost} werden geprüft …'**
+  String accountSetupCheckingHosts(String imapHost, String smtpHost);
+
+  /// No description provided for @accountSetupConnectionVerified.
+  ///
+  /// In de, this message translates to:
+  /// **'Verbindung erfolgreich geprüft.'**
+  String get accountSetupConnectionVerified;
+
+  /// No description provided for @accountSetupDetectedServersRejected.
+  ///
+  /// In de, this message translates to:
+  /// **'Die erkannten Server haben die Anmeldung nicht bestätigt. Bitte Passwort prüfen oder die Server manuell eingeben.\n\n{error}'**
+  String accountSetupDetectedServersRejected(String error);
+
+  /// No description provided for @accountSetupCheckingServers.
+  ///
+  /// In de, this message translates to:
+  /// **'Posteingang und Postausgang werden geprüft …'**
+  String get accountSetupCheckingServers;
+
+  /// No description provided for @accountSetupConnectionFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Verbindung fehlgeschlagen: {error}'**
+  String accountSetupConnectionFailed(String error);
+
+  /// No description provided for @accountSetupEditTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Konto bearbeiten'**
+  String get accountSetupEditTitle;
+
+  /// No description provided for @accountSetupAddTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'E-Mail-Konto hinzufügen'**
+  String get accountSetupAddTitle;
+
+  /// No description provided for @accountSetupCancel.
+  ///
+  /// In de, this message translates to:
+  /// **'Abbrechen'**
+  String get accountSetupCancel;
+
+  /// No description provided for @accountSetupContinue.
+  ///
+  /// In de, this message translates to:
+  /// **'Weiter'**
+  String get accountSetupContinue;
+
+  /// No description provided for @accountSetupBack.
+  ///
+  /// In de, this message translates to:
+  /// **'Zurück'**
+  String get accountSetupBack;
+
+  /// No description provided for @accountSetupSignInAndTest.
+  ///
+  /// In de, this message translates to:
+  /// **'Anmelden und testen'**
+  String get accountSetupSignInAndTest;
+
+  /// No description provided for @accountSetupTestConnection.
+  ///
+  /// In de, this message translates to:
+  /// **'Verbindung testen'**
+  String get accountSetupTestConnection;
+
+  /// No description provided for @accountSetupSave.
+  ///
+  /// In de, this message translates to:
+  /// **'Speichern'**
+  String get accountSetupSave;
+
+  /// No description provided for @accountSetupAddAccount.
+  ///
+  /// In de, this message translates to:
+  /// **'Konto hinzufügen'**
+  String get accountSetupAddAccount;
+
+  /// No description provided for @accountSetupIdentityIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Gib deine E-Mail-Adresse ein. MAICENTA erkennt den passenden Zugang automatisch und schlägt ihn dir vor. Du kannst die Auswahl danach jederzeit ändern.'**
+  String get accountSetupIdentityIntro;
+
+  /// No description provided for @accountSetupAccountName.
+  ///
+  /// In de, this message translates to:
+  /// **'Kontoname'**
+  String get accountSetupAccountName;
+
+  /// No description provided for @accountSetupEmailAddress.
+  ///
+  /// In de, this message translates to:
+  /// **'E-Mail-Adresse'**
+  String get accountSetupEmailAddress;
+
+  /// No description provided for @accountSetupAdvanced.
+  ///
+  /// In de, this message translates to:
+  /// **'Erweitert'**
+  String get accountSetupAdvanced;
+
+  /// No description provided for @accountSetupEditServersManually.
+  ///
+  /// In de, this message translates to:
+  /// **'Server manuell anpassen'**
+  String get accountSetupEditServersManually;
+
+  /// No description provided for @accountSetupSignInWithMicrosoft.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit Microsoft anmelden'**
+  String get accountSetupSignInWithMicrosoft;
+
+  /// No description provided for @accountSetupSignInWithGoogle.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit Google anmelden'**
+  String get accountSetupSignInWithGoogle;
+
+  /// No description provided for @accountSetupCancelSignIn.
+  ///
+  /// In de, this message translates to:
+  /// **'Anmeldung abbrechen'**
+  String get accountSetupCancelSignIn;
+
+  /// No description provided for @accountSetupSignInAgain.
+  ///
+  /// In de, this message translates to:
+  /// **'Erneut im Browser anmelden'**
+  String get accountSetupSignInAgain;
+
+  /// No description provided for @accountSetupOAuthEditHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Anmeldung öffnet den Browser deines Systems. MAICENTA sieht dein Passwort nie; es speichert nur die Zugangsschlüssel im verschlüsselten Profil.'**
+  String get accountSetupOAuthEditHint;
+
+  /// No description provided for @accountSetupOAuthAddHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Anmeldung öffnet den Browser deines Systems. Nach der Bestätigung prüft MAICENTA den Zugriff und legt das Konto an. Dein Passwort sieht MAICENTA nie; es speichert nur die Zugangsschlüssel im verschlüsselten Profil.'**
+  String get accountSetupOAuthAddHint;
+
+  /// No description provided for @accountSetupMailboxPassword.
+  ///
+  /// In de, this message translates to:
+  /// **'Passwort deines E-Mail-Postfachs'**
+  String get accountSetupMailboxPassword;
+
+  /// No description provided for @accountSetupDetectedServers.
+  ///
+  /// In de, this message translates to:
+  /// **'Posteingang {imapHost}, Postausgang {smtpHost} ({source}). Das Passwort wird nur an diese Server gesendet und im verschlüsselten Profil gespeichert.'**
+  String accountSetupDetectedServers(
+    String imapHost,
+    String smtpHost,
+    String source,
+  );
+
+  /// No description provided for @accountSetupPasswordOrAppPassword.
+  ///
+  /// In de, this message translates to:
+  /// **'Passwort oder App-Passwort'**
+  String get accountSetupPasswordOrAppPassword;
+
+  /// No description provided for @accountSetupKeepPasswordHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Beim Bearbeiten kann das Passwort leer bleiben; das gespeicherte bleibt dann erhalten.'**
+  String get accountSetupKeepPasswordHint;
+
+  /// No description provided for @accountSetupIncomingImap.
+  ///
+  /// In de, this message translates to:
+  /// **'Posteingang (IMAP)'**
+  String get accountSetupIncomingImap;
+
+  /// No description provided for @accountSetupImapUsername.
+  ///
+  /// In de, this message translates to:
+  /// **'IMAP-Benutzername'**
+  String get accountSetupImapUsername;
+
+  /// No description provided for @accountSetupOutgoingSmtp.
+  ///
+  /// In de, this message translates to:
+  /// **'Postausgang (SMTP)'**
+  String get accountSetupOutgoingSmtp;
+
+  /// No description provided for @accountSetupSmtpUsername.
+  ///
+  /// In de, this message translates to:
+  /// **'SMTP-Benutzername'**
+  String get accountSetupSmtpUsername;
+
+  /// No description provided for @accountSetupRecommended.
+  ///
+  /// In de, this message translates to:
+  /// **'Empfohlen'**
+  String get accountSetupRecommended;
+
+  /// No description provided for @accountSetupServer.
+  ///
+  /// In de, this message translates to:
+  /// **'Server'**
+  String get accountSetupServer;
+
+  /// No description provided for @accountSetupPort.
+  ///
+  /// In de, this message translates to:
+  /// **'Port'**
+  String get accountSetupPort;
+
+  /// No description provided for @accountSetupSecurity.
+  ///
+  /// In de, this message translates to:
+  /// **'Sicherheit'**
+  String get accountSetupSecurity;
 }
 
 class _AppLocalizationsDelegate
