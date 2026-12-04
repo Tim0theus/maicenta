@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:xml/xml.dart';
 
+import '../../l10n/l10n.dart';
+
 typedef MailSettingsDiscovery =
     Future<List<DiscoveredMailSettings>> Function(String emailAddress);
 
@@ -43,11 +45,11 @@ class DiscoveredMailSettings {
 String mailDomainOf(String email) {
   final separator = email.lastIndexOf('@');
   if (separator < 1 || separator != email.indexOf('@')) {
-    throw const FormatException('Die E-Mail-Adresse ist ungültig.');
+    throw FormatException(appL10n.autodiscoveryInvalidEmail);
   }
   final domain = email.substring(separator + 1).toLowerCase();
   if (!MailAccountAutoDiscovery._isSafeHost(domain)) {
-    throw const FormatException('Die E-Mail-Domain ist ungültig.');
+    throw FormatException(appL10n.autodiscoveryInvalidDomain);
   }
   return domain;
 }
@@ -79,25 +81,26 @@ class MailAccountAutoDiscovery {
     final domain = _domainFromEmail(email);
 
     final dnsFuture = _discoverDns(email, domain);
+    final l10n = appL10n;
     final configResults = await Future.wait([
       _discoverFromConfig(
         Uri.https(domain, '/.well-known/autoconfig/mail/config-v1.1.xml', {
           'emailaddress': email,
         }),
         email,
-        'Domain-Autokonfiguration',
+        l10n.autodiscoverySourceDomainAutoconfig,
       ),
       _discoverFromConfig(
         Uri.https('autoconfig.$domain', '/mail/config-v1.1.xml', {
           'emailaddress': email,
         }),
         email,
-        'Domain-Autokonfiguration',
+        l10n.autodiscoverySourceDomainAutoconfig,
       ),
       _discoverFromConfig(
         Uri.https('autoconfig.thunderbird.net', '/v1.1/$domain'),
         email,
-        'Providerdatenbank',
+        l10n.autodiscoverySourceProviderDatabase,
       ),
     ]);
     final dns = await dnsFuture;
@@ -357,7 +360,7 @@ class MailAccountAutoDiscovery {
         smtpPort: 587,
         smtpSecurity: 'starttls',
         smtpUsername: email,
-        source: 'Bekannter Anbieter',
+        source: appL10n.autodiscoverySourceKnownProvider,
       ),
     ];
   }
@@ -368,6 +371,7 @@ class MailAccountAutoDiscovery {
     List<String> mxHosts,
   ) {
     final settings = <DiscoveredMailSettings>[];
+    final l10n = appL10n;
 
     void add({
       required String imapHost,
@@ -397,14 +401,14 @@ class MailAccountAutoDiscovery {
       smtpHost: 'smtp.$domain',
       smtpPort: 587,
       smtpSecurity: 'starttls',
-      source: 'Standard-Hostnamen',
+      source: l10n.autodiscoverySourceStandardHostNames,
     );
     add(
       imapHost: 'mail.$domain',
       smtpHost: 'mail.$domain',
       smtpPort: 587,
       smtpSecurity: 'starttls',
-      source: 'Standard-Hostnamen',
+      source: l10n.autodiscoverySourceStandardHostNames,
     );
     for (final mxHost in mxHosts.take(3)) {
       add(
@@ -412,7 +416,7 @@ class MailAccountAutoDiscovery {
         smtpHost: mxHost,
         smtpPort: 587,
         smtpSecurity: 'starttls',
-        source: 'DNS-MX-Hinweis',
+        source: l10n.autodiscoverySourceMxHint,
       );
       final labels = mxHost.split('.');
       if (labels.length > 2) {
@@ -422,7 +426,7 @@ class MailAccountAutoDiscovery {
           smtpHost: 'mail.$base',
           smtpPort: 587,
           smtpSecurity: 'starttls',
-          source: 'DNS-MX-Hinweis',
+          source: l10n.autodiscoverySourceMxHint,
         );
       }
     }

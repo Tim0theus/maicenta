@@ -217,6 +217,282 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Systemsprache'**
   String get optionsLanguageSystem;
+
+  /// No description provided for @mailDataYesterday.
+  ///
+  /// In de, this message translates to:
+  /// **'Gestern'**
+  String get mailDataYesterday;
+
+  /// No description provided for @mailDataShortDate.
+  ///
+  /// In de, this message translates to:
+  /// **'{day}.{month}.'**
+  String mailDataShortDate(String day, String month);
+
+  /// No description provided for @oauthSignInCancelled.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Anmeldung wurde abgebrochen.'**
+  String get oauthSignInCancelled;
+
+  /// No description provided for @oauthMissingClientId.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieser Build enthält noch keine OAuth-App-ID für {provider}. Offizielle Builds bringen die MAICENTA-Registrierung mit; für einen eigenen Build starte mit --dart-define={defineName}=<Client-ID>.'**
+  String oauthMissingClientId(String provider, String defineName);
+
+  /// No description provided for @oauthMissingClientSecret.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieser Build enthält kein Client-Secret für {provider}. Für einen eigenen Build starte mit --dart-define=MAICENTA_GOOGLE_OAUTH_CLIENT_SECRET=<Secret>.'**
+  String oauthMissingClientSecret(String provider);
+
+  /// No description provided for @oauthInvalidRedirectUri.
+  ///
+  /// In de, this message translates to:
+  /// **'Die OAuth-Redirect-URI ist für diese App ungültig.'**
+  String get oauthInvalidRedirectUri;
+
+  /// No description provided for @oauthInvalidCallback.
+  ///
+  /// In de, this message translates to:
+  /// **'Die OAuth-Antwort verwendete einen ungültigen Rücksprung ({returned} statt {expected}).'**
+  String oauthInvalidCallback(String returned, String expected);
+
+  /// No description provided for @oauthBrowserLaunchFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Browser für die Anmeldung ließ sich nicht öffnen.'**
+  String get oauthBrowserLaunchFailed;
+
+  /// No description provided for @oauthInvalidState.
+  ///
+  /// In de, this message translates to:
+  /// **'Die OAuth-Antwort hatte einen ungültigen Statuswert.'**
+  String get oauthInvalidState;
+
+  /// No description provided for @oauthMissingAuthorizationCode.
+  ///
+  /// In de, this message translates to:
+  /// **'Der OAuth-Anbieter hat keinen Autorisierungscode geliefert.'**
+  String get oauthMissingAuthorizationCode;
+
+  /// No description provided for @oauthTokenExchangeRejected.
+  ///
+  /// In de, this message translates to:
+  /// **'Der OAuth-Anbieter hat den Token-Austausch abgelehnt.'**
+  String get oauthTokenExchangeRejected;
+
+  /// No description provided for @oauthIncompleteTokens.
+  ///
+  /// In de, this message translates to:
+  /// **'Der OAuth-Anbieter hat keinen vollständig erneuerbaren Token-Satz geliefert.'**
+  String get oauthIncompleteTokens;
+
+  /// No description provided for @oauthBrowserTimeout.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Anmeldung im Browser wurde nicht rechtzeitig abgeschlossen.'**
+  String get oauthBrowserTimeout;
+
+  /// No description provided for @oauthCompletionCancelled.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Anmeldung wurde abgebrochen. Du kannst dieses Fenster schließen und zu MAICENTA zurückkehren.'**
+  String get oauthCompletionCancelled;
+
+  /// No description provided for @oauthCompletionSucceeded.
+  ///
+  /// In de, this message translates to:
+  /// **'Anmeldung abgeschlossen. Du kannst dieses Fenster schließen und zu MAICENTA zurückkehren.'**
+  String get oauthCompletionSucceeded;
+
+  /// No description provided for @setupDetectionMicrosoftImapTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Microsoft 365 klassisch (IMAP/SMTP)'**
+  String get setupDetectionMicrosoftImapTitle;
+
+  /// No description provided for @setupDetectionImapPasswordTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'E-Mail-Server mit Passwort'**
+  String get setupDetectionImapPasswordTitle;
+
+  /// No description provided for @setupDetectionManualTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Servereinstellungen selbst eingeben'**
+  String get setupDetectionManualTitle;
+
+  /// No description provided for @setupDetectionExchangeOnPremisesTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokaler Exchange-Server erkannt'**
+  String get setupDetectionExchangeOnPremisesTitle;
+
+  /// No description provided for @setupDetectionMicrosoftGraphDescription.
+  ///
+  /// In de, this message translates to:
+  /// **'Anmeldung mit deinem Microsoft-Konto im Browser. Funktioniert auch, wenn dein Unternehmen den klassischen Mailabruf abgeschaltet hat.'**
+  String get setupDetectionMicrosoftGraphDescription;
+
+  /// No description provided for @setupDetectionMicrosoftImapDescription.
+  ///
+  /// In de, this message translates to:
+  /// **'Anmeldung mit deinem Microsoft-Konto, Abruf über die klassischen Mailprotokolle. Nur nötig, wenn die empfohlene Variante nicht freigegeben ist.'**
+  String get setupDetectionMicrosoftImapDescription;
+
+  /// No description provided for @setupDetectionGoogleDescription.
+  ///
+  /// In de, this message translates to:
+  /// **'Anmeldung mit deinem Google-Konto im Browser. Kein App-Passwort nötig.'**
+  String get setupDetectionGoogleDescription;
+
+  /// No description provided for @setupDetectionImapPasswordDescription.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Server wurden automatisch erkannt. Du meldest dich mit dem Passwort deines E-Mail-Postfachs an.'**
+  String get setupDetectionImapPasswordDescription;
+
+  /// No description provided for @setupDetectionManualDescription.
+  ///
+  /// In de, this message translates to:
+  /// **'Für Sonderfälle oder wenn die automatische Erkennung nichts gefunden hat.'**
+  String get setupDetectionManualDescription;
+
+  /// No description provided for @setupDetectionExchangeOnPremisesDescription.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Version unterstützt lokale Exchange-Server noch nicht. Frag deine Administration nach einem IMAP-Zugang.'**
+  String get setupDetectionExchangeOnPremisesDescription;
+
+  /// No description provided for @setupDetectionMicrosoftGraphTechnical.
+  ///
+  /// In de, this message translates to:
+  /// **'OAuth 2.0 mit PKCE, Microsoft Graph API (Mail.ReadWrite, Mail.Send). Keine Push-Benachrichtigungen; regelmäßiger Abgleich.'**
+  String get setupDetectionMicrosoftGraphTechnical;
+
+  /// No description provided for @setupDetectionMicrosoftImapTechnical.
+  ///
+  /// In de, this message translates to:
+  /// **'OAuth 2.0 mit PKCE, IMAP und SMTP mit XOAUTH2 über outlook.office365.com und smtp.office365.com.'**
+  String get setupDetectionMicrosoftImapTechnical;
+
+  /// No description provided for @setupDetectionGoogleTechnical.
+  ///
+  /// In de, this message translates to:
+  /// **'OAuth 2.0 mit PKCE, IMAP und SMTP mit XOAUTH2 über imap.gmail.com und smtp.gmail.com.'**
+  String get setupDetectionGoogleTechnical;
+
+  /// No description provided for @setupDetectionImapPasswordTechnical.
+  ///
+  /// In de, this message translates to:
+  /// **'IMAP und SMTP mit Passwort. Server aus Domain-Autokonfiguration, DNS oder Providerdatenbank.'**
+  String get setupDetectionImapPasswordTechnical;
+
+  /// No description provided for @setupDetectionManualTechnical.
+  ///
+  /// In de, this message translates to:
+  /// **'IMAP und SMTP mit Passwort, Server manuell.'**
+  String get setupDetectionManualTechnical;
+
+  /// No description provided for @setupDetectionExchangeOnPremisesTechnical.
+  ///
+  /// In de, this message translates to:
+  /// **'DNS-Eintrag _autodiscover._tcp gefunden. EWS wird nicht unterstützt.'**
+  String get setupDetectionExchangeOnPremisesTechnical;
+
+  /// No description provided for @setupDetectionStoredSetup.
+  ///
+  /// In de, this message translates to:
+  /// **'Gespeicherte Einrichtung: {method}'**
+  String setupDetectionStoredSetup(String method);
+
+  /// No description provided for @setupDetectionMicrosoftAccountDetected.
+  ///
+  /// In de, this message translates to:
+  /// **'Microsoft-Konto erkannt.'**
+  String get setupDetectionMicrosoftAccountDetected;
+
+  /// No description provided for @setupDetectionMicrosoft365Domain.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Domain {domain} ist bei Microsoft 365 registriert.'**
+  String setupDetectionMicrosoft365Domain(String domain);
+
+  /// No description provided for @setupDetectionGoogleAccountDetected.
+  ///
+  /// In de, this message translates to:
+  /// **'Google-Konto erkannt.'**
+  String get setupDetectionGoogleAccountDetected;
+
+  /// No description provided for @setupDetectionGoogleAppPasswordNeeded.
+  ///
+  /// In de, this message translates to:
+  /// **'Google-Konto erkannt. Diese Version meldet sich bei Google noch nicht im Browser an: Bitte in den Google-Kontoeinstellungen ein App-Passwort erstellen und hier als Passwort verwenden.'**
+  String get setupDetectionGoogleAppPasswordNeeded;
+
+  /// No description provided for @setupDetectionServerSettingsFound.
+  ///
+  /// In de, this message translates to:
+  /// **'Servereinstellungen für {domain} gefunden ({source}).'**
+  String setupDetectionServerSettingsFound(String domain, String source);
+
+  /// No description provided for @setupDetectionNoProviderDetected.
+  ///
+  /// In de, this message translates to:
+  /// **'Für {domain} wurde kein Anbieter automatisch erkannt.'**
+  String setupDetectionNoProviderDetected(String domain);
+
+  /// No description provided for @setupDetectionGoogleDefaultServers.
+  ///
+  /// In de, this message translates to:
+  /// **'Google-Standardserver'**
+  String get setupDetectionGoogleDefaultServers;
+
+  /// No description provided for @autodiscoveryInvalidEmail.
+  ///
+  /// In de, this message translates to:
+  /// **'Die E-Mail-Adresse ist ungültig.'**
+  String get autodiscoveryInvalidEmail;
+
+  /// No description provided for @autodiscoveryInvalidDomain.
+  ///
+  /// In de, this message translates to:
+  /// **'Die E-Mail-Domain ist ungültig.'**
+  String get autodiscoveryInvalidDomain;
+
+  /// No description provided for @autodiscoverySourceDomainAutoconfig.
+  ///
+  /// In de, this message translates to:
+  /// **'Domain-Autokonfiguration'**
+  String get autodiscoverySourceDomainAutoconfig;
+
+  /// No description provided for @autodiscoverySourceProviderDatabase.
+  ///
+  /// In de, this message translates to:
+  /// **'Providerdatenbank'**
+  String get autodiscoverySourceProviderDatabase;
+
+  /// No description provided for @autodiscoverySourceKnownProvider.
+  ///
+  /// In de, this message translates to:
+  /// **'Bekannter Anbieter'**
+  String get autodiscoverySourceKnownProvider;
+
+  /// No description provided for @autodiscoverySourceStandardHostNames.
+  ///
+  /// In de, this message translates to:
+  /// **'Standard-Hostnamen'**
+  String get autodiscoverySourceStandardHostNames;
+
+  /// No description provided for @autodiscoverySourceMxHint.
+  ///
+  /// In de, this message translates to:
+  /// **'DNS-MX-Hinweis'**
+  String get autodiscoverySourceMxHint;
 }
 
 class _AppLocalizationsDelegate

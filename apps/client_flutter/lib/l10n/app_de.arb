@@ -26,5 +26,119 @@
   "virtualFlagged": "Markiert",
   "virtualUnread": "Ungelesen",
   "optionsLanguage": "Sprache",
-  "optionsLanguageSystem": "Systemsprache"
+  "optionsLanguageSystem": "Systemsprache",
+  "mailDataYesterday": "Gestern",
+  "mailDataShortDate": "{day}.{month}.",
+  "@mailDataShortDate": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "oauthSignInCancelled": "Die Anmeldung wurde abgebrochen.",
+  "oauthMissingClientId": "Dieser Build enthält noch keine OAuth-App-ID für {provider}. Offizielle Builds bringen die MAICENTA-Registrierung mit; für einen eigenen Build starte mit --dart-define={defineName}=<Client-ID>.",
+  "@oauthMissingClientId": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      },
+      "defineName": {
+        "type": "String"
+      }
+    }
+  },
+  "oauthMissingClientSecret": "Dieser Build enthält kein Client-Secret für {provider}. Für einen eigenen Build starte mit --dart-define=MAICENTA_GOOGLE_OAUTH_CLIENT_SECRET=<Secret>.",
+  "@oauthMissingClientSecret": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "oauthInvalidRedirectUri": "Die OAuth-Redirect-URI ist für diese App ungültig.",
+  "oauthInvalidCallback": "Die OAuth-Antwort verwendete einen ungültigen Rücksprung ({returned} statt {expected}).",
+  "@oauthInvalidCallback": {
+    "placeholders": {
+      "returned": {
+        "type": "String"
+      },
+      "expected": {
+        "type": "String"
+      }
+    }
+  },
+  "oauthBrowserLaunchFailed": "Der Browser für die Anmeldung ließ sich nicht öffnen.",
+  "oauthInvalidState": "Die OAuth-Antwort hatte einen ungültigen Statuswert.",
+  "oauthMissingAuthorizationCode": "Der OAuth-Anbieter hat keinen Autorisierungscode geliefert.",
+  "oauthTokenExchangeRejected": "Der OAuth-Anbieter hat den Token-Austausch abgelehnt.",
+  "oauthIncompleteTokens": "Der OAuth-Anbieter hat keinen vollständig erneuerbaren Token-Satz geliefert.",
+  "oauthBrowserTimeout": "Die Anmeldung im Browser wurde nicht rechtzeitig abgeschlossen.",
+  "oauthCompletionCancelled": "Die Anmeldung wurde abgebrochen. Du kannst dieses Fenster schließen und zu MAICENTA zurückkehren.",
+  "oauthCompletionSucceeded": "Anmeldung abgeschlossen. Du kannst dieses Fenster schließen und zu MAICENTA zurückkehren.",
+  "setupDetectionMicrosoftImapTitle": "Microsoft 365 klassisch (IMAP/SMTP)",
+  "setupDetectionImapPasswordTitle": "E-Mail-Server mit Passwort",
+  "setupDetectionManualTitle": "Servereinstellungen selbst eingeben",
+  "setupDetectionExchangeOnPremisesTitle": "Lokaler Exchange-Server erkannt",
+  "setupDetectionMicrosoftGraphDescription": "Anmeldung mit deinem Microsoft-Konto im Browser. Funktioniert auch, wenn dein Unternehmen den klassischen Mailabruf abgeschaltet hat.",
+  "setupDetectionMicrosoftImapDescription": "Anmeldung mit deinem Microsoft-Konto, Abruf über die klassischen Mailprotokolle. Nur nötig, wenn die empfohlene Variante nicht freigegeben ist.",
+  "setupDetectionGoogleDescription": "Anmeldung mit deinem Google-Konto im Browser. Kein App-Passwort nötig.",
+  "setupDetectionImapPasswordDescription": "Die Server wurden automatisch erkannt. Du meldest dich mit dem Passwort deines E-Mail-Postfachs an.",
+  "setupDetectionManualDescription": "Für Sonderfälle oder wenn die automatische Erkennung nichts gefunden hat.",
+  "setupDetectionExchangeOnPremisesDescription": "Diese Version unterstützt lokale Exchange-Server noch nicht. Frag deine Administration nach einem IMAP-Zugang.",
+  "setupDetectionMicrosoftGraphTechnical": "OAuth 2.0 mit PKCE, Microsoft Graph API (Mail.ReadWrite, Mail.Send). Keine Push-Benachrichtigungen; regelmäßiger Abgleich.",
+  "setupDetectionMicrosoftImapTechnical": "OAuth 2.0 mit PKCE, IMAP und SMTP mit XOAUTH2 über outlook.office365.com und smtp.office365.com.",
+  "setupDetectionGoogleTechnical": "OAuth 2.0 mit PKCE, IMAP und SMTP mit XOAUTH2 über imap.gmail.com und smtp.gmail.com.",
+  "setupDetectionImapPasswordTechnical": "IMAP und SMTP mit Passwort. Server aus Domain-Autokonfiguration, DNS oder Providerdatenbank.",
+  "setupDetectionManualTechnical": "IMAP und SMTP mit Passwort, Server manuell.",
+  "setupDetectionExchangeOnPremisesTechnical": "DNS-Eintrag _autodiscover._tcp gefunden. EWS wird nicht unterstützt.",
+  "setupDetectionStoredSetup": "Gespeicherte Einrichtung: {method}",
+  "@setupDetectionStoredSetup": {
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "setupDetectionMicrosoftAccountDetected": "Microsoft-Konto erkannt.",
+  "setupDetectionMicrosoft365Domain": "Die Domain {domain} ist bei Microsoft 365 registriert.",
+  "@setupDetectionMicrosoft365Domain": {
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "setupDetectionGoogleAccountDetected": "Google-Konto erkannt.",
+  "setupDetectionGoogleAppPasswordNeeded": "Google-Konto erkannt. Diese Version meldet sich bei Google noch nicht im Browser an: Bitte in den Google-Kontoeinstellungen ein App-Passwort erstellen und hier als Passwort verwenden.",
+  "setupDetectionServerSettingsFound": "Servereinstellungen für {domain} gefunden ({source}).",
+  "@setupDetectionServerSettingsFound": {
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "setupDetectionNoProviderDetected": "Für {domain} wurde kein Anbieter automatisch erkannt.",
+  "@setupDetectionNoProviderDetected": {
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "setupDetectionGoogleDefaultServers": "Google-Standardserver",
+  "autodiscoveryInvalidEmail": "Die E-Mail-Adresse ist ungültig.",
+  "autodiscoveryInvalidDomain": "Die E-Mail-Domain ist ungültig.",
+  "autodiscoverySourceDomainAutoconfig": "Domain-Autokonfiguration",
+  "autodiscoverySourceProviderDatabase": "Providerdatenbank",
+  "autodiscoverySourceKnownProvider": "Bekannter Anbieter",
+  "autodiscoverySourceStandardHostNames": "Standard-Hostnamen",
+  "autodiscoverySourceMxHint": "DNS-MX-Hinweis"
 }
