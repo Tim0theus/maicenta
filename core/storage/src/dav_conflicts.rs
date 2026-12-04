@@ -361,7 +361,7 @@ mod tests {
             connection
                 .query_row("PRAGMA user_version", [], |row| row.get::<_, u32>(0))
                 .unwrap(),
-            19
+            20
         );
         assert_eq!(
             connection
