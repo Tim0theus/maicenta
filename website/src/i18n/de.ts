@@ -25,6 +25,7 @@ export const de: Translations = {
     legal: 'Rechtliches',
     imprint: 'Impressum',
     privacy: 'Datenschutz',
+    terms: 'Nutzungsbedingungen',
     security: 'Sicherheitsrichtlinie',
     license: 'Lizenz',
     issues: 'Fehler melden',
@@ -178,6 +179,8 @@ export const de: Translations = {
     syncPortal: 'Abo verwalten',
     patreonNote: 'Schon Patreon-Mitglied ab Insider? MAICENTA Sync ist in deiner Mitgliedschaft enthalten, sobald es startet.',
     patreonLink: 'Auf Patreon unterstützen',
+    termsNote: 'Für MAICENTA Sync gelten unsere',
+    termsLink: 'Nutzungsbedingungen',
     faqTitle: 'Fragen und Antworten',
     faq: [
       {
@@ -241,6 +244,7 @@ export const de: Translations = {
   legal: {
     imprintTitle: 'Impressum',
     privacyTitle: 'Datenschutzerklärung',
+    termsTitle: 'Nutzungsbedingungen',
   },
   common: {
     learnMore: 'Mehr erfahren',

@@ -23,7 +23,7 @@ Timm Beckmann, address as above
 DE815624157
 
 **Dispute resolution**
-The European Commission provides a platform for online dispute resolution at [https://ec.europa.eu/consumers/odr/](https://ec.europa.eu/consumers/odr/). We are neither willing nor obliged to participate in dispute resolution proceedings before a consumer arbitration board.
+We are neither willing nor obliged to participate in dispute resolution proceedings before a consumer arbitration board.
 
 **Liability for content**
 The contents of this website were created with great care. We cannot, however, guarantee the accuracy, completeness or timeliness of the content. As a service provider we are responsible for our own content on these pages in accordance with general law. We are not obliged to monitor transmitted or stored third-party information or to investigate circumstances that indicate illegal activity. We will remove such content promptly upon becoming aware of a violation.
