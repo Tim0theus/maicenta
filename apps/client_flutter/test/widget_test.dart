@@ -2095,14 +2095,14 @@ void main() {
     expect(dataSource.deletedAccountIds, ['account.work']);
     expect(
       find.text(
-        'Das Konto und seine Zugangsdaten wurden aus dem Profil entfernt.',
+        '„Arbeit“ und seine Zugangsdaten wurden aus dem Profil entfernt.',
       ),
       findsOneWidget,
     );
   });
 
   testWidgets(
-    'waits for a running synchronization before removing an account',
+    'hides an account at once and removes it after the running sync stops',
     (tester) async {
       tester.view.physicalSize = const Size(1400, 900);
       tester.view.devicePixelRatio = 1;
@@ -2122,72 +2122,69 @@ void main() {
         smtpSecurity: 'starttls',
         smtpUsername: 'user@example.org',
       );
+      const workInbox = MailFolder(
+        id: 'account.work.inbox',
+        accountId: 'account.work',
+        displayName: 'INBOX',
+        role: 'inbox',
+        unreadCount: 0,
+        totalCount: 0,
+      );
       final gate = Completer<void>();
       final dataSource = RecordingMailDataSource(
         configuredAccounts: const [account],
+        configuredFolders: const [...demoFolders, workInbox],
         synchronizeGate: gate,
       );
       await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+      await tester.pump();
+      expect(
+        find.byKey(const Key('folder-account.work.inbox')),
+        findsOneWidget,
+      );
       await tester.tap(find.byKey(const Key('ribbon-tab-Senden/Empfangen')));
       await tester.pump();
       await tester.tap(find.byKey(const Key('ribbon-action-Alle Ordner')));
       await tester.pump();
       expect(dataSource.synchronizeCalls, 1);
 
-      // Notices queue behind earlier snack bars, so poll frame by frame.
-      Future<void> pumpUntilFound(Finder finder) async {
-        for (var frame = 0; frame < 60 && finder.evaluate().isEmpty; frame++) {
-          await tester.pump(const Duration(milliseconds: 300));
-        }
-        expect(finder, findsOneWidget);
-      }
-
-      Future<void> requestRemoval() async {
-        await tester.tap(find.byKey(const Key('ribbon-tab-Datei')));
-        await tester.pump();
-        await tester.tap(
-          find.byKey(const Key('ribbon-action-Kontoeinstellungen')),
-        );
-        // The status bar animates while the pass runs, so settle by time.
-        await tester.pump(const Duration(milliseconds: 500));
-        await tester.tap(find.byKey(const Key('account-delete-account.work')));
-        await tester.pump(const Duration(milliseconds: 500));
-        await tester.tap(find.byKey(const Key('account-delete-confirm')));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 500));
-      }
-
-      await requestRemoval();
-      expect(find.byKey(const Key('account-removal-progress')), findsOneWidget);
-      expect(
-        find.textContaining('Die laufende Synchronisierung wird angehalten'),
-        findsOneWidget,
+      await tester.tap(find.byKey(const Key('ribbon-tab-Datei')));
+      await tester.pump();
+      await tester.tap(
+        find.byKey(const Key('ribbon-action-Kontoeinstellungen')),
       );
-      expect(dataSource.synchronizationStopResets, 1);
+      // The status bar animates while the pass runs, so settle by time.
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.byKey(const Key('account-delete-account.work')));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.byKey(const Key('account-delete-confirm')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      // The account is gone from the UI at once; the profile still waits for
+      // the synchronization, which was asked to stop.
+      expect(find.byKey(const Key('folder-account.work.inbox')), findsNothing);
       expect(dataSource.synchronizationStopRequests, 1);
       expect(dataSource.deletedAccountIds, isEmpty);
 
-      // Keeping the account aborts the removal while the pass is still running.
-      await tester.tap(find.byKey(const Key('account-removal-keep')));
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byKey(const Key('account-removal-progress')), findsNothing);
-      await pumpUntilFound(find.text('„Arbeit“ bleibt eingerichtet.'));
-      expect(dataSource.deletedAccountIds, isEmpty);
-
-      // The second attempt waits for the pass and removes the account after it.
-      await requestRemoval();
-      expect(find.byKey(const Key('account-removal-progress')), findsOneWidget);
-      expect(dataSource.deletedAccountIds, isEmpty);
       gate.complete();
       await tester.pumpAndSettle();
+      // The snapshot of the stopped pass still listed the account; it stays
+      // hidden, and the removal follows right after the pass.
       expect(dataSource.deletedAccountIds, ['account.work']);
-      expect(find.byKey(const Key('account-removal-progress')), findsNothing);
-      await pumpUntilFound(
-        find.text(
-          'Das Konto und seine Zugangsdaten wurden aus dem Profil entfernt.',
-        ),
+      expect(find.byKey(const Key('folder-account.work.inbox')), findsNothing);
+      // Notices queue behind earlier snack bars, so poll frame by frame.
+      final removedNotice = find.text(
+        '„Arbeit“ und seine Zugangsdaten wurden aus dem Profil entfernt.',
       );
+      for (
+        var frame = 0;
+        frame < 60 && removedNotice.evaluate().isEmpty;
+        frame++
+      ) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      expect(removedNotice, findsOneWidget);
     },
   );
 

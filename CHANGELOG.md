@@ -24,10 +24,16 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
-- Removing an account during a synchronization no longer waits for the whole
-  pass over every account plus calendars and contacts. The synchronization
-  now stops before the next account or IMAP folder, saves what it has already
-  fetched, and the account is removed right after.
+- Removing an account no longer blocks the app. The account, its folders,
+  and its messages disappear at once and are deleted in the background. A
+  running synchronization stops before the next account or IMAP folder
+  instead of finishing the whole pass over every account plus calendars and
+  contacts.
+- Deleting or caching many messages no longer slows down with the size of
+  the profile. Every saved or deleted message used to scan the whole search
+  index; profile schema 20 looks index entries up by key, which makes
+  removing a large account many times faster. As before every schema change,
+  MAICENTA keeps a copy of the profile from before the update.
 - The account dialog recommended Microsoft 365 for Gmail addresses because
   Microsoft's tenant lookup also answers for `gmail.com`. Gmail domains and
   mail servers at Google now take precedence.

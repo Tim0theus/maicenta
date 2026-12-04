@@ -379,7 +379,11 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   bool synchronizing = false;
 
   /// Set while an account is being removed: no synchronization may start.
-  bool removingAccount = false;
+  /// Accounts hidden from the UI while the profile removes them in the
+  /// background; snapshots that still contain them are filtered.
+  final Set<String> accountsBeingRemoved = {};
+  Future<void> accountRemovals = Future<void>.value();
+  bool get removingAccount => accountsBeingRemoved.isNotEmpty;
 
   /// Ends the catalogue continuation loop after the current pass.
   bool stopSynchronizationRequested = false;
@@ -2417,7 +2421,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         ),
       );
       if (confirmed != true || !mounted) return;
-      await removeAccount(account);
+      unawaited(removeAccount(account));
       return;
     }
 
@@ -2577,72 +2581,122 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     );
   }
 
-  /// Removes [account] from the profile and shows what is happening meanwhile.
+  /// Removes [account] without making the user wait.
   ///
-  /// A running synchronization pass writes to the same profile, so the removal
-  /// asks it to stop at its next safe point (before the next account or IMAP
-  /// folder) and waits for that. The progress dialog explains the wait and
-  /// lets the user keep the account instead.
-  Future<void> removeAccount(MailAccountConfig account) async {
-    final navigator = Navigator.of(context, rootNavigator: true);
-    final waitingForSync = ValueNotifier<bool>(synchronizing);
-    var cancelled = false;
-    final progress = DialogRoute<void>(
-      context: context,
-      barrierDismissible: false,
-      themes: InheritedTheme.capture(from: context, to: navigator.context),
-      builder: (_) => AccountRemovalDialog(
-        accountName: account.displayName,
-        waitingForSync: waitingForSync,
-        onKeepAccount: () => cancelled = true,
-      ),
-    );
-    void closeProgress() {
-      if (!progress.isActive) return;
-      if (progress.isCurrent) {
-        navigator.pop();
-      } else {
-        navigator.removeRoute(progress);
-      }
-    }
-
-    removingAccount = true;
+  /// The account, its folders, and its messages disappear from the UI at once.
+  /// The profile removes them in the background: a running synchronization
+  /// pass writes to the same profile, so it is asked to stop at its next safe
+  /// point (before the next account or IMAP folder) and the removal waits for
+  /// that. Removals run one after another. If the profile refuses the
+  /// removal, the account is shown again with an explanation.
+  Future<void> removeAccount(MailAccountConfig account) {
+    final hidden = hideAccount(account.id);
     stopSynchronizationRequested = synchronizing;
     if (synchronizing) widget.mailDataSource.requestSynchronizationStop();
-    unawaited(navigator.push(progress));
+    final removal = accountRemovals.then(
+      (_) => removeAccountInBackground(account, hidden),
+    );
+    accountRemovals = removal;
+    return removal;
+  }
+
+  /// Removes everything of [accountId] from the visible workspace and returns
+  /// it, so a failed removal can put it back.
+  ({
+    MailAccountConfig? account,
+    List<MailFolder> folders,
+    List<DemoMessage> messages,
+  })
+  hideAccount(String accountId) {
+    final account = mailAccounts
+        .where((item) => item.id == accountId)
+        .firstOrNull;
+    final hiddenFolders = folders
+        .where((folder) => folder.accountId == accountId)
+        .toList(growable: false);
+    final hiddenMessages = messages
+        .where((message) => message.accountId == accountId)
+        .toList(growable: false);
+    final previouslySelectedId = selectedMail?.id;
+    final previousIndex = selectedMessage;
+    setState(() {
+      accountsBeingRemoved.add(accountId);
+      final hiddenFolderIds = {for (final folder in hiddenFolders) folder.id};
+      mailAccounts = mailAccounts
+          .where((item) => item.id != accountId)
+          .toList();
+      folders = folders
+          .where((folder) => !hiddenFolderIds.contains(folder.id))
+          .toList();
+      favoriteFolderIds = favoriteFolderIds
+          .where((id) => !hiddenFolderIds.contains(id))
+          .toList();
+      folderOrderIds = folderOrderIds
+          .where((id) => !hiddenFolderIds.contains(id))
+          .toList();
+      messages = messages
+          .where((message) => message.accountId != accountId)
+          .toList();
+      profileSearchResults = profileSearchResults
+          ?.where((message) => message.accountId != accountId)
+          .toList();
+      if (!folders.any((folder) => folder.id == selectedFolder)) {
+        selectedFolder = folderIdForRole('inbox');
+      }
+      selectedMessage = selectionAfterListChange(
+        previouslySelectedId,
+        previousIndex,
+      );
+    });
+    return (account: account, folders: hiddenFolders, messages: hiddenMessages);
+  }
+
+  Future<void> removeAccountInBackground(
+    MailAccountConfig account,
+    ({
+      MailAccountConfig? account,
+      List<MailFolder> folders,
+      List<DemoMessage> messages,
+    })
+    hidden,
+  ) async {
     try {
-      while (synchronizing && !cancelled && mounted) {
+      while (synchronizing && mounted) {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
       if (!mounted) return;
-      if (cancelled) {
-        closeProgress();
-        showNotice('„${account.displayName}“ bleibt eingerichtet.');
-        return;
-      }
-      waitingForSync.value = false;
       final WorkspaceDataSnapshot snapshot;
       try {
         snapshot = await widget.mailDataSource.deleteAccount(account.id);
       } on Object catch (error) {
         if (!mounted) return;
-        closeProgress();
+        setState(() {
+          accountsBeingRemoved.remove(account.id);
+          final restored = hidden.account;
+          if (restored != null &&
+              !mailAccounts.any((item) => item.id == restored.id)) {
+            mailAccounts = [...mailAccounts, restored];
+          }
+          folders = [...folders, ...hidden.folders];
+          messages = [...messages, ...hidden.messages];
+        });
         showInformation(
           'Konto nicht entfernt',
-          'Das verschlüsselte Profil hat die Änderung nicht übernommen.\n\n$error',
+          'Das verschlüsselte Profil hat die Änderung nicht übernommen. '
+              '„${account.displayName}“ bleibt eingerichtet.\n\n$error',
         );
         return;
       }
       if (!mounted) return;
-      closeProgress();
+      accountsBeingRemoved.remove(account.id);
       replaceWorkspace(snapshot);
       showNotice(
-        'Das Konto und seine Zugangsdaten wurden aus dem Profil entfernt.',
+        '„${account.displayName}“ und seine Zugangsdaten wurden aus dem '
+        'Profil entfernt.',
       );
     } finally {
-      removingAccount = false;
-      stopSynchronizationRequested = false;
-      if (mounted) closeProgress();
+      accountsBeingRemoved.remove(account.id);
+      if (accountsBeingRemoved.isEmpty) stopSynchronizationRequested = false;
     }
   }
 
@@ -2656,20 +2710,31 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     final shouldAdoptTheme =
         snapshot.darkModeEnabled != widget.darkModeEnabled &&
         widget.onDarkModeChanged != null;
+    // Accounts that are being removed in the background stay hidden even if
+    // a snapshot taken before their removal still contains them.
+    final removed = accountsBeingRemoved;
+    final visibleFolders = snapshot.folders
+        .where((folder) => !removed.contains(folder.accountId))
+        .toList();
+    final visibleFolderIds = {for (final folder in visibleFolders) folder.id};
     setState(() {
-      folders = snapshot.folders.toList();
+      folders = visibleFolders;
       favoriteFolderIds = snapshot.favoriteFolderIds
-          .where((id) => snapshot.folders.any((folder) => folder.id == id))
+          .where(visibleFolderIds.contains)
           .toList();
       collapsedFolderIds = snapshot.collapsedFolderIds.toSet();
       folderOrderIds = snapshot.folderOrderIds
-          .where((id) => snapshot.folders.any((folder) => folder.id == id))
+          .where(visibleFolderIds.contains)
           .toList();
-      messages = snapshot.messages.toList();
+      messages = snapshot.messages
+          .where((message) => !removed.contains(message.accountId))
+          .toList();
       calendarItems = snapshot.calendarEvents.toList();
       tasks = snapshot.tasks.toList();
       contacts = snapshot.contacts.toList();
-      mailAccounts = snapshot.mailAccounts.toList();
+      mailAccounts = snapshot.mailAccounts
+          .where((account) => !removed.contains(account.id))
+          .toList();
       davAccounts = snapshot.davAccounts.toList();
       collections = snapshot.collections.toList();
       pendingMailOperations = snapshot.pendingMailOperations;
@@ -6452,62 +6517,6 @@ class _FolderGroupLabel extends StatelessWidget {
             if (trailing != null) Icon(trailing, size: 16),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Progress dialog shown while an account is removed from the profile.
-class AccountRemovalDialog extends StatelessWidget {
-  const AccountRemovalDialog({
-    super.key,
-    required this.accountName,
-    required this.waitingForSync,
-    required this.onKeepAccount,
-  });
-
-  final String accountName;
-
-  /// `true` while a synchronization pass has to finish before the removal
-  /// can start; the user may still keep the account during that time.
-  final ValueListenable<bool> waitingForSync;
-  final VoidCallback onKeepAccount;
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: waitingForSync,
-      builder: (context, waiting, _) => AlertDialog(
-        key: const Key('account-removal-progress'),
-        title: const Text('Konto entfernen'),
-        content: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox.square(
-              dimension: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-            const SizedBox(width: 16),
-            Flexible(
-              child: Text(
-                waiting
-                    ? 'Die laufende Synchronisierung wird angehalten, damit '
-                          'keine Daten dieses Kontos mehr geschrieben werden. '
-                          '„$accountName“ wird danach entfernt.'
-                    : '„$accountName“ und die lokal zwischengespeicherten '
-                          'Nachrichten werden entfernt …',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          if (waiting)
-            TextButton(
-              key: const Key('account-removal-keep'),
-              onPressed: onKeepAccount,
-              child: const Text('Konto behalten'),
-            ),
-        ],
       ),
     );
   }
