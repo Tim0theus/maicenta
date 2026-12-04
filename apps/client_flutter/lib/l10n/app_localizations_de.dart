@@ -273,6 +273,30 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String oauthMailAccessNotGranted(String provider) {
+    return 'Du hast MAICENTA keinen Zugriff auf deine E-Mails bei $provider erlaubt. Bitte melde dich erneut an und setze auf der Anmeldeseite den Haken beim E-Mail-Zugriff, bevor du fortfährst.';
+  }
+
+  @override
+  String get reauthenticationTitle => 'Erneute Anmeldung nötig';
+
+  @override
+  String reauthenticationMessage(String account) {
+    return 'Der Zugriff auf „$account“ wurde widerrufen oder ist abgelaufen. Bitte melde dich erneut an, damit MAICENTA wieder E-Mails abrufen und senden kann.';
+  }
+
+  @override
+  String reauthenticationShort(String account) {
+    return '„$account“: Bitte erneut anmelden, der Zugriff wurde widerrufen oder ist abgelaufen.';
+  }
+
+  @override
+  String get reauthenticationSignIn => 'Erneut anmelden';
+
+  @override
+  String get reauthenticationLater => 'Später';
+
+  @override
   String get oauthSignInCancelled => 'Die Anmeldung wurde abgebrochen.';
 
   @override

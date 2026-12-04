@@ -540,6 +540,42 @@ abstract class AppLocalizations {
   /// **'{day}.{month}.'**
   String mailDataShortDate(String day, String month);
 
+  /// No description provided for @oauthMailAccessNotGranted.
+  ///
+  /// In de, this message translates to:
+  /// **'Du hast MAICENTA keinen Zugriff auf deine E-Mails bei {provider} erlaubt. Bitte melde dich erneut an und setze auf der Anmeldeseite den Haken beim E-Mail-Zugriff, bevor du fortfährst.'**
+  String oauthMailAccessNotGranted(String provider);
+
+  /// No description provided for @reauthenticationTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Erneute Anmeldung nötig'**
+  String get reauthenticationTitle;
+
+  /// No description provided for @reauthenticationMessage.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Zugriff auf „{account}“ wurde widerrufen oder ist abgelaufen. Bitte melde dich erneut an, damit MAICENTA wieder E-Mails abrufen und senden kann.'**
+  String reauthenticationMessage(String account);
+
+  /// No description provided for @reauthenticationShort.
+  ///
+  /// In de, this message translates to:
+  /// **'„{account}“: Bitte erneut anmelden, der Zugriff wurde widerrufen oder ist abgelaufen.'**
+  String reauthenticationShort(String account);
+
+  /// No description provided for @reauthenticationSignIn.
+  ///
+  /// In de, this message translates to:
+  /// **'Erneut anmelden'**
+  String get reauthenticationSignIn;
+
+  /// No description provided for @reauthenticationLater.
+  ///
+  /// In de, this message translates to:
+  /// **'Später'**
+  String get reauthenticationLater;
+
   /// No description provided for @oauthSignInCancelled.
   ///
   /// In de, this message translates to:

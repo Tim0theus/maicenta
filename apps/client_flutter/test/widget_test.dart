@@ -895,6 +895,54 @@ void main() {
     expect(find.textContaining('2 Ordner nutzten QRESYNC'), findsOneWidget);
   });
 
+  testWidgets('offers a new sign-in when account access was revoked', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final dataSource = RecordingMailDataSource(
+      configuredAccounts: const [
+        MailAccountConfig(
+          id: 'account.work',
+          displayName: 'Arbeit',
+          email: 'user@example.org',
+          imapHost: 'imap.example.org',
+          imapPort: 993,
+          imapSecurity: 'tls',
+          imapUsername: 'user@example.org',
+          smtpHost: 'smtp.example.org',
+          smtpPort: 587,
+          smtpSecurity: 'starttls',
+          smtpUsername: 'user@example.org',
+        ),
+      ],
+      syncWarnings: const [
+        'Arbeit: maicenta:reauthentication-required:account.work:'
+            'mail server authentication failed: [AUTHENTICATIONFAILED]',
+      ],
+    );
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+
+    await tester.tap(find.byKey(const Key('ribbon-tab-Senden/Empfangen')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('ribbon-action-Alle Ordner')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Erneute Anmeldung nötig'), findsOneWidget);
+    expect(
+      find.textContaining('Der Zugriff auf „Arbeit“ wurde widerrufen'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('AUTHENTICATIONFAILED'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('reauthentication-sign-in')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AccountSetupDialog), findsOneWidget);
+    expect(find.text('user@example.org'), findsWidgets);
+  });
+
   testWidgets('switches to calendar module', (tester) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1;
@@ -3237,6 +3285,53 @@ void main() {
     expect(dialogClosed, isTrue);
   });
 
+  testWidgets('explains a sign-in that did not allow mail access', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var mailboxTested = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            key: const Key('open-oauth-account'),
+            onPressed: () => showDialog<AccountSetupResult>(
+              context: context,
+              builder: (_) => AccountSetupDialog(
+                onDetect: (email) async => _microsoftDetection(email),
+                onTest: (_, _) async {},
+                // The Gmail permission was left unticked on the consent page.
+                onAuthorizeOAuth: (provider, address) async =>
+                    throw OAuthMailAccessNotGranted(provider),
+                onTestOAuth: (_, _) async => mailboxTested = true,
+              ),
+            ),
+            child: const Text('Öffnen'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('open-oauth-account')));
+    await tester.pumpAndSettle();
+    await _enterIdentity(tester, 'Exchange', 'alex@example.org');
+    await tester.tap(find.byKey(const Key('account-continue')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('account-oauth-login')));
+    await tester.pumpAndSettle();
+
+    expect(mailboxTested, isFalse);
+    expect(
+      find.textContaining('keinen Zugriff auf deine E-Mails'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('fehlgeschlagen'), findsNothing);
+    expect(find.byKey(const Key('account-oauth-login')), findsOneWidget);
+  });
+
   testWidgets('recommends the Microsoft Graph API for Microsoft 365 domains', (
     tester,
   ) async {
@@ -3806,6 +3901,7 @@ class RecordingMailDataSource implements MailDataSource {
     this.syncDeltaMailboxes = 0,
     this.syncFullMailboxes = 0,
     this.syncQresyncMailboxes = 0,
+    this.syncWarnings = const [],
     this.pendingOperations = 0,
     this.draftSyncOutcome = const DraftSyncOutcome(synchronized: 1, pending: 0),
     List<LocalCalendarItem>? configuredCalendarEvents,
@@ -3824,6 +3920,9 @@ class RecordingMailDataSource implements MailDataSource {
   final List<LocalContactItem> configuredContacts;
   final List<DavAccountConfig> configuredDavAccounts;
   final List<WorkspaceCollection> configuredCollections;
+
+  /// Warnings every mail synchronization reports.
+  final List<String> syncWarnings;
 
   /// What a DAV connection test reports.
   final List<DiscoveredCollection> discoveredCollections;
@@ -4271,7 +4370,7 @@ class RecordingMailDataSource implements MailDataSource {
       contacts: contacts,
       mailAccounts: mailAccounts,
       pendingMailOperations: pendingOperations,
-      syncWarnings: const [],
+      syncWarnings: syncWarnings,
       catalogMessagesRemaining: remainingIndex < syncCatalogRemaining.length
           ? syncCatalogRemaining[remainingIndex]
           : 0,

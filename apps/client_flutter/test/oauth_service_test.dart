@@ -189,6 +189,28 @@ void main() {
     },
   );
 
+  test('notices a Google sign-in without the Gmail permission', () {
+    void check(MailOAuthProvider provider, String? scope) =>
+        MailOAuthService.ensureMailAccessGranted(provider, scope);
+
+    // Google reports only what the user ticked on its consent page.
+    expect(
+      () => check(
+        MailOAuthProvider.google,
+        'openid https://www.googleapis.com/auth/userinfo.email',
+      ),
+      throwsA(isA<OAuthMailAccessNotGranted>()),
+    );
+    check(
+      MailOAuthProvider.google,
+      'https://mail.google.com/ openid '
+      'https://www.googleapis.com/auth/userinfo.email',
+    );
+    // Without a scope report there is nothing to judge.
+    check(MailOAuthProvider.google, null);
+    check(MailOAuthProvider.microsoftGraph, 'Mail.ReadWrite Mail.Send');
+  });
+
   test('accepts provider-normalized callbacks and rejects foreign ones', () {
     final callback = Uri.parse('com.maicenta.app://oauth2redirect');
     expect(

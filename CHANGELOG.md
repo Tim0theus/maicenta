@@ -32,6 +32,14 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- When a mail server rejects an account's sign-in, for example because its
+  access was revoked in the Google or Microsoft account, MAICENTA first
+  fetches a fresh access token and tries once more. If that fails too, it
+  explains that access was revoked or has expired and offers to sign in
+  again, instead of showing the server's raw `AUTHENTICATIONFAILED` error.
+- A Google sign-in where the Gmail permission was left unticked on Google's
+  consent page now says so and asks to sign in again with the box ticked,
+  instead of failing later with `Invalid credentials`.
 - Opening a mail whose cached copy holds no readable text loads its content
   from the server right away, instead of showing "No displayable text is
   stored locally" until "Reload content" is clicked. Each mail is fetched at

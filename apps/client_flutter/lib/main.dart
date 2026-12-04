@@ -27,6 +27,7 @@ import 'features/mail/mail_data.dart';
 import 'features/mail/mailbox_labels.dart';
 import 'features/mail/message_window.dart';
 import 'features/mail/oauth_service.dart';
+import 'features/mail/reauthentication.dart';
 import 'features/mail/safe_message_html.dart';
 import 'features/mail/sender_aliases_dialog.dart';
 import 'features/reminders/reminder_dialog.dart';
@@ -799,10 +800,12 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       return loaded;
     } on Object catch (error) {
       if (!mounted) return null;
-      showInformation(
-        context.l10n.shellContentUnavailableTitle,
-        context.l10n.shellContentUnavailableMessage('$error'),
-      );
+      if (!offerSignInAgain(error)) {
+        showInformation(
+          context.l10n.shellContentUnavailableTitle,
+          context.l10n.shellContentUnavailableMessage('$error'),
+        );
+      }
       return null;
     } finally {
       loadingMessageContents.remove(message.id);
@@ -1089,10 +1092,12 @@ class _WorkspaceShellState extends State<WorkspaceShell>
             sentThroughSmtp = true;
           } on Object catch (error) {
             if (!mounted) return;
-            showInformation(
-              context.l10n.shellSmtpSendFailedTitle,
-              context.l10n.shellSmtpSendFailedMessage('$error'),
-            );
+            if (!offerSignInAgain(error)) {
+              showInformation(
+                context.l10n.shellSmtpSendFailedTitle,
+                context.l10n.shellSmtpSendFailedMessage('$error'),
+              );
+            }
             return;
           }
         }
@@ -1207,12 +1212,15 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           } else if (outcome.warnings.isNotEmpty) {
             notice = context.l10n.shellImapWarning(
               notice,
-              outcome.warnings.first,
+              readableMailError(outcome.warnings.first),
             );
           }
         } on Object catch (error) {
           if (!mounted) return;
-          notice = context.l10n.shellImapRetryLater(notice, '$error');
+          notice = context.l10n.shellImapRetryLater(
+            notice,
+            readableMailError('$error'),
+          );
         }
       }
       showNotice(notice);
@@ -1672,6 +1680,15 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         );
       }
       if (!mounted) return;
+      final signInNeeded = warnings
+          .where((warning) => reauthenticationAccountId(warning) != null)
+          .toList();
+      final otherWarnings = warnings
+          .where((warning) => reauthenticationAccountId(warning) == null)
+          .toList();
+      if (signInNeeded.isNotEmpty) {
+        offerSignInAgain(signInNeeded.first, automatic: automatic);
+      }
       if (!automatic && warnings.isEmpty && catalogMessagesRemaining == 0) {
         final catalogued = folders.fold<int>(
           0,
@@ -1689,15 +1706,15 @@ class _WorkspaceShellState extends State<WorkspaceShell>
             ?davSummary,
           ].join(' '),
         );
-      } else if (!automatic && warnings.isNotEmpty) {
+      } else if (!automatic && otherWarnings.isNotEmpty) {
         showInformation(
           context.l10n.shellSyncCompletedTitle,
-          context.l10n.shellSyncCompletedWarnings(warnings.join('\n')),
+          context.l10n.shellSyncCompletedWarnings(otherWarnings.join('\n')),
         );
       }
     } on Object catch (error) {
       if (!mounted) return;
-      if (!automatic) {
+      if (!offerSignInAgain(error, automatic: automatic) && !automatic) {
         showInformation(
           context.l10n.shellSyncFailedTitle,
           context.l10n.shellSyncFailedMessage('$error'),
@@ -2474,14 +2491,19 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       unawaited(removeAccount(account));
       return;
     }
+    await setupMailAccount(
+      action.type == AccountManagementActionType.edit ? action.account : null,
+    );
+  }
 
+  /// Opens the mail account dialog to add an account or, with [existing],
+  /// to change it or sign in to it again; saves and synchronizes the result.
+  Future<void> setupMailAccount(MailAccountConfig? existing) async {
     final result = await showDialog<AccountSetupResult>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AccountSetupDialog(
-        existing: action.type == AccountManagementActionType.edit
-            ? action.account
-            : null,
+        existing: existing,
         onTest: widget.mailDataSource.testAccount,
         onTestOAuth: widget.mailDataSource.testOAuthAccount,
       ),
@@ -2868,6 +2890,66 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     );
   }
 
+  /// Accounts whose new sign-in the user postponed; automatic
+  /// synchronizations do not ask again until the app restarts.
+  final Set<String> signInPostponed = {};
+  bool signInOfferOpen = false;
+
+  /// Replaces a "sign in again" error of the core with a readable text.
+  String readableMailError(String error) {
+    final accountId = reauthenticationAccountId(error);
+    if (accountId == null) return error;
+    return context.l10n.reauthenticationShort(
+      accountById(accountId)?.displayName ?? accountId,
+    );
+  }
+
+  /// When [error] says that an account's sign-in was rejected, for example
+  /// because its access was revoked, explains this and offers to sign in
+  /// again; returns whether it did.
+  bool offerSignInAgain(Object error, {bool automatic = false}) {
+    final accountId = reauthenticationAccountId('$error');
+    final account = accountId == null ? null : accountById(accountId);
+    if (account == null) return false;
+    if (signInOfferOpen ||
+        (automatic && signInPostponed.contains(account.id))) {
+      return true;
+    }
+    signInOfferOpen = true;
+    unawaited(() async {
+      final signIn = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(dialogContext.l10n.reauthenticationTitle),
+          content: Text(
+            dialogContext.l10n.reauthenticationMessage(account.displayName),
+          ),
+          actions: [
+            TextButton(
+              key: const Key('reauthentication-later'),
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(dialogContext.l10n.reauthenticationLater),
+            ),
+            FilledButton(
+              key: const Key('reauthentication-sign-in'),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(dialogContext.l10n.reauthenticationSignIn),
+            ),
+          ],
+        ),
+      );
+      signInOfferOpen = false;
+      if (!mounted) return;
+      if (signIn != true) {
+        signInPostponed.add(account.id);
+        return;
+      }
+      signInPostponed.remove(account.id);
+      await setupMailAccount(account);
+    }());
+    return true;
+  }
+
   void showInformation(String title, String message) {
     showDialog<void>(
       context: context,
@@ -2899,10 +2981,12 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       showNotice(context.l10n.workspaceAttachmentSaved(attachment.fileName));
     } on Object catch (error) {
       if (!mounted) return;
-      showInformation(
-        context.l10n.workspaceAttachmentNotSaved,
-        error.toString(),
-      );
+      if (!offerSignInAgain(error)) {
+        showInformation(
+          context.l10n.workspaceAttachmentNotSaved,
+          error.toString(),
+        );
+      }
     }
   }
 
@@ -4364,6 +4448,12 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
       if (!mounted) return;
       setState(() {
         status = context.l10n.accountSetupSignInCancelled;
+        statusSuccess = false;
+      });
+    } on OAuthMailAccessNotGranted catch (error) {
+      if (!mounted) return;
+      setState(() {
+        status = '$error';
         statusSuccess = false;
       });
     } on Object catch (error) {
