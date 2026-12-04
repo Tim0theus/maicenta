@@ -4047,7 +4047,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
         smtpPort: account.smtpPort,
         smtpSecurity: account.smtpSecurity,
         smtpUsername: account.smtpUsername,
-        source: 'Gespeichert',
+        source: appL10n.accountSetupStoredSource,
       ),
     );
     selected = detection!.recommended;
@@ -4101,8 +4101,8 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
     if (reportErrors) {
       setState(() {
         status = requirePassword
-            ? 'Bitte Kontoname, gültige E-Mail-Adresse und Passwort angeben.'
-            : 'Bitte Kontoname und eine gültige E-Mail-Adresse angeben.';
+            ? context.l10n.accountSetupIdentityAndPasswordRequired
+            : context.l10n.accountSetupIdentityRequired;
         statusSuccess = false;
       });
     }
@@ -4136,8 +4136,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
         parsedSmtpPort > 65535) {
       if (reportErrors) {
         setState(() {
-          status =
-              'Bitte alle Serverfelder und gültige Ports zwischen 1 und 65535 angeben.';
+          status = context.l10n.accountSetupServerFieldsRequired;
           statusSuccess = false;
         });
       }
@@ -4241,7 +4240,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
     setState(() {
       busy = true;
       statusSuccess = false;
-      status = 'Anbieter für $address wird erkannt …';
+      status = context.l10n.accountSetupDetectingProvider(address);
     });
     MailSetupDetection result;
     try {
@@ -4255,9 +4254,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
             recommended: true,
           ),
         ],
-        summary:
-            'Die automatische Erkennung war nicht möglich. Bitte die '
-            'Servereinstellungen manuell eingeben.\n\n$error',
+        summary: appL10n.accountSetupDetectionFailed('$error'),
       );
     }
     if (!mounted) return;
@@ -4327,9 +4324,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
     setState(() {
       busy = true;
       statusSuccess = false;
-      status =
-          '${provider.displayName} wird im Browser geöffnet … Fenster '
-          'geschlossen? Dann „Anmeldung abbrechen“ und neu starten.';
+      status = context.l10n.accountSetupOpeningBrowser(provider.displayName);
       applyOAuthProviderSettings(provider);
     });
     var dialogClosed = false;
@@ -4347,19 +4342,21 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
       if (account == null) return;
       final testOAuth = widget.onTestOAuth;
       if (testOAuth == null) {
-        throw StateError('OAuth-Verbindungstest ist nicht verfügbar.');
+        throw StateError(context.l10n.accountSetupOAuthTestUnavailable);
       }
       setState(() {
         status = provider == MailOAuthProvider.microsoftGraph
-            ? 'Anmeldung erfolgreich. Zugriff auf das Postfach wird geprüft …'
-            : 'Anmeldung erfolgreich. Posteingang und Postausgang werden geprüft …';
+            ? context.l10n.accountSetupSignedInCheckingMailbox
+            : context.l10n.accountSetupSignedInCheckingServers;
       });
       await testOAuth(account, tokens);
       if (!mounted) return;
       oauthTokens = tokens;
       testedConfiguration = configurationFingerprint(account);
       setState(() {
-        status = '${provider.displayName} wurde erfolgreich verbunden.';
+        status = context.l10n.accountSetupProviderConnected(
+          provider.displayName,
+        );
         statusSuccess = true;
       });
       if (closeAfterSuccess) {
@@ -4372,13 +4369,13 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
     } on OAuthSignInCancelled {
       if (!mounted) return;
       setState(() {
-        status = 'Anmeldung abgebrochen.';
+        status = context.l10n.accountSetupSignInCancelled;
         statusSuccess = false;
       });
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
-        status = 'Anmeldung fehlgeschlagen: $error';
+        status = context.l10n.accountSetupSignInFailed('$error');
         statusSuccess = false;
       });
     } finally {
@@ -4394,9 +4391,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
     final candidates = selected?.settingsCandidates ?? const [];
     if (candidates.isEmpty) {
       setState(() {
-        status =
-            'Für diese Adresse wurden keine Servereinstellungen gefunden. '
-            'Bitte die Server manuell eingeben.';
+        status = context.l10n.accountSetupNoServersFound;
         statusSuccess = false;
       });
       return null;
@@ -4411,8 +4406,10 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
       for (final settings in candidates.take(3)) {
         setState(() {
           applyDiscoveredSettings(settings);
-          status =
-              '${settings.imapHost} und ${settings.smtpHost} werden geprüft …';
+          status = context.l10n.accountSetupCheckingHosts(
+            settings.imapHost,
+            settings.smtpHost,
+          );
         });
         final account = configuration(
           requirePassword: true,
@@ -4448,9 +4445,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
       }
       if (!mounted) return null;
       setState(() {
-        status =
-            'Die erkannten Server haben die Anmeldung nicht bestätigt. Bitte '
-            'Passwort prüfen oder die Server manuell eingeben.\n\n$lastError';
+        status = context.l10n.accountSetupDetectedServersRejected('$lastError');
         statusSuccess = false;
       });
     } finally {
@@ -4464,7 +4459,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
     if (account == null) return;
     setState(() {
       busy = true;
-      status = 'Posteingang und Postausgang werden geprüft …';
+      status = context.l10n.accountSetupCheckingServers;
       statusSuccess = false;
     });
     try {
@@ -4478,7 +4473,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
-        status = 'Verbindung fehlgeschlagen: $error';
+        status = context.l10n.accountSetupConnectionFailed('$error');
         statusSuccess = false;
       });
     } finally {
@@ -4555,7 +4550,11 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
   Widget build(BuildContext context) {
     final identityStep = step == _AccountSetupStep.identity;
     return AlertDialog(
-      title: Text(isEditing ? 'Konto bearbeiten' : 'E-Mail-Konto hinzufügen'),
+      title: Text(
+        isEditing
+            ? context.l10n.accountSetupEditTitle
+            : context.l10n.accountSetupAddTitle,
+      ),
       content: SizedBox(
         width: 650,
         child: Column(
@@ -4591,12 +4590,12 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
           ? [
               TextButton(
                 onPressed: busy ? null : () => Navigator.pop(context),
-                child: const Text('Abbrechen'),
+                child: Text(context.l10n.accountSetupCancel),
               ),
               FilledButton(
                 key: const Key('account-continue'),
                 onPressed: busy ? null : continueToMethods,
-                child: const Text('Weiter'),
+                child: Text(context.l10n.accountSetupContinue),
               ),
             ]
           : [
@@ -4610,7 +4609,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
                     : busy
                     ? null
                     : () => Navigator.pop(context),
-                child: const Text('Abbrechen'),
+                child: Text(context.l10n.accountSetupCancel),
               ),
               if (!isEditing)
                 TextButton(
@@ -4623,7 +4622,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
                       : busy
                       ? null
                       : backToIdentity,
-                  child: const Text('Zurück'),
+                  child: Text(context.l10n.accountSetupBack),
                 ),
               if (!method.usesOAuth || isEditing)
                 OutlinedButton(
@@ -4631,15 +4630,19 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
                   onPressed: busy ? null : testConnection,
                   child: Text(
                     method.usesOAuth
-                        ? 'Anmelden und testen'
-                        : 'Verbindung testen',
+                        ? context.l10n.accountSetupSignInAndTest
+                        : context.l10n.accountSetupTestConnection,
                   ),
                 ),
               if (!method.usesOAuth || isEditing)
                 FilledButton(
                   key: const Key('account-save'),
                   onPressed: busy ? null : save,
-                  child: Text(isEditing ? 'Speichern' : 'Konto hinzufügen'),
+                  child: Text(
+                    isEditing
+                        ? context.l10n.accountSetupSave
+                        : context.l10n.accountSetupAddAccount,
+                  ),
                 ),
             ],
     );
@@ -4651,21 +4654,19 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Gib deine E-Mail-Adresse ein. MAICENTA erkennt den passenden '
-          'Zugang automatisch und schlägt ihn dir vor. Du kannst die Auswahl '
-          'danach jederzeit ändern.',
-          style: TextStyle(fontSize: 12),
+        Text(
+          context.l10n.accountSetupIdentityIntro,
+          style: const TextStyle(fontSize: 12),
         ),
         const SizedBox(height: 14),
         _AccountField(
           key: const Key('account-display-name'),
-          label: 'Kontoname',
+          label: context.l10n.accountSetupAccountName,
           controller: displayName,
         ),
         _AccountField(
           key: const Key('account-email'),
-          label: 'E-Mail-Adresse',
+          label: context.l10n.accountSetupEmailAddress,
           controller: email,
           onChanged: (value) {
             imapUsername.text = value;
@@ -4716,7 +4717,10 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
         const SizedBox(height: 6),
         ExpansionTile(
           key: const Key('account-advanced'),
-          title: const Text('Erweitert', style: TextStyle(fontSize: 13)),
+          title: Text(
+            context.l10n.accountSetupAdvanced,
+            style: const TextStyle(fontSize: 13),
+          ),
           tilePadding: EdgeInsets.zero,
           childrenPadding: const EdgeInsets.only(bottom: 8),
           initiallyExpanded: showAdvanced,
@@ -4737,7 +4741,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
                 child: TextButton(
                   key: const Key('account-edit-servers'),
                   onPressed: busy ? null : editServersManually,
-                  child: const Text('Server manuell anpassen'),
+                  child: Text(context.l10n.accountSetupEditServersManually),
                 ),
               ),
           ],
@@ -4750,15 +4754,15 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
     final provider = method.oauthProvider;
     if (provider != null) {
       final label = provider.usesMicrosoftIdentity
-          ? 'Mit Microsoft anmelden'
-          : 'Mit Google anmelden';
+          ? context.l10n.accountSetupSignInWithMicrosoft
+          : context.l10n.accountSetupSignInWithGoogle;
       return [
         if (waitingForBrowser)
           OutlinedButton.icon(
             key: const Key('account-oauth-cancel'),
             onPressed: cancelBrowserSignIn,
             icon: const Icon(Icons.close, size: 18),
-            label: const Text('Anmeldung abbrechen'),
+            label: Text(context.l10n.accountSetupCancelSignIn),
           )
         else
           FilledButton.icon(
@@ -4771,20 +4775,15 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
             icon: const Icon(Icons.open_in_browser, size: 18),
             label: Text(
               widget.existing?.authentication == 'oauth2'
-                  ? 'Erneut im Browser anmelden'
+                  ? context.l10n.accountSetupSignInAgain
                   : label,
             ),
           ),
         const SizedBox(height: 6),
         Text(
           isEditing
-              ? 'Die Anmeldung öffnet den Browser deines Systems. MAICENTA '
-                    'sieht dein Passwort nie; es speichert nur die '
-                    'Zugangsschlüssel im verschlüsselten Profil.'
-              : 'Die Anmeldung öffnet den Browser deines Systems. Nach der '
-                    'Bestätigung prüft MAICENTA den Zugriff und legt das Konto '
-                    'an. Dein Passwort sieht MAICENTA nie; es speichert nur '
-                    'die Zugangsschlüssel im verschlüsselten Profil.',
+              ? context.l10n.accountSetupOAuthEditHint
+              : context.l10n.accountSetupOAuthAddHint,
           style: const TextStyle(fontSize: 12),
         ),
       ];
@@ -4794,15 +4793,17 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
       return [
         _AccountField(
           key: const Key('account-password'),
-          label: 'Passwort deines E-Mail-Postfachs',
+          label: context.l10n.accountSetupMailboxPassword,
           controller: password,
           obscureText: true,
         ),
         if (settings != null)
           Text(
-            'Posteingang ${settings.imapHost}, Postausgang ${settings.smtpHost} '
-            '(${settings.source}). Das Passwort wird nur an diese Server '
-            'gesendet und im verschlüsselten Profil gespeichert.',
+            context.l10n.accountSetupDetectedServers(
+              settings.imapHost,
+              settings.smtpHost,
+              settings.source,
+            ),
             key: const Key('account-detected-servers'),
             style: const TextStyle(fontSize: 12),
           ),
@@ -4811,26 +4812,25 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
     return [
       _AccountField(
         key: const Key('account-password'),
-        label: 'Passwort oder App-Passwort',
+        label: context.l10n.accountSetupPasswordOrAppPassword,
         controller: password,
         obscureText: true,
       ),
       if (isEditing)
-        const Padding(
-          padding: EdgeInsets.only(bottom: 8),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
           child: Text(
-            'Beim Bearbeiten kann das Passwort leer bleiben; das gespeicherte '
-            'bleibt dann erhalten.',
-            style: TextStyle(fontSize: 12),
+            context.l10n.accountSetupKeepPasswordHint,
+            style: const TextStyle(fontSize: 12),
           ),
         ),
       Column(
         key: const Key('account-manual-settings'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Posteingang (IMAP)',
-            style: TextStyle(fontWeight: FontWeight.w600),
+          Text(
+            context.l10n.accountSetupIncomingImap,
+            style: const TextStyle(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 6),
           _ServerRow(
@@ -4844,11 +4844,14 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
               testedConfiguration = null;
             }),
           ),
-          _AccountField(label: 'IMAP-Benutzername', controller: imapUsername),
+          _AccountField(
+            label: context.l10n.accountSetupImapUsername,
+            controller: imapUsername,
+          ),
           const SizedBox(height: 10),
-          const Text(
-            'Postausgang (SMTP)',
-            style: TextStyle(fontWeight: FontWeight.w600),
+          Text(
+            context.l10n.accountSetupOutgoingSmtp,
+            style: const TextStyle(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 6),
           _ServerRow(
@@ -4862,7 +4865,10 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
               testedConfiguration = null;
             }),
           ),
-          _AccountField(label: 'SMTP-Benutzername', controller: smtpUsername),
+          _AccountField(
+            label: context.l10n.accountSetupSmtpUsername,
+            controller: smtpUsername,
+          ),
         ],
       ),
     ];
@@ -4939,7 +4945,7 @@ class _MethodChoice extends StatelessWidget {
                               borderRadius: BorderRadius.circular(3),
                             ),
                             child: Text(
-                              'Empfohlen',
+                              context.l10n.accountSetupRecommended,
                               style: TextStyle(
                                 fontSize: 11,
                                 color: scheme.onPrimary,
@@ -5055,12 +5061,19 @@ class _ServerRow extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: _AccountField(key: hostKey, label: 'Server', controller: host),
+          child: _AccountField(
+            key: hostKey,
+            label: context.l10n.accountSetupServer,
+            controller: host,
+          ),
         ),
         const SizedBox(width: 8),
         SizedBox(
           width: 90,
-          child: _AccountField(label: 'Port', controller: port),
+          child: _AccountField(
+            label: context.l10n.accountSetupPort,
+            controller: port,
+          ),
         ),
         const SizedBox(width: 8),
         SizedBox(
@@ -5068,9 +5081,9 @@ class _ServerRow extends StatelessWidget {
           child: DropdownButtonFormField<String>(
             initialValue: security,
             isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'Sicherheit',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: context.l10n.accountSetupSecurity,
+              border: const OutlineInputBorder(),
             ),
             items: const [
               DropdownMenuItem(value: 'tls', child: Text('TLS')),
