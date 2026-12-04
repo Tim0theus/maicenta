@@ -230,8 +230,9 @@ class _EventEditorState extends State<_EventEditor> {
           ? (weekdays.toList()..sort())
           : const [],
       until: endChoice == _EndChoice.onDate
-          ? parseGermanDate(untilDate.text)
-                ?.add(const Duration(hours: 23, minutes: 59))
+          ? parseGermanDate(
+              untilDate.text,
+            )?.add(const Duration(hours: 23, minutes: 59))
           : null,
       count: endChoice == _EndChoice.afterCount
           ? int.tryParse(count.text.trim())?.clamp(1, 9999)

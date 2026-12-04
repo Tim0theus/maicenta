@@ -1516,7 +1516,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     return true;
   }
 
-  Future<void> moveSelectedTo(String role, String action) async {
+  Future<void> moveSelectedTo(String role) async {
     final selected = selectedMail;
     if (selected == null) {
       showNotice(context.l10n.shellNoMessageSelected);
@@ -3315,9 +3315,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
               editDraft: editSelectedDraft,
               reply: replyToSelected,
               forward: forwardSelected,
-              archive: () => moveSelectedTo('archive', 'archiviert'),
-              delete: () =>
-                  moveSelectedTo('trash', 'in den Papierkorb verschoben'),
+              archive: () => moveSelectedTo('archive'),
+              delete: () => moveSelectedTo('trash'),
               toggleFlag: toggleSelectedFlag,
               synchronize: synchronize,
               toggleOffline: toggleOffline,

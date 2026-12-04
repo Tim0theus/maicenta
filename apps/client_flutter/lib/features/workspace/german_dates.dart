@@ -121,8 +121,9 @@ String relativeDayLabel(DateTime value, {DateTime? now}) {
 /// (`27.07.2026`, `d.M.yyyy`) or slashes (`27/07/2026`), the forms the
 /// German and English interface show; returns null for anything else.
 DateTime? parseGermanDate(String input) {
-  final match = RegExp(r'^\s*(\d{1,2})([./])(\d{1,2})\2(\d{4})\s*$')
-      .firstMatch(input);
+  final match = RegExp(
+    r'^\s*(\d{1,2})([./])(\d{1,2})\2(\d{4})\s*$',
+  ).firstMatch(input);
   if (match == null) return null;
   final day = int.parse(match.group(1)!);
   final month = int.parse(match.group(3)!);
