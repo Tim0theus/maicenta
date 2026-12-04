@@ -499,5 +499,242 @@
     }
   },
   "statusLocalOfflineMode": "Lokaler Offline-Modus",
-  "statusLocalOnlineMode": "Lokaler Online-Modus"
+  "statusLocalOnlineMode": "Lokaler Online-Modus",
+  "startupLogoLabel": "MAICENTA-Logo",
+  "startupFailedTitle": "MAICENTA konnte nicht gestartet werden",
+  "startupFailedExplanation": "Die lokale Profildatenbank oder der Rust-Core konnte nicht geöffnet werden.",
+  "startupDownloadCurrentVersion": "Aktuelle Version herunterladen",
+  "shellSearchFailed": "Die lokale Profilsuche ist fehlgeschlagen: {error}",
+  "@shellSearchFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "shellSearchIncludesContent": "Zusätzlich werden lokal gespeicherte Mailtexte und Anhangsnamen durchsucht.",
+  "shellContentNotAvailableOffline": "Der Inhalt dieser katalogisierten Nachricht ist noch nicht lokal verfügbar.",
+  "shellLoadingContent": "Nachrichteninhalt wird sicher vom IMAP-Server geladen …",
+  "shellMessageRemovedOnServer": "Die Nachricht wurde inzwischen auf dem IMAP-Server entfernt und lokal aus dem Katalog gelöscht.",
+  "shellContentUnavailableTitle": "Nachrichteninhalt nicht verfügbar",
+  "shellContentUnavailableMessage": "Die Metadaten bleiben durchsuchbar. Der Inhalt konnte nicht vom IMAP-Server geladen werden.\n\n{error}",
+  "@shellContentUnavailableMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "shellLoadOlderFailed": "Ältere Nachrichten konnten nicht geladen werden: {error}",
+  "@shellLoadOlderFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "shellDraftsOpenWithEdit": "Entwürfe werden mit „Entwurf bearbeiten“ geöffnet.",
+  "shellDraftCannotBeForwarded": "Ein Entwurf kann nicht weitergeleitet werden.",
+  "shellDraftNotEditableTitle": "Entwurf nicht lokal bearbeitbar",
+  "shellDraftNotEditableMessage": "Dieser IMAP-Entwurf enthält noch nicht lokal verfügbare Bestandteile. Er bleibt schreibgeschützt, damit beim Bearbeiten keine Serveranlage verloren geht.",
+  "shellOfflineSavedAsDraft": "Offline-Modus: Die Nachricht wird als lokaler Entwurf gespeichert.",
+  "shellSmtpSendFailedTitle": "SMTP-Versand fehlgeschlagen",
+  "shellSmtpSendFailedMessage": "Die Nachricht wurde nicht als gesendet abgelegt.\n\n{error}",
+  "@shellSmtpSendFailedMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "shellEmptyMessage": "(Leere Nachricht)",
+  "shellSenderMe": "Ich",
+  "shellSenderDraft": "Entwurf",
+  "shellTimeNow": "Jetzt",
+  "shellSentViaSmtp": "Die Nachricht wurde über SMTP gesendet und lokal abgelegt.",
+  "shellSentLocally": "Die Nachricht wurde lokal unter „Gesendet“ abgelegt.",
+  "shellDraftSavedQueued": "Der Entwurf wurde lokal gespeichert und für IMAP vorgemerkt.",
+  "shellDraftSavedLocally": "Der Entwurf wurde lokal gespeichert.",
+  "shellDraftSavedImap": "Der Entwurf wurde lokal und im IMAP-Konto gespeichert.",
+  "shellOldImapDraftRemoved": "{notice} Der alte IMAP-Entwurf wurde entfernt.",
+  "@shellOldImapDraftRemoved": {
+    "placeholders": {
+      "notice": {
+        "type": "String"
+      }
+    }
+  },
+  "shellImapWarning": "{notice} IMAP: {warning}",
+  "@shellImapWarning": {
+    "placeholders": {
+      "notice": {
+        "type": "String"
+      },
+      "warning": {
+        "type": "String"
+      }
+    }
+  },
+  "shellImapRetryLater": "{notice} Der IMAP-Abgleich wird später erneut versucht: {error}",
+  "@shellImapRetryLater": {
+    "placeholders": {
+      "notice": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "shellMessageMovedToFolder": "„{subject}“ wurde nach „{folder}“ verschoben.",
+  "@shellMessageMovedToFolder": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      },
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "shellFolderFallback": "Ordner",
+  "shellMoveAcrossAccounts": "Nachrichten können derzeit nur innerhalb desselben Kontos verschoben werden.",
+  "shellMessageArchived": "„{subject}“ wurde archiviert.",
+  "@shellMessageArchived": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "shellMessageTrashed": "„{subject}“ wurde in den Papierkorb verschoben.",
+  "@shellMessageTrashed": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "shellMessageMarkedJunk": "„{subject}“ wurde als Spam behandelt.",
+  "@shellMessageMarkedJunk": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "shellMessageMarkedNotJunk": "„{subject}“ wurde als „Kein Spam“ behandelt.",
+  "@shellMessageMarkedNotJunk": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "shellNoMatchingImapFolder": "Für dieses Konto ist kein passender IMAP-Ordner verfügbar.",
+  "shellNoMessageSelected": "Keine Nachricht ausgewählt.",
+  "shellFlagRemoved": "Markierung entfernt.",
+  "shellMessageFlagged": "Nachricht markiert.",
+  "shellMarkedAllRead": "{count, plural, other{{count} Nachrichten wurden als gelesen markiert.}}",
+  "@shellMarkedAllRead": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shellAccountRemovalInProgress": "Ein Konto wird gerade entfernt. Danach kann erneut synchronisiert werden.",
+  "shellSyncAlreadyRunning": "Die Synchronisierung läuft bereits.",
+  "shellOfflineSyncUnavailable": "Offline-Modus aktiv: Der lokale Datenbestand ist verfügbar.",
+  "shellSetUpAccountFirst": "Bitte zuerst ein Konto einrichten.",
+  "shellSyncRunning": "Synchronisierung läuft …",
+  "shellCatalogStalled": "Der Nachrichtenkatalog macht momentan keinen weiteren Fortschritt. Er wird beim nächsten Abgleich erneut versucht.",
+  "shellCatalogContinues": "{remaining, plural, other{Der Suchkatalog wird im Hintergrund fortgesetzt: noch {remaining} Nachrichten.}}",
+  "@shellCatalogContinues": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      }
+    }
+  },
+  "shellDavSummary": "Kalender und Kontakte: {uploaded} gesendet, {downloaded} empfangen, {removed} entfernt.",
+  "@shellDavSummary": {
+    "placeholders": {
+      "uploaded": {
+        "type": "int"
+      },
+      "downloaded": {
+        "type": "int"
+      },
+      "removed": {
+        "type": "int"
+      }
+    }
+  },
+  "shellCatalogSummary": "{catalogued, plural, other{{catalogued} Nachrichten sind lokal katalogisiert ({delta} Delta-, {full} Vollabgleich, {qresync} QRESYNC).}}",
+  "@shellCatalogSummary": {
+    "placeholders": {
+      "catalogued": {
+        "type": "int"
+      },
+      "delta": {
+        "type": "int"
+      },
+      "full": {
+        "type": "int"
+      },
+      "qresync": {
+        "type": "int"
+      }
+    }
+  },
+  "shellSyncCompletedTitle": "Synchronisierung abgeschlossen",
+  "shellSyncCompletedWarnings": "Die verfügbaren Konten wurden aktualisiert. Hinweise zu Suchkatalog, Inhalten oder einzelnen Konten:\n\n{warnings}",
+  "@shellSyncCompletedWarnings": {
+    "placeholders": {
+      "warnings": {
+        "type": "String"
+      }
+    }
+  },
+  "shellSyncFailedTitle": "Synchronisierung fehlgeschlagen",
+  "shellSyncFailedMessage": "Der lokale Datenbestand bleibt verfügbar.\n\n{error}",
+  "@shellSyncFailedMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "shellOfflineEnabled": "Offline-Modus aktiviert.",
+  "shellOnlinePrepared": "Online-Modus vorbereitet.",
+  "shellSortNotice": "Sortierung: {label}",
+  "@shellSortNotice": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "shellSortReceived": "Empfangsreihenfolge",
+  "shellSortSender": "Absender",
+  "shellSortSubject": "Betreff",
+  "shellReadingZoom": "Lesezoom: {percent} %",
+  "@shellReadingZoom": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "shellNewFolderTitle": "Neuer Ordner",
+  "shellFolderNameLabel": "Ordnername",
+  "shellVirtualFavoritesNoRename": "Virtuelle Favoriten können nicht umbenannt werden.",
+  "shellOnlyOwnFoldersRename": "Nur selbst erstellte lokale Ordner können umbenannt werden.",
+  "shellRenameFolderTitle": "Ordner umbenennen",
+  "shellNewNameLabel": "Neuer Name",
+  "shellOnlyOwnFoldersDelete": "Nur selbst erstellte lokale Ordner können gelöscht werden.",
+  "shellLocalFolderDeleted": "Der lokale Ordner wurde gelöscht; enthaltene Nachrichten liegen im Posteingang.",
+  "shellEventSaved": "Der Termin wurde gespeichert.",
+  "shellEventDeleted": "Der Termin wurde gelöscht."
 }
