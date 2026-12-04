@@ -1059,5 +1059,217 @@
   "optionsCheckForUpdates": "Nach Updates suchen",
   "optionsAbout": "Über MAICENTA",
   "optionsAboutSubtitle": "Version, Plattform, Lizenzen und Fehlermeldung",
-  "optionsDone": "Fertig"
+  "optionsDone": "Fertig",
+  "composePersonalSender": "Persönliches Konto <{address}>",
+  "@composePersonalSender": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "composeEditorPlaceholder": "Nachricht verfassen …",
+  "composeDropFilesHere": "Dateien hier ablegen",
+  "composeDropFilesHint": "Die Dateien werden als Anhänge hinzugefügt.",
+  "composeSend": "Senden",
+  "composeFrom": "Von",
+  "composeTo": "An",
+  "composeToHint": "Name oder E-Mail-Adresse eingeben",
+  "composeCcHint": "Kopieempfänger hinzufügen",
+  "composeBccHint": "Blindkopieempfänger hinzufügen",
+  "composeSubject": "Betreff",
+  "composeSubjectHint": "Betreff hinzufügen",
+  "composeGroupDraft": "Entwurf",
+  "composeSave": "Speichern",
+  "composeClose": "Schließen",
+  "composeGroupShowFields": "Felder anzeigen",
+  "composeGroupFollowUp": "Nachverfolgung",
+  "composeGroupInclude": "Einschließen",
+  "composeAttachFile": "Datei anfügen",
+  "composeSignature": "Signatur",
+  "composeGroupTextAndLinks": "Text und Links",
+  "composeGroupFontAndParagraph": "Schriftart und Absatz",
+  "composeGroupTags": "Kategorien",
+  "composeGroupText": "Text",
+  "composeHighPriority": "Hohe Priorität",
+  "composeImportance": "Wichtigkeit",
+  "composeMarkedImportant": "Die Nachricht ist als wichtig markiert.",
+  "composeSignatureClosing": "Viele Grüße",
+  "composeAttachConfirm": "Anfügen",
+  "composeFilePickerFailed": "Dateiauswahl fehlgeschlagen: {error}",
+  "@composeFilePickerFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "composeFoldersNotAttachable": "Ordner können nicht als Anhang abgelegt werden.",
+  "composeTooManyAttachments": "Es können höchstens 10 Dateien angefügt werden.",
+  "composeFileUnreadable": "„{name}“ konnte nicht gelesen werden: {error}",
+  "@composeFileUnreadable": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "composeAttachmentsTooLarge": "Die Anhänge dürfen zusammen höchstens 18 MiB groß sein.",
+  "composeRecipientRequired": "Bitte mindestens einen Empfänger angeben.",
+  "composeSubjectRequired": "Bitte einen Betreff angeben.",
+  "composeNoSubject": "(Kein Betreff)",
+  "composeSaveDraftQuestion": "Entwurf speichern?",
+  "composeSaveDraftPrompt": "Möchtest du diese Nachricht als Entwurf behalten oder verwerfen?",
+  "composeDiscard": "Verwerfen",
+  "composeSaveDraft": "Entwurf speichern",
+  "composeWindowTitle": "Neue Nachricht · HTML",
+  "composeCloseWindow": "Fenster schließen",
+  "composeTabFile": "Datei",
+  "composeTabMessage": "Nachricht",
+  "composeTabFormatText": "Text formatieren",
+  "composeTabInsert": "Einfügen",
+  "composeTabOptions": "Optionen",
+  "composeRemoveAttachment": "Anhang entfernen",
+  "composeHtmlMail": "HTML-E-Mail",
+  "composeWordCount": "{count, plural, other{{count} Wörter}}",
+  "@composeWordCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "composeDraftLocal": "Entwurf lokal",
+  "composeNoExternalContent": "Keine externen Inhalte",
+  "composeUnsupportedContent": "[Nicht unterstützter Inhalt]",
+  "messageWindowNoDisplayableExternalImages": "Die Serverkopie enthält keine darstellbaren externen Bilder.",
+  "messageWindowNoSubject": "(Kein Betreff)",
+  "messageWindowTitle": "{subject} – Nachricht",
+  "@messageWindowTitle": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "messageWindowClose": "Schließen",
+  "messageWindowTabFile": "Datei",
+  "messageWindowTabMessage": "Nachricht",
+  "messageWindowTabView": "Ansicht",
+  "messageWindowGroupWindow": "Fenster",
+  "messageWindowGroupAttachments": "Anlagen",
+  "messageWindowSaveAll": "Alle speichern",
+  "messageWindowGroupZoom": "Zoom",
+  "messageWindowZoomOut": "Kleiner",
+  "messageWindowZoomPercent": "{percent} %",
+  "@messageWindowZoomPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "messageWindowZoomIn": "Größer",
+  "messageWindowGroupHeaders": "Kopfzeilen",
+  "messageWindowLessDetails": "Weniger",
+  "messageWindowMoreDetails": "Details",
+  "messageWindowGroupDraft": "Entwurf",
+  "messageWindowEditDraft": "Bearbeiten",
+  "messageWindowGroupRespond": "Antworten",
+  "messageWindowReply": "Antworten",
+  "messageWindowReplyAll": "Allen antworten",
+  "messageWindowForward": "Weiterleiten",
+  "messageWindowGroupTags": "Markierungen",
+  "messageWindowMarkRead": "Gelesen",
+  "messageWindowMarkUnread": "Ungelesen",
+  "messageWindowFlagged": "Markiert",
+  "messageWindowFlag": "Markieren",
+  "messageWindowGroupMove": "Verschieben",
+  "messageWindowArchive": "Archivieren",
+  "messageWindowMoveToFolder": "In Ordner verschieben",
+  "messageWindowMove": "Verschieben",
+  "messageWindowDelete": "Löschen",
+  "messageWindowTo": "An",
+  "messageWindowAddressLine": "{label}: {value}",
+  "@messageWindowAddressLine": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "messageWindowNotSpecified": "Nicht angegeben",
+  "messageWindowImapDraftSynchronized": "IMAP-Entwurf · Synchronisiert",
+  "messageWindowLocalDraftPending": "Lokaler Entwurf · Synchronisierung ausstehend",
+  "messageWindowSafeViewImagesLoaded": "Sichere Standard-HTML-Ansicht · Externe Bilder geladen · Skripte blockiert",
+  "messageWindowSafeViewImagesBlocked": "Sichere Standard-HTML-Ansicht · Externe Bilder und Skripte blockiert",
+  "messageWindowSafeViewContentBlocked": "Sichere Standard-HTML-Ansicht · Externe Inhalte blockiert",
+  "messageWindowLoadImages": "Bilder laden",
+  "messageWindowReloadContent": "Inhalt erneut laden",
+  "messageWindowOnlyExternalImages": "Diese Nachricht enthält keinen lokal darstellbaren Text. Sie besteht möglicherweise nur aus externen Bildern.",
+  "messageWindowNoLocalText": "Für diese Nachricht ist kein darstellbarer Text lokal gespeichert. Der Inhalt kann erneut vom Mailserver geladen werden.",
+  "messageWindowExternalLinkBlocked": "Externer Link blockiert: {url}",
+  "@messageWindowExternalLinkBlocked": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "messageWindowStatusUnread": "Ungelesen",
+  "messageWindowStatusRead": "Gelesen",
+  "aliasesInvalidAddress": "„{address}“ ist keine gültige E-Mail-Adresse.",
+  "@aliasesInvalidAddress": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "aliasesAlreadyPrimary": "„{address}“ ist bereits die Hauptadresse dieses Kontos.",
+  "@aliasesAlreadyPrimary": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "aliasesDuplicate": "„{address}“ ist doppelt eingetragen.",
+  "@aliasesDuplicate": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "aliasesTitle": "Absenderadressen · {accountName}",
+  "@aliasesTitle": {
+    "placeholders": {
+      "accountName": {
+        "type": "String"
+      }
+    }
+  },
+  "aliasesIntro": "Trage Aliase ein, die dein Anbieter für dieses Postfach freigegeben hat, zum Beispiel bei Strato, IONOS oder mailbox.org. Beim Schreiben wählst du sie im Feld „Von“. Ob eine Adresse wirklich senden darf, entscheidet der Mailserver.",
+  "aliasesPrimaryAddress": "Hauptadresse · {accountName}",
+  "@aliasesPrimaryAddress": {
+    "placeholders": {
+      "accountName": {
+        "type": "String"
+      }
+    }
+  },
+  "aliasesAddressLabel": "Alias-Adresse",
+  "aliasesAddressHint": "kontakt@beispiel.de",
+  "aliasesDisplayNameLabel": "Anzeigename (optional)",
+  "aliasesRemove": "Entfernen",
+  "aliasesAddAddress": "Adresse hinzufügen",
+  "aliasesCancel": "Abbrechen",
+  "aliasesSave": "Speichern"
 }
