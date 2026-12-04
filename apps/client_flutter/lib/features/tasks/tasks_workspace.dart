@@ -1,22 +1,30 @@
 import 'package:flutter/material.dart';
 
 import '../../app_theme.dart';
+import '../../l10n/l10n.dart';
 import '../workspace/double_click.dart';
 import '../workspace/german_dates.dart';
 import '../workspace/workspace_items.dart';
 
 /// Lists offered in the task navigation pane.
 enum TaskListFilter {
-  all('Alle Aufgaben', Icons.checklist_outlined),
-  today('Heute', Icons.today_outlined),
-  overdue('Überfällig', Icons.warning_amber_outlined),
-  upcoming('Nächste 7 Tage', Icons.date_range_outlined),
-  completed('Erledigt', Icons.task_alt_outlined);
+  all(Icons.checklist_outlined),
+  today(Icons.today_outlined),
+  overdue(Icons.warning_amber_outlined),
+  upcoming(Icons.date_range_outlined),
+  completed(Icons.task_alt_outlined);
 
-  const TaskListFilter(this.label, this.icon);
+  const TaskListFilter(this.icon);
 
-  final String label;
   final IconData icon;
+
+  String label(AppLocalizations l10n) => switch (this) {
+    TaskListFilter.all => l10n.tasksFilterAll,
+    TaskListFilter.today => l10n.tasksFilterToday,
+    TaskListFilter.overdue => l10n.tasksFilterOverdue,
+    TaskListFilter.upcoming => l10n.tasksFilterUpcoming,
+    TaskListFilter.completed => l10n.tasksFilterCompleted,
+  };
 
   bool accepts(LocalTaskItem task, DateTime today) {
     final due = task.dueAt == null ? null : dateOnly(task.dueAt!);
@@ -40,17 +48,23 @@ enum TaskListFilter {
 
 /// Section of the task list, in display order.
 enum _TaskGroup {
-  overdue('Überfällig'),
-  today('Heute'),
-  tomorrow('Morgen'),
-  thisWeek('Diese Woche'),
-  later('Später'),
-  undated('Ohne Fälligkeitsdatum'),
-  completed('Erledigt');
+  overdue,
+  today,
+  tomorrow,
+  thisWeek,
+  later,
+  undated,
+  completed;
 
-  const _TaskGroup(this.label);
-
-  final String label;
+  String label(AppLocalizations l10n) => switch (this) {
+    _TaskGroup.overdue => l10n.tasksGroupOverdue,
+    _TaskGroup.today => l10n.tasksGroupToday,
+    _TaskGroup.tomorrow => l10n.tasksGroupTomorrow,
+    _TaskGroup.thisWeek => l10n.tasksGroupThisWeek,
+    _TaskGroup.later => l10n.tasksGroupLater,
+    _TaskGroup.undated => l10n.tasksGroupUndated,
+    _TaskGroup.completed => l10n.tasksGroupCompleted,
+  };
 
   static _TaskGroup of(LocalTaskItem task, DateTime today) {
     if (task.done) return _TaskGroup.completed;
@@ -60,9 +74,8 @@ enum _TaskGroup {
     if (difference < 0) return _TaskGroup.overdue;
     if (difference == 0) return _TaskGroup.today;
     if (difference == 1) return _TaskGroup.tomorrow;
-    if (dateOnly(
-      due,
-    ).isBefore(startOfWeek(today).add(const Duration(days: 7)))) {
+    if (dateOnly(due)
+        .isBefore(startOfWeek(today).add(const Duration(days: 7)))) {
       return _TaskGroup.thisWeek;
     }
     return _TaskGroup.later;
@@ -111,7 +124,7 @@ class TaskFilterList extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      filter.label,
+                      filter.label(context.l10n),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: filter == selected
@@ -210,7 +223,7 @@ class _TasksWorkspaceState extends State<TasksWorkspace> {
           child: Row(
             children: [
               Text(
-                widget.filter.label,
+                widget.filter.label(context.l10n),
                 style: const TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w600,
@@ -218,9 +231,7 @@ class _TasksWorkspaceState extends State<TasksWorkspace> {
               ),
               const Spacer(),
               Text(
-                openCount == 1
-                    ? '1 offene Aufgabe'
-                    : '$openCount offene Aufgaben',
+                context.l10n.tasksOpenCount(openCount),
                 style: TextStyle(color: palette.mutedText, fontSize: 12),
               ),
             ],
@@ -241,11 +252,11 @@ class _TasksWorkspaceState extends State<TasksWorkspace> {
                         key: const Key('task-quick-add'),
                         controller: quickAdd,
                         decoration: InputDecoration(
-                          hintText: 'Neue Aufgabe eingeben und Eingabe drücken',
+                          hintText: context.l10n.tasksQuickAddHint,
                           prefixIcon: const Icon(Icons.add, size: 18),
                           suffixIcon: IconButton(
                             key: const Key('task-quick-add-submit'),
-                            tooltip: 'Aufgabe anlegen',
+                            tooltip: context.l10n.tasksQuickAddTooltip,
                             icon: const Icon(Icons.keyboard_return, size: 18),
                             onPressed: submitQuickAdd,
                           ),
@@ -257,7 +268,7 @@ class _TasksWorkspaceState extends State<TasksWorkspace> {
                       child: visible.isEmpty
                           ? Center(
                               child: Text(
-                                'Keine Aufgaben in dieser Liste.',
+                                context.l10n.tasksEmptyList,
                                 style: TextStyle(color: palette.mutedText),
                               ),
                             )
@@ -274,14 +285,17 @@ class _TasksWorkspaceState extends State<TasksWorkspace> {
                                         4,
                                       ),
                                       child: Text(
-                                        '${group.label} (${tasks.length})',
+                                        context.l10n.tasksGroupHeading(
+                                          group.label(context.l10n),
+                                          tasks.length,
+                                        ),
                                         style: TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w700,
                                           color: group == _TaskGroup.overdue
-                                              ? Theme.of(
-                                                  context,
-                                                ).colorScheme.error
+                                              ? Theme.of(context)
+                                                    .colorScheme
+                                                    .error
                                               : palette.mutedText,
                                         ),
                                       ),
@@ -307,7 +321,7 @@ class _TasksWorkspaceState extends State<TasksWorkspace> {
                 child: selected == null
                     ? Center(
                         child: Text(
-                          'Keine Aufgabe ausgewählt.',
+                          context.l10n.tasksNoneSelected,
                           style: TextStyle(color: palette.mutedText),
                         ),
                       )
@@ -445,6 +459,7 @@ class TaskDetails extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = MaicentaPalette.of(context);
+    final l10n = context.l10n;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -468,67 +483,67 @@ class TaskDetails extends StatelessWidget {
                 key: const Key('task-toggle'),
                 onPressed: onToggle,
                 icon: Icon(task.done ? Icons.replay : Icons.check, size: 18),
-                label: Text(
-                  task.done ? 'Erneut öffnen' : 'Als erledigt markieren',
-                ),
+                label: Text(task.done ? l10n.taskReopen : l10n.taskMarkDone),
               ),
               OutlinedButton.icon(
                 key: const Key('task-edit'),
                 onPressed: onEdit,
                 icon: const Icon(Icons.edit_outlined, size: 18),
-                label: const Text('Bearbeiten'),
+                label: Text(l10n.taskEdit),
               ),
               OutlinedButton.icon(
                 key: const Key('task-delete'),
                 onPressed: onDelete,
                 icon: const Icon(Icons.delete_outline, size: 18),
-                label: const Text('Löschen'),
+                label: Text(l10n.taskDelete),
               ),
             ],
           ),
           const SizedBox(height: 20),
           _DetailLine(
             icon: Icons.flag_outlined,
-            label: 'Status',
+            label: l10n.taskStatus,
             value: task.status.label,
           ),
           _DetailLine(
             icon: Icons.low_priority,
-            label: 'Priorität',
+            label: l10n.taskPriority,
             value: task.priority.label,
           ),
           if (task.startsAt case final start?)
             _DetailLine(
               icon: Icons.play_arrow_outlined,
-              label: 'Beginnt am',
+              label: l10n.taskStartsOn,
               value: formatLongDate(start),
             ),
           _DetailLine(
             icon: Icons.event_outlined,
-            label: 'Fällig am',
+            label: l10n.taskDueOn,
             value: task.dueAt == null
-                ? 'Kein Datum'
-                : '${formatLongDate(task.dueAt!)}'
-                      '${task.overdue ? ' · überfällig' : ''}',
+                ? l10n.taskNoDate
+                : task.overdue
+                ? l10n.taskDueOverdue(formatLongDate(task.dueAt!))
+                : formatLongDate(task.dueAt!),
             highlight: task.overdue,
           ),
           _DetailLine(
             icon: Icons.notifications_outlined,
-            label: 'Erinnerung',
+            label: l10n.taskReminder,
             value: task.reminderAt == null
-                ? 'Keine'
-                : '${formatDateTime(task.reminderAt!)}'
-                      '${task.reminderDismissed ? ' · geschlossen' : ''}',
+                ? l10n.taskReminderNone
+                : task.reminderDismissed
+                ? l10n.taskReminderDismissed(formatDateTime(task.reminderAt!))
+                : formatDateTime(task.reminderAt!),
           ),
           if (task.completedAt case final completed?)
             _DetailLine(
               icon: Icons.task_alt_outlined,
-              label: 'Erledigt am',
+              label: l10n.taskCompletedOn,
               value: formatDateTime(completed),
             ),
           const SizedBox(height: 16),
           Text(
-            'NOTIZEN',
+            l10n.taskNotesHeading,
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w700,
@@ -539,7 +554,7 @@ class TaskDetails extends StatelessWidget {
           SelectableText(
             task.description?.isNotEmpty == true
                 ? task.description!
-                : 'Keine Notizen.',
+                : l10n.taskNoNotes,
             style: TextStyle(
               color: task.description?.isNotEmpty == true
                   ? null

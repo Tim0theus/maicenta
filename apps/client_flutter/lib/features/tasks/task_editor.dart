@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/l10n.dart';
 import '../calendar/event_editor.dart' show EditorAction;
 import '../workspace/german_dates.dart';
 import '../workspace/workspace_items.dart';
@@ -119,10 +120,7 @@ class _TaskEditorState extends State<_TaskEditor> {
     final start = parseGermanDate(startDate.text);
     final due = parseGermanDate(dueDate.text);
     if (start != null && due != null && due.isBefore(start)) {
-      setState(
-        () => rangeError =
-            'Das Fälligkeitsdatum darf nicht vor dem Beginn liegen.',
-      );
+      setState(() => rangeError = context.l10n.taskRangeError);
       return;
     }
     DateTime? reminderAt;
@@ -161,17 +159,17 @@ class _TaskEditorState extends State<_TaskEditor> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Aufgabe löschen?'),
-        content: Text('„${task.title}“ wird endgültig entfernt.'),
+        title: Text(dialogContext.l10n.taskDeleteTitle),
+        content: Text(dialogContext.l10n.taskDeleteContent(task.title)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Abbrechen'),
+            child: Text(dialogContext.l10n.taskCancel),
           ),
           FilledButton(
             key: const Key('task-delete-confirm'),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Löschen'),
+            child: Text(dialogContext.l10n.taskDelete),
           ),
         ],
       ),
@@ -183,8 +181,9 @@ class _TaskEditorState extends State<_TaskEditor> {
   @override
   Widget build(BuildContext context) {
     final editing = widget.task != null;
+    final l10n = context.l10n;
     return EditorDialog(
-      title: editing ? 'Aufgabe bearbeiten' : 'Neue Aufgabe',
+      title: editing ? l10n.taskEditTitle : l10n.taskNewTitle,
       icon: Icons.check_box_outlined,
       leading: [
         if (editing)
@@ -192,18 +191,18 @@ class _TaskEditorState extends State<_TaskEditor> {
             key: const Key('task-editor-delete'),
             onPressed: delete,
             icon: const Icon(Icons.delete_outline, size: 18),
-            label: const Text('Löschen'),
+            label: Text(l10n.taskDelete),
           ),
       ],
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          child: Text(l10n.taskCancel),
         ),
         FilledButton(
           key: const Key('task-save'),
           onPressed: save,
-          child: const Text('Speichern'),
+          child: Text(l10n.taskSave),
         ),
       ],
       children: [
@@ -216,10 +215,10 @@ class _TaskEditorState extends State<_TaskEditor> {
                 key: const Key('task-title'),
                 controller: title,
                 autofocus: !editing,
-                decoration: const InputDecoration(labelText: 'Betreff'),
+                decoration: InputDecoration(labelText: l10n.taskSubject),
                 textInputAction: TextInputAction.next,
                 validator: (value) => (value?.trim().isEmpty ?? true)
-                    ? 'Bitte einen Betreff eingeben.'
+                    ? l10n.taskSubjectRequired
                     : null,
               ),
               if (widget.lists.isNotEmpty) ...[
@@ -228,14 +227,14 @@ class _TaskEditorState extends State<_TaskEditor> {
                   key: const Key('task-list'),
                   isExpanded: true,
                   initialValue: collectionId,
-                  decoration: const InputDecoration(
-                    labelText: 'Aufgabenliste',
-                    prefixIcon: Icon(Icons.list_alt_outlined, size: 18),
+                  decoration: InputDecoration(
+                    labelText: l10n.taskList,
+                    prefixIcon: const Icon(Icons.list_alt_outlined, size: 18),
                   ),
                   items: [
-                    const DropdownMenuItem<String?>(
+                    DropdownMenuItem<String?>(
                       value: null,
-                      child: Text('Meine Aufgaben (lokal)'),
+                      child: Text(l10n.taskListLocal),
                     ),
                     for (final list in widget.lists)
                       DropdownMenuItem<String?>(
@@ -254,7 +253,7 @@ class _TaskEditorState extends State<_TaskEditor> {
                     child: DateField(
                       fieldKey: const Key('task-start-date'),
                       controller: startDate,
-                      label: 'Beginnt am',
+                      label: l10n.taskStartsOn,
                       onChanged: () => setState(() => rangeError = null),
                     ),
                   ),
@@ -263,7 +262,7 @@ class _TaskEditorState extends State<_TaskEditor> {
                     child: DateField(
                       fieldKey: const Key('task-due-date'),
                       controller: dueDate,
-                      label: 'Fällig am',
+                      label: l10n.taskDueOn,
                       onChanged: () => setState(() => rangeError = null),
                     ),
                   ),
@@ -289,7 +288,7 @@ class _TaskEditorState extends State<_TaskEditor> {
                       isExpanded: true,
                       key: const Key('task-status'),
                       initialValue: status,
-                      decoration: const InputDecoration(labelText: 'Status'),
+                      decoration: InputDecoration(labelText: l10n.taskStatus),
                       items: [
                         for (final value in TaskStatus.values)
                           DropdownMenuItem(
@@ -307,7 +306,7 @@ class _TaskEditorState extends State<_TaskEditor> {
                       isExpanded: true,
                       key: const Key('task-priority'),
                       initialValue: priority,
-                      decoration: const InputDecoration(labelText: 'Priorität'),
+                      decoration: InputDecoration(labelText: l10n.taskPriority),
                       items: [
                         for (final value in TaskPriority.values)
                           DropdownMenuItem(
@@ -329,7 +328,7 @@ class _TaskEditorState extends State<_TaskEditor> {
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
                 secondary: const Icon(Icons.notifications_outlined, size: 18),
-                title: const Text('Erinnerung'),
+                title: Text(l10n.taskReminder),
                 onChanged: (value) => toggleReminder(value ?? false),
               ),
               Row(
@@ -340,7 +339,7 @@ class _TaskEditorState extends State<_TaskEditor> {
                     child: DateField(
                       fieldKey: const Key('task-reminder-date'),
                       controller: reminderDate,
-                      label: 'Erinnerung am',
+                      label: l10n.taskReminderOn,
                       enabled: reminderEnabled,
                       required: reminderEnabled,
                     ),
@@ -351,7 +350,7 @@ class _TaskEditorState extends State<_TaskEditor> {
                     child: TimeField(
                       fieldKey: const Key('task-reminder-time'),
                       controller: reminderTime,
-                      label: 'Uhrzeit',
+                      label: l10n.taskReminderTime,
                       enabled: reminderEnabled,
                       required: reminderEnabled,
                     ),
@@ -362,8 +361,8 @@ class _TaskEditorState extends State<_TaskEditor> {
               TextFormField(
                 key: const Key('task-description'),
                 controller: description,
-                decoration: const InputDecoration(
-                  labelText: 'Notizen',
+                decoration: InputDecoration(
+                  labelText: l10n.taskNotes,
                   alignLabelWithHint: true,
                 ),
                 minLines: 4,

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../l10n/l10n.dart';
 import 'app_updates.dart';
 
 enum _UpdateStage { offered, downloading, ready, restarting, failed }
@@ -104,7 +105,7 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
     } else {
       setState(() {
         stage = _UpdateStage.failed;
-        failure = 'Der Download-Link konnte nicht geöffnet werden: $link';
+        failure = context.l10n.updateDownloadLinkFailed('$link');
       });
     }
   }
@@ -117,6 +118,7 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     final update = widget.update;
     final size = formatDownloadSize(update.downloadSizeBytes);
     return PopScope(
@@ -125,9 +127,9 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
         key: const Key('app-update-dialog'),
         icon: const Icon(Icons.system_update_alt_outlined),
         title: Text(switch (stage) {
-          _UpdateStage.ready => 'Update bereit',
-          _UpdateStage.failed => 'Update fehlgeschlagen',
-          _ => 'Neue Version verfügbar',
+          _UpdateStage.ready => l10n.updateTitleReady,
+          _UpdateStage.failed => l10n.updateTitleFailed,
+          _ => l10n.updateTitleAvailable,
         }),
         content: SizedBox(
           width: 460,
@@ -136,17 +138,22 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'MAICENTA ${update.version} ist verfügbar. '
-                'Installiert ist ${update.currentVersion}.',
+                l10n.updateVersionAvailable(
+                  update.version,
+                  update.currentVersion,
+                ),
               ),
               if (size.isNotEmpty) ...[
                 const SizedBox(height: 4),
-                Text('Download: $size', style: theme.textTheme.bodySmall),
+                Text(
+                  l10n.updateDownloadSize(size),
+                  style: theme.textTheme.bodySmall,
+                ),
               ],
               if (update.releaseNotes.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 Text(
-                  'Neu in dieser Version',
+                  l10n.updateReleaseNotes,
                   style: theme.textTheme.titleSmall,
                 ),
                 const SizedBox(height: 6),
@@ -169,35 +176,23 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
                 ),
               ],
               const SizedBox(height: 16),
-              ..._stageDetails(theme),
+              ..._stageDetails(theme, l10n),
             ],
           ),
         ),
-        actions: _actions(),
+        actions: _actions(l10n),
       ),
     );
   }
 
-  List<Widget> _stageDetails(ThemeData theme) {
+  List<Widget> _stageDetails(ThemeData theme, AppLocalizations l10n) {
     switch (stage) {
       case _UpdateStage.offered when !widget.service.updater.installsInApp:
         return [
-          Text(
-            'Nach dem Download MAICENTA beenden, die DMG öffnen und die App '
-            'in den Ordner „Programme“ ziehen, um die alte Version zu '
-            'ersetzen. Das Profil bleibt erhalten.',
-            style: theme.textTheme.bodySmall,
-          ),
+          Text(l10n.updateManualInstallHint, style: theme.textTheme.bodySmall),
         ];
       case _UpdateStage.offered:
-        return [
-          Text(
-            'MAICENTA startet für das Update neu. Das Profil wird von der '
-            'neuen Version übernommen. Bei Beta-Versionen empfiehlt sich '
-            'vorher ein Profil-Export (Datei → Import/Export).',
-            style: theme.textTheme.bodySmall,
-          ),
-        ];
+        return [Text(l10n.updateRestartHint, style: theme.textTheme.bodySmall)];
       case _UpdateStage.downloading:
         return [
           LinearProgressIndicator(
@@ -205,25 +200,20 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
             value: progress == 0 ? null : progress / 100,
           ),
           const SizedBox(height: 6),
-          Text('Wird heruntergeladen … $progress %'),
+          Text(l10n.updateDownloading(progress)),
         ];
       case _UpdateStage.ready:
-        return [
-          const Text(
-            'Das Update ist heruntergeladen und geprüft. Jetzt neu starten '
-            'oder beim nächsten Start von MAICENTA installieren.',
-          ),
-        ];
+        return [Text(l10n.updateReadyHint)];
       case _UpdateStage.restarting:
         return [
           const LinearProgressIndicator(),
           const SizedBox(height: 6),
-          const Text('MAICENTA wird neu gestartet …'),
+          Text(l10n.updateRestarting),
         ];
       case _UpdateStage.failed:
         return [
           Text(
-            failure ?? 'Unbekannter Fehler',
+            failure ?? l10n.updateUnknownError,
             key: const Key('app-update-failure'),
             style: TextStyle(color: theme.colorScheme.error),
           ),
@@ -231,31 +221,31 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
     }
   }
 
-  List<Widget> _actions() {
+  List<Widget> _actions(AppLocalizations l10n) {
     switch (stage) {
       case _UpdateStage.offered:
         return [
           TextButton(
             key: const Key('app-update-skip'),
             onPressed: skip,
-            child: const Text('Diese Version überspringen'),
+            child: Text(l10n.updateSkipVersion),
           ),
           TextButton(
             key: const Key('app-update-later'),
             onPressed: () => Navigator.pop(context),
-            child: const Text('Später'),
+            child: Text(l10n.updateLater),
           ),
           if (widget.service.updater.installsInApp)
             FilledButton(
               key: const Key('app-update-install'),
               onPressed: startDownload,
-              child: const Text('Jetzt aktualisieren'),
+              child: Text(l10n.updateNow),
             )
           else
             FilledButton(
               key: const Key('app-update-open-download'),
               onPressed: openDownload,
-              child: const Text('Herunterladen'),
+              child: Text(l10n.updateDownload),
             ),
         ];
       case _UpdateStage.downloading:
@@ -266,26 +256,26 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
           TextButton(
             key: const Key('app-update-next-start'),
             onPressed: () => Navigator.pop(context),
-            child: const Text('Beim nächsten Start'),
+            child: Text(l10n.updateOnNextStart),
           ),
           FilledButton(
             key: const Key('app-update-restart'),
             onPressed: restart,
-            child: const Text('Jetzt neu starten'),
+            child: Text(l10n.updateRestartNow),
           ),
         ];
       case _UpdateStage.failed:
         return [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Schließen'),
+            child: Text(l10n.updateClose),
           ),
           FilledButton(
             key: const Key('app-update-retry'),
             onPressed: widget.service.updater.installsInApp
                 ? startDownload
                 : openDownload,
-            child: const Text('Erneut versuchen'),
+            child: Text(l10n.updateRetry),
           ),
         ];
     }
