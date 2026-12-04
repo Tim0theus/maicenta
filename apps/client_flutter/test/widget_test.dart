@@ -1163,6 +1163,53 @@ void main() {
     expect(find.textContaining('Nachgeladener Inhalt'), findsWidgets);
   });
 
+  testWidgets('loads a cached body without readable text once on demand', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const empty = DemoMessage(
+      id: 'message.empty',
+      accountId: 'account.work',
+      mailboxId: 'personal.inbox',
+      sender: 'Newsletter',
+      email: 'news@example.org',
+      subject: 'Leerer Zwischenstand',
+      preview: '',
+      body: '<div>&nbsp;</div><img alt="Banner">',
+      time: 'Gestern',
+    );
+    final dataSource = RecordingMailDataSource(
+      configuredAccounts: const [
+        MailAccountConfig(
+          id: 'account.work',
+          displayName: 'Arbeit',
+          email: 'user@example.org',
+          imapHost: 'imap.example.org',
+          imapPort: 993,
+          imapSecurity: 'tls',
+          imapUsername: 'user@example.org',
+          smtpHost: 'smtp.example.org',
+          smtpPort: 587,
+          smtpSecurity: 'starttls',
+          smtpUsername: 'user@example.org',
+        ),
+      ],
+      configuredMessages: const [empty],
+    );
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    await tester.tap(find.text('Leerer Zwischenstand').first);
+    await tester.pumpAndSettle();
+    expect(dataSource.loadMessageContentCalls, 1);
+
+    // The server had no text either: selecting it again does not refetch.
+    await tester.tap(find.text('Leerer Zwischenstand').first);
+    await tester.pumpAndSettle();
+    expect(dataSource.loadMessageContentCalls, 1);
+  });
+
   testWidgets('removes a catalogue entry whose IMAP UID vanished', (
     tester,
   ) async {
