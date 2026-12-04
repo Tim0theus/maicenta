@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../l10n/l10n.dart';
 import '../../src/rust/api/workspace.dart' as rust;
 import '../workspace/german_dates.dart';
 import '../workspace/workspace_items.dart';
@@ -1636,9 +1637,11 @@ String _formatTimestamp(int milliseconds) {
     return '${value.hour.toString().padLeft(2, '0')}:'
         '${value.minute.toString().padLeft(2, '0')}';
   }
-  if (difference == 1) return 'Gestern';
-  return '${value.day.toString().padLeft(2, '0')}.'
-      '${value.month.toString().padLeft(2, '0')}.';
+  if (difference == 1) return appL10n.mailDataYesterday;
+  return appL10n.mailDataShortDate(
+    value.day.toString().padLeft(2, '0'),
+    value.month.toString().padLeft(2, '0'),
+  );
 }
 
 const demoFolders = <MailFolder>[

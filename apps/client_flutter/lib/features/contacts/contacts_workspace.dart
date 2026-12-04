@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app_theme.dart';
+import '../../l10n/l10n.dart';
 import '../workspace/double_click.dart';
 import '../workspace/german_dates.dart';
 import '../workspace/workspace_items.dart';
@@ -62,15 +63,16 @@ class ContactsWorkspace extends StatelessWidget {
           ),
           child: Row(
             children: [
-              const Text(
-                'Kontakte',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+              Text(
+                context.l10n.contactsTitle,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const Spacer(),
               Text(
-                contacts.length == 1
-                    ? '1 Kontakt'
-                    : '${contacts.length} Kontakte',
+                context.l10n.contactsCount(contacts.length),
                 style: TextStyle(color: palette.mutedText, fontSize: 12),
               ),
             ],
@@ -89,9 +91,9 @@ class ContactsWorkspace extends StatelessWidget {
                       padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
                       child: TextField(
                         key: const Key('contact-search'),
-                        decoration: const InputDecoration(
-                          hintText: 'Kontakte durchsuchen',
-                          prefixIcon: Icon(Icons.search, size: 18),
+                        decoration: InputDecoration(
+                          hintText: context.l10n.contactsSearchHint,
+                          prefixIcon: const Icon(Icons.search, size: 18),
                         ),
                         onChanged: onQueryChanged,
                       ),
@@ -101,8 +103,8 @@ class ContactsWorkspace extends StatelessWidget {
                           ? Center(
                               child: Text(
                                 contacts.isEmpty
-                                    ? 'Noch keine Kontakte.'
-                                    : 'Keine Treffer.',
+                                    ? context.l10n.contactsEmpty
+                                    : context.l10n.contactsNoMatches,
                                 style: TextStyle(color: palette.mutedText),
                               ),
                             )
@@ -151,7 +153,7 @@ class ContactsWorkspace extends StatelessWidget {
                 child: selected == null
                     ? Center(
                         child: Text(
-                          'Kein Kontakt ausgewählt.',
+                          context.l10n.contactsNoneSelected,
                           style: TextStyle(color: palette.mutedText),
                         ),
                       )
@@ -262,6 +264,7 @@ class ContactCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = MaicentaPalette.of(context);
+    final l10n = context.l10n;
     final headline = [
       if (contact.jobTitle case final title? when title.isNotEmpty) title,
       if (contact.company case final company? when company.isNotEmpty) company,
@@ -319,26 +322,26 @@ class ContactCard extends StatelessWidget {
                     ? null
                     : () => onCompose(contact.emails.first.address),
                 icon: const Icon(Icons.mail_outline, size: 18),
-                label: const Text('E-Mail senden'),
+                label: Text(l10n.contactSendMail),
               ),
               OutlinedButton.icon(
                 key: const Key('contact-edit'),
                 onPressed: onEdit,
                 icon: const Icon(Icons.edit_outlined, size: 18),
-                label: const Text('Bearbeiten'),
+                label: Text(l10n.contactEdit),
               ),
               OutlinedButton.icon(
                 key: const Key('contact-delete'),
                 onPressed: onDelete,
                 icon: const Icon(Icons.delete_outline, size: 18),
-                label: const Text('Löschen'),
+                label: Text(l10n.contactDelete),
               ),
             ],
           ),
           const SizedBox(height: 20),
           if (contact.emails.isNotEmpty)
             _Section(
-              title: 'E-MAIL',
+              title: l10n.contactSectionEmail,
               children: [
                 for (final email in contact.emails)
                   _DetailRow(
@@ -346,7 +349,7 @@ class ContactCard extends StatelessWidget {
                     label: email.label.label,
                     value: email.address,
                     action: IconButton(
-                      tooltip: 'E-Mail an ${email.address}',
+                      tooltip: l10n.contactSendMailTo(email.address),
                       icon: const Icon(Icons.send_outlined, size: 16),
                       onPressed: () => onCompose(email.address),
                     ),
@@ -355,7 +358,7 @@ class ContactCard extends StatelessWidget {
             ),
           if (contact.phones.isNotEmpty)
             _Section(
-              title: 'TELEFON',
+              title: l10n.contactSectionPhone,
               children: [
                 for (final phone in contact.phones)
                   _DetailRow(
@@ -371,7 +374,7 @@ class ContactCard extends StatelessWidget {
             ),
           if (contact.addresses.isNotEmpty)
             _Section(
-              title: 'ADRESSE',
+              title: l10n.contactSectionAddress,
               children: [
                 for (final address in contact.addresses)
                   _DetailRow(
@@ -385,29 +388,29 @@ class ContactCard extends StatelessWidget {
             ),
           if (contact.birthday != null || contact.website != null)
             _Section(
-              title: 'WEITERES',
+              title: l10n.contactSectionMore,
               children: [
                 if (contact.birthday case final birthday?)
                   _DetailRow(
                     icon: Icons.cake_outlined,
-                    label: 'Geburtstag',
+                    label: l10n.contactBirthday,
                     value: formatDate(birthday),
                   ),
                 if (contact.website case final website?)
                   _DetailRow(
                     icon: Icons.link_outlined,
-                    label: 'Webseite',
+                    label: l10n.contactWebsite,
                     value: website,
                   ),
               ],
             ),
           _Section(
-            title: 'NOTIZEN',
+            title: l10n.contactSectionNotes,
             children: [
               SelectableText(
                 contact.notes?.isNotEmpty == true
                     ? contact.notes!
-                    : 'Keine Notizen.',
+                    : l10n.contactNoNotes,
                 style: TextStyle(
                   color: contact.notes?.isNotEmpty == true
                       ? null

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../build_version.dart';
+import '../../l10n/l10n.dart';
 
 /// Public project links shown in the about dialog.
 const maicentaRepositoryUrl = 'https://github.com/Tim0theus/maicenta';
@@ -139,6 +140,7 @@ Future<void> showMaicentaAboutDialog(
       future: (loadBuildInfo ?? MaicentaBuildInfo.load)(),
       builder: (context, snapshot) {
         final info = snapshot.data;
+        final l10n = context.l10n;
         return AlertDialog(
           key: const Key('about-dialog'),
           title: Row(
@@ -149,7 +151,7 @@ Future<void> showMaicentaAboutDialog(
                 height: 28,
               ),
               const SizedBox(width: 10),
-              const Text('Über MAICENTA'),
+              Text(l10n.aboutTitle),
             ],
           ),
           content: SizedBox(
@@ -170,7 +172,7 @@ Future<void> showMaicentaAboutDialog(
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          'Version ${info.versionLabel}',
+                          l10n.aboutVersion(info.versionLabel),
                           key: const Key('about-version'),
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
@@ -185,7 +187,7 @@ Future<void> showMaicentaAboutDialog(
                               borderRadius: BorderRadius.circular(3),
                             ),
                             child: Text(
-                              'Beta',
+                              l10n.aboutBeta,
                               style: TextStyle(
                                 fontSize: 11,
                                 color: Theme.of(context).colorScheme.onPrimary,
@@ -201,14 +203,13 @@ Future<void> showMaicentaAboutDialog(
                       style: const TextStyle(fontSize: 12),
                     ),
                     const SizedBox(height: 10),
-                    const Text(
-                      'Lokaler, modularer Arbeitsplatz für E-Mail, Kalender, '
-                      'Aufgaben und Kontakte. Lizenz: Mozilla Public License 2.0.',
-                      style: TextStyle(fontSize: 12),
+                    Text(
+                      l10n.aboutDescription,
+                      style: const TextStyle(fontSize: 12),
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'Bitte gib in Fehlerberichten diese Zeile an:',
+                      l10n.aboutDiagnosticsHint,
                       style: TextStyle(
                         fontSize: 12,
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -229,7 +230,7 @@ Future<void> showMaicentaAboutDialog(
                         ),
                         IconButton(
                           key: const Key('about-copy-diagnostics'),
-                          tooltip: 'In die Zwischenablage kopieren',
+                          tooltip: l10n.aboutCopyToClipboard,
                           icon: const Icon(Icons.copy, size: 16),
                           onPressed: () => Clipboard.setData(
                             ClipboardData(text: info.diagnosticsLine),
@@ -238,20 +239,20 @@ Future<void> showMaicentaAboutDialog(
                       ],
                     ),
                     const SizedBox(height: 8),
-                    const _AboutLink(
-                      label: 'Quellcode',
+                    _AboutLink(
+                      label: l10n.aboutSourceCode,
                       url: maicentaRepositoryUrl,
                     ),
-                    const _AboutLink(
-                      label: 'Versionen und Hinweise',
+                    _AboutLink(
+                      label: l10n.aboutReleases,
                       url: maicentaReleasesUrl,
                     ),
-                    const _AboutLink(
-                      label: 'Fehler melden oder Idee vorschlagen',
+                    _AboutLink(
+                      label: l10n.aboutReportIssue,
                       url: maicentaIssuesUrl,
                     ),
-                    const _AboutLink(
-                      label: 'Sicherheitslücke vertraulich melden',
+                    _AboutLink(
+                      label: l10n.aboutReportSecurity,
                       url: maicentaSecurityUrl,
                     ),
                   ],
@@ -268,11 +269,11 @@ Future<void> showMaicentaAboutDialog(
                 applicationVersion: info?.versionLabel,
                 applicationLegalese: 'Mozilla Public License 2.0',
               ),
-              child: const Text('Open-Source-Lizenzen'),
+              child: Text(l10n.aboutLicenses),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Schließen'),
+              child: Text(l10n.aboutClose),
             ),
           ],
         );

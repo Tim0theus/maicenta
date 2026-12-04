@@ -2,6 +2,47 @@
 
 use std::{error::Error, fmt, future::Future};
 
+pub mod language {
+    //! Language of the texts the core produces for the user, such as
+    //! synchronization warnings. The app sets it whenever its own language
+    //! changes; German is the default.
+
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    static ENGLISH: AtomicBool = AtomicBool::new(false);
+
+    /// Switches user-facing texts to English (`true`) or German (`false`).
+    pub fn set_english(english: bool) {
+        ENGLISH.store(english, Ordering::Relaxed);
+    }
+
+    /// Whether user-facing texts are English.
+    #[must_use]
+    pub fn is_english() -> bool {
+        ENGLISH.load(Ordering::Relaxed)
+    }
+
+    /// Returns the text for the current language.
+    #[must_use]
+    pub fn localized<T>(german: T, english: T) -> T {
+        if is_english() { english } else { german }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::{localized, set_english};
+
+        #[test]
+        fn picks_the_text_for_the_chosen_language() {
+            assert_eq!(localized("Entwurf", "Draft"), "Entwurf");
+            set_english(true);
+            assert_eq!(localized("Entwurf", "Draft"), "Draft");
+            set_english(false);
+            assert_eq!(localized("Entwurf", "Draft"), "Entwurf");
+        }
+    }
+}
+
 use maicenta_domain::{
     AccountId, AttachmentId, CalendarEvent, CollectionId, Contact, DavAccount, DavCollection,
     MailAccount, Mailbox, MailboxId, MessageAttachment, MessageBody, MessageFlag, MessageId,

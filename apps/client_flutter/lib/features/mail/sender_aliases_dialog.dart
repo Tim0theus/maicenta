@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/l10n.dart';
 import 'mail_data.dart';
 
 final _plausibleAddress = RegExp(r'^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$');
@@ -70,18 +71,15 @@ class _SenderAliasesDialogState extends State<SenderAliasesDialog> {
       if (address.isEmpty) continue;
       final normalized = address.toLowerCase();
       if (!_plausibleAddress.hasMatch(address)) {
-        setState(() => error = '„$address“ ist keine gültige E-Mail-Adresse.');
+        setState(() => error = context.l10n.aliasesInvalidAddress(address));
         return;
       }
       if (normalized == primary) {
-        setState(
-          () =>
-              error = '„$address“ ist bereits die Hauptadresse dieses Kontos.',
-        );
+        setState(() => error = context.l10n.aliasesAlreadyPrimary(address));
         return;
       }
       if (!seen.add(normalized)) {
-        setState(() => error = '„$address“ ist doppelt eingetragen.');
+        setState(() => error = context.l10n.aliasesDuplicate(address));
         return;
       }
       final name = row.name.text.trim();
@@ -98,8 +96,9 @@ class _SenderAliasesDialogState extends State<SenderAliasesDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     return AlertDialog(
-      title: Text('Absenderadressen · ${widget.account.displayName}'),
+      title: Text(l10n.aliasesTitle(widget.account.displayName)),
       content: SizedBox(
         width: 620,
         child: SingleChildScrollView(
@@ -107,21 +106,16 @@ class _SenderAliasesDialogState extends State<SenderAliasesDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Trage Aliase ein, die dein Anbieter für dieses Postfach '
-                'freigegeben hat, zum Beispiel bei Strato, IONOS oder '
-                'mailbox.org. Beim Schreiben wählst du sie im Feld „Von“. '
-                'Ob eine Adresse wirklich senden darf, entscheidet der '
-                'Mailserver.',
-                style: theme.textTheme.bodySmall,
-              ),
+              Text(l10n.aliasesIntro, style: theme.textTheme.bodySmall),
               const SizedBox(height: 16),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 dense: true,
                 leading: const Icon(Icons.verified_user_outlined),
                 title: Text(widget.account.email),
-                subtitle: Text('Hauptadresse · ${widget.account.displayName}'),
+                subtitle: Text(
+                  l10n.aliasesPrimaryAddress(widget.account.displayName),
+                ),
               ),
               const Divider(),
               for (var index = 0; index < rows.length; index++)
@@ -136,9 +130,9 @@ class _SenderAliasesDialogState extends State<SenderAliasesDialog> {
                           key: Key('alias-address-$index'),
                           controller: rows[index].address,
                           keyboardType: TextInputType.emailAddress,
-                          decoration: const InputDecoration(
-                            labelText: 'Alias-Adresse',
-                            hintText: 'kontakt@beispiel.de',
+                          decoration: InputDecoration(
+                            labelText: l10n.aliasesAddressLabel,
+                            hintText: l10n.aliasesAddressHint,
                             isDense: true,
                           ),
                           onChanged: (_) {
@@ -153,7 +147,7 @@ class _SenderAliasesDialogState extends State<SenderAliasesDialog> {
                           key: Key('alias-name-$index'),
                           controller: rows[index].name,
                           decoration: InputDecoration(
-                            labelText: 'Anzeigename (optional)',
+                            labelText: l10n.aliasesDisplayNameLabel,
                             hintText: widget.account.displayName,
                             isDense: true,
                           ),
@@ -161,7 +155,7 @@ class _SenderAliasesDialogState extends State<SenderAliasesDialog> {
                       ),
                       IconButton(
                         key: Key('alias-remove-$index'),
-                        tooltip: 'Entfernen',
+                        tooltip: l10n.aliasesRemove,
                         onPressed: () => removeRow(index),
                         icon: const Icon(Icons.delete_outline),
                       ),
@@ -174,7 +168,7 @@ class _SenderAliasesDialogState extends State<SenderAliasesDialog> {
                   key: const Key('alias-add'),
                   onPressed: addRow,
                   icon: const Icon(Icons.add),
-                  label: const Text('Adresse hinzufügen'),
+                  label: Text(l10n.aliasesAddAddress),
                 ),
               ),
               if (error != null)
@@ -193,12 +187,12 @@ class _SenderAliasesDialogState extends State<SenderAliasesDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          child: Text(l10n.aliasesCancel),
         ),
         FilledButton(
           key: const Key('alias-save'),
           onPressed: save,
-          child: const Text('Speichern'),
+          child: Text(l10n.aliasesSave),
         ),
       ],
     );

@@ -7,7 +7,9 @@
 //! rejected upload is first preserved as a durable local-only recovery copy
 //! with a persistent notice, then the server version replaces the synced record.
 
-use maicenta_application::{ApplicationError, DavItemKind, DavStore, WorkspaceStore};
+use maicenta_application::{
+    ApplicationError, DavItemKind, DavStore, WorkspaceStore, language::localized,
+};
 use maicenta_domain::{
     AccountId, CalendarEvent, CollectionId, CollectionKind, Contact, DavAccount, DavCollection,
     RemoteDeletion, SyncMetadata, TaskItem, WorkspaceItemId,
@@ -186,9 +188,15 @@ pub fn conflict_warnings<S: DavStore>(
     account_id: Option<&AccountId>,
 ) -> Result<Vec<String>, ApplicationError> {
     Ok(store.list_dav_conflicts(account_id)?.into_iter().map(|conflict| {
-        format!(
-            "{}: „{}“ hat einen DAV-Konflikt. Die lokale Fassung ist als „{} (DAV-Konfliktkopie)“ im lokalen Bereich gesichert ({}). Bitte prüfen und nach der Übernahme löschen; die Serverversion wird separat synchronisiert.",
-            conflict.collection_name, conflict.original_title, conflict.original_title, conflict.recovery_id
+        localized(
+            format!(
+                "{}: „{}“ hat einen DAV-Konflikt. Die lokale Fassung ist als „{} (DAV-Konfliktkopie)“ im lokalen Bereich gesichert ({}). Bitte prüfen und nach der Übernahme löschen; die Serverversion wird separat synchronisiert.",
+                conflict.collection_name, conflict.original_title, conflict.original_title, conflict.recovery_id
+            ),
+            format!(
+                "{}: “{}” has a DAV conflict. The local version is saved as “{} (DAV conflict copy)” in the local area ({}). Please review it and delete it once merged; the server version is synchronized separately.",
+                conflict.collection_name, conflict.original_title, conflict.original_title, conflict.recovery_id
+            ),
         )
     }).collect())
 }
@@ -411,9 +419,15 @@ async fn synchronize_collection<S: WorkspaceStore + DavStore>(
                 store.clear_remote_deletion(&collection.id, &deletion.href)?;
             }
             Err(DavError::PreconditionFailed) => {
-                warnings.push(format!(
-                    "{}: ein auf dem Server geänderter Eintrag wurde nicht gelöscht und kommt zurück.",
-                    collection.display_name
+                warnings.push(localized(
+                    format!(
+                        "{}: ein auf dem Server geänderter Eintrag wurde nicht gelöscht und kommt zurück.",
+                        collection.display_name
+                    ),
+                    format!(
+                        "{}: an entry changed on the server was not deleted and comes back.",
+                        collection.display_name
+                    ),
                 ));
                 store.clear_remote_deletion(&collection.id, &deletion.href)?;
             }
@@ -484,9 +498,15 @@ async fn synchronize_collection<S: WorkspaceStore + DavStore>(
                     record.save(store)?;
                     report.downloaded += 1;
                 }
-                Err(detail) => warnings.push(format!(
-                    "{}: {} wurde übersprungen ({detail}).",
-                    collection.display_name, resource.href
+                Err(detail) => warnings.push(localized(
+                    format!(
+                        "{}: {} wurde übersprungen ({detail}).",
+                        collection.display_name, resource.href
+                    ),
+                    format!(
+                        "{}: {} was skipped ({detail}).",
+                        collection.display_name, resource.href
+                    ),
                 )),
             }
         }

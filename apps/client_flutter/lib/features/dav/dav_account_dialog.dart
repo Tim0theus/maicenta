@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app_theme.dart';
+import '../../l10n/l10n.dart';
 import '../workspace/german_dates.dart';
 import '../workspace/workspace_items.dart';
 
@@ -112,16 +113,15 @@ class _DavAccountDialogState extends State<_DavAccountDialog> {
   Widget build(BuildContext context) {
     final editing = widget.existing != null;
     final palette = MaicentaPalette.of(context);
+    final l10n = context.l10n;
     return EditorDialog(
-      title: editing
-          ? 'Kalender- und Kontaktkonto bearbeiten'
-          : 'Kalender- und Kontaktkonto hinzufügen',
+      title: editing ? l10n.davEditTitle : l10n.davAddTitle,
       icon: Icons.cloud_sync_outlined,
       width: 560,
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          child: Text(l10n.davCancel),
         ),
         OutlinedButton.icon(
           key: const Key('dav-test'),
@@ -132,20 +132,17 @@ class _DavAccountDialogState extends State<_DavAccountDialog> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.network_check, size: 18),
-          label: const Text('Verbindung testen'),
+          label: Text(l10n.davTestConnection),
         ),
         FilledButton(
           key: const Key('dav-save'),
           onPressed: testing ? null : save,
-          child: const Text('Speichern'),
+          child: Text(l10n.davSave),
         ),
       ],
       children: [
         Text(
-          'Verbindet einen CalDAV/CardDAV-Server wie Nextcloud, iCloud, '
-          'Posteo, mailbox.org, Synology oder Radicale. Kalender, '
-          'Aufgabenlisten und Adressbücher des Kontos werden in beide '
-          'Richtungen abgeglichen.',
+          l10n.davIntro,
           style: TextStyle(fontSize: 12, color: palette.mutedText),
         ),
         const SizedBox(height: 14),
@@ -158,27 +155,27 @@ class _DavAccountDialogState extends State<_DavAccountDialog> {
                 key: const Key('dav-name'),
                 controller: name,
                 autofocus: !editing,
-                decoration: const InputDecoration(labelText: 'Kontoname'),
+                decoration: InputDecoration(labelText: l10n.davAccountName),
                 validator: (value) => (value?.trim().isEmpty ?? true)
-                    ? 'Bitte einen Namen eingeben.'
+                    ? l10n.davNameRequired
                     : null,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 key: const Key('dav-server'),
                 controller: serverUrl,
-                decoration: const InputDecoration(
-                  labelText: 'Server-Adresse',
+                decoration: InputDecoration(
+                  labelText: l10n.davServerAddress,
                   hintText: 'https://cloud.example.org/remote.php/dav/',
                 ),
                 keyboardType: TextInputType.url,
                 validator: (value) {
                   final text = value?.trim() ?? '';
-                  if (text.isEmpty) return 'Bitte die Server-Adresse eingeben.';
+                  if (text.isEmpty) return l10n.davServerRequired;
                   if (text.startsWith('http://') &&
                       !text.startsWith('http://localhost') &&
                       !text.startsWith('http://127.0.0.1')) {
-                    return 'Nur https:// wird unterstützt.';
+                    return l10n.davHttpsOnly;
                   }
                   return null;
                 },
@@ -190,11 +187,9 @@ class _DavAccountDialogState extends State<_DavAccountDialog> {
                     child: TextFormField(
                       key: const Key('dav-username'),
                       controller: username,
-                      decoration: const InputDecoration(
-                        labelText: 'Benutzername',
-                      ),
+                      decoration: InputDecoration(labelText: l10n.davUsername),
                       validator: (value) => (value?.trim().isEmpty ?? true)
-                          ? 'Bitte den Benutzernamen eingeben.'
+                          ? l10n.davUsernameRequired
                           : null,
                     ),
                   ),
@@ -206,11 +201,11 @@ class _DavAccountDialogState extends State<_DavAccountDialog> {
                       obscureText: true,
                       decoration: InputDecoration(
                         labelText: editing
-                            ? 'Passwort (leer = unverändert)'
-                            : 'Passwort oder App-Passwort',
+                            ? l10n.davPasswordUnchanged
+                            : l10n.davPasswordOrAppPassword,
                       ),
                       validator: (value) => !editing && (value?.isEmpty ?? true)
-                          ? 'Bitte das Passwort eingeben.'
+                          ? l10n.davPasswordRequired
                           : null,
                     ),
                   ),
@@ -239,9 +234,8 @@ class _DavAccountDialogState extends State<_DavAccountDialog> {
               children: [
                 Text(
                   found.isEmpty
-                      ? 'Verbindung erfolgreich, aber keine Kalender oder '
-                            'Adressbücher gefunden.'
-                      : 'Verbindung erfolgreich. Gefunden:',
+                      ? l10n.davTestSuccessEmpty
+                      : l10n.davTestSuccessFound,
                   key: const Key('dav-test-result'),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),

@@ -74,10 +74,17 @@ impl SqliteMailStore {
             .execute(
                 &format!(
                     "INSERT INTO {table} (id, {title_column}, {columns})
-                      SELECT ?1, {title_column} || ' (DAV-Konfliktkopie)', {columns}
+                      SELECT ?1, {title_column} || ?3, {columns}
                       FROM {table} WHERE id = ?2"
                 ),
-                params![recovery_id, item_id.as_str()],
+                params![
+                    recovery_id,
+                    item_id.as_str(),
+                    maicenta_application::language::localized(
+                        " (DAV-Konfliktkopie)",
+                        " (DAV conflict copy)"
+                    )
+                ],
             )
             .map_err(storage_error)?;
         if kind == DavItemKind::Contact {

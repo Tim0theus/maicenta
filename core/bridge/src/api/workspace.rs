@@ -13,7 +13,7 @@ use std::{
 use maicenta_application::{
     DavStore, LocalDraftMetadata, LocalDraftStore, MailAccountStore, MailStore, MailSyncStore,
     PendingDraftAction, RemoteMailboxSyncState, RemoteMessageIdentity, RemoteMessageMetadata,
-    SecretStore, WorkspaceStore,
+    SecretStore, WorkspaceStore, language::localized,
 };
 use maicenta_dav_connector::{DavClient, DiscoveredCollection, sync as dav_sync};
 use maicenta_domain::{
@@ -2249,9 +2249,9 @@ pub async fn synchronize_dav_accounts(database_path: String) -> Result<DavSyncDt
         let password = match store.dav_secret(&account.id, ACCOUNT_PASSWORD_KEY) {
             Ok(Some(password)) => password,
             Ok(None) => {
-                warnings.push(format!(
-                    "{}: kein Passwort hinterlegt.",
-                    account.display_name
+                warnings.push(localized(
+                    format!("{}: kein Passwort hinterlegt.", account.display_name),
+                    format!("{}: no password saved.", account.display_name),
                 ));
                 continue;
             }
@@ -2628,6 +2628,13 @@ pub async fn synchronize_mail_account_drafts(
 /// before the next account and, for IMAP, before the next mailbox. What a
 /// pass has already fetched is still saved consistently.
 static SYNCHRONIZATION_STOP_REQUESTED: AtomicBool = AtomicBool::new(false);
+
+/// Sets the language of texts the core produces for the user, such as
+/// synchronization warnings: `en` for English, anything else for German.
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_ui_language(language_code: String) {
+    maicenta_application::language::set_english(language_code == "en");
+}
 
 /// Asks a running mail, calendar, or contacts synchronization to stop at its
 /// next safe point, for example before an account is removed.
@@ -3049,9 +3056,15 @@ async fn synchronize_pending_drafts(
                         remote_uid: uid,
                     }),
                     Some((_, RemoteMessageIdentity::ProviderId(_))) => {
-                        warnings.push(format!(
-                            "Entwurf {}: gespeicherte Serveridentität passt nicht zum IMAP-Konto",
-                            operation.local_key
+                        warnings.push(localized(
+                            format!(
+                                "Entwurf {}: gespeicherte Serveridentität passt nicht zum IMAP-Konto",
+                                operation.local_key
+                            ),
+                            format!(
+                                "Draft {}: the saved server identity does not match the IMAP account",
+                                operation.local_key
+                            ),
                         ));
                         continue;
                     }
@@ -3102,9 +3115,15 @@ async fn synchronize_pending_drafts(
                         })
                     }
                     Some((_, RemoteMessageIdentity::ImapUid { .. })) => {
-                        warnings.push(format!(
-                            "Entwurf {}: gespeicherte Serveridentität passt nicht zum Graph-Konto",
-                            operation.local_key
+                        warnings.push(localized(
+                            format!(
+                                "Entwurf {}: gespeicherte Serveridentität passt nicht zum Graph-Konto",
+                                operation.local_key
+                            ),
+                            format!(
+                                "Draft {}: the saved server identity does not match the Graph account",
+                                operation.local_key
+                            ),
                         ));
                         continue;
                     }
@@ -3219,9 +3238,15 @@ async fn synchronize_graph_account(
                     seen: mutation.seen,
                     flagged: mutation.flagged,
                 }),
-                RemoteMessageIdentity::ImapUid { .. } => warnings.push(format!(
-                    "Änderung {}: gespeicherte Serveridentität passt nicht zum Graph-Konto",
-                    mutation.message_id
+                RemoteMessageIdentity::ImapUid { .. } => warnings.push(localized(
+                    format!(
+                        "Änderung {}: gespeicherte Serveridentität passt nicht zum Graph-Konto",
+                        mutation.message_id
+                    ),
+                    format!(
+                        "Change {}: the saved server identity does not match the Graph account",
+                        mutation.message_id
+                    ),
                 )),
             }
         }
@@ -3237,12 +3262,12 @@ async fn synchronize_graph_account(
                 .complete_mail_mutation(&message_id, applied.moved)
                 .map_err(|error| error.to_string())?;
         }
-        warnings.extend(
-            report
-                .failed
-                .into_iter()
-                .map(|failure| format!("Änderung {}: {}", failure.local_key, failure.error)),
-        );
+        warnings.extend(report.failed.into_iter().map(|failure| {
+            localized(
+                format!("Änderung {}: {}", failure.local_key, failure.error),
+                format!("Change {}: {}", failure.local_key, failure.error),
+            )
+        }));
     }
 
     let pending_message_ids = open_profile_store(database_path)?
@@ -3358,7 +3383,11 @@ async fn synchronize_graph_account(
         }
         if !known_mailbox_ids.contains(&remote_mailbox_id(account, &remote.remote_mailbox)?) {
             warnings.push(
-                "Eine Nachricht liegt in einem Ordner, der noch nicht katalogisiert ist, und wird beim nächsten Abgleich übernommen".into(),
+                localized(
+                    "Eine Nachricht liegt in einem Ordner, der noch nicht katalogisiert ist, und wird beim nächsten Abgleich übernommen",
+                    "A message is in a folder that is not cataloged yet; it will be added in the next synchronization",
+                )
+                .into(),
             );
             continue;
         }
@@ -3425,9 +3454,15 @@ async fn synchronize_imap_account(
                         flagged: mutation.flagged,
                     });
                 }
-                RemoteMessageIdentity::ProviderId(_) => warnings.push(format!(
-                    "Änderung {}: gespeicherte Serveridentität passt nicht zum IMAP-Konto",
-                    mutation.message_id
+                RemoteMessageIdentity::ProviderId(_) => warnings.push(localized(
+                    format!(
+                        "Änderung {}: gespeicherte Serveridentität passt nicht zum IMAP-Konto",
+                        mutation.message_id
+                    ),
+                    format!(
+                        "Change {}: the saved server identity does not match the IMAP account",
+                        mutation.message_id
+                    ),
                 )),
             }
         }
@@ -3446,12 +3481,12 @@ async fn synchronize_imap_account(
                 .complete_mail_mutation(&message_id, applied.moved)
                 .map_err(|error| error.to_string())?;
         }
-        warnings.extend(
-            report
-                .failed
-                .into_iter()
-                .map(|failure| format!("Änderung {}: {}", failure.local_key, failure.error)),
-        );
+        warnings.extend(report.failed.into_iter().map(|failure| {
+            localized(
+                format!("Änderung {}: {}", failure.local_key, failure.error),
+                format!("Change {}: {}", failure.local_key, failure.error),
+            )
+        }));
     }
 
     let pending_message_ids = open_profile_store(database_path)?
@@ -3723,15 +3758,27 @@ fn cache_remote_message(
         bcc: rendered.bcc_recipients,
     };
     if remote_body_requested && !remote_body_complete {
-        warnings.push(format!(
-            "Nachricht „{}“: Der darstellbare Inhalt konnte nicht vollständig selektiv geladen werden",
-            summary.subject
+        warnings.push(localized(
+            format!(
+                "Nachricht „{}“: Der darstellbare Inhalt konnte nicht vollständig selektiv geladen werden",
+                summary.subject
+            ),
+            format!(
+                "Message “{}”: the displayable content could not be loaded completely",
+                summary.subject
+            ),
         ));
     }
     if rendered.attachment_count > 0 && !rendered.attachments_complete {
-        warnings.push(format!(
-            "Nachricht „{}“: Anhänge überschreiten das lokale Limit von 20 Dateien oder 25 MiB und bleiben auf dem Server",
-            summary.subject
+        warnings.push(localized(
+            format!(
+                "Nachricht „{}“: Anhänge überschreiten das lokale Limit von 20 Dateien oder 25 MiB und bleiben auf dem Server",
+                summary.subject
+            ),
+            format!(
+                "Message “{}”: attachments exceed the local limit of 20 files or 25 MiB and stay on the server",
+                summary.subject
+            ),
         ));
     }
     let decoded_attachments = rendered
@@ -4540,7 +4587,7 @@ fn seed_local_area(store: &mut SqliteMailStore, account_id: &AccountId) -> Resul
         local_mailbox(
             account_id,
             &inbox_id,
-            "Posteingang",
+            localized("Posteingang", "Inbox"),
             MailboxRole::Inbox,
             1,
             1,
@@ -4548,7 +4595,7 @@ fn seed_local_area(store: &mut SqliteMailStore, account_id: &AccountId) -> Resul
         local_mailbox(
             account_id,
             &MailboxId::parse("personal.drafts").map_err(|error| error.to_string())?,
-            "Entwürfe",
+            localized("Entwürfe", "Drafts"),
             MailboxRole::Drafts,
             0,
             0,
@@ -4556,7 +4603,7 @@ fn seed_local_area(store: &mut SqliteMailStore, account_id: &AccountId) -> Resul
         local_mailbox(
             account_id,
             &MailboxId::parse("personal.sent").map_err(|error| error.to_string())?,
-            "Gesendet",
+            localized("Gesendet", "Sent"),
             MailboxRole::Sent,
             0,
             0,
@@ -4564,7 +4611,7 @@ fn seed_local_area(store: &mut SqliteMailStore, account_id: &AccountId) -> Resul
         local_mailbox(
             account_id,
             &MailboxId::parse("personal.archive").map_err(|error| error.to_string())?,
-            "Archiv",
+            localized("Archiv", "Archive"),
             MailboxRole::Archive,
             0,
             0,
@@ -4572,7 +4619,7 @@ fn seed_local_area(store: &mut SqliteMailStore, account_id: &AccountId) -> Resul
         local_mailbox(
             account_id,
             &MailboxId::parse("personal.trash").map_err(|error| error.to_string())?,
-            "Papierkorb",
+            localized("Papierkorb", "Trash"),
             MailboxRole::Trash,
             0,
             0,
@@ -4608,7 +4655,7 @@ fn local_mailbox(
     }
 }
 
-const WELCOME_TEXT: &str = "Hallo,
+const WELCOME_TEXT_GERMAN: &str = "Hallo,
 
 schön, dass du die Beta von MAICENTA ausprobierst. Diese Nachricht liegt nur in deinem lokalen Profil; sie wurde nicht verschickt und kann jederzeit gelöscht werden.
 
@@ -4636,6 +4683,34 @@ Fehler gefunden oder eine Idee? Unter Datei → Optionen → „Über MAICENTA�
 Viel Spaß
 Das MAICENTA Team";
 
+const WELCOME_TEXT_ENGLISH: &str = "Hello,
+
+thank you for trying the MAICENTA beta. This message exists only in your local profile; it was never sent and you can delete it at any time.
+
+Getting started:
+
+1. Add an account
+File → Account settings → “Add account”. Enter your email address. MAICENTA recognizes Microsoft 365, Google, and IMAP/SMTP and suggests the right sign-in. In this beta, set up Gmail accounts through IMAP with an app password.
+
+2. Folders and favorites
+Your accounts and their folders are on the left. Drag a folder into Favorites to reach it quickly at the top, and drag messages onto a folder to move them.
+
+3. Search
+The search field at the top searches subject, sender, and recipients across all accounts.
+
+4. Calendar, tasks, and contacts
+Switch between the modules at the bottom left. This data is stored locally for now.
+
+5. Back up your profile
+Everything stays encrypted on your computer. Under File → Import/Export you create a password-protected backup that you can restore on another computer. Create one before every beta update.
+
+External images and scripts in emails are blocked by default.
+
+Found a bug or have an idea? Under File → Options → “About MAICENTA” you can copy the diagnostic line for a bug report at https://github.com/Tim0theus/maicenta/issues.
+
+Enjoy
+The MAICENTA Team";
+
 fn welcome_message(
     account_id: &AccountId,
     mailbox_id: &MailboxId,
@@ -4649,15 +4724,19 @@ fn welcome_message(
             mailbox_id: mailbox_id.clone(),
             from: MailAddress::new("hello@maicenta.local", Some("MAICENTA Team".into()))
                 .map_err(|error| error.to_string())?,
-            subject: "Willkommen bei MAICENTA".into(),
-            preview: "Die ersten Schritte: Konto hinzufügen, Ordner, Suche und Sicherung.".into(),
+            subject: localized("Willkommen bei MAICENTA", "Welcome to MAICENTA").into(),
+            preview: localized(
+                "Die ersten Schritte: Konto hinzufügen, Ordner, Suche und Sicherung.",
+                "Getting started: add an account, folders, search, and backup.",
+            )
+            .into(),
             received_at_ms,
             flags: vec![],
             has_attachments: false,
         },
         MessageBody {
             message_id,
-            plain_text: Some(WELCOME_TEXT.into()),
+            plain_text: Some(localized(WELCOME_TEXT_GERMAN, WELCOME_TEXT_ENGLISH).into()),
             sanitized_html: None,
         },
     ))

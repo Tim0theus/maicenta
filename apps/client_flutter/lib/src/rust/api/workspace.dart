@@ -570,6 +570,11 @@ Future<DraftSyncDto> synchronizeMailAccountDrafts({
   accountId: accountId,
 );
 
+/// Sets the language of texts the core produces for the user, such as
+/// synchronization warnings: `en` for English, anything else for German.
+void setUiLanguage({required String languageCode}) => RustLib.instance.api
+    .crateApiWorkspaceSetUiLanguage(languageCode: languageCode);
+
 /// Asks a running mail, calendar, or contacts synchronization to stop at its
 /// next safe point, for example before an account is removed.
 void requestSynchronizationStop() =>

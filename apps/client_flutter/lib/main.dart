@@ -37,7 +37,9 @@ import 'features/tasks/tasks_workspace.dart';
 import 'features/updates/app_updates.dart';
 import 'features/updates/update_dialog.dart';
 import 'features/workspace/german_dates.dart';
-import 'l10n/app_localizations.dart';
+import 'features/settings/app_language.dart';
+import 'l10n/l10n.dart';
+import 'src/rust/api/workspace.dart' as rust show setUiLanguage;
 import 'src/rust/frb_generated.dart';
 
 const maicentaSymbolAsset = 'assets/branding/maicenta-symbol.png';
@@ -48,6 +50,14 @@ Future<void> main() async {
   try {
     await RustLib.init();
     final supportDirectory = await getApplicationSupportDirectory();
+    final languageStore = AppLanguageStore(
+      File('${supportDirectory.path}/app_language.json'),
+    );
+    final language = await languageStore.load();
+    onAppLanguageChanged = (code) => rust.setUiLanguage(languageCode: code);
+    setAppLocale(
+      language.resolve(WidgetsBinding.instance.platformDispatcher.locale),
+    );
     final dataSource = await RustMailDataSource.open(
       '${supportDirectory.path}/maicenta.sqlite',
     );
@@ -74,6 +84,8 @@ Future<void> main() async {
       MaicentaApp(
         mailDataSource: dataSource,
         locale: null,
+        language: language,
+        onLanguageSaved: languageStore.save,
         appUpdates: appUpdates,
         systemNotifier: systemNotifier,
         notificationTaps: notificationTaps,
@@ -116,7 +128,7 @@ class StartupFailureApp extends StatelessWidget {
                     height: 72,
                     fit: BoxFit.contain,
                     filterQuality: FilterQuality.high,
-                    semanticLabel: 'MAICENTA-Logo',
+                    semanticLabel: context.l10n.startupLogoLabel,
                   ),
                   const SizedBox(height: 14),
                   if (newerProfile == null)
@@ -130,7 +142,7 @@ class StartupFailureApp extends StatelessWidget {
                   const SizedBox(height: 16),
                   Text(
                     newerProfile == null
-                        ? 'MAICENTA konnte nicht gestartet werden'
+                        ? context.l10n.startupFailedTitle
                         : NewerProfileFailure.title,
                     style: const TextStyle(
                       fontSize: 20,
@@ -141,8 +153,7 @@ class StartupFailureApp extends StatelessWidget {
                   const SizedBox(height: 10),
                   Text(
                     newerProfile == null
-                        ? 'Die lokale Profildatenbank oder der Rust-Core konnte '
-                              'nicht geöffnet werden.'
+                        ? context.l10n.startupFailedExplanation
                         : NewerProfileFailure.startupExplanation,
                     textAlign: TextAlign.center,
                   ),
@@ -155,7 +166,7 @@ class StartupFailureApp extends StatelessWidget {
                         mode: LaunchMode.externalApplication,
                       ),
                       icon: const Icon(Icons.open_in_new),
-                      label: const Text('Aktuelle Version herunterladen'),
+                      label: Text(context.l10n.startupDownloadCurrentVersion),
                     ),
                   ],
                   const SizedBox(height: 16),
@@ -179,6 +190,8 @@ class MaicentaApp extends StatefulWidget {
     super.key,
     this.mailDataSource = const DemoMailDataSource(),
     this.locale = const Locale('de'),
+    this.language = AppLanguage.system,
+    this.onLanguageSaved,
     this.loadBuildInfo,
     this.appUpdates,
     this.systemNotifier = const NoSystemNotifier(),
@@ -186,7 +199,15 @@ class MaicentaApp extends StatefulWidget {
   });
 
   final MailDataSource mailDataSource;
+
+  /// Fixed locale, for tests; null shows the chosen [language].
   final Locale? locale;
+
+  /// Language chosen in the options when [locale] is null.
+  final AppLanguage language;
+
+  /// Persists a new language choice.
+  final Future<void> Function(AppLanguage language)? onLanguageSaved;
 
   /// In-app updates; null disables update checks entirely.
   final AppUpdateService? appUpdates;
@@ -208,11 +229,13 @@ class MaicentaApp extends StatefulWidget {
 
 class _MaicentaAppState extends State<MaicentaApp> {
   late bool darkModeEnabled;
+  late AppLanguage language;
 
   @override
   void initState() {
     super.initState();
     darkModeEnabled = widget.mailDataSource.darkModeEnabled;
+    language = widget.language;
   }
 
   @override
@@ -220,6 +243,23 @@ class _MaicentaAppState extends State<MaicentaApp> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.mailDataSource != widget.mailDataSource) {
       darkModeEnabled = widget.mailDataSource.darkModeEnabled;
+    }
+    if (oldWidget.language != widget.language) language = widget.language;
+  }
+
+  Locale get locale =>
+      widget.locale ??
+      language.resolve(WidgetsBinding.instance.platformDispatcher.locale);
+
+  Future<void> setLanguage(AppLanguage chosen) async {
+    if (chosen == language) return;
+    final previous = language;
+    setState(() => language = chosen);
+    try {
+      await widget.onLanguageSaved?.call(chosen);
+    } on Object {
+      if (mounted) setState(() => language = previous);
+      rethrow;
     }
   }
 
@@ -237,10 +277,12 @@ class _MaicentaAppState extends State<MaicentaApp> {
 
   @override
   Widget build(BuildContext context) {
+    final locale = this.locale;
+    setAppLocale(locale);
     return MaterialApp(
       title: 'MAICENTA',
       debugShowCheckedModeBanner: false,
-      locale: widget.locale,
+      locale: locale,
       localizationsDelegates: const [
         AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
@@ -256,6 +298,8 @@ class _MaicentaAppState extends State<MaicentaApp> {
         mailDataSource: widget.mailDataSource,
         darkModeEnabled: darkModeEnabled,
         onDarkModeChanged: setDarkMode,
+        language: language,
+        onLanguageChanged: setLanguage,
         loadBuildInfo: widget.loadBuildInfo,
         appUpdates: widget.appUpdates,
         systemNotifier: widget.systemNotifier,
@@ -341,6 +385,8 @@ class WorkspaceShell extends StatefulWidget {
     this.mailDataSource = const DemoMailDataSource(),
     this.darkModeEnabled = false,
     this.onDarkModeChanged,
+    this.language = AppLanguage.system,
+    this.onLanguageChanged,
     this.loadBuildInfo,
     this.appUpdates,
     this.systemNotifier = const NoSystemNotifier(),
@@ -350,6 +396,8 @@ class WorkspaceShell extends StatefulWidget {
   final MailDataSource mailDataSource;
   final bool darkModeEnabled;
   final Future<void> Function(bool enabled)? onDarkModeChanged;
+  final AppLanguage language;
+  final Future<void> Function(AppLanguage language)? onLanguageChanged;
   final Future<MaicentaBuildInfo> Function()? loadBuildInfo;
   final AppUpdateService? appUpdates;
   final SystemNotifier systemNotifier;
@@ -645,7 +693,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       } on Object catch (error) {
         if (!mounted || generation != searchGeneration) return;
         setState(() => searchInProgress = false);
-        showNotice('Die lokale Profilsuche ist fehlgeschlagen: $error');
+        showNotice(context.l10n.shellSearchFailed('$error'));
       }
     });
   }
@@ -654,9 +702,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     final activeQuery = query.trim();
     if (activeQuery.isEmpty || searchIncludesContent) return;
     searchWorkspace(query, includeContent: true);
-    showNotice(
-      'Zusätzlich werden lokal gespeicherte Mailtexte und Anhangsnamen durchsucht.',
-    );
+    showNotice(context.l10n.shellSearchIncludesContent);
   }
 
   Future<void> selectMessage(int index) async {
@@ -691,13 +737,11 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       return null;
     }
     if (offlineMode) {
-      showNotice(
-        'Der Inhalt dieser katalogisierten Nachricht ist noch nicht lokal verfügbar.',
-      );
+      showNotice(context.l10n.shellContentNotAvailableOffline);
       return null;
     }
     loadingMessageContents.add(message.id);
-    showNotice('Nachrichteninhalt wird sicher vom IMAP-Server geladen …');
+    showNotice(context.l10n.shellLoadingContent);
     try {
       final loadedFromSource = await widget.mailDataSource.loadMessageContent(
         message,
@@ -717,9 +761,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
               : selectedMessage.clamp(0, remaining - 1);
         });
         ScaffoldMessenger.of(context).clearSnackBars();
-        showNotice(
-          'Die Nachricht wurde inzwischen auf dem IMAP-Server entfernt und lokal aus dem Katalog gelöscht.',
-        );
+        showNotice(context.l10n.shellMessageRemovedOnServer);
         return null;
       }
       final loaded = loadedFromSource.copyWith(
@@ -743,9 +785,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     } on Object catch (error) {
       if (!mounted) return null;
       showInformation(
-        'Nachrichteninhalt nicht verfügbar',
-        'Die Metadaten bleiben durchsuchbar. Der Inhalt konnte nicht vom '
-            'IMAP-Server geladen werden.\n\n$error',
+        context.l10n.shellContentUnavailableTitle,
+        context.l10n.shellContentUnavailableMessage('$error'),
       );
       return null;
     } finally {
@@ -844,7 +885,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       });
     } on Object catch (error) {
       if (mounted) {
-        showNotice('Ältere Nachrichten konnten nicht geladen werden: $error');
+        showNotice(context.l10n.shellLoadOlderFailed('$error'));
       }
     } finally {
       if (mounted) {
@@ -878,7 +919,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     bool replyAll = false,
   }) async {
     if (message.draft) {
-      showNotice('Entwürfe werden mit „Entwurf bearbeiten“ geöffnet.');
+      showNotice(context.l10n.shellDraftsOpenWithEdit);
       return;
     }
     final ownAddresses = {
@@ -925,7 +966,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
 
   Future<void> forwardMessage(DemoMessage message) async {
     if (message.draft) {
-      showNotice('Ein Entwurf kann nicht weitergeleitet werden.');
+      showNotice(context.l10n.shellDraftCannotBeForwarded);
       return;
     }
     final result = await showComposeWindow(
@@ -958,10 +999,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     if (!message.draft) return;
     if (!message.editableDraft) {
       showInformation(
-        'Entwurf nicht lokal bearbeitbar',
-        'Dieser IMAP-Entwurf enthält noch nicht lokal verfügbare Bestandteile. '
-            'Er bleibt schreibgeschützt, damit beim Bearbeiten keine '
-            'Serveranlage verloren geht.',
+        context.l10n.shellDraftNotEditableTitle,
+        context.l10n.shellDraftNotEditableMessage,
       );
       return;
     }
@@ -1013,9 +1052,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           outgoingAccount != null) {
         if (offlineMode) {
           effectiveDisposition = ComposeDisposition.draft;
-          showNotice(
-            'Offline-Modus: Die Nachricht wird als lokaler Entwurf gespeichert.',
-          );
+          showNotice(context.l10n.shellOfflineSavedAsDraft);
         } else {
           final to = parseRecipientList(result.to);
           final cc = parseRecipientList(result.cc);
@@ -1038,8 +1075,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           } on Object catch (error) {
             if (!mounted) return;
             showInformation(
-              'SMTP-Versand fehlgeschlagen',
-              'Die Nachricht wurde nicht als gesendet abgelegt.\n\n$error',
+              context.l10n.shellSmtpSendFailedTitle,
+              context.l10n.shellSmtpSendFailedMessage('$error'),
             );
             return;
           }
@@ -1051,7 +1088,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       final accountId = outgoingAccount?.id ?? 'personal';
       final mailboxId = folderIdForRole(mailboxRole, accountId: accountId);
       final plainText = result.plainText.isEmpty
-          ? '(Leere Nachricht)'
+          ? appL10n.shellEmptyMessage
           : result.plainText;
       final normalized = plainText.replaceAll(RegExp(r'\s+'), ' ').trim();
       final preview = normalized.length > 120
@@ -1064,8 +1101,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         accountId: accountId,
         mailboxId: mailboxId,
         sender: effectiveDisposition == ComposeDisposition.sent
-            ? 'Ich'
-            : 'Entwurf',
+            ? appL10n.shellSenderMe
+            : appL10n.shellSenderDraft,
         email:
             outgoingSender?.address ??
             outgoingAccount?.email ??
@@ -1074,7 +1111,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         preview: preview,
         body: result.htmlText,
         plainText: plainText,
-        time: 'Jetzt',
+        time: appL10n.shellTimeNow,
         flagged: result.highImportance,
         hasAttachment: result.hasAttachment,
         draft: effectiveDisposition == ComposeDisposition.draft,
@@ -1118,11 +1155,11 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       restartIdleWatcher();
       var notice = effectiveDisposition == ComposeDisposition.sent
           ? sentThroughSmtp
-                ? 'Die Nachricht wurde über SMTP gesendet und lokal abgelegt.'
-                : 'Die Nachricht wurde lokal unter „Gesendet“ abgelegt.'
+                ? context.l10n.shellSentViaSmtp
+                : context.l10n.shellSentLocally
           : offlineMode
-          ? 'Der Entwurf wurde lokal gespeichert und für IMAP vorgemerkt.'
-          : 'Der Entwurf wurde lokal gespeichert.';
+          ? context.l10n.shellDraftSavedQueued
+          : context.l10n.shellDraftSavedLocally;
       final shouldSynchronizeDraft =
           outgoingAccount != null &&
           !offlineMode &&
@@ -1150,15 +1187,17 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           });
           if (outcome.warnings.isEmpty && outcome.synchronized > 0) {
             notice = effectiveDisposition == ComposeDisposition.draft
-                ? 'Der Entwurf wurde lokal und im IMAP-Konto gespeichert.'
-                : '$notice Der alte IMAP-Entwurf wurde entfernt.';
+                ? context.l10n.shellDraftSavedImap
+                : context.l10n.shellOldImapDraftRemoved(notice);
           } else if (outcome.warnings.isNotEmpty) {
-            notice = '$notice IMAP: ${outcome.warnings.first}';
+            notice = context.l10n.shellImapWarning(
+              notice,
+              outcome.warnings.first,
+            );
           }
         } on Object catch (error) {
           if (!mounted) return;
-          notice =
-              '$notice Der IMAP-Abgleich wird später erneut versucht: $error';
+          notice = context.l10n.shellImapRetryLater(notice, '$error');
         }
       }
       showNotice(notice);
@@ -1258,7 +1297,12 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         .where((folder) => folder.id == mailboxId)
         .firstOrNull;
     showNotice(
-      '„${message.subject}“ wurde nach „${folder == null ? 'Ordner' : mailboxDisplayName(context, folder)}“ verschoben.',
+      context.l10n.shellMessageMovedToFolder(
+        message.subject,
+        folder == null
+            ? context.l10n.shellFolderFallback
+            : mailboxDisplayName(context, folder),
+      ),
     );
     return true;
   }
@@ -1269,9 +1313,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   ) async {
     if (message.mailboxId == targetFolder.id) return;
     if (message.accountId != targetFolder.accountId) {
-      showNotice(
-        'Nachrichten können derzeit nur innerhalb desselben Kontos verschoben werden.',
-      );
+      showNotice(context.l10n.shellMoveAcrossAccounts);
       return;
     }
     await moveMessageFromWindow(message, targetFolder.id);
@@ -1335,31 +1377,31 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         await persistMessageUpdate(message.copyWith(flagged: !message.flagged));
         return;
       case MailContextAction.archive:
-        await moveMessageToRole(message, 'archive', 'archiviert');
+        await moveMessageToRole(message, 'archive');
         return;
       case MailContextAction.delete:
-        await moveMessageToRole(
-          message,
-          'trash',
-          'in den Papierkorb verschoben',
-        );
+        await moveMessageToRole(message, 'trash');
         return;
       case MailContextAction.spam:
-        await moveMessageToRole(message, 'junk', 'als Spam behandelt');
+        await moveMessageToRole(message, 'junk');
         return;
       case MailContextAction.notSpam:
-        await moveMessageToRole(message, 'inbox', 'als „Kein Spam“ behandelt');
+        await moveMessageToRole(message, 'inbox');
         return;
       case MailContextAction.move:
         return;
     }
   }
 
-  Future<void> moveMessageToRole(
-    DemoMessage message,
-    String role,
-    String action,
-  ) async {
+  /// Notice after a message moved to the folder with [role].
+  String movedToRoleNotice(String subject, String role) => switch (role) {
+    'archive' => context.l10n.shellMessageArchived(subject),
+    'trash' => context.l10n.shellMessageTrashed(subject),
+    'junk' => context.l10n.shellMessageMarkedJunk(subject),
+    _ => context.l10n.shellMessageMarkedNotJunk(subject),
+  };
+
+  Future<void> moveMessageToRole(DemoMessage message, String role) async {
     final target = folders
         .where(
           (folder) =>
@@ -1367,7 +1409,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         )
         .firstOrNull;
     if (target == null) {
-      showNotice('Für dieses Konto ist kein passender IMAP-Ordner verfügbar.');
+      showNotice(context.l10n.shellNoMatchingImapFolder);
       return;
     }
     if (target.id == message.mailboxId) return;
@@ -1385,7 +1427,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         previouslySelectedId == message.id ? previousIndex : selectedMessage,
       );
     });
-    showNotice('„${message.subject}“ wurde $action.');
+    showNotice(movedToRoleNotice(message.subject, role));
   }
 
   /// Selection after a mail changed or left the visible list: the selected
@@ -1474,10 +1516,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     return true;
   }
 
-  Future<void> moveSelectedTo(String role, String action) async {
+  Future<void> moveSelectedTo(String role) async {
     final selected = selectedMail;
     if (selected == null) {
-      showNotice('Keine Nachricht ausgewählt.');
+      showNotice(context.l10n.shellNoMessageSelected);
       return;
     }
     final changed = await mutateSelected(
@@ -1485,7 +1527,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         mailboxId: folderIdForRole(role, accountId: message.accountId),
       ),
     );
-    if (changed) showNotice('„${selected.subject}“ wurde $action.');
+    if (changed) showNotice(movedToRoleNotice(selected.subject, role));
   }
 
   Future<void> toggleSelectedFlag() async {
@@ -1496,7 +1538,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     );
     if (changed) {
       showNotice(
-        selected.flagged ? 'Markierung entfernt.' : 'Nachricht markiert.',
+        selected.flagged
+            ? appL10n.shellFlagRemoved
+            : appL10n.shellMessageFlagged,
       );
     }
   }
@@ -1542,42 +1586,38 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       pendingMailOperations = updatedPendingOperations;
       selectedMessage = 0;
     });
-    showNotice('${updates.length} Nachrichten wurden als gelesen markiert.');
+    showNotice(context.l10n.shellMarkedAllRead(updates.length));
   }
 
   Future<void> synchronize({bool automatic = false}) async {
     if (removingAccount) {
       if (!automatic) {
-        showNotice(
-          'Ein Konto wird gerade entfernt. Danach kann erneut synchronisiert werden.',
-        );
+        showNotice(context.l10n.shellAccountRemovalInProgress);
       }
       return;
     }
     if (synchronizing) {
       if (!automatic) {
-        showNotice('Die Synchronisierung läuft bereits.');
+        showNotice(context.l10n.shellSyncAlreadyRunning);
       }
       return;
     }
     if (offlineMode) {
       if (!automatic) {
-        showNotice(
-          'Offline-Modus aktiv: Der lokale Datenbestand ist verfügbar.',
-        );
+        showNotice(context.l10n.shellOfflineSyncUnavailable);
       }
       return;
     }
     if (mailAccounts.isEmpty && davAccounts.isEmpty) {
       if (!automatic) {
-        showNotice('Bitte zuerst ein Konto einrichten.');
+        showNotice(context.l10n.shellSetUpAccountFirst);
         await showAccountSettings();
       }
       return;
     }
     setState(() => synchronizing = true);
     widget.mailDataSource.resetSynchronizationStop();
-    if (!automatic) showNotice('Synchronisierung läuft …');
+    if (!automatic) showNotice(context.l10n.shellSyncRunning);
     final warnings = <String>{};
     int? previousRemaining;
     String? davSummary;
@@ -1593,17 +1633,12 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         final remaining = snapshot.catalogMessagesRemaining;
         if (remaining == 0) break;
         if (previousRemaining != null && remaining >= previousRemaining) {
-          warnings.add(
-            'Der Nachrichtenkatalog macht momentan keinen weiteren Fortschritt. '
-            'Er wird beim nächsten Abgleich erneut versucht.',
-          );
+          warnings.add(context.l10n.shellCatalogStalled);
           break;
         }
         previousRemaining = remaining;
         if (!automatic) {
-          showNotice(
-            'Der Suchkatalog wird im Hintergrund fortgesetzt: noch $remaining Nachrichten.',
-          );
+          showNotice(context.l10n.shellCatalogContinues(remaining));
         }
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
@@ -1615,9 +1650,11 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         if (!mounted) return;
         warnings.addAll(outcome.warnings);
         replaceWorkspace(outcome.snapshot);
-        davSummary =
-            'Kalender und Kontakte: ${outcome.uploaded} gesendet, '
-            '${outcome.downloaded} empfangen, ${outcome.removed} entfernt.';
+        davSummary = context.l10n.shellDavSummary(
+          outcome.uploaded,
+          outcome.downloaded,
+          outcome.removed,
+        );
       }
       if (!mounted) return;
       if (!automatic && warnings.isEmpty && catalogMessagesRemaining == 0) {
@@ -1628,27 +1665,27 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         showNotice(
           [
             if (mailAccounts.isNotEmpty)
-              '$catalogued Nachrichten sind lokal katalogisiert '
-                  '($deltaMailboxesSynchronized Delta-, '
-                  '$fullMailboxesReconciled Vollabgleich, '
-                  '$qresyncMailboxesSynchronized QRESYNC).',
+              context.l10n.shellCatalogSummary(
+                catalogued,
+                deltaMailboxesSynchronized,
+                fullMailboxesReconciled,
+                qresyncMailboxesSynchronized,
+              ),
             ?davSummary,
           ].join(' '),
         );
       } else if (!automatic && warnings.isNotEmpty) {
         showInformation(
-          'Synchronisierung abgeschlossen',
-          'Die verfügbaren Konten wurden aktualisiert. Hinweise zu '
-              'Suchkatalog, Inhalten oder einzelnen Konten:\n\n'
-              '${warnings.join('\n')}',
+          context.l10n.shellSyncCompletedTitle,
+          context.l10n.shellSyncCompletedWarnings(warnings.join('\n')),
         );
       }
     } on Object catch (error) {
       if (!mounted) return;
       if (!automatic) {
         showInformation(
-          'Synchronisierung fehlgeschlagen',
-          'Der lokale Datenbestand bleibt verfügbar.\n\n$error',
+          context.l10n.shellSyncFailedTitle,
+          context.l10n.shellSyncFailedMessage('$error'),
         );
       }
     } finally {
@@ -1663,7 +1700,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     });
     restartIdleWatcher();
     showNotice(
-      offlineMode ? 'Offline-Modus aktiviert.' : 'Online-Modus vorbereitet.',
+      offlineMode
+          ? context.l10n.shellOfflineEnabled
+          : context.l10n.shellOnlinePrepared,
     );
   }
 
@@ -1673,11 +1712,11 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       selectedMessage = 0;
     });
     final label = switch (mailSort) {
-      MailSort.received => 'Empfangsreihenfolge',
-      MailSort.sender => 'Absender',
-      MailSort.subject => 'Betreff',
+      MailSort.received => context.l10n.shellSortReceived,
+      MailSort.sender => context.l10n.shellSortSender,
+      MailSort.subject => context.l10n.shellSortSubject,
     };
-    showNotice('Sortierung: $label');
+    showNotice(context.l10n.shellSortNotice(label));
   }
 
   void cycleZoom() {
@@ -1688,14 +1727,14 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         _ => 1,
       };
     });
-    showNotice('Lesezoom: ${(readingZoom * 100).round()} %');
+    showNotice(context.l10n.shellReadingZoom((readingZoom * 100).round()));
   }
 
   Future<void> createFolder() async {
     final name = await showTextPrompt(
       context,
-      title: 'Neuer Ordner',
-      label: 'Ordnername',
+      title: context.l10n.shellNewFolderTitle,
+      label: context.l10n.shellFolderNameLabel,
     );
     if (name == null || name.trim().isEmpty) return;
     final folder = MailFolder(
@@ -1723,18 +1762,18 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   Future<void> renameFolder() async {
     final index = folders.indexWhere((folder) => folder.id == selectedFolder);
     if (index < 0) {
-      showNotice('Virtuelle Favoriten können nicht umbenannt werden.');
+      showNotice(context.l10n.shellVirtualFavoritesNoRename);
       return;
     }
     if (folders[index].accountId != 'personal' ||
         folders[index].role != 'custom') {
-      showNotice('Nur selbst erstellte lokale Ordner können umbenannt werden.');
+      showNotice(context.l10n.shellOnlyOwnFoldersRename);
       return;
     }
     final name = await showTextPrompt(
       context,
-      title: 'Ordner umbenennen',
-      label: 'Neuer Name',
+      title: context.l10n.shellRenameFolderTitle,
+      label: context.l10n.shellNewNameLabel,
       initialValue: folders[index].displayName,
     );
     if (name == null || name.trim().isEmpty) return;
@@ -1754,7 +1793,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     if (index < 0 ||
         folders[index].accountId != 'personal' ||
         folders[index].role != 'custom') {
-      showNotice('Nur selbst erstellte lokale Ordner können gelöscht werden.');
+      showNotice(context.l10n.shellOnlyOwnFoldersDelete);
       return;
     }
     final inboxId = folderIdForRole('inbox');
@@ -1786,9 +1825,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       selectedMessage = 0;
     });
     restartIdleWatcher();
-    showNotice(
-      'Der lokale Ordner wurde gelöscht; enthaltene Nachrichten liegen im Posteingang.',
-    );
+    showNotice(context.l10n.shellLocalFolderDeleted);
   }
 
   Future<void> handleNewItem() async {
@@ -1932,7 +1969,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       snoozedReminders.removeWhere((key, _) => key.startsWith(event.id));
     });
     planSystemNotifications();
-    showNotice('Der Termin wurde gespeichert.');
+    showNotice(context.l10n.shellEventSaved);
   }
 
   Future<void> deleteEvent(LocalCalendarItem event) async {
@@ -1948,7 +1985,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       snoozedReminders.removeWhere((key, _) => key.startsWith(event.id));
     });
     planSystemNotifications();
-    showNotice('Der Termin wurde gelöscht.');
+    showNotice(context.l10n.shellEventDeleted);
   }
 
   // ---------------------------------------------------------------------
@@ -2000,7 +2037,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         dueAt: taskFilter == TaskListFilter.today ? dateOnly(now) : null,
       ),
     );
-    if (mounted) showNotice('Die Aufgabe wurde angelegt.');
+    if (mounted) showNotice(context.l10n.workspaceTaskCreated);
   }
 
   Future<void> toggleTask(LocalTaskItem task) async {
@@ -2021,13 +2058,13 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       snoozedReminders.remove(task.id);
     });
     planSystemNotifications();
-    showNotice('Die Aufgabe wurde gelöscht.');
+    showNotice(context.l10n.workspaceTaskDeleted);
   }
 
   Future<void> confirmDeleteTask(LocalTaskItem task) async {
     final confirmed = await confirmDeletion(
-      'Aufgabe löschen?',
-      '„${task.title}“ wird endgültig entfernt.',
+      context.l10n.workspaceDeleteTaskTitle,
+      context.l10n.workspaceDeletedPermanently(task.title),
     );
     if (confirmed) await deleteTask(task);
   }
@@ -2067,7 +2104,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       }
       selectedContactId = contact.id;
     });
-    showNotice('Der Kontakt wurde gespeichert.');
+    showNotice(context.l10n.workspaceContactSaved);
   }
 
   Future<void> deleteContact(LocalContactItem contact) async {
@@ -2082,13 +2119,13 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       contacts.removeWhere((item) => item.id == contact.id);
       if (selectedContactId == contact.id) selectedContactId = null;
     });
-    showNotice('Der Kontakt wurde gelöscht.');
+    showNotice(context.l10n.workspaceContactDeleted);
   }
 
   Future<void> confirmDeleteContact(LocalContactItem contact) async {
     final confirmed = await confirmDeletion(
-      'Kontakt löschen?',
-      '„${contact.name}“ wird endgültig entfernt.',
+      context.l10n.workspaceDeleteContactTitle,
+      context.l10n.workspaceDeletedPermanently(contact.name),
     );
     if (confirmed) await deleteContact(contact);
   }
@@ -2114,12 +2151,12 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Abbrechen'),
+            child: Text(dialogContext.l10n.workspaceCancel),
           ),
           FilledButton(
             key: const Key('confirm-delete'),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Löschen'),
+            child: Text(dialogContext.l10n.workspaceDelete),
           ),
         ],
       ),
@@ -2145,16 +2182,16 @@ class _WorkspaceShellState extends State<WorkspaceShell>
 
   String eventReminderDetail(EventOccurrence occurrence) => [
     if (occurrence.allDay)
-      'Ganztägig am ${formatDate(occurrence.startsAt)}'
+      appL10n.workspaceReminderAllDay(formatDate(occurrence.startsAt))
     else
-      'Beginn: ${formatDateTime(occurrence.startsAt)}',
+      appL10n.workspaceReminderStarts(formatDateTime(occurrence.startsAt)),
     if (occurrence.event.location case final location? when location.isNotEmpty)
       location,
   ].join(' · ');
 
   String taskReminderDetail(LocalTaskItem task) => task.dueAt == null
-      ? 'Aufgabe ohne Fälligkeitsdatum'
-      : 'Fällig am ${formatDate(task.dueAt!)}';
+      ? appL10n.workspaceReminderNoDueDate
+      : appL10n.workspaceReminderDue(formatDate(task.dueAt!));
 
   /// Reminders that are due now and neither closed nor postponed.
   List<ReminderEntry> dueReminders(DateTime now) {
@@ -2401,21 +2438,19 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('Konto entfernen?'),
+          title: Text(dialogContext.l10n.accountsRemoveTitle),
           content: Text(
-            '„${account.displayName}“ und alle lokal zwischengespeicherten '
-            'Nachrichten dieses Kontos werden entfernt. Auf dem Mailserver '
-            'bleiben die Nachrichten unverändert.',
+            dialogContext.l10n.accountsRemoveMailMessage(account.displayName),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Abbrechen'),
+              child: Text(dialogContext.l10n.workspaceCancel),
             ),
             FilledButton(
               key: const Key('account-delete-confirm'),
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Konto entfernen'),
+              child: Text(dialogContext.l10n.accountsRemoveConfirm),
             ),
           ],
         ),
@@ -2452,8 +2487,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     } on Object catch (error) {
       if (!mounted) return;
       showInformation(
-        'Konto nicht gespeichert',
-        'Konfiguration oder verschlüsselter Profilspeicher ist fehlgeschlagen.\n\n$error',
+        context.l10n.accountsNotSavedTitle,
+        context.l10n.accountsNotSavedMailMessage('$error'),
       );
       return;
     }
@@ -2470,7 +2505,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       offlineMode = false;
       offlineModeChosen = false;
     });
-    showNotice('Konto gespeichert. Die erste Synchronisierung startet.');
+    showNotice(context.l10n.accountsSavedSyncStarts);
     await synchronize();
   }
 
@@ -2489,9 +2524,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     } on Object catch (error) {
       if (!mounted) return;
       showInformation(
-        'Konto nicht gespeichert',
-        'Der Server konnte nicht erreicht werden oder das verschlüsselte '
-            'Profil hat die Änderung nicht übernommen.\n\n$error',
+        context.l10n.accountsNotSavedTitle,
+        context.l10n.accountsNotSavedDavMessage('$error'),
       );
       return;
     }
@@ -2508,16 +2542,14 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       offlineMode = false;
       offlineModeChosen = false;
     });
-    showNotice('Konto gespeichert. Kalender und Kontakte werden abgeglichen.');
+    showNotice(context.l10n.accountsDavSaved);
     await synchronize();
   }
 
   Future<void> removeDavAccount(DavAccountConfig account) async {
     final confirmed = await confirmDeletion(
-      'Konto entfernen?',
-      '„${account.displayName}“ wird mit allen lokal gespeicherten Kalendern, '
-          'Aufgabenlisten und Adressbüchern dieses Kontos entfernt. Auf dem '
-          'Server bleibt alles unverändert.',
+      context.l10n.accountsRemoveTitle,
+      context.l10n.accountsRemoveDavMessage(account.displayName),
     );
     if (!confirmed || !mounted) return;
     try {
@@ -2543,7 +2575,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       if (mailAccounts.isEmpty && davAccounts.isEmpty) offlineMode = true;
     });
     planSystemNotifications();
-    showNotice('Das Konto wurde entfernt.');
+    showNotice(context.l10n.accountsRemoved);
   }
 
   Future<void> editSenderAliases(MailAccountConfig account) async {
@@ -2562,8 +2594,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     } on Object catch (error) {
       if (!mounted) return;
       showInformation(
-        'Absenderadressen nicht gespeichert',
-        'Das verschlüsselte Profil konnte nicht aktualisiert werden.\n\n$error',
+        context.l10n.accountsAliasesNotSavedTitle,
+        context.l10n.accountsAliasesNotSavedMessage('$error'),
       );
       return;
     }
@@ -2576,8 +2608,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     });
     showNotice(
       stored.isEmpty
-          ? 'Keine Aliase mehr für ${account.displayName}.'
-          : 'Absenderadressen gespeichert. Wähle sie beim Schreiben im Feld „Von“.',
+          ? context.l10n.accountsNoAliasesLeft(account.displayName)
+          : context.l10n.accountsAliasesSaved,
     );
   }
 
@@ -2681,19 +2713,15 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           messages = [...messages, ...hidden.messages];
         });
         showInformation(
-          'Konto nicht entfernt',
-          'Das verschlüsselte Profil hat die Änderung nicht übernommen. '
-              '„${account.displayName}“ bleibt eingerichtet.\n\n$error',
+          context.l10n.accountsNotRemovedTitle,
+          context.l10n.accountsNotRemovedMessage(account.displayName, '$error'),
         );
         return;
       }
       if (!mounted) return;
       accountsBeingRemoved.remove(account.id);
       replaceWorkspace(snapshot);
-      showNotice(
-        '„${account.displayName}“ und seine Zugangsdaten wurden aus dem '
-        'Profil entfernt.',
-      );
+      showNotice(context.l10n.accountsRemovedFromProfile(account.displayName));
     } finally {
       accountsBeingRemoved.remove(account.id);
       if (accountsBeingRemoved.isEmpty) stopSynchronizationRequested = false;
@@ -2786,7 +2814,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     final userOffline = offlineMode && offlineModeChosen;
     if (automatic && (userOffline || !service.automaticCheckDue)) return;
     if (!automatic && userOffline) {
-      showNotice('Im Offline-Modus wird nicht nach Updates gesucht.');
+      showNotice(context.l10n.workspaceUpdatesOffline);
       return;
     }
     updateCheckRunning = true;
@@ -2794,15 +2822,15 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       final update = await service.check(automatic: automatic);
       if (!mounted) return;
       if (update == null) {
-        if (!automatic) showNotice('MAICENTA ist auf dem neuesten Stand.');
+        if (!automatic) showNotice(context.l10n.workspaceUpToDate);
         return;
       }
       await showAppUpdateDialog(context, service: service, update: update);
     } on Object catch (error) {
       if (!automatic && mounted) {
         showInformation(
-          'Update-Suche fehlgeschlagen',
-          'Die Release-Liste konnte nicht abgerufen werden.\n\n$error',
+          context.l10n.workspaceUpdateCheckFailedTitle,
+          context.l10n.workspaceUpdateCheckFailedMessage('$error'),
         );
       }
     } finally {
@@ -2820,8 +2848,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   void showPersistenceError(Object error) {
     if (!mounted) return;
     showInformation(
-      'Änderung nicht gespeichert',
-      'Die lokale Datenbank konnte die Änderung nicht übernehmen.\n\n$error',
+      context.l10n.workspaceChangeNotSavedTitle,
+      context.l10n.workspaceChangeNotSavedMessage('$error'),
     );
   }
 
@@ -2834,7 +2862,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Schließen'),
+            child: Text(context.l10n.workspaceClose),
           ),
         ],
       ),
@@ -2845,7 +2873,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     try {
       final destination = await getSaveLocation(
         suggestedName: attachment.fileName,
-        confirmButtonText: 'Speichern',
+        confirmButtonText: context.l10n.workspaceSave,
       );
       if (destination == null) return;
       await widget.mailDataSource.exportAttachment(
@@ -2853,11 +2881,11 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         destination.path,
       );
       if (!mounted) return;
-      showNotice('„${attachment.fileName}“ wurde gespeichert.');
+      showNotice(context.l10n.workspaceAttachmentSaved(attachment.fileName));
     } on Object catch (error) {
       if (!mounted) return;
       showInformation(
-        'Anhang konnte nicht gespeichert werden',
+        context.l10n.workspaceAttachmentNotSaved,
         error.toString(),
       );
     }
@@ -2867,31 +2895,27 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     final action = await showDialog<ProfileTransferAction>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Profil sichern oder wiederherstellen'),
-        content: const SizedBox(
+        title: Text(dialogContext.l10n.profileTransferTitle),
+        content: SizedBox(
           width: 440,
-          child: Text(
-            'Eine vollständige Profilsicherung enthält Konten, Nachrichten, '
-            'Anhänge, Kalender, Aufgaben, Kontakte und Zugangsdaten. Sie ist '
-            'immer mit einem eigenen Exportpasswort verschlüsselt.',
-          ),
+          child: Text(dialogContext.l10n.profileTransferMessage),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Abbrechen'),
+            child: Text(dialogContext.l10n.workspaceCancel),
           ),
           OutlinedButton.icon(
             onPressed: () =>
                 Navigator.pop(dialogContext, ProfileTransferAction.import),
             icon: const Icon(Icons.file_download_outlined),
-            label: const Text('Importieren'),
+            label: Text(dialogContext.l10n.profileImport),
           ),
           FilledButton.icon(
             onPressed: () =>
                 Navigator.pop(dialogContext, ProfileTransferAction.export),
             icon: const Icon(Icons.lock_outline),
-            label: const Text('Sicherung erstellen'),
+            label: Text(dialogContext.l10n.profileCreateBackup),
           ),
         ],
       ),
@@ -2911,9 +2935,12 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     );
     final destination = await getSaveLocation(
       suggestedName: 'maicenta-profile-$timestamp.maicenta-profile',
-      confirmButtonText: 'Sicherung erstellen',
-      acceptedTypeGroups: const [
-        XTypeGroup(label: 'MAICENTA-Profil', extensions: ['maicenta-profile']),
+      confirmButtonText: context.l10n.profileCreateBackup,
+      acceptedTypeGroups: [
+        XTypeGroup(
+          label: context.l10n.profileFileType,
+          extensions: const ['maicenta-profile'],
+        ),
       ],
     );
     if (!mounted || destination == null) return;
@@ -2923,21 +2950,22 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       await widget.mailDataSource.exportProfile(destination.path, password);
       if (!mounted) return;
       showInformation(
-        'Profilsicherung erstellt',
-        'Das vollständige verschlüsselte Profil wurde gespeichert unter:\n\n'
-            '${destination.path}\n\nBewahre das Exportpasswort getrennt auf. '
-            'Ohne dieses Passwort kann die Sicherung nicht wiederhergestellt werden.',
+        context.l10n.profileBackupCreatedTitle,
+        context.l10n.profileBackupCreatedMessage(destination.path),
       );
     } on Object catch (error) {
       if (!mounted) return;
-      showInformation('Export fehlgeschlagen', error.toString());
+      showInformation(context.l10n.profileExportFailed, error.toString());
     }
   }
 
   Future<void> restoreProfileBackup() async {
     final source = await openFile(
-      acceptedTypeGroups: const [
-        XTypeGroup(label: 'MAICENTA-Profil', extensions: ['maicenta-profile']),
+      acceptedTypeGroups: [
+        XTypeGroup(
+          label: context.l10n.profileFileType,
+          extensions: const ['maicenta-profile'],
+        ),
       ],
     );
     if (!mounted || source == null) return;
@@ -2946,19 +2974,16 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Aktuelles Profil ersetzen?'),
-        content: const Text(
-          'Die ausgewählte Sicherung ersetzt das aktuell geöffnete lokale '
-          'Profil. Während des Imports bleibt eine Rückrollkopie erhalten.',
-        ),
+        title: Text(dialogContext.l10n.profileReplaceTitle),
+        content: Text(dialogContext.l10n.profileReplaceMessage),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Abbrechen'),
+            child: Text(dialogContext.l10n.workspaceCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Profil wiederherstellen'),
+            child: Text(dialogContext.l10n.profileRestore),
           ),
         ],
       ),
@@ -2976,9 +3001,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         offlineModeChosen = false;
       });
       showInformation(
-        'Profil wiederhergestellt',
-        'Konten, lokale Daten und enthaltene Zugangsdaten wurden aus der '
-            'verschlüsselten Sicherung übernommen.',
+        context.l10n.profileRestoredTitle,
+        context.l10n.profileRestoredMessage,
       );
     } on Object catch (error) {
       if (!mounted) return;
@@ -2989,7 +3013,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           '${NewerProfileFailure.importExplanation}\n\n${newer.details}',
         );
       } else {
-        showInformation('Import fehlgeschlagen', error.toString());
+        showInformation(context.l10n.profileImportFailed, error.toString());
       }
     }
   }
@@ -3005,7 +3029,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, updateDialog) => AlertDialog(
           title: Text(
-            confirmPassword ? 'Exportpasswort festlegen' : 'Exportpasswort',
+            confirmPassword
+                ? context.l10n.profileSetExportPassword
+                : context.l10n.profileExportPassword,
           ),
           content: SizedBox(
             width: 420,
@@ -3017,9 +3043,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                   obscureText: true,
                   autofocus: true,
                   decoration: InputDecoration(
-                    labelText: 'Passwort',
+                    labelText: context.l10n.profilePassword,
                     helperText: confirmPassword
-                        ? 'Mindestens 12 Zeichen; nicht wiederherstellbar'
+                        ? context.l10n.profilePasswordHelper
                         : null,
                     errorText: validationError,
                   ),
@@ -3029,8 +3055,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                   TextField(
                     controller: confirmation,
                     obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Passwort wiederholen',
+                    decoration: InputDecoration(
+                      labelText: context.l10n.profileRepeatPassword,
                     ),
                     onSubmitted: (_) {},
                   ),
@@ -3041,7 +3067,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Abbrechen'),
+              child: Text(context.l10n.workspaceCancel),
             ),
             FilledButton(
               onPressed: () {
@@ -3049,20 +3075,24 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                 if (value.characters.length < 12) {
                   updateDialog(
                     () =>
-                        validationError = 'Mindestens 12 Zeichen erforderlich',
+                        validationError = context.l10n.profilePasswordTooShort,
                   );
                   return;
                 }
                 if (confirmPassword && value != confirmation.text) {
                   updateDialog(
                     () => validationError =
-                        'Die Passwörter stimmen nicht überein',
+                        context.l10n.profilePasswordsDoNotMatch,
                   );
                   return;
                 }
                 Navigator.pop(dialogContext, value);
               },
-              child: Text(confirmPassword ? 'Verschlüsseln' : 'Entsperren'),
+              child: Text(
+                confirmPassword
+                    ? context.l10n.profileEncrypt
+                    : context.l10n.profileUnlock,
+              ),
             ),
           ],
         ),
@@ -3078,7 +3108,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, updateDialog) => AlertDialog(
-          title: const Text('Optionen'),
+          title: Text(context.l10n.optionsTitle),
           content: SizedBox(
             width: 420,
             child: SingleChildScrollView(
@@ -3092,10 +3122,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                           ? Icons.dark_mode_outlined
                           : Icons.light_mode_outlined,
                     ),
-                    title: const Text('Dunkler Modus'),
-                    subtitle: const Text(
-                      'Darstellung für dieses Profil verwenden',
-                    ),
+                    title: Text(context.l10n.optionsDarkMode),
+                    subtitle: Text(context.l10n.optionsDarkModeSubtitle),
                     value: widget.darkModeEnabled,
                     onChanged: (value) async {
                       final changeMode = widget.onDarkModeChanged;
@@ -3109,9 +3137,44 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                       }
                     },
                   ),
+                  ListTile(
+                    leading: const Icon(Icons.language),
+                    title: Text(context.l10n.optionsLanguage),
+                    trailing: DropdownButton<AppLanguage>(
+                      key: const Key('options-language'),
+                      value: widget.language,
+                      underline: const SizedBox.shrink(),
+                      items: [
+                        DropdownMenuItem(
+                          value: AppLanguage.system,
+                          child: Text(context.l10n.optionsLanguageSystem),
+                        ),
+                        // Language names stay in their own language.
+                        const DropdownMenuItem(
+                          value: AppLanguage.german,
+                          child: Text('Deutsch'),
+                        ),
+                        const DropdownMenuItem(
+                          value: AppLanguage.english,
+                          child: Text('English'),
+                        ),
+                      ],
+                      onChanged: (value) async {
+                        final changeLanguage = widget.onLanguageChanged;
+                        if (value == null || changeLanguage == null) return;
+                        try {
+                          await changeLanguage(value);
+                          if (dialogContext.mounted) updateDialog(() {});
+                        } on Object catch (error) {
+                          if (!mounted) return;
+                          showPersistenceError(error);
+                        }
+                      },
+                    ),
+                  ),
                   SwitchListTile(
-                    title: const Text('Offline-Modus'),
-                    subtitle: const Text('Keine Netzwerkverbindungen aufbauen'),
+                    title: Text(context.l10n.optionsOfflineMode),
+                    subtitle: Text(context.l10n.optionsOfflineModeSubtitle),
                     value: offlineMode,
                     onChanged: (value) {
                       setState(() {
@@ -3123,7 +3186,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                     },
                   ),
                   SwitchListTile(
-                    title: const Text('Ordnerbereich anzeigen'),
+                    title: Text(context.l10n.optionsShowFolderPane),
                     value: showFolderPane,
                     onChanged: (value) {
                       setState(() => showFolderPane = value);
@@ -3131,28 +3194,27 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                     },
                   ),
                   SwitchListTile(
-                    title: const Text('Lesebereich anzeigen'),
+                    title: Text(context.l10n.optionsShowReadingPane),
                     value: showReadingPane,
                     onChanged: (value) {
                       setState(() => showReadingPane = value);
                       updateDialog(() {});
                     },
                   ),
-                  const ListTile(
-                    leading: Icon(Icons.shield_outlined),
-                    title: Text('HTML-Sicherheitsfilter'),
-                    subtitle: Text('Immer aktiv'),
+                  ListTile(
+                    leading: const Icon(Icons.shield_outlined),
+                    title: Text(context.l10n.optionsHtmlFilter),
+                    subtitle: Text(context.l10n.optionsAlwaysOn),
                   ),
                   if (widget.appUpdates case final updates?) ...[
                     SwitchListTile(
                       key: const Key('automatic-update-check-toggle'),
                       secondary: const Icon(Icons.update),
-                      title: const Text('Automatisch nach Updates suchen'),
+                      title: Text(context.l10n.optionsAutomaticUpdates),
                       subtitle: Text(
                         updates.supported
-                            ? 'Einmal täglich die Releases auf GitHub prüfen'
-                            : 'Nur in mit dem Installer eingerichteten '
-                                  'Versionen verfügbar',
+                            ? context.l10n.optionsAutomaticUpdatesSubtitle
+                            : context.l10n.optionsAutomaticUpdatesUnsupported,
                       ),
                       value:
                           updates.supported &&
@@ -3167,7 +3229,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                     ListTile(
                       key: const Key('options-check-updates'),
                       leading: const Icon(Icons.system_update_alt_outlined),
-                      title: const Text('Nach Updates suchen'),
+                      title: Text(context.l10n.optionsCheckForUpdates),
                       enabled: updates.supported,
                       onTap: () {
                         Navigator.pop(dialogContext);
@@ -3178,10 +3240,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                   ListTile(
                     key: const Key('options-about'),
                     leading: const Icon(Icons.info_outline),
-                    title: const Text('Über MAICENTA'),
-                    subtitle: const Text(
-                      'Version, Plattform, Lizenzen und Fehlermeldung',
-                    ),
+                    title: Text(context.l10n.optionsAbout),
+                    subtitle: Text(context.l10n.optionsAboutSubtitle),
                     trailing: const Icon(Icons.chevron_right, size: 18),
                     onTap: () => showMaicentaAboutDialog(
                       dialogContext,
@@ -3195,7 +3255,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           actions: [
             FilledButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Fertig'),
+              child: Text(context.l10n.optionsDone),
             ),
           ],
         ),
@@ -3205,15 +3265,16 @@ class _WorkspaceShellState extends State<WorkspaceShell>
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Scaffold(
       body: Column(
         children: [
           AppTitleBar(
             moduleLabel: switch (module) {
-              WorkspaceModule.mail => 'E-Mail',
-              WorkspaceModule.calendar => 'Kalender',
-              WorkspaceModule.tasks => 'Aufgaben',
-              WorkspaceModule.contacts => 'Kontakte',
+              WorkspaceModule.mail => l10n.mailModule,
+              WorkspaceModule.calendar => l10n.workspaceModuleCalendar,
+              WorkspaceModule.tasks => l10n.workspaceModuleTasks,
+              WorkspaceModule.contacts => l10n.workspaceModuleContacts,
             },
             onSearch: searchWorkspace,
             searching: searchInProgress,
@@ -3222,21 +3283,21 @@ class _WorkspaceShellState extends State<WorkspaceShell>
             onIncludeContent: includeMessageContentInSearch,
             onSynchronize: synchronize,
             onNotifications: () => showInformation(
-              'Benachrichtigungen',
-              'Keine neuen Benachrichtigungen. Der lokale Workspace ist bereit.',
+              l10n.workspaceNotificationsTitle,
+              l10n.workspaceNotificationsMessage,
             ),
             onSettings: () => showInformation(
-              'Einstellungen',
-              'Datenschutz: Externe Mail-Inhalte werden blockiert. Der Offline-Modus kann im Reiter „Senden/Empfangen“ geändert werden.',
+              l10n.workspaceSettingsTitle,
+              l10n.workspaceSettingsMessage,
             ),
             onAppMenu: () => showInformation(
-              'MAICENTA-Module',
-              'E-Mail, Kalender, Aufgaben und Kontakte sind unten im klassischen Navigationsbereich verfügbar.',
+              l10n.workspaceAppModulesTitle,
+              l10n.workspaceAppModulesMessage,
             ),
             onProfile: () => showInformation(
-              'Lokales Profil',
+              l10n.profileLocalTitle,
               mailAccounts.isEmpty
-                  ? 'Noch kein Mailkonto eingerichtet.\n\nUnter Datei → Kontoeinstellungen fügst du ein Konto hinzu.'
+                  ? l10n.profileNoMailAccount
                   : mailAccounts
                         .map(
                           (account) =>
@@ -3254,27 +3315,30 @@ class _WorkspaceShellState extends State<WorkspaceShell>
               editDraft: editSelectedDraft,
               reply: replyToSelected,
               forward: forwardSelected,
-              archive: () => moveSelectedTo('archive', 'archiviert'),
-              delete: () =>
-                  moveSelectedTo('trash', 'in den Papierkorb verschoben'),
+              archive: () => moveSelectedTo('archive'),
+              delete: () => moveSelectedTo('trash'),
               toggleFlag: toggleSelectedFlag,
               synchronize: synchronize,
               toggleOffline: toggleOffline,
               showProgress: () => showInformation(
-                'Synchronisierungsstatus',
+                l10n.workspaceSyncStatusTitle,
                 [
                   pendingMailOperations == 0
-                      ? 'Keine ausstehenden Serveränderungen.'
-                      : '$pendingMailOperations Serveränderungen warten auf den nächsten IMAP-Abgleich.',
-                  if (synchronizing) 'Der Abgleich mit den Konten läuft.',
+                      ? l10n.workspaceSyncNoPending
+                      : l10n.workspaceSyncPending(pendingMailOperations),
+                  if (synchronizing) l10n.workspaceSyncRunning,
                   if (catalogMessagesRemaining > 0)
-                    '$catalogMessagesRemaining Nachrichtenmetadaten werden noch katalogisiert.',
+                    l10n.workspaceSyncCatalogRemaining(
+                      catalogMessagesRemaining,
+                    ),
                   if (deltaMailboxesSynchronized > 0 ||
                       fullMailboxesReconciled > 0)
-                    'Letzter Abgleich: $deltaMailboxesSynchronized Ordner per Delta, '
-                        '$fullMailboxesReconciled als Vollabgleich.',
+                    l10n.workspaceSyncLastPass(
+                      deltaMailboxesSynchronized,
+                      fullMailboxesReconciled,
+                    ),
                   if (qresyncMailboxesSynchronized > 0)
-                    '$qresyncMailboxesSynchronized Ordner nutzten QRESYNC für Löschungsänderungen.',
+                    l10n.workspaceSyncQresync(qresyncMailboxesSynchronized),
                 ].join('\n'),
               ),
               newFolder: createFolder,
@@ -3383,7 +3447,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
               ),
               const Divider(height: 28),
               Text(
-                'MEINE KALENDER',
+                context.l10n.workspaceMyCalendars,
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
@@ -3392,7 +3456,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
               ),
               CollectionToggle(
                 key: const Key('calendar-personal-toggle'),
-                label: 'Persönlicher Kalender',
+                label: context.l10n.workspacePersonalCalendar,
                 color: MaicentaApp.primaryBlue,
                 enabled: calendarEnabled,
                 onChanged: (value) => setState(() => calendarEnabled = value),
@@ -3414,9 +3478,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                     key: const Key('calendar-add-account'),
                     onPressed: () => unawaited(setupDavAccount(null)),
                     icon: const Icon(Icons.cloud_sync_outlined, size: 16),
-                    label: const Text(
-                      'Kalenderkonto verbinden',
-                      style: TextStyle(fontSize: 12),
+                    label: Text(
+                      context.l10n.workspaceConnectCalendarAccount,
+                      style: const TextStyle(fontSize: 12),
                     ),
                   ),
                 ),
@@ -3454,7 +3518,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
               Padding(
                 padding: const EdgeInsets.fromLTRB(13, 16, 10, 2),
                 child: Text(
-                  'AUFGABENLISTEN',
+                  context.l10n.workspaceTaskLists,
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
@@ -3500,7 +3564,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'ADRESSBÜCHER',
+                      context.l10n.workspaceAddressBooks,
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
@@ -3508,7 +3572,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                       ),
                     ),
                     CollectionToggle(
-                      label: 'Meine Kontakte',
+                      label: context.l10n.workspaceMyContacts,
                       color: MaicentaApp.primaryBlue,
                       enabled: true,
                       onChanged: null,
@@ -3556,23 +3620,22 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           today,
           today.add(const Duration(days: 1)),
         ).length;
-        return '${events.length} Termine · $todayCount heute';
+        return context.l10n.workspaceCalendarSummary(events.length, todayCount);
       case WorkspaceModule.tasks:
         final open = tasks.where((task) => !task.done).length;
         final overdue = tasks.where((task) => task.overdue).length;
-        return '$open offene Aufgaben'
-            '${overdue > 0 ? ' · $overdue überfällig' : ''}';
+        return overdue > 0
+            ? context.l10n.workspaceTasksSummaryOverdue(open, overdue)
+            : context.l10n.workspaceTasksSummary(open);
       case WorkspaceModule.contacts:
-        return contacts.length == 1
-            ? '1 Kontakt'
-            : '${contacts.length} Kontakte';
+        return context.l10n.workspaceContactsSummary(contacts.length);
     }
   }
 
   void showMoreApps() {
     showInformation(
-      'Weitere Apps',
-      'Notizen, Vault, Assistant und Erweiterungen folgen in späteren Roadmap-Phasen.',
+      context.l10n.workspaceMoreAppsTitle,
+      context.l10n.workspaceMoreAppsMessage,
     );
   }
 }
@@ -3672,6 +3735,7 @@ class AccountManagerDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = MaicentaPalette.of(context);
+    final l10n = context.l10n;
     Widget sectionTitle(String title) => Padding(
       padding: const EdgeInsets.fromLTRB(0, 12, 0, 4),
       child: Text(
@@ -3684,7 +3748,7 @@ class AccountManagerDialog extends StatelessWidget {
       ),
     );
     return AlertDialog(
-      title: const Text('Kontoeinstellungen'),
+      title: Text(l10n.accountSettings),
       content: SizedBox(
         width: 680,
         child: ConstrainedBox(
@@ -3692,14 +3756,11 @@ class AccountManagerDialog extends StatelessWidget {
           child: ListView(
             shrinkWrap: true,
             children: [
-              sectionTitle('E-MAIL-KONTEN'),
+              sectionTitle(l10n.accountsMailSection),
               if (accounts.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Text(
-                    'Noch kein echtes Mailkonto eingerichtet. Füge ein '
-                    'IMAP-/SMTP-Konto hinzu, um Nachrichten zu synchronisieren.',
-                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(l10n.accountsNoMailAccount),
                 ),
               for (final account in accounts) ...[
                 ListTile(
@@ -3710,9 +3771,9 @@ class AccountManagerDialog extends StatelessWidget {
                   title: Text(account.displayName),
                   subtitle: Text(
                     '${account.email}'
-                    '${account.aliases.isEmpty ? '' : ' · ${account.aliases.length == 1 ? '1 Alias' : '${account.aliases.length} Aliase'}'}'
+                    '${account.aliases.isEmpty ? '' : ' · ${l10n.accountsAliasCount(account.aliases.length)}'}'
                     '\n${account.imapHost} · '
-                    '${account.lastSyncAt == null ? 'Noch nicht synchronisiert' : 'Zuletzt synchronisiert: ${formatDateTime(account.lastSyncAt!.toLocal())}'}',
+                    '${account.lastSyncAt == null ? l10n.accountsNotSyncedYet : l10n.accountsLastSynced(formatDateTime(account.lastSyncAt!.toLocal()))}',
                   ),
                   isThreeLine: true,
                   trailing: Row(
@@ -3720,7 +3781,7 @@ class AccountManagerDialog extends StatelessWidget {
                     children: [
                       IconButton(
                         key: Key('account-edit-${account.id}'),
-                        tooltip: 'Bearbeiten',
+                        tooltip: l10n.accountsEdit,
                         onPressed: () => Navigator.pop(
                           context,
                           AccountManagementAction(
@@ -3732,7 +3793,7 @@ class AccountManagerDialog extends StatelessWidget {
                       ),
                       IconButton(
                         key: Key('account-aliases-${account.id}'),
-                        tooltip: 'Absenderadressen',
+                        tooltip: l10n.accountsSenderAddresses,
                         onPressed: () => Navigator.pop(
                           context,
                           AccountManagementAction(
@@ -3744,7 +3805,7 @@ class AccountManagerDialog extends StatelessWidget {
                       ),
                       IconButton(
                         key: Key('account-delete-${account.id}'),
-                        tooltip: 'Entfernen',
+                        tooltip: l10n.accountsRemove,
                         onPressed: () => Navigator.pop(
                           context,
                           AccountManagementAction(
@@ -3759,15 +3820,11 @@ class AccountManagerDialog extends StatelessWidget {
                 ),
                 const Divider(height: 1),
               ],
-              sectionTitle('KALENDER- UND KONTAKTKONTEN (CALDAV/CARDDAV)'),
+              sectionTitle(l10n.accountsDavSection),
               if (davAccounts.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Text(
-                    'Noch kein Kalender- oder Kontaktkonto verbunden. Ein '
-                    'CalDAV/CardDAV-Konto gleicht Kalender, Aufgabenlisten und '
-                    'Adressbücher in beide Richtungen ab.',
-                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(l10n.accountsNoDavAccount),
                 ),
               for (final account in davAccounts) ...[
                 ListTile(
@@ -3779,7 +3836,7 @@ class AccountManagerDialog extends StatelessWidget {
                   subtitle: Text(
                     '${account.username} · ${account.serverUrl}\n'
                     '${collections.where((collection) => collection.accountId == account.id).map((collection) => collection.name).join(', ')}'
-                    '${account.lastSyncAt == null ? '' : ' · Zuletzt: ${formatDateTime(account.lastSyncAt!.toLocal())}'}',
+                    '${account.lastSyncAt == null ? '' : ' · ${l10n.accountsDavLastSynced(formatDateTime(account.lastSyncAt!.toLocal()))}'}',
                   ),
                   isThreeLine: true,
                   trailing: Row(
@@ -3787,7 +3844,7 @@ class AccountManagerDialog extends StatelessWidget {
                     children: [
                       IconButton(
                         key: Key('dav-account-edit-${account.id}'),
-                        tooltip: 'Bearbeiten',
+                        tooltip: l10n.accountsEdit,
                         onPressed: () => Navigator.pop(
                           context,
                           AccountManagementAction(
@@ -3800,7 +3857,7 @@ class AccountManagerDialog extends StatelessWidget {
                       ),
                       IconButton(
                         key: Key('dav-account-delete-${account.id}'),
-                        tooltip: 'Entfernen',
+                        tooltip: l10n.accountsRemove,
                         onPressed: () => Navigator.pop(
                           context,
                           AccountManagementAction(
@@ -3823,7 +3880,7 @@ class AccountManagerDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Schließen'),
+          child: Text(l10n.workspaceClose),
         ),
         OutlinedButton.icon(
           key: const Key('dav-account-add'),
@@ -3832,7 +3889,7 @@ class AccountManagerDialog extends StatelessWidget {
             const AccountManagementAction(AccountManagementActionType.addDav),
           ),
           icon: const Icon(Icons.cloud_sync_outlined),
-          label: const Text('Kalender/Kontakte verbinden'),
+          label: Text(l10n.accountsConnectDav),
         ),
         FilledButton.icon(
           key: const Key('account-add'),
@@ -3841,7 +3898,7 @@ class AccountManagerDialog extends StatelessWidget {
             const AccountManagementAction(AccountManagementActionType.add),
           ),
           icon: const Icon(Icons.add),
-          label: const Text('E-Mail-Konto hinzufügen'),
+          label: Text(l10n.accountsAddMail),
         ),
       ],
     );
@@ -3965,7 +4022,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
         smtpPort: account.smtpPort,
         smtpSecurity: account.smtpSecurity,
         smtpUsername: account.smtpUsername,
-        source: 'Gespeichert',
+        source: appL10n.accountSetupStoredSource,
       ),
     );
     selected = detection!.recommended;
@@ -4019,8 +4076,8 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
     if (reportErrors) {
       setState(() {
         status = requirePassword
-            ? 'Bitte Kontoname, gültige E-Mail-Adresse und Passwort angeben.'
-            : 'Bitte Kontoname und eine gültige E-Mail-Adresse angeben.';
+            ? context.l10n.accountSetupIdentityAndPasswordRequired
+            : context.l10n.accountSetupIdentityRequired;
         statusSuccess = false;
       });
     }
@@ -4054,8 +4111,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
         parsedSmtpPort > 65535) {
       if (reportErrors) {
         setState(() {
-          status =
-              'Bitte alle Serverfelder und gültige Ports zwischen 1 und 65535 angeben.';
+          status = context.l10n.accountSetupServerFieldsRequired;
           statusSuccess = false;
         });
       }
@@ -4159,7 +4215,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
     setState(() {
       busy = true;
       statusSuccess = false;
-      status = 'Anbieter für $address wird erkannt …';
+      status = context.l10n.accountSetupDetectingProvider(address);
     });
     MailSetupDetection result;
     try {
@@ -4173,9 +4229,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
             recommended: true,
           ),
         ],
-        summary:
-            'Die automatische Erkennung war nicht möglich. Bitte die '
-            'Servereinstellungen manuell eingeben.\n\n$error',
+        summary: appL10n.accountSetupDetectionFailed('$error'),
       );
     }
     if (!mounted) return;
@@ -4245,9 +4299,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
     setState(() {
       busy = true;
       statusSuccess = false;
-      status =
-          '${provider.displayName} wird im Browser geöffnet … Fenster '
-          'geschlossen? Dann „Anmeldung abbrechen“ und neu starten.';
+      status = context.l10n.accountSetupOpeningBrowser(provider.displayName);
       applyOAuthProviderSettings(provider);
     });
     var dialogClosed = false;
@@ -4265,19 +4317,21 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
       if (account == null) return;
       final testOAuth = widget.onTestOAuth;
       if (testOAuth == null) {
-        throw StateError('OAuth-Verbindungstest ist nicht verfügbar.');
+        throw StateError(context.l10n.accountSetupOAuthTestUnavailable);
       }
       setState(() {
         status = provider == MailOAuthProvider.microsoftGraph
-            ? 'Anmeldung erfolgreich. Zugriff auf das Postfach wird geprüft …'
-            : 'Anmeldung erfolgreich. Posteingang und Postausgang werden geprüft …';
+            ? context.l10n.accountSetupSignedInCheckingMailbox
+            : context.l10n.accountSetupSignedInCheckingServers;
       });
       await testOAuth(account, tokens);
       if (!mounted) return;
       oauthTokens = tokens;
       testedConfiguration = configurationFingerprint(account);
       setState(() {
-        status = '${provider.displayName} wurde erfolgreich verbunden.';
+        status = context.l10n.accountSetupProviderConnected(
+          provider.displayName,
+        );
         statusSuccess = true;
       });
       if (closeAfterSuccess) {
@@ -4290,13 +4344,13 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
     } on OAuthSignInCancelled {
       if (!mounted) return;
       setState(() {
-        status = 'Anmeldung abgebrochen.';
+        status = context.l10n.accountSetupSignInCancelled;
         statusSuccess = false;
       });
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
-        status = 'Anmeldung fehlgeschlagen: $error';
+        status = context.l10n.accountSetupSignInFailed('$error');
         statusSuccess = false;
       });
     } finally {
@@ -4312,9 +4366,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
     final candidates = selected?.settingsCandidates ?? const [];
     if (candidates.isEmpty) {
       setState(() {
-        status =
-            'Für diese Adresse wurden keine Servereinstellungen gefunden. '
-            'Bitte die Server manuell eingeben.';
+        status = context.l10n.accountSetupNoServersFound;
         statusSuccess = false;
       });
       return null;
@@ -4329,8 +4381,10 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
       for (final settings in candidates.take(3)) {
         setState(() {
           applyDiscoveredSettings(settings);
-          status =
-              '${settings.imapHost} und ${settings.smtpHost} werden geprüft …';
+          status = context.l10n.accountSetupCheckingHosts(
+            settings.imapHost,
+            settings.smtpHost,
+          );
         });
         final account = configuration(
           requirePassword: true,
@@ -4342,7 +4396,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
           if (!mounted) return null;
           testedConfiguration = configurationFingerprint(account);
           setState(() {
-            status = 'Verbindung erfolgreich geprüft.';
+            status = context.l10n.accountSetupConnectionVerified;
             statusSuccess = true;
           });
           if (saveAfterSuccess) {
@@ -4366,9 +4420,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
       }
       if (!mounted) return null;
       setState(() {
-        status =
-            'Die erkannten Server haben die Anmeldung nicht bestätigt. Bitte '
-            'Passwort prüfen oder die Server manuell eingeben.\n\n$lastError';
+        status = context.l10n.accountSetupDetectedServersRejected('$lastError');
         statusSuccess = false;
       });
     } finally {
@@ -4382,7 +4434,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
     if (account == null) return;
     setState(() {
       busy = true;
-      status = 'Posteingang und Postausgang werden geprüft …';
+      status = context.l10n.accountSetupCheckingServers;
       statusSuccess = false;
     });
     try {
@@ -4390,13 +4442,13 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
       if (!mounted) return;
       testedConfiguration = configurationFingerprint(account);
       setState(() {
-        status = 'Verbindung erfolgreich geprüft.';
+        status = context.l10n.accountSetupConnectionVerified;
         statusSuccess = true;
       });
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
-        status = 'Verbindung fehlgeschlagen: $error';
+        status = context.l10n.accountSetupConnectionFailed('$error');
         statusSuccess = false;
       });
     } finally {
@@ -4473,7 +4525,11 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
   Widget build(BuildContext context) {
     final identityStep = step == _AccountSetupStep.identity;
     return AlertDialog(
-      title: Text(isEditing ? 'Konto bearbeiten' : 'E-Mail-Konto hinzufügen'),
+      title: Text(
+        isEditing
+            ? context.l10n.accountSetupEditTitle
+            : context.l10n.accountSetupAddTitle,
+      ),
       content: SizedBox(
         width: 650,
         child: Column(
@@ -4509,12 +4565,12 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
           ? [
               TextButton(
                 onPressed: busy ? null : () => Navigator.pop(context),
-                child: const Text('Abbrechen'),
+                child: Text(context.l10n.accountSetupCancel),
               ),
               FilledButton(
                 key: const Key('account-continue'),
                 onPressed: busy ? null : continueToMethods,
-                child: const Text('Weiter'),
+                child: Text(context.l10n.accountSetupContinue),
               ),
             ]
           : [
@@ -4528,7 +4584,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
                     : busy
                     ? null
                     : () => Navigator.pop(context),
-                child: const Text('Abbrechen'),
+                child: Text(context.l10n.accountSetupCancel),
               ),
               if (!isEditing)
                 TextButton(
@@ -4541,7 +4597,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
                       : busy
                       ? null
                       : backToIdentity,
-                  child: const Text('Zurück'),
+                  child: Text(context.l10n.accountSetupBack),
                 ),
               if (!method.usesOAuth || isEditing)
                 OutlinedButton(
@@ -4549,15 +4605,19 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
                   onPressed: busy ? null : testConnection,
                   child: Text(
                     method.usesOAuth
-                        ? 'Anmelden und testen'
-                        : 'Verbindung testen',
+                        ? context.l10n.accountSetupSignInAndTest
+                        : context.l10n.accountSetupTestConnection,
                   ),
                 ),
               if (!method.usesOAuth || isEditing)
                 FilledButton(
                   key: const Key('account-save'),
                   onPressed: busy ? null : save,
-                  child: Text(isEditing ? 'Speichern' : 'Konto hinzufügen'),
+                  child: Text(
+                    isEditing
+                        ? context.l10n.accountSetupSave
+                        : context.l10n.accountSetupAddAccount,
+                  ),
                 ),
             ],
     );
@@ -4569,21 +4629,19 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Gib deine E-Mail-Adresse ein. MAICENTA erkennt den passenden '
-          'Zugang automatisch und schlägt ihn dir vor. Du kannst die Auswahl '
-          'danach jederzeit ändern.',
-          style: TextStyle(fontSize: 12),
+        Text(
+          context.l10n.accountSetupIdentityIntro,
+          style: const TextStyle(fontSize: 12),
         ),
         const SizedBox(height: 14),
         _AccountField(
           key: const Key('account-display-name'),
-          label: 'Kontoname',
+          label: context.l10n.accountSetupAccountName,
           controller: displayName,
         ),
         _AccountField(
           key: const Key('account-email'),
-          label: 'E-Mail-Adresse',
+          label: context.l10n.accountSetupEmailAddress,
           controller: email,
           onChanged: (value) {
             imapUsername.text = value;
@@ -4634,7 +4692,10 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
         const SizedBox(height: 6),
         ExpansionTile(
           key: const Key('account-advanced'),
-          title: const Text('Erweitert', style: TextStyle(fontSize: 13)),
+          title: Text(
+            context.l10n.accountSetupAdvanced,
+            style: const TextStyle(fontSize: 13),
+          ),
           tilePadding: EdgeInsets.zero,
           childrenPadding: const EdgeInsets.only(bottom: 8),
           initiallyExpanded: showAdvanced,
@@ -4655,7 +4716,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
                 child: TextButton(
                   key: const Key('account-edit-servers'),
                   onPressed: busy ? null : editServersManually,
-                  child: const Text('Server manuell anpassen'),
+                  child: Text(context.l10n.accountSetupEditServersManually),
                 ),
               ),
           ],
@@ -4668,15 +4729,15 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
     final provider = method.oauthProvider;
     if (provider != null) {
       final label = provider.usesMicrosoftIdentity
-          ? 'Mit Microsoft anmelden'
-          : 'Mit Google anmelden';
+          ? context.l10n.accountSetupSignInWithMicrosoft
+          : context.l10n.accountSetupSignInWithGoogle;
       return [
         if (waitingForBrowser)
           OutlinedButton.icon(
             key: const Key('account-oauth-cancel'),
             onPressed: cancelBrowserSignIn,
             icon: const Icon(Icons.close, size: 18),
-            label: const Text('Anmeldung abbrechen'),
+            label: Text(context.l10n.accountSetupCancelSignIn),
           )
         else
           FilledButton.icon(
@@ -4689,20 +4750,15 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
             icon: const Icon(Icons.open_in_browser, size: 18),
             label: Text(
               widget.existing?.authentication == 'oauth2'
-                  ? 'Erneut im Browser anmelden'
+                  ? context.l10n.accountSetupSignInAgain
                   : label,
             ),
           ),
         const SizedBox(height: 6),
         Text(
           isEditing
-              ? 'Die Anmeldung öffnet den Browser deines Systems. MAICENTA '
-                    'sieht dein Passwort nie; es speichert nur die '
-                    'Zugangsschlüssel im verschlüsselten Profil.'
-              : 'Die Anmeldung öffnet den Browser deines Systems. Nach der '
-                    'Bestätigung prüft MAICENTA den Zugriff und legt das Konto '
-                    'an. Dein Passwort sieht MAICENTA nie; es speichert nur '
-                    'die Zugangsschlüssel im verschlüsselten Profil.',
+              ? context.l10n.accountSetupOAuthEditHint
+              : context.l10n.accountSetupOAuthAddHint,
           style: const TextStyle(fontSize: 12),
         ),
       ];
@@ -4712,15 +4768,17 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
       return [
         _AccountField(
           key: const Key('account-password'),
-          label: 'Passwort deines E-Mail-Postfachs',
+          label: context.l10n.accountSetupMailboxPassword,
           controller: password,
           obscureText: true,
         ),
         if (settings != null)
           Text(
-            'Posteingang ${settings.imapHost}, Postausgang ${settings.smtpHost} '
-            '(${settings.source}). Das Passwort wird nur an diese Server '
-            'gesendet und im verschlüsselten Profil gespeichert.',
+            context.l10n.accountSetupDetectedServers(
+              settings.imapHost,
+              settings.smtpHost,
+              settings.source,
+            ),
             key: const Key('account-detected-servers'),
             style: const TextStyle(fontSize: 12),
           ),
@@ -4729,26 +4787,25 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
     return [
       _AccountField(
         key: const Key('account-password'),
-        label: 'Passwort oder App-Passwort',
+        label: context.l10n.accountSetupPasswordOrAppPassword,
         controller: password,
         obscureText: true,
       ),
       if (isEditing)
-        const Padding(
-          padding: EdgeInsets.only(bottom: 8),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
           child: Text(
-            'Beim Bearbeiten kann das Passwort leer bleiben; das gespeicherte '
-            'bleibt dann erhalten.',
-            style: TextStyle(fontSize: 12),
+            context.l10n.accountSetupKeepPasswordHint,
+            style: const TextStyle(fontSize: 12),
           ),
         ),
       Column(
         key: const Key('account-manual-settings'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Posteingang (IMAP)',
-            style: TextStyle(fontWeight: FontWeight.w600),
+          Text(
+            context.l10n.accountSetupIncomingImap,
+            style: const TextStyle(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 6),
           _ServerRow(
@@ -4762,11 +4819,14 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
               testedConfiguration = null;
             }),
           ),
-          _AccountField(label: 'IMAP-Benutzername', controller: imapUsername),
+          _AccountField(
+            label: context.l10n.accountSetupImapUsername,
+            controller: imapUsername,
+          ),
           const SizedBox(height: 10),
-          const Text(
-            'Postausgang (SMTP)',
-            style: TextStyle(fontWeight: FontWeight.w600),
+          Text(
+            context.l10n.accountSetupOutgoingSmtp,
+            style: const TextStyle(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 6),
           _ServerRow(
@@ -4780,7 +4840,10 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
               testedConfiguration = null;
             }),
           ),
-          _AccountField(label: 'SMTP-Benutzername', controller: smtpUsername),
+          _AccountField(
+            label: context.l10n.accountSetupSmtpUsername,
+            controller: smtpUsername,
+          ),
         ],
       ),
     ];
@@ -4857,7 +4920,7 @@ class _MethodChoice extends StatelessWidget {
                               borderRadius: BorderRadius.circular(3),
                             ),
                             child: Text(
-                              'Empfohlen',
+                              context.l10n.accountSetupRecommended,
                               style: TextStyle(
                                 fontSize: 11,
                                 color: scheme.onPrimary,
@@ -4973,12 +5036,19 @@ class _ServerRow extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: _AccountField(key: hostKey, label: 'Server', controller: host),
+          child: _AccountField(
+            key: hostKey,
+            label: context.l10n.accountSetupServer,
+            controller: host,
+          ),
         ),
         const SizedBox(width: 8),
         SizedBox(
           width: 90,
-          child: _AccountField(label: 'Port', controller: port),
+          child: _AccountField(
+            label: context.l10n.accountSetupPort,
+            controller: port,
+          ),
         ),
         const SizedBox(width: 8),
         SizedBox(
@@ -4986,9 +5056,9 @@ class _ServerRow extends StatelessWidget {
           child: DropdownButtonFormField<String>(
             initialValue: security,
             isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'Sicherheit',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: context.l10n.accountSetupSecurity,
+              border: const OutlineInputBorder(),
             ),
             items: const [
               DropdownMenuItem(value: 'tls', child: Text('TLS')),
@@ -5007,7 +5077,7 @@ class _ServerRow extends StatelessWidget {
 class AppTitleBar extends StatelessWidget {
   const AppTitleBar({
     super.key,
-    this.moduleLabel = 'E-Mail',
+    this.moduleLabel,
     required this.onSearch,
     required this.searching,
     required this.searchActive,
@@ -5020,8 +5090,9 @@ class AppTitleBar extends StatelessWidget {
     required this.onProfile,
   });
 
-  /// Name of the active module shown next to the application name.
-  final String moduleLabel;
+  /// Name of the active module shown next to the application name; defaults
+  /// to the mail module.
+  final String? moduleLabel;
   final ValueChanged<String> onSearch;
   final bool searching;
   final bool searchActive;
@@ -5035,6 +5106,7 @@ class AppTitleBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Container(
       key: const Key('classic-title-bar'),
       height: 43,
@@ -5048,7 +5120,7 @@ class AppTitleBar extends StatelessWidget {
       child: Row(
         children: [
           Tooltip(
-            message: 'MAICENTA-Module',
+            message: l10n.mailTitleAppModules,
             child: InkWell(
               key: const Key('app-menu'),
               onTap: onAppMenu,
@@ -5061,14 +5133,14 @@ class AppTitleBar extends StatelessWidget {
                   key: const Key('title-brand-symbol'),
                   fit: BoxFit.contain,
                   filterQuality: FilterQuality.high,
-                  semanticLabel: 'MAICENTA-Logo',
+                  semanticLabel: l10n.mailTitleLogo,
                 ),
               ),
             ),
           ),
           _TitleIcon(
             icon: Icons.sync,
-            label: 'Alle Ordner synchronisieren',
+            label: l10n.mailSyncAllFolders,
             onPressed: onSynchronize,
           ),
           const SizedBox(width: 4),
@@ -5081,7 +5153,7 @@ class AppTitleBar extends StatelessWidget {
             ),
           ),
           Text(
-            '  –  $moduleLabel',
+            '  –  ${moduleLabel ?? l10n.mailModule}',
             style: TextStyle(
               color: MaicentaPalette.of(context).mutedText,
               fontSize: 12,
@@ -5100,8 +5172,8 @@ class AppTitleBar extends StatelessWidget {
                     style: const TextStyle(fontSize: 12),
                     decoration: InputDecoration(
                       hintText: includesContent
-                          ? 'Betreff, Personen, Inhalte und Anhänge durchsuchen'
-                          : 'Betreff, Absender oder Empfänger durchsuchen',
+                          ? l10n.mailSearchHintWithContent
+                          : l10n.mailSearchHint,
                       prefixIcon: const Icon(Icons.search, size: 17),
                       prefixIconConstraints: const BoxConstraints(minWidth: 34),
                       suffixIcon: searching
@@ -5118,8 +5190,8 @@ class AppTitleBar extends StatelessWidget {
                           ? IconButton(
                               key: const Key('include-message-content-search'),
                               tooltip: includesContent
-                                  ? 'Mailtexte und Anhangsnamen werden durchsucht'
-                                  : 'Auch Mailtexte und Anhangsnamen durchsuchen',
+                                  ? l10n.mailSearchIncludesContent
+                                  : l10n.mailSearchIncludeContent,
                               onPressed: includesContent
                                   ? null
                                   : onIncludeContent,
@@ -5153,17 +5225,17 @@ class AppTitleBar extends StatelessWidget {
           const SizedBox(width: 12),
           _TitleIcon(
             icon: Icons.notifications_none,
-            label: 'Benachrichtigungen',
+            label: l10n.mailNotifications,
             onPressed: onNotifications,
           ),
           _TitleIcon(
             icon: Icons.settings_outlined,
-            label: 'Einstellungen',
+            label: l10n.mailSettings,
             onPressed: onSettings,
           ),
           const SizedBox(width: 8),
           Tooltip(
-            message: 'Lokales Profil',
+            message: l10n.mailLocalProfile,
             child: InkWell(
               key: const Key('profile-menu'),
               onTap: onProfile,
@@ -5237,6 +5309,7 @@ class Ribbon extends StatefulWidget {
 class _RibbonState extends State<Ribbon> {
   String selectedTab = 'Start';
 
+  /// Tab ids; they name the widget keys and stay the same in every language.
   static const tabs = [
     'Datei',
     'Start',
@@ -5245,13 +5318,23 @@ class _RibbonState extends State<Ribbon> {
     'Ansicht',
   ];
 
+  String tabLabel(AppLocalizations l10n, String tab) => switch (tab) {
+    'Datei' => l10n.ribbonTabFile,
+    'Start' => l10n.ribbonTabHome,
+    'Senden/Empfangen' => l10n.ribbonTabSendReceive,
+    'Ordner' => l10n.ribbonTabFolder,
+    'Ansicht' => l10n.ribbonTabView,
+    _ => tab,
+  };
+
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final newLabel = switch (widget.module) {
-      WorkspaceModule.mail => 'Neue E-Mail',
-      WorkspaceModule.calendar => 'Neuer Termin',
-      WorkspaceModule.tasks => 'Neue Aufgabe',
-      WorkspaceModule.contacts => 'Neuer Kontakt',
+      WorkspaceModule.mail => l10n.ribbonNewMail,
+      WorkspaceModule.calendar => l10n.ribbonNewEvent,
+      WorkspaceModule.tasks => l10n.ribbonNewTask,
+      WorkspaceModule.contacts => l10n.ribbonNewContact,
     };
 
     return Container(
@@ -5295,7 +5378,7 @@ class _RibbonState extends State<Ribbon> {
                         ),
                       ),
                       child: Text(
-                        tab,
+                        tabLabel(l10n, tab),
                         style: TextStyle(
                           fontSize: 12,
                           color: tab == 'Datei'
@@ -5315,7 +5398,7 @@ class _RibbonState extends State<Ribbon> {
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.fromLTRB(7, 3, 7, 2),
-              child: ribbonActions(newLabel),
+              child: ribbonActions(l10n, newLabel),
             ),
           ),
         ],
@@ -5323,22 +5406,27 @@ class _RibbonState extends State<Ribbon> {
     );
   }
 
-  Widget ribbonActions(String newLabel) {
+  Widget ribbonActions(AppLocalizations l10n, String newLabel) {
     if (widget.module != WorkspaceModule.mail && selectedTab != 'Datei') {
       return Row(
         children: [
-          _RibbonGroup(label: 'Neu', children: [_newItemButton(newLabel)]),
           _RibbonGroup(
-            label: 'Aktionen',
+            label: l10n.ribbonGroupNew,
+            children: [_newItemButton(newLabel)],
+          ),
+          _RibbonGroup(
+            label: l10n.ribbonGroupActions,
             children: [
               RibbonAction(
                 icon: Icons.refresh,
-                label: 'Aktualisieren',
+                id: 'Aktualisieren',
+                label: l10n.ribbonRefresh,
                 onTap: widget.commands.synchronize,
               ),
               RibbonAction(
                 icon: Icons.settings_outlined,
-                label: 'Optionen',
+                id: 'Optionen',
+                label: l10n.ribbonOptions,
                 onTap: widget.commands.options,
               ),
             ],
@@ -5350,35 +5438,39 @@ class _RibbonState extends State<Ribbon> {
       return Row(
         children: [
           _RibbonGroup(
-            label: 'Senden und Empfangen',
+            label: l10n.ribbonGroupSendReceive,
             children: [
               RibbonAction(
                 icon: Icons.sync,
-                label: 'Alle Ordner',
+                id: 'Alle Ordner',
+                label: l10n.ribbonAllFolders,
                 onTap: widget.commands.synchronize,
               ),
               RibbonAction(
                 icon: Icons.refresh,
-                label: 'Ordner aktualisieren',
+                id: 'Ordner aktualisieren',
+                label: l10n.ribbonUpdateFolder,
                 onTap: widget.commands.synchronize,
               ),
             ],
           ),
           _RibbonGroup(
-            label: 'Verbindung',
+            label: l10n.ribbonGroupConnection,
             children: [
               RibbonAction(
                 icon: widget.offlineMode
                     ? Icons.cloud_done_outlined
                     : Icons.cloud_off_outlined,
+                id: widget.offlineMode ? 'Online arbeiten' : 'Offline arbeiten',
                 label: widget.offlineMode
-                    ? 'Online arbeiten'
-                    : 'Offline arbeiten',
+                    ? l10n.ribbonWorkOnline
+                    : l10n.ribbonWorkOffline,
                 onTap: widget.commands.toggleOffline,
               ),
               RibbonAction(
                 icon: Icons.download_outlined,
-                label: 'Fortschritt anzeigen',
+                id: 'Fortschritt anzeigen',
+                label: l10n.ribbonShowProgress,
                 onTap: widget.commands.showProgress,
               ),
             ],
@@ -5390,31 +5482,35 @@ class _RibbonState extends State<Ribbon> {
       return Row(
         children: [
           _RibbonGroup(
-            label: 'Neu',
+            label: l10n.ribbonGroupNew,
             children: [
               RibbonAction(
                 icon: Icons.create_new_folder_outlined,
-                label: 'Neuer Ordner',
+                id: 'Neuer Ordner',
+                label: l10n.ribbonNewFolder,
                 onTap: widget.commands.newFolder,
               ),
             ],
           ),
           _RibbonGroup(
-            label: 'Ordneraktionen',
+            label: l10n.ribbonGroupFolderActions,
             children: [
               RibbonAction(
                 icon: Icons.drive_file_rename_outline,
-                label: 'Umbenennen',
+                id: 'Umbenennen',
+                label: l10n.ribbonRename,
                 onTap: widget.commands.renameFolder,
               ),
               RibbonAction(
                 icon: Icons.delete_outline,
-                label: 'Ordner löschen',
+                id: 'Ordner löschen',
+                label: l10n.ribbonDeleteFolder,
                 onTap: widget.commands.deleteFolder,
               ),
               RibbonAction(
                 icon: Icons.mark_email_read_outlined,
-                label: 'Alle als gelesen',
+                id: 'Alle als gelesen',
+                label: l10n.ribbonMarkAllRead,
                 onTap: widget.commands.markAllRead,
               ),
             ],
@@ -5426,31 +5522,35 @@ class _RibbonState extends State<Ribbon> {
       return Row(
         children: [
           _RibbonGroup(
-            label: 'Layout',
+            label: l10n.ribbonGroupLayout,
             children: [
               RibbonAction(
                 icon: Icons.view_column_outlined,
-                label: 'Ordnerbereich',
+                id: 'Ordnerbereich',
+                label: l10n.ribbonFolderPane,
                 onTap: widget.commands.toggleFolderPane,
               ),
               RibbonAction(
                 icon: Icons.chrome_reader_mode_outlined,
-                label: 'Lesebereich',
+                id: 'Lesebereich',
+                label: l10n.ribbonReadingPane,
                 onTap: widget.commands.toggleReadingPane,
               ),
             ],
           ),
           _RibbonGroup(
-            label: 'Aktuelle Ansicht',
+            label: l10n.ribbonGroupCurrentView,
             children: [
               RibbonAction(
                 icon: Icons.sort,
-                label: 'Sortieren',
+                id: 'Sortieren',
+                label: l10n.ribbonSort,
                 onTap: widget.commands.cycleSort,
               ),
               RibbonAction(
                 icon: Icons.zoom_in,
-                label: 'Zoom',
+                id: 'Zoom',
+                label: l10n.ribbonZoom,
                 onTap: widget.commands.cycleZoom,
               ),
             ],
@@ -5462,26 +5562,29 @@ class _RibbonState extends State<Ribbon> {
       return Row(
         children: [
           _RibbonGroup(
-            label: 'Profil',
+            label: l10n.ribbonGroupProfile,
             children: [
               RibbonAction(
                 icon: Icons.manage_accounts_outlined,
-                label: 'Kontoeinstellungen',
+                id: 'Kontoeinstellungen',
+                label: l10n.accountSettings,
                 onTap: widget.commands.accountSettings,
               ),
               RibbonAction(
                 icon: Icons.archive_outlined,
-                label: 'Import/Export',
+                id: 'Import/Export',
+                label: l10n.ribbonImportExport,
                 onTap: widget.commands.importExport,
               ),
             ],
           ),
           _RibbonGroup(
-            label: 'Anwendung',
+            label: l10n.ribbonGroupApplication,
             children: [
               RibbonAction(
                 icon: Icons.settings_outlined,
-                label: 'Optionen',
+                id: 'Optionen',
+                label: l10n.ribbonOptions,
                 onTap: widget.commands.options,
               ),
             ],
@@ -5491,68 +5594,81 @@ class _RibbonState extends State<Ribbon> {
     }
     return Row(
       children: [
-        _RibbonGroup(label: 'Neu', children: [_newItemButton(newLabel)]),
         _RibbonGroup(
-          label: widget.selectedIsDraft ? 'Entwurf' : 'Antworten',
+          label: l10n.ribbonGroupNew,
+          children: [_newItemButton(newLabel)],
+        ),
+        _RibbonGroup(
+          label: widget.selectedIsDraft
+              ? l10n.ribbonGroupDraft
+              : l10n.ribbonGroupRespond,
           children: [
             if (widget.selectedIsDraft)
               RibbonAction(
                 icon: Icons.edit_outlined,
-                label: 'Entwurf bearbeiten',
+                id: 'Entwurf bearbeiten',
+                label: l10n.messageEditDraft,
                 onTap: widget.commands.editDraft,
               )
             else ...[
               RibbonAction(
                 icon: Icons.reply,
-                label: 'Antworten',
+                id: 'Antworten',
+                label: l10n.messageReply,
                 onTap: widget.commands.reply,
               ),
               RibbonAction(
                 icon: Icons.reply_all,
-                label: 'Allen antworten',
+                id: 'Allen antworten',
+                label: l10n.messageReplyAll,
                 onTap: widget.commands.reply,
               ),
               RibbonAction(
                 icon: Icons.forward,
-                label: 'Weiterleiten',
+                id: 'Weiterleiten',
+                label: l10n.messageForward,
                 onTap: widget.commands.forward,
               ),
             ],
           ],
         ),
         _RibbonGroup(
-          label: 'Löschen',
+          label: l10n.ribbonGroupDelete,
           children: [
             if (!widget.selectedIsDraft)
               RibbonAction(
                 icon: Icons.archive_outlined,
-                label: 'Archivieren',
+                id: 'Archivieren',
+                label: l10n.messageArchive,
                 onTap: widget.commands.archive,
               ),
             RibbonAction(
               icon: Icons.delete_outline,
-              label: 'Löschen',
+              id: 'Löschen',
+              label: l10n.messageDelete,
               onTap: widget.commands.delete,
             ),
           ],
         ),
         if (!widget.selectedIsDraft)
           _RibbonGroup(
-            label: 'Kategorien',
+            label: l10n.ribbonGroupTags,
             children: [
               RibbonAction(
                 icon: Icons.flag_outlined,
-                label: 'Nachverfolgen',
+                id: 'Nachverfolgen',
+                label: l10n.ribbonFollowUp,
                 onTap: widget.commands.toggleFlag,
               ),
             ],
           ),
         _RibbonGroup(
-          label: 'Senden/Empfangen',
+          label: l10n.ribbonTabSendReceive,
           children: [
             RibbonAction(
               icon: Icons.sync,
-              label: 'Synchronisieren',
+              id: 'Synchronisieren',
+              label: l10n.ribbonSynchronize,
               onTap: widget.commands.synchronize,
             ),
           ],
@@ -5613,11 +5729,16 @@ class RibbonAction extends StatelessWidget {
     super.key,
     required this.icon,
     required this.label,
+    this.id,
     this.onTap,
   });
 
   final IconData icon;
   final String label;
+
+  /// Names the widget key independently of the shown language; defaults to
+  /// [label].
+  final String? id;
   final VoidCallback? onTap;
 
   @override
@@ -5625,7 +5746,7 @@ class RibbonAction extends StatelessWidget {
     return Opacity(
       opacity: onTap == null ? 0.45 : 1,
       child: InkWell(
-        key: key == null ? Key('ribbon-action-$label') : null,
+        key: key == null ? Key('ribbon-action-${id ?? label}') : null,
         onTap: onTap,
         borderRadius: BorderRadius.circular(2),
         child: ConstrainedBox(
@@ -5670,6 +5791,7 @@ class ModuleRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Container(
       key: const Key('classic-module-bar'),
       height: 41,
@@ -5683,32 +5805,37 @@ class ModuleRail extends StatelessWidget {
         children: [
           ModuleButton(
             icon: Icons.mail_outline,
-            label: 'E-Mail',
+            id: 'E-Mail',
+            label: l10n.mailModule,
             selected: selected == WorkspaceModule.mail,
             onTap: () => onSelected(WorkspaceModule.mail),
           ),
           ModuleButton(
             icon: Icons.calendar_month_outlined,
-            label: 'Kalender',
+            id: 'Kalender',
+            label: l10n.mailModuleCalendar,
             selected: selected == WorkspaceModule.calendar,
             onTap: () => onSelected(WorkspaceModule.calendar),
           ),
           ModuleButton(
             icon: Icons.check_box_outlined,
-            label: 'Aufgaben',
+            id: 'Aufgaben',
+            label: l10n.mailModuleTasks,
             selected: selected == WorkspaceModule.tasks,
             onTap: () => onSelected(WorkspaceModule.tasks),
           ),
           ModuleButton(
             icon: Icons.people_outline,
-            label: 'Kontakte',
+            id: 'Kontakte',
+            label: l10n.mailModuleContacts,
             selected: selected == WorkspaceModule.contacts,
             onTap: () => onSelected(WorkspaceModule.contacts),
           ),
           const Spacer(),
           ModuleButton(
             icon: Icons.apps_outlined,
-            label: 'Weitere Apps',
+            id: 'Weitere Apps',
+            label: l10n.mailModuleMoreApps,
             onTap: onMoreApps,
           ),
           const SizedBox(width: 3),
@@ -5723,12 +5850,17 @@ class ModuleButton extends StatelessWidget {
     super.key,
     required this.icon,
     required this.label,
+    this.id,
     this.selected = false,
     this.onTap,
   });
 
   final IconData icon;
   final String label;
+
+  /// Names the widget key independently of the shown language; defaults to
+  /// [label].
+  final String? id;
   final bool selected;
   final VoidCallback? onTap;
 
@@ -5737,7 +5869,7 @@ class ModuleButton extends StatelessWidget {
     return Tooltip(
       message: label,
       child: InkWell(
-        key: Key('module-$label'),
+        key: Key('module-${id ?? label}'),
         onTap: onTap,
         child: Container(
           width: 43,
@@ -5786,22 +5918,27 @@ class ClassicModuleWorkspace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final (title, icon, itemLabel) = switch (module) {
-      WorkspaceModule.mail => ('E-Mail', Icons.mail_outline, 'Posteingang'),
+      WorkspaceModule.mail => (
+        l10n.mailModule,
+        Icons.mail_outline,
+        l10n.mailboxInbox,
+      ),
       WorkspaceModule.calendar => (
-        'Kalender',
+        l10n.mailModuleCalendar,
         Icons.calendar_month_outlined,
-        'Mein Kalender',
+        l10n.mailMyCalendar,
       ),
       WorkspaceModule.tasks => (
-        'Aufgaben',
+        l10n.mailModuleTasks,
         Icons.check_box_outlined,
-        'Meine Aufgaben',
+        l10n.mailMyTasks,
       ),
       WorkspaceModule.contacts => (
-        'Kontakte',
+        l10n.mailModuleContacts,
         Icons.people_outline,
-        'Meine Kontakte',
+        l10n.mailMyContacts,
       ),
     };
     return Row(
@@ -6091,7 +6228,7 @@ class FolderPane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final localizations = AppLocalizations.of(context);
+    final localizations = context.l10n;
     final accountLabels = <String, String>{
       'personal': localizations.localArea,
       for (final account in accounts) account.id: account.displayName,
@@ -6692,8 +6829,8 @@ class FolderTile extends StatelessWidget {
                             : () => onToggleCollapsed!(id),
                         child: Tooltip(
                           message: collapsed
-                              ? 'Unterordner anzeigen'
-                              : 'Unterordner ausblenden',
+                              ? context.l10n.folderShowSubfolders
+                              : context.l10n.folderHideSubfolders,
                           child: Icon(
                             collapsed ? Icons.chevron_right : Icons.expand_more,
                             size: 15,
@@ -6795,6 +6932,7 @@ class MessageList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -6820,8 +6958,11 @@ class MessageList extends StatelessWidget {
               ),
               Text(
                 totalMessageCount == messages.length
-                    ? '${messages.length} Elemente'
-                    : '${messages.length} von $totalMessageCount Elementen',
+                    ? l10n.messageListCount(messages.length)
+                    : l10n.messageListCountOfTotal(
+                        messages.length,
+                        totalMessageCount,
+                      ),
                 style: TextStyle(
                   fontSize: 10,
                   color: MaicentaPalette.of(context).mutedText,
@@ -6842,18 +6983,18 @@ class MessageList extends StatelessWidget {
           child: Row(
             children: [
               _MessageFilterTab(
-                label: 'Alle',
+                label: l10n.messageFilterAll,
                 selected: filter == MailListFilter.all,
                 onTap: () => onFilterChanged(MailListFilter.all),
               ),
               _MessageFilterTab(
-                label: 'Ungelesen',
+                label: l10n.messageFilterUnread,
                 selected: filter == MailListFilter.unread,
                 onTap: () => onFilterChanged(MailListFilter.unread),
               ),
               const Spacer(),
               Text(
-                'Nach Datum',
+                l10n.messageSortByDate,
                 style: TextStyle(
                   fontSize: 10,
                   color: MaicentaPalette.of(context).mutedText,
@@ -6861,23 +7002,23 @@ class MessageList extends StatelessWidget {
               ),
               PopupMenuButton<MailListFilter>(
                 key: const Key('mail-filter'),
-                tooltip: 'Sortieren und filtern',
+                tooltip: l10n.messageFilterMenu,
                 padding: EdgeInsets.zero,
                 icon: const Icon(Icons.keyboard_arrow_down, size: 17),
                 initialValue: filter,
                 onSelected: onFilterChanged,
-                itemBuilder: (_) => const [
+                itemBuilder: (_) => [
                   PopupMenuItem(
                     value: MailListFilter.all,
-                    child: Text('Alle Nachrichten'),
+                    child: Text(l10n.messageFilterAllMessages),
                   ),
                   PopupMenuItem(
                     value: MailListFilter.unread,
-                    child: Text('Nur ungelesen'),
+                    child: Text(l10n.messageFilterUnreadOnly),
                   ),
                   PopupMenuItem(
                     value: MailListFilter.flagged,
-                    child: Text('Nur markiert'),
+                    child: Text(l10n.messageFilterFlaggedOnly),
                   ),
                 ],
               ),
@@ -6888,7 +7029,7 @@ class MessageList extends StatelessWidget {
           Expanded(
             child: Center(
               child: Text(
-                'Keine Nachrichten gefunden',
+                l10n.messageListEmpty,
                 style: TextStyle(color: MaicentaPalette.of(context).mutedText),
               ),
             ),
@@ -6915,8 +7056,8 @@ class MessageList extends StatelessWidget {
                             : const Icon(Icons.expand_more),
                         label: Text(
                           loadingMore
-                              ? 'Ältere Nachrichten werden geladen …'
-                              : 'Ältere Nachrichten laden',
+                              ? l10n.messageLoadingOlder
+                              : l10n.messageLoadOlder,
                         ),
                       ),
                     ),
@@ -7060,6 +7201,7 @@ class _MessageTileState extends State<MessageTile> {
     final junk = folderForRole('junk');
     final destinations = moveDestinations;
     final position = menuPosition(details);
+    final l10n = context.l10n;
     final action = await showMenu<MailContextAction>(
       context: context,
       position: position,
@@ -7069,24 +7211,26 @@ class _MessageTileState extends State<MessageTile> {
           icon: widget.message.draft
               ? Icons.edit_outlined
               : Icons.open_in_new_outlined,
-          label: widget.message.draft ? 'Entwurf bearbeiten' : 'Öffnen',
+          label: widget.message.draft
+              ? l10n.messageEditDraft
+              : l10n.messageOpen,
         ),
         if (!widget.message.draft) ...[
           const PopupMenuDivider(),
           _mailContextItem(
             action: MailContextAction.reply,
             icon: Icons.reply,
-            label: 'Antworten',
+            label: l10n.messageReply,
           ),
           _mailContextItem(
             action: MailContextAction.replyAll,
             icon: Icons.reply_all,
-            label: 'Allen antworten',
+            label: l10n.messageReplyAll,
           ),
           _mailContextItem(
             action: MailContextAction.forward,
             icon: Icons.forward,
-            label: 'Weiterleiten',
+            label: l10n.messageForward,
           ),
         ],
         const PopupMenuDivider(),
@@ -7097,48 +7241,48 @@ class _MessageTileState extends State<MessageTile> {
                 ? Icons.mark_email_read_outlined
                 : Icons.mark_email_unread_outlined,
             label: widget.message.unread
-                ? 'Als gelesen markieren'
-                : 'Als ungelesen markieren',
+                ? l10n.messageMarkRead
+                : l10n.messageMarkUnread,
           ),
         _mailContextItem(
           action: MailContextAction.toggleFlag,
           icon: widget.message.flagged ? Icons.flag : Icons.outlined_flag,
           label: widget.message.flagged
-              ? 'Nachverfolgung löschen'
-              : 'Zur Nachverfolgung',
+              ? l10n.messageClearFlag
+              : l10n.messageFlagForFollowUp,
         ),
         if (archive != null && currentRole != 'archive')
           _mailContextItem(
             action: MailContextAction.archive,
             icon: Icons.archive_outlined,
-            label: 'Archivieren',
+            label: l10n.messageArchive,
           ),
         if (destinations.isNotEmpty)
           _mailContextItem(
             action: MailContextAction.move,
             icon: Icons.drive_file_move_outlined,
-            label: 'Verschieben',
+            label: l10n.messageMove,
             trailing: Icons.chevron_right,
           ),
         if (!widget.message.draft && currentRole == 'junk')
           _mailContextItem(
             action: MailContextAction.notSpam,
             icon: Icons.mark_email_read_outlined,
-            label: 'Kein Spam',
+            label: l10n.messageNotJunk,
             enabled: folderForRole('inbox') != null,
           )
         else if (!widget.message.draft && junk != null)
           _mailContextItem(
             action: MailContextAction.spam,
             icon: Icons.report_gmailerrorred_outlined,
-            label: 'Als Spam behandeln',
+            label: l10n.messageMarkJunk,
           ),
         if (trash != null && currentRole != 'trash') ...[
           const PopupMenuDivider(),
           _mailContextItem(
             action: MailContextAction.delete,
             icon: Icons.delete_outline,
-            label: 'Löschen',
+            label: l10n.messageDelete,
             destructive: true,
           ),
         ],
@@ -7265,7 +7409,7 @@ class _MessageTileState extends State<MessageTile> {
                         Padding(
                           padding: const EdgeInsets.only(left: 4),
                           child: Tooltip(
-                            message: 'In den Papierkorb',
+                            message: context.l10n.messageMoveToTrash,
                             child: InkResponse(
                               key: Key('message-trash-${widget.message.id}'),
                               onTap: () => widget.onContextAction(
@@ -7473,11 +7617,7 @@ class _ReadingPaneState extends State<ReadingPane> {
     });
     if (refreshed != null && !externalImagesAllowed) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Die Serverkopie enthält keine darstellbaren externen Bilder.',
-          ),
-        ),
+        SnackBar(content: Text(context.l10n.readingNoDisplayableRemoteImages)),
       );
     }
   }
@@ -7490,14 +7630,15 @@ class _ReadingPaneState extends State<ReadingPane> {
     final onEditDraft = widget.onEditDraft;
     final onSaveAttachment = widget.onSaveAttachment;
     final zoom = widget.zoom;
+    final l10n = context.l10n;
     if (message == null) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.search_off, size: 42, color: Color(0xFFAAAAAA)),
-            SizedBox(height: 12),
-            Text('Keine Nachricht ausgewählt'),
+            const Icon(Icons.search_off, size: 42, color: Color(0xFFAAAAAA)),
+            const SizedBox(height: 12),
+            Text(l10n.readingNoMessageSelected),
           ],
         ),
       );
@@ -7564,14 +7705,14 @@ class _ReadingPaneState extends State<ReadingPane> {
                       current.draft
                           ? current.editableDraft
                                 ? current.draftSynchronized
-                                      ? 'IMAP-Entwurf · Lokal bearbeitbar und synchronisiert'
-                                      : 'Lokaler Entwurf · IMAP-Synchronisierung ausstehend'
-                                : 'Serverentwurf · Remote-Bestandteile schützen die Nachricht vor unvollständiger Bearbeitung'
+                                      ? l10n.readingImapDraftSynced
+                                      : l10n.readingLocalDraftPending
+                                : l10n.readingServerDraft
                           : externalImagesAllowed
-                          ? 'Sichere HTML-Ansicht · Externe Bilder für diese Nachricht geladen · Skripte blockiert'
+                          ? l10n.readingSafeHtmlImagesLoaded
                           : blockedRemoteImages
-                          ? 'Sichere HTML-Ansicht · Externe Bilder und Skripte sind blockiert'
-                          : 'Sichere HTML-Ansicht · Skripte und externe Inhalte sind blockiert',
+                          ? l10n.readingSafeHtmlImagesBlocked
+                          : l10n.readingSafeHtmlContentBlocked,
                       style: const TextStyle(fontSize: 11),
                     ),
                   ),
@@ -7590,8 +7731,8 @@ class _ReadingPaneState extends State<ReadingPane> {
                           : const Icon(Icons.image_outlined, size: 16),
                       label: Text(
                         blockedRemoteImages || unresolvedImages
-                            ? 'Bilder laden'
-                            : 'Inhalt erneut laden',
+                            ? l10n.readingLoadImages
+                            : l10n.readingReloadContent,
                         style: const TextStyle(fontSize: 11),
                       ),
                     ),
@@ -7604,8 +7745,8 @@ class _ReadingPaneState extends State<ReadingPane> {
                 padding: const EdgeInsets.fromLTRB(22, 18, 28, 0),
                 child: Text(
                   blockedRemoteImages
-                      ? 'Diese Nachricht enthält keinen lokal darstellbaren Text. Sie besteht möglicherweise nur aus externen Bildern.'
-                      : 'Für diese Nachricht ist kein darstellbarer Text lokal gespeichert. Der Inhalt kann erneut vom Mailserver geladen werden.',
+                      ? l10n.readingOnlyRemoteImages
+                      : l10n.readingNoLocalText,
                   style: TextStyle(
                     fontSize: 12,
                     color: MaicentaPalette.of(context).mutedText,
@@ -7626,9 +7767,7 @@ class _ReadingPaneState extends State<ReadingPane> {
                   onTapUrl: (url) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text(
-                          'Externer Link wurde nicht automatisch geöffnet: $url',
-                        ),
+                        content: Text(l10n.readingExternalLinkNotOpened(url)),
                       ),
                     );
                     return true;
@@ -7695,7 +7834,19 @@ class _ReadingPaneState extends State<ReadingPane> {
                                               ),
                                             ),
                                             Text(
-                                              '${attachment.contentType} · ${formatFileSize(attachment.sizeBytes)}${attachment.availableLocally ? '' : ' · Auf Server'}',
+                                              attachment.availableLocally
+                                                  ? l10n.readingAttachmentDetails(
+                                                      attachment.contentType,
+                                                      formatFileSize(
+                                                        attachment.sizeBytes,
+                                                      ),
+                                                    )
+                                                  : l10n.readingAttachmentDetailsOnServer(
+                                                      attachment.contentType,
+                                                      formatFileSize(
+                                                        attachment.sizeBytes,
+                                                      ),
+                                                    ),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
@@ -7711,8 +7862,8 @@ class _ReadingPaneState extends State<ReadingPane> {
                                       const SizedBox(width: 8),
                                       Tooltip(
                                         message: attachment.availableLocally
-                                            ? 'Speichern unter …'
-                                            : 'Vom Server laden und speichern …',
+                                            ? l10n.readingSaveAs
+                                            : l10n.readingDownloadAndSave,
                                         child: Icon(
                                           attachment.availableLocally
                                               ? Icons.download_outlined
@@ -7741,14 +7892,14 @@ class _ReadingPaneState extends State<ReadingPane> {
                     top: BorderSide(color: MaicentaPalette.of(context).border),
                   ),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Icons.cloud_download_outlined, size: 19),
-                    SizedBox(width: 9),
+                    const Icon(Icons.cloud_download_outlined, size: 19),
+                    const SizedBox(width: 9),
                     Expanded(
                       child: Text(
-                        'Anhang ist auf dem Mailserver vorhanden, lokal aber noch nicht verfügbar. Erneut synchronisieren oder Größenlimit prüfen.',
-                        style: TextStyle(fontSize: 11),
+                        l10n.readingAttachmentPending,
+                        style: const TextStyle(fontSize: 11),
                       ),
                     ),
                   ],
@@ -7800,8 +7951,12 @@ class _ReadingMessageHeader extends StatelessWidget {
         ),
         Text(
           message.draft
-              ? 'An: ${message.draftTo.isEmpty ? "Noch kein Empfänger" : message.draftTo}'
-              : '${message.email}  ·  an mich',
+              ? context.l10n.readingDraftTo(
+                  message.draftTo.isEmpty
+                      ? context.l10n.readingNoRecipientYet
+                      : message.draftTo,
+                )
+              : context.l10n.readingSenderToMe(message.email),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
@@ -7824,13 +7979,14 @@ class _ReadingMessageHeader extends StatelessWidget {
     );
   }
 
-  Widget _actions() {
+  Widget _actions(BuildContext context) {
+    final l10n = context.l10n;
     if (message.draft) {
       return FilledButton.icon(
         key: const Key('reading-edit-draft'),
         onPressed: onEditDraft,
         icon: const Icon(Icons.edit_outlined, size: 18),
-        label: const Text('Entwurf bearbeiten', maxLines: 1, softWrap: false),
+        label: Text(l10n.messageEditDraft, maxLines: 1, softWrap: false),
         style: FilledButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 12),
         ),
@@ -7841,18 +7997,18 @@ class _ReadingMessageHeader extends StatelessWidget {
       children: [
         IconButton(
           key: const Key('reading-reply'),
-          tooltip: 'Antworten',
+          tooltip: l10n.messageReply,
           onPressed: onReply,
           icon: const Icon(Icons.reply, size: 19),
         ),
         PopupMenuButton<String>(
-          tooltip: 'Weitere Aktionen',
+          tooltip: l10n.readingMoreActions,
           icon: const Icon(Icons.more_horiz, size: 19),
           onSelected: (value) {
             if (value == 'forward') onForward();
           },
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'forward', child: Text('Weiterleiten')),
+          itemBuilder: (_) => [
+            PopupMenuItem(value: 'forward', child: Text(l10n.messageForward)),
           ],
         ),
       ],
@@ -7881,7 +8037,7 @@ class _ReadingMessageHeader extends StatelessWidget {
             children: [
               _identity(context),
               const SizedBox(height: 8),
-              _actions(),
+              _actions(context),
             ],
           );
         }
@@ -7893,7 +8049,7 @@ class _ReadingMessageHeader extends StatelessWidget {
             const SizedBox(width: 8),
             _timestamp(context),
             const SizedBox(width: 8),
-            _actions(),
+            _actions(context),
           ],
         );
       },
@@ -7933,21 +8089,27 @@ class StatusBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final label = switch (module) {
       WorkspaceModule.mail =>
-        'Elemente: $itemCount · Ungelesen: $unreadCount'
-            '${pendingMailOperations == 0 ? '' : ' · $pendingMailOperations ausstehend'}',
+        pendingMailOperations == 0
+            ? l10n.statusMailCounts(itemCount, unreadCount)
+            : l10n.statusMailCountsPending(
+                itemCount,
+                unreadCount,
+                pendingMailOperations,
+              ),
       WorkspaceModule.calendar ||
       WorkspaceModule.tasks ||
       WorkspaceModule.contacts => summary,
     };
     final syncStatus = synchronizing
         ? catalogMessagesRemaining > 0
-              ? 'Synchronisierung läuft · noch $catalogMessagesRemaining Nachrichten'
-              : 'Synchronisierung läuft …'
+              ? l10n.statusSyncRemaining(catalogMessagesRemaining)
+              : l10n.statusSyncRunning
         : offlineMode
-        ? 'Offline · lokaler Datenbestand'
-        : 'Alle Ordner sind verfügbar';
+        ? l10n.statusOfflineLocalData
+        : l10n.statusAllFoldersAvailable;
     final primaryStatus = module == WorkspaceModule.mail
         ? '$label   |   $syncStatus'
         : label;
@@ -7988,7 +8150,7 @@ class StatusBar extends StatelessWidget {
           ),
           if (module == WorkspaceModule.mail)
             Text(
-              '${(zoom * 100).round()} %',
+              l10n.statusZoom((zoom * 100).round()),
               style: TextStyle(
                 fontSize: 10,
                 color: MaicentaPalette.of(context).mutedText,
@@ -8002,7 +8164,9 @@ class StatusBar extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           Text(
-            offlineMode ? 'Lokaler Offline-Modus' : 'Lokaler Online-Modus',
+            offlineMode
+                ? l10n.statusLocalOfflineMode
+                : l10n.statusLocalOnlineMode,
             style: TextStyle(
               fontSize: 10,
               color: MaicentaPalette.of(context).mutedText,
@@ -8041,11 +8205,11 @@ String prefixedSubject(String subject, String prefix) {
 
 List<ComposeSender> composeSenders(List<MailAccountConfig> accounts) {
   if (accounts.isEmpty) {
-    return const [
+    return [
       ComposeSender(
         accountId: 'personal',
         address: 'demo@maicenta.local',
-        label: 'Persönliches Konto <demo@maicenta.local>',
+        label: appL10n.mailPersonalAccountSender('demo@maicenta.local'),
       ),
     ];
   }
@@ -8091,10 +8255,12 @@ List<String> parseRecipientList(String value) {
 }
 
 String quotedMessage(DemoMessage message) {
-  return '\n\n--- Ursprüngliche Nachricht ---\n'
-      'Von: ${message.sender} <${message.email}>\n'
-      'Betreff: ${message.subject}\n\n'
-      '${message.preview}\n';
+  final header = appL10n.messageQuoteHeader(
+    message.sender,
+    message.email,
+    message.subject,
+  );
+  return '\n\n$header\n\n${message.preview}\n';
 }
 
 Future<String?> showTextPrompt(
@@ -8120,11 +8286,11 @@ Future<String?> showTextPrompt(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext),
-          child: const Text('Abbrechen'),
+          child: Text(dialogContext.l10n.mailPromptCancel),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(dialogContext, value),
-          child: const Text('Speichern'),
+          child: Text(dialogContext.l10n.mailPromptSave),
         ),
       ],
     ),
@@ -8136,7 +8302,7 @@ String folderDisplayName(
   List<MailFolder> folders,
   String selectedId,
 ) {
-  final localizations = AppLocalizations.of(context);
+  final localizations = context.l10n;
   if (selectedId == 'virtual.flagged') return localizations.virtualFlagged;
   if (selectedId == 'virtual.unread') return localizations.virtualUnread;
   for (final folder in folders) {

@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maicenta/features/mail/oauth_client_ids.dart';
 import 'package:maicenta/features/mail/oauth_service.dart';
+import 'package:maicenta/l10n/l10n.dart';
 
 void main() {
   test('uses provider-approved OAuth endpoints and mail scopes', () {
@@ -151,6 +153,25 @@ void main() {
     } finally {
       await receiver.close();
     }
+  });
+
+  test('the provider sign-in pages follow the app language', () {
+    addTearDown(() => setAppLocale(const Locale('de')));
+    Uri google() => MailOAuthService.authorizationUriFor(
+      provider: MailOAuthProvider.google,
+      loginHint: 'alex@gmail.com',
+    );
+    expect(google().queryParameters['hl'], 'de');
+
+    setAppLocale(const Locale('en'));
+    expect(google().queryParameters['hl'], 'en');
+    expect(
+      MailOAuthService.authorizationUriFor(
+        provider: MailOAuthProvider.microsoft365,
+        loginHint: 'alex@example.org',
+      ).queryParameters['ui_locales'],
+      'en',
+    );
   });
 
   test(
