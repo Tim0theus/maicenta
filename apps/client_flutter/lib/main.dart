@@ -7617,7 +7617,7 @@ class _ReadingPaneState extends State<ReadingPane> {
               child: SelectionArea(
                 child: HtmlWidget(
                   key: const Key('sanitized-html-body'),
-                  current.body,
+                  relaxMailTableSizing(current.body),
                   factoryBuilder: () => SafeMailWidgetFactory(
                     allowRemoteImages: () => externalImagesAllowed,
                   ),

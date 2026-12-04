@@ -24,6 +24,10 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- HTML mails that center their content in a width-limited table, such as
+  Google's account security alerts and many newsletters, no longer show
+  their text as a narrow column of single letters. Such tables now take the
+  available width up to the maximum the mail asks for.
 - Removing an account no longer blocks the app. The account, its folders,
   and its messages disappear at once and are deleted in the background. A
   running synchronization stops before the next account or IMAP folder

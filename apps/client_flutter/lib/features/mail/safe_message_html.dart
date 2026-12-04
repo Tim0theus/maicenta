@@ -38,6 +38,35 @@ bool hasDisplayableMessageText(String html, String plainText) {
   return visible.isNotEmpty;
 }
 
+/// Loosens the size limits of tables so the HTML renderer gives them the
+/// width a browser would.
+///
+/// Mail layouts often center a card in a table limited by `max-width`, with
+/// narrow spacer cells beside the content (Google's account alerts, many
+/// newsletters). The renderer then shrinks the content column to a few
+/// pixels, and the text runs down the pane letter by letter. Dropping
+/// `min-width` and allowing tables with a `max-width` to shrink to zero lets
+/// them take the available width up to their maximum again.
+String relaxMailTableSizing(String html) => html.replaceAllMapped(
+  RegExp(r'(<table\b[^>]*\bstyle=")([^"]*)(")', caseSensitive: false),
+  (match) {
+    final declarations = match[2]!
+        .split(';')
+        .where((declaration) => declaration.trim().isNotEmpty)
+        .where(
+          (declaration) => !_cssProperty('min-width').hasMatch(declaration),
+        )
+        .toList();
+    if (declarations.any(_cssProperty('max-width').hasMatch)) {
+      declarations.add('min-width:0px');
+    }
+    return '${match[1]}${declarations.join(';')}${match[3]}';
+  },
+);
+
+RegExp _cssProperty(String name) =>
+    RegExp('^\\s*$name\\s*:', caseSensitive: false);
+
 /// Widget factory that treats all network images as blocked until explicitly
 /// allowed. Even then, only the HTTP(S) URL encoded by the trusted Rust
 /// renderer is accepted; arbitrary or malformed schemes remain disabled.

@@ -596,7 +596,7 @@ class _MessageWindowState extends State<_MessageWindow> {
                 SelectionArea(
                   child: HtmlWidget(
                     key: const Key('message-window-html-body'),
-                    message.body,
+                    relaxMailTableSizing(message.body),
                     factoryBuilder: () => SafeMailWidgetFactory(
                       allowRemoteImages: () => externalImagesAllowed,
                     ),
