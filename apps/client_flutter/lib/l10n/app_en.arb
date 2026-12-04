@@ -26,5 +26,217 @@
   "virtualFlagged": "Flagged",
   "virtualUnread": "Unread",
   "optionsLanguage": "Language",
-  "optionsLanguageSystem": "System language"
+  "optionsLanguageSystem": "System language",
+  "composePersonalSender": "Personal account <{address}>",
+  "@composePersonalSender": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "composeEditorPlaceholder": "Write your message…",
+  "composeDropFilesHere": "Drop files here",
+  "composeDropFilesHint": "The files will be added as attachments.",
+  "composeSend": "Send",
+  "composeFrom": "From",
+  "composeTo": "To",
+  "composeToHint": "Enter a name or email address",
+  "composeCcHint": "Add Cc recipients",
+  "composeBccHint": "Add Bcc recipients",
+  "composeSubject": "Subject",
+  "composeSubjectHint": "Add a subject",
+  "composeGroupDraft": "Draft",
+  "composeSave": "Save",
+  "composeClose": "Close",
+  "composeGroupShowFields": "Show Fields",
+  "composeGroupFollowUp": "Tracking",
+  "composeGroupInclude": "Include",
+  "composeAttachFile": "Attach File",
+  "composeSignature": "Signature",
+  "composeGroupTextAndLinks": "Text and Links",
+  "composeGroupFontAndParagraph": "Font and Paragraph",
+  "composeGroupTags": "Tags",
+  "composeGroupText": "Text",
+  "composeHighPriority": "High Priority",
+  "composeImportance": "Importance",
+  "composeMarkedImportant": "This message is marked as high importance.",
+  "composeSignatureClosing": "Best regards",
+  "composeAttachConfirm": "Attach",
+  "composeFilePickerFailed": "Couldn't select files: {error}",
+  "@composeFilePickerFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "composeFoldersNotAttachable": "Folders can't be added as attachments.",
+  "composeTooManyAttachments": "You can attach up to 10 files.",
+  "composeFileUnreadable": "“{name}” couldn't be read: {error}",
+  "@composeFileUnreadable": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "composeAttachmentsTooLarge": "Attachments can't exceed 18 MiB in total.",
+  "composeRecipientRequired": "Please enter at least one recipient.",
+  "composeSubjectRequired": "Please enter a subject.",
+  "composeNoSubject": "(No subject)",
+  "composeSaveDraftQuestion": "Save draft?",
+  "composeSaveDraftPrompt": "Do you want to keep this message as a draft or discard it?",
+  "composeDiscard": "Discard",
+  "composeSaveDraft": "Save draft",
+  "composeWindowTitle": "New Message · HTML",
+  "composeCloseWindow": "Close window",
+  "composeTabFile": "File",
+  "composeTabMessage": "Message",
+  "composeTabFormatText": "Format Text",
+  "composeTabInsert": "Insert",
+  "composeTabOptions": "Options",
+  "composeRemoveAttachment": "Remove attachment",
+  "composeHtmlMail": "HTML email",
+  "composeWordCount": "{count, plural, one{1 word} other{{count} words}}",
+  "@composeWordCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "composeDraftLocal": "Draft stored locally",
+  "composeNoExternalContent": "No external content",
+  "composeUnsupportedContent": "[Unsupported content]",
+  "messageWindowNoDisplayableExternalImages": "The copy on the server contains no external images that can be displayed.",
+  "messageWindowNoSubject": "(No subject)",
+  "messageWindowTitle": "{subject} – Message",
+  "@messageWindowTitle": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "messageWindowClose": "Close",
+  "messageWindowTabFile": "File",
+  "messageWindowTabMessage": "Message",
+  "messageWindowTabView": "View",
+  "messageWindowGroupWindow": "Window",
+  "messageWindowGroupAttachments": "Attachments",
+  "messageWindowSaveAll": "Save All",
+  "messageWindowGroupZoom": "Zoom",
+  "messageWindowZoomOut": "Smaller",
+  "messageWindowZoomPercent": "{percent}%",
+  "@messageWindowZoomPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "messageWindowZoomIn": "Larger",
+  "messageWindowGroupHeaders": "Headers",
+  "messageWindowLessDetails": "Less",
+  "messageWindowMoreDetails": "Details",
+  "messageWindowGroupDraft": "Draft",
+  "messageWindowEditDraft": "Edit",
+  "messageWindowGroupRespond": "Respond",
+  "messageWindowReply": "Reply",
+  "messageWindowReplyAll": "Reply All",
+  "messageWindowForward": "Forward",
+  "messageWindowGroupTags": "Tags",
+  "messageWindowMarkRead": "Mark Read",
+  "messageWindowMarkUnread": "Mark Unread",
+  "messageWindowFlagged": "Flagged",
+  "messageWindowFlag": "Flag",
+  "messageWindowGroupMove": "Move",
+  "messageWindowArchive": "Archive",
+  "messageWindowMoveToFolder": "Move to folder",
+  "messageWindowMove": "Move",
+  "messageWindowDelete": "Delete",
+  "messageWindowTo": "To",
+  "messageWindowAddressLine": "{label}: {value}",
+  "@messageWindowAddressLine": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "messageWindowNotSpecified": "Not specified",
+  "messageWindowImapDraftSynchronized": "IMAP draft · Synchronized",
+  "messageWindowLocalDraftPending": "Local draft · Sync pending",
+  "messageWindowSafeViewImagesLoaded": "Safe standard HTML view · External images loaded · Scripts blocked",
+  "messageWindowSafeViewImagesBlocked": "Safe standard HTML view · External images and scripts blocked",
+  "messageWindowSafeViewContentBlocked": "Safe standard HTML view · External content blocked",
+  "messageWindowLoadImages": "Load images",
+  "messageWindowReloadContent": "Reload content",
+  "messageWindowOnlyExternalImages": "This message contains no text that can be displayed locally. It may consist only of external images.",
+  "messageWindowNoLocalText": "No displayable text is stored locally for this message. The content can be loaded again from the mail server.",
+  "messageWindowExternalLinkBlocked": "External link blocked: {url}",
+  "@messageWindowExternalLinkBlocked": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "messageWindowStatusUnread": "Unread",
+  "messageWindowStatusRead": "Read",
+  "aliasesInvalidAddress": "“{address}” is not a valid email address.",
+  "@aliasesInvalidAddress": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "aliasesAlreadyPrimary": "“{address}” is already the primary address of this account.",
+  "@aliasesAlreadyPrimary": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "aliasesDuplicate": "“{address}” is listed more than once.",
+  "@aliasesDuplicate": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "aliasesTitle": "Sender addresses · {accountName}",
+  "@aliasesTitle": {
+    "placeholders": {
+      "accountName": {
+        "type": "String"
+      }
+    }
+  },
+  "aliasesIntro": "Enter aliases your provider has enabled for this mailbox, for example at Strato, IONOS or mailbox.org. When writing a message, choose one in the “From” field. The mail server decides whether an address may actually send.",
+  "aliasesPrimaryAddress": "Primary address · {accountName}",
+  "@aliasesPrimaryAddress": {
+    "placeholders": {
+      "accountName": {
+        "type": "String"
+      }
+    }
+  },
+  "aliasesAddressLabel": "Alias address",
+  "aliasesAddressHint": "contact@example.com",
+  "aliasesDisplayNameLabel": "Display name (optional)",
+  "aliasesRemove": "Remove",
+  "aliasesAddAddress": "Add address",
+  "aliasesCancel": "Cancel",
+  "aliasesSave": "Save"
 }
