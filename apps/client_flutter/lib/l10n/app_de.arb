@@ -24,5 +24,7 @@
   "mailboxTrash": "Papierkorb",
   "mailboxJunk": "Spam",
   "virtualFlagged": "Markiert",
-  "virtualUnread": "Ungelesen"
+  "virtualUnread": "Ungelesen",
+  "optionsLanguage": "Sprache",
+  "optionsLanguageSystem": "Systemsprache"
 }

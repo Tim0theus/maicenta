@@ -24,5 +24,7 @@
   "mailboxTrash": "Trash",
   "mailboxJunk": "Junk Email",
   "virtualFlagged": "Flagged",
-  "virtualUnread": "Unread"
+  "virtualUnread": "Unread",
+  "optionsLanguage": "Language",
+  "optionsLanguageSystem": "System language"
 }

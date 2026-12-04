@@ -205,6 +205,18 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Ungelesen'**
   String get virtualUnread;
+
+  /// No description provided for @optionsLanguage.
+  ///
+  /// In de, this message translates to:
+  /// **'Sprache'**
+  String get optionsLanguage;
+
+  /// No description provided for @optionsLanguageSystem.
+  ///
+  /// In de, this message translates to:
+  /// **'Systemsprache'**
+  String get optionsLanguageSystem;
 }
 
 class _AppLocalizationsDelegate

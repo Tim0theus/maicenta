@@ -37,7 +37,8 @@ import 'features/tasks/tasks_workspace.dart';
 import 'features/updates/app_updates.dart';
 import 'features/updates/update_dialog.dart';
 import 'features/workspace/german_dates.dart';
-import 'l10n/app_localizations.dart';
+import 'features/settings/app_language.dart';
+import 'l10n/l10n.dart';
 import 'src/rust/frb_generated.dart';
 
 const maicentaSymbolAsset = 'assets/branding/maicenta-symbol.png';
@@ -48,6 +49,13 @@ Future<void> main() async {
   try {
     await RustLib.init();
     final supportDirectory = await getApplicationSupportDirectory();
+    final languageStore = AppLanguageStore(
+      File('${supportDirectory.path}/app_language.json'),
+    );
+    final language = await languageStore.load();
+    setAppLocale(
+      language.resolve(WidgetsBinding.instance.platformDispatcher.locale),
+    );
     final dataSource = await RustMailDataSource.open(
       '${supportDirectory.path}/maicenta.sqlite',
     );
@@ -74,6 +82,8 @@ Future<void> main() async {
       MaicentaApp(
         mailDataSource: dataSource,
         locale: null,
+        language: language,
+        onLanguageSaved: languageStore.save,
         appUpdates: appUpdates,
         systemNotifier: systemNotifier,
         notificationTaps: notificationTaps,
@@ -179,6 +189,8 @@ class MaicentaApp extends StatefulWidget {
     super.key,
     this.mailDataSource = const DemoMailDataSource(),
     this.locale = const Locale('de'),
+    this.language = AppLanguage.system,
+    this.onLanguageSaved,
     this.loadBuildInfo,
     this.appUpdates,
     this.systemNotifier = const NoSystemNotifier(),
@@ -186,7 +198,15 @@ class MaicentaApp extends StatefulWidget {
   });
 
   final MailDataSource mailDataSource;
+
+  /// Fixed locale, for tests; null shows the chosen [language].
   final Locale? locale;
+
+  /// Language chosen in the options when [locale] is null.
+  final AppLanguage language;
+
+  /// Persists a new language choice.
+  final Future<void> Function(AppLanguage language)? onLanguageSaved;
 
   /// In-app updates; null disables update checks entirely.
   final AppUpdateService? appUpdates;
@@ -208,11 +228,13 @@ class MaicentaApp extends StatefulWidget {
 
 class _MaicentaAppState extends State<MaicentaApp> {
   late bool darkModeEnabled;
+  late AppLanguage language;
 
   @override
   void initState() {
     super.initState();
     darkModeEnabled = widget.mailDataSource.darkModeEnabled;
+    language = widget.language;
   }
 
   @override
@@ -220,6 +242,23 @@ class _MaicentaAppState extends State<MaicentaApp> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.mailDataSource != widget.mailDataSource) {
       darkModeEnabled = widget.mailDataSource.darkModeEnabled;
+    }
+    if (oldWidget.language != widget.language) language = widget.language;
+  }
+
+  Locale get locale =>
+      widget.locale ??
+      language.resolve(WidgetsBinding.instance.platformDispatcher.locale);
+
+  Future<void> setLanguage(AppLanguage chosen) async {
+    if (chosen == language) return;
+    final previous = language;
+    setState(() => language = chosen);
+    try {
+      await widget.onLanguageSaved?.call(chosen);
+    } on Object {
+      if (mounted) setState(() => language = previous);
+      rethrow;
     }
   }
 
@@ -237,10 +276,12 @@ class _MaicentaAppState extends State<MaicentaApp> {
 
   @override
   Widget build(BuildContext context) {
+    final locale = this.locale;
+    setAppLocale(locale);
     return MaterialApp(
       title: 'MAICENTA',
       debugShowCheckedModeBanner: false,
-      locale: widget.locale,
+      locale: locale,
       localizationsDelegates: const [
         AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
@@ -256,6 +297,8 @@ class _MaicentaAppState extends State<MaicentaApp> {
         mailDataSource: widget.mailDataSource,
         darkModeEnabled: darkModeEnabled,
         onDarkModeChanged: setDarkMode,
+        language: language,
+        onLanguageChanged: setLanguage,
         loadBuildInfo: widget.loadBuildInfo,
         appUpdates: widget.appUpdates,
         systemNotifier: widget.systemNotifier,
@@ -341,6 +384,8 @@ class WorkspaceShell extends StatefulWidget {
     this.mailDataSource = const DemoMailDataSource(),
     this.darkModeEnabled = false,
     this.onDarkModeChanged,
+    this.language = AppLanguage.system,
+    this.onLanguageChanged,
     this.loadBuildInfo,
     this.appUpdates,
     this.systemNotifier = const NoSystemNotifier(),
@@ -350,6 +395,8 @@ class WorkspaceShell extends StatefulWidget {
   final MailDataSource mailDataSource;
   final bool darkModeEnabled;
   final Future<void> Function(bool enabled)? onDarkModeChanged;
+  final AppLanguage language;
+  final Future<void> Function(AppLanguage language)? onLanguageChanged;
   final Future<MaicentaBuildInfo> Function()? loadBuildInfo;
   final AppUpdateService? appUpdates;
   final SystemNotifier systemNotifier;
@@ -3108,6 +3155,41 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                         showPersistenceError(error);
                       }
                     },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.language),
+                    title: Text(context.l10n.optionsLanguage),
+                    trailing: DropdownButton<AppLanguage>(
+                      key: const Key('options-language'),
+                      value: widget.language,
+                      underline: const SizedBox.shrink(),
+                      items: [
+                        DropdownMenuItem(
+                          value: AppLanguage.system,
+                          child: Text(context.l10n.optionsLanguageSystem),
+                        ),
+                        // Language names stay in their own language.
+                        const DropdownMenuItem(
+                          value: AppLanguage.german,
+                          child: Text('Deutsch'),
+                        ),
+                        const DropdownMenuItem(
+                          value: AppLanguage.english,
+                          child: Text('English'),
+                        ),
+                      ],
+                      onChanged: (value) async {
+                        final changeLanguage = widget.onLanguageChanged;
+                        if (value == null || changeLanguage == null) return;
+                        try {
+                          await changeLanguage(value);
+                          if (dialogContext.mounted) updateDialog(() {});
+                        } on Object catch (error) {
+                          if (!mounted) return;
+                          showPersistenceError(error);
+                        }
+                      },
+                    ),
                   ),
                   SwitchListTile(
                     title: const Text('Offline-Modus'),
@@ -6091,7 +6173,7 @@ class FolderPane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final localizations = AppLocalizations.of(context);
+    final localizations = context.l10n;
     final accountLabels = <String, String>{
       'personal': localizations.localArea,
       for (final account in accounts) account.id: account.displayName,
@@ -8136,7 +8218,7 @@ String folderDisplayName(
   List<MailFolder> folders,
   String selectedId,
 ) {
-  final localizations = AppLocalizations.of(context);
+  final localizations = context.l10n;
   if (selectedId == 'virtual.flagged') return localizations.virtualFlagged;
   if (selectedId == 'virtual.unread') return localizations.virtualUnread;
   for (final folder in folders) {

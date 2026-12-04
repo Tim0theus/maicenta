@@ -69,4 +69,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get virtualUnread => 'Ungelesen';
+
+  @override
+  String get optionsLanguage => 'Sprache';
+
+  @override
+  String get optionsLanguageSystem => 'Systemsprache';
 }
