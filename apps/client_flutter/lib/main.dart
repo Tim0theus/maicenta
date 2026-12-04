@@ -5104,7 +5104,7 @@ class _ServerRow extends StatelessWidget {
 class AppTitleBar extends StatelessWidget {
   const AppTitleBar({
     super.key,
-    this.moduleLabel = 'E-Mail',
+    this.moduleLabel,
     required this.onSearch,
     required this.searching,
     required this.searchActive,
@@ -5117,8 +5117,9 @@ class AppTitleBar extends StatelessWidget {
     required this.onProfile,
   });
 
-  /// Name of the active module shown next to the application name.
-  final String moduleLabel;
+  /// Name of the active module shown next to the application name; defaults
+  /// to the mail module.
+  final String? moduleLabel;
   final ValueChanged<String> onSearch;
   final bool searching;
   final bool searchActive;
@@ -5132,6 +5133,7 @@ class AppTitleBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Container(
       key: const Key('classic-title-bar'),
       height: 43,
@@ -5145,7 +5147,7 @@ class AppTitleBar extends StatelessWidget {
       child: Row(
         children: [
           Tooltip(
-            message: 'MAICENTA-Module',
+            message: l10n.mailTitleAppModules,
             child: InkWell(
               key: const Key('app-menu'),
               onTap: onAppMenu,
@@ -5158,14 +5160,14 @@ class AppTitleBar extends StatelessWidget {
                   key: const Key('title-brand-symbol'),
                   fit: BoxFit.contain,
                   filterQuality: FilterQuality.high,
-                  semanticLabel: 'MAICENTA-Logo',
+                  semanticLabel: l10n.mailTitleLogo,
                 ),
               ),
             ),
           ),
           _TitleIcon(
             icon: Icons.sync,
-            label: 'Alle Ordner synchronisieren',
+            label: l10n.mailSyncAllFolders,
             onPressed: onSynchronize,
           ),
           const SizedBox(width: 4),
@@ -5178,7 +5180,7 @@ class AppTitleBar extends StatelessWidget {
             ),
           ),
           Text(
-            '  –  $moduleLabel',
+            '  –  ${moduleLabel ?? l10n.mailModule}',
             style: TextStyle(
               color: MaicentaPalette.of(context).mutedText,
               fontSize: 12,
@@ -5197,8 +5199,8 @@ class AppTitleBar extends StatelessWidget {
                     style: const TextStyle(fontSize: 12),
                     decoration: InputDecoration(
                       hintText: includesContent
-                          ? 'Betreff, Personen, Inhalte und Anhänge durchsuchen'
-                          : 'Betreff, Absender oder Empfänger durchsuchen',
+                          ? l10n.mailSearchHintWithContent
+                          : l10n.mailSearchHint,
                       prefixIcon: const Icon(Icons.search, size: 17),
                       prefixIconConstraints: const BoxConstraints(minWidth: 34),
                       suffixIcon: searching
@@ -5215,8 +5217,8 @@ class AppTitleBar extends StatelessWidget {
                           ? IconButton(
                               key: const Key('include-message-content-search'),
                               tooltip: includesContent
-                                  ? 'Mailtexte und Anhangsnamen werden durchsucht'
-                                  : 'Auch Mailtexte und Anhangsnamen durchsuchen',
+                                  ? l10n.mailSearchIncludesContent
+                                  : l10n.mailSearchIncludeContent,
                               onPressed: includesContent
                                   ? null
                                   : onIncludeContent,
@@ -5250,17 +5252,17 @@ class AppTitleBar extends StatelessWidget {
           const SizedBox(width: 12),
           _TitleIcon(
             icon: Icons.notifications_none,
-            label: 'Benachrichtigungen',
+            label: l10n.mailNotifications,
             onPressed: onNotifications,
           ),
           _TitleIcon(
             icon: Icons.settings_outlined,
-            label: 'Einstellungen',
+            label: l10n.mailSettings,
             onPressed: onSettings,
           ),
           const SizedBox(width: 8),
           Tooltip(
-            message: 'Lokales Profil',
+            message: l10n.mailLocalProfile,
             child: InkWell(
               key: const Key('profile-menu'),
               onTap: onProfile,
@@ -5334,6 +5336,7 @@ class Ribbon extends StatefulWidget {
 class _RibbonState extends State<Ribbon> {
   String selectedTab = 'Start';
 
+  /// Tab ids; they name the widget keys and stay the same in every language.
   static const tabs = [
     'Datei',
     'Start',
@@ -5342,13 +5345,23 @@ class _RibbonState extends State<Ribbon> {
     'Ansicht',
   ];
 
+  String tabLabel(AppLocalizations l10n, String tab) => switch (tab) {
+    'Datei' => l10n.ribbonTabFile,
+    'Start' => l10n.ribbonTabHome,
+    'Senden/Empfangen' => l10n.ribbonTabSendReceive,
+    'Ordner' => l10n.ribbonTabFolder,
+    'Ansicht' => l10n.ribbonTabView,
+    _ => tab,
+  };
+
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final newLabel = switch (widget.module) {
-      WorkspaceModule.mail => 'Neue E-Mail',
-      WorkspaceModule.calendar => 'Neuer Termin',
-      WorkspaceModule.tasks => 'Neue Aufgabe',
-      WorkspaceModule.contacts => 'Neuer Kontakt',
+      WorkspaceModule.mail => l10n.ribbonNewMail,
+      WorkspaceModule.calendar => l10n.ribbonNewEvent,
+      WorkspaceModule.tasks => l10n.ribbonNewTask,
+      WorkspaceModule.contacts => l10n.ribbonNewContact,
     };
 
     return Container(
@@ -5392,7 +5405,7 @@ class _RibbonState extends State<Ribbon> {
                         ),
                       ),
                       child: Text(
-                        tab,
+                        tabLabel(l10n, tab),
                         style: TextStyle(
                           fontSize: 12,
                           color: tab == 'Datei'
@@ -5412,7 +5425,7 @@ class _RibbonState extends State<Ribbon> {
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.fromLTRB(7, 3, 7, 2),
-              child: ribbonActions(newLabel),
+              child: ribbonActions(l10n, newLabel),
             ),
           ),
         ],
@@ -5420,22 +5433,27 @@ class _RibbonState extends State<Ribbon> {
     );
   }
 
-  Widget ribbonActions(String newLabel) {
+  Widget ribbonActions(AppLocalizations l10n, String newLabel) {
     if (widget.module != WorkspaceModule.mail && selectedTab != 'Datei') {
       return Row(
         children: [
-          _RibbonGroup(label: 'Neu', children: [_newItemButton(newLabel)]),
           _RibbonGroup(
-            label: 'Aktionen',
+            label: l10n.ribbonGroupNew,
+            children: [_newItemButton(newLabel)],
+          ),
+          _RibbonGroup(
+            label: l10n.ribbonGroupActions,
             children: [
               RibbonAction(
                 icon: Icons.refresh,
-                label: 'Aktualisieren',
+                id: 'Aktualisieren',
+                label: l10n.ribbonRefresh,
                 onTap: widget.commands.synchronize,
               ),
               RibbonAction(
                 icon: Icons.settings_outlined,
-                label: 'Optionen',
+                id: 'Optionen',
+                label: l10n.ribbonOptions,
                 onTap: widget.commands.options,
               ),
             ],
@@ -5447,35 +5465,39 @@ class _RibbonState extends State<Ribbon> {
       return Row(
         children: [
           _RibbonGroup(
-            label: 'Senden und Empfangen',
+            label: l10n.ribbonGroupSendReceive,
             children: [
               RibbonAction(
                 icon: Icons.sync,
-                label: 'Alle Ordner',
+                id: 'Alle Ordner',
+                label: l10n.ribbonAllFolders,
                 onTap: widget.commands.synchronize,
               ),
               RibbonAction(
                 icon: Icons.refresh,
-                label: 'Ordner aktualisieren',
+                id: 'Ordner aktualisieren',
+                label: l10n.ribbonUpdateFolder,
                 onTap: widget.commands.synchronize,
               ),
             ],
           ),
           _RibbonGroup(
-            label: 'Verbindung',
+            label: l10n.ribbonGroupConnection,
             children: [
               RibbonAction(
                 icon: widget.offlineMode
                     ? Icons.cloud_done_outlined
                     : Icons.cloud_off_outlined,
+                id: widget.offlineMode ? 'Online arbeiten' : 'Offline arbeiten',
                 label: widget.offlineMode
-                    ? 'Online arbeiten'
-                    : 'Offline arbeiten',
+                    ? l10n.ribbonWorkOnline
+                    : l10n.ribbonWorkOffline,
                 onTap: widget.commands.toggleOffline,
               ),
               RibbonAction(
                 icon: Icons.download_outlined,
-                label: 'Fortschritt anzeigen',
+                id: 'Fortschritt anzeigen',
+                label: l10n.ribbonShowProgress,
                 onTap: widget.commands.showProgress,
               ),
             ],
@@ -5487,31 +5509,35 @@ class _RibbonState extends State<Ribbon> {
       return Row(
         children: [
           _RibbonGroup(
-            label: 'Neu',
+            label: l10n.ribbonGroupNew,
             children: [
               RibbonAction(
                 icon: Icons.create_new_folder_outlined,
-                label: 'Neuer Ordner',
+                id: 'Neuer Ordner',
+                label: l10n.ribbonNewFolder,
                 onTap: widget.commands.newFolder,
               ),
             ],
           ),
           _RibbonGroup(
-            label: 'Ordneraktionen',
+            label: l10n.ribbonGroupFolderActions,
             children: [
               RibbonAction(
                 icon: Icons.drive_file_rename_outline,
-                label: 'Umbenennen',
+                id: 'Umbenennen',
+                label: l10n.ribbonRename,
                 onTap: widget.commands.renameFolder,
               ),
               RibbonAction(
                 icon: Icons.delete_outline,
-                label: 'Ordner löschen',
+                id: 'Ordner löschen',
+                label: l10n.ribbonDeleteFolder,
                 onTap: widget.commands.deleteFolder,
               ),
               RibbonAction(
                 icon: Icons.mark_email_read_outlined,
-                label: 'Alle als gelesen',
+                id: 'Alle als gelesen',
+                label: l10n.ribbonMarkAllRead,
                 onTap: widget.commands.markAllRead,
               ),
             ],
@@ -5523,31 +5549,35 @@ class _RibbonState extends State<Ribbon> {
       return Row(
         children: [
           _RibbonGroup(
-            label: 'Layout',
+            label: l10n.ribbonGroupLayout,
             children: [
               RibbonAction(
                 icon: Icons.view_column_outlined,
-                label: 'Ordnerbereich',
+                id: 'Ordnerbereich',
+                label: l10n.ribbonFolderPane,
                 onTap: widget.commands.toggleFolderPane,
               ),
               RibbonAction(
                 icon: Icons.chrome_reader_mode_outlined,
-                label: 'Lesebereich',
+                id: 'Lesebereich',
+                label: l10n.ribbonReadingPane,
                 onTap: widget.commands.toggleReadingPane,
               ),
             ],
           ),
           _RibbonGroup(
-            label: 'Aktuelle Ansicht',
+            label: l10n.ribbonGroupCurrentView,
             children: [
               RibbonAction(
                 icon: Icons.sort,
-                label: 'Sortieren',
+                id: 'Sortieren',
+                label: l10n.ribbonSort,
                 onTap: widget.commands.cycleSort,
               ),
               RibbonAction(
                 icon: Icons.zoom_in,
-                label: 'Zoom',
+                id: 'Zoom',
+                label: l10n.ribbonZoom,
                 onTap: widget.commands.cycleZoom,
               ),
             ],
@@ -5559,26 +5589,29 @@ class _RibbonState extends State<Ribbon> {
       return Row(
         children: [
           _RibbonGroup(
-            label: 'Profil',
+            label: l10n.ribbonGroupProfile,
             children: [
               RibbonAction(
                 icon: Icons.manage_accounts_outlined,
-                label: 'Kontoeinstellungen',
+                id: 'Kontoeinstellungen',
+                label: l10n.accountSettings,
                 onTap: widget.commands.accountSettings,
               ),
               RibbonAction(
                 icon: Icons.archive_outlined,
-                label: 'Import/Export',
+                id: 'Import/Export',
+                label: l10n.ribbonImportExport,
                 onTap: widget.commands.importExport,
               ),
             ],
           ),
           _RibbonGroup(
-            label: 'Anwendung',
+            label: l10n.ribbonGroupApplication,
             children: [
               RibbonAction(
                 icon: Icons.settings_outlined,
-                label: 'Optionen',
+                id: 'Optionen',
+                label: l10n.ribbonOptions,
                 onTap: widget.commands.options,
               ),
             ],
@@ -5588,68 +5621,81 @@ class _RibbonState extends State<Ribbon> {
     }
     return Row(
       children: [
-        _RibbonGroup(label: 'Neu', children: [_newItemButton(newLabel)]),
         _RibbonGroup(
-          label: widget.selectedIsDraft ? 'Entwurf' : 'Antworten',
+          label: l10n.ribbonGroupNew,
+          children: [_newItemButton(newLabel)],
+        ),
+        _RibbonGroup(
+          label: widget.selectedIsDraft
+              ? l10n.ribbonGroupDraft
+              : l10n.ribbonGroupRespond,
           children: [
             if (widget.selectedIsDraft)
               RibbonAction(
                 icon: Icons.edit_outlined,
-                label: 'Entwurf bearbeiten',
+                id: 'Entwurf bearbeiten',
+                label: l10n.messageEditDraft,
                 onTap: widget.commands.editDraft,
               )
             else ...[
               RibbonAction(
                 icon: Icons.reply,
-                label: 'Antworten',
+                id: 'Antworten',
+                label: l10n.messageReply,
                 onTap: widget.commands.reply,
               ),
               RibbonAction(
                 icon: Icons.reply_all,
-                label: 'Allen antworten',
+                id: 'Allen antworten',
+                label: l10n.messageReplyAll,
                 onTap: widget.commands.reply,
               ),
               RibbonAction(
                 icon: Icons.forward,
-                label: 'Weiterleiten',
+                id: 'Weiterleiten',
+                label: l10n.messageForward,
                 onTap: widget.commands.forward,
               ),
             ],
           ],
         ),
         _RibbonGroup(
-          label: 'Löschen',
+          label: l10n.ribbonGroupDelete,
           children: [
             if (!widget.selectedIsDraft)
               RibbonAction(
                 icon: Icons.archive_outlined,
-                label: 'Archivieren',
+                id: 'Archivieren',
+                label: l10n.messageArchive,
                 onTap: widget.commands.archive,
               ),
             RibbonAction(
               icon: Icons.delete_outline,
-              label: 'Löschen',
+              id: 'Löschen',
+              label: l10n.messageDelete,
               onTap: widget.commands.delete,
             ),
           ],
         ),
         if (!widget.selectedIsDraft)
           _RibbonGroup(
-            label: 'Kategorien',
+            label: l10n.ribbonGroupTags,
             children: [
               RibbonAction(
                 icon: Icons.flag_outlined,
-                label: 'Nachverfolgen',
+                id: 'Nachverfolgen',
+                label: l10n.ribbonFollowUp,
                 onTap: widget.commands.toggleFlag,
               ),
             ],
           ),
         _RibbonGroup(
-          label: 'Senden/Empfangen',
+          label: l10n.ribbonTabSendReceive,
           children: [
             RibbonAction(
               icon: Icons.sync,
-              label: 'Synchronisieren',
+              id: 'Synchronisieren',
+              label: l10n.ribbonSynchronize,
               onTap: widget.commands.synchronize,
             ),
           ],
@@ -5710,11 +5756,16 @@ class RibbonAction extends StatelessWidget {
     super.key,
     required this.icon,
     required this.label,
+    this.id,
     this.onTap,
   });
 
   final IconData icon;
   final String label;
+
+  /// Names the widget key independently of the shown language; defaults to
+  /// [label].
+  final String? id;
   final VoidCallback? onTap;
 
   @override
@@ -5722,7 +5773,7 @@ class RibbonAction extends StatelessWidget {
     return Opacity(
       opacity: onTap == null ? 0.45 : 1,
       child: InkWell(
-        key: key == null ? Key('ribbon-action-$label') : null,
+        key: key == null ? Key('ribbon-action-${id ?? label}') : null,
         onTap: onTap,
         borderRadius: BorderRadius.circular(2),
         child: ConstrainedBox(
@@ -5767,6 +5818,7 @@ class ModuleRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Container(
       key: const Key('classic-module-bar'),
       height: 41,
@@ -5780,32 +5832,37 @@ class ModuleRail extends StatelessWidget {
         children: [
           ModuleButton(
             icon: Icons.mail_outline,
-            label: 'E-Mail',
+            id: 'E-Mail',
+            label: l10n.mailModule,
             selected: selected == WorkspaceModule.mail,
             onTap: () => onSelected(WorkspaceModule.mail),
           ),
           ModuleButton(
             icon: Icons.calendar_month_outlined,
-            label: 'Kalender',
+            id: 'Kalender',
+            label: l10n.mailModuleCalendar,
             selected: selected == WorkspaceModule.calendar,
             onTap: () => onSelected(WorkspaceModule.calendar),
           ),
           ModuleButton(
             icon: Icons.check_box_outlined,
-            label: 'Aufgaben',
+            id: 'Aufgaben',
+            label: l10n.mailModuleTasks,
             selected: selected == WorkspaceModule.tasks,
             onTap: () => onSelected(WorkspaceModule.tasks),
           ),
           ModuleButton(
             icon: Icons.people_outline,
-            label: 'Kontakte',
+            id: 'Kontakte',
+            label: l10n.mailModuleContacts,
             selected: selected == WorkspaceModule.contacts,
             onTap: () => onSelected(WorkspaceModule.contacts),
           ),
           const Spacer(),
           ModuleButton(
             icon: Icons.apps_outlined,
-            label: 'Weitere Apps',
+            id: 'Weitere Apps',
+            label: l10n.mailModuleMoreApps,
             onTap: onMoreApps,
           ),
           const SizedBox(width: 3),
@@ -5820,12 +5877,17 @@ class ModuleButton extends StatelessWidget {
     super.key,
     required this.icon,
     required this.label,
+    this.id,
     this.selected = false,
     this.onTap,
   });
 
   final IconData icon;
   final String label;
+
+  /// Names the widget key independently of the shown language; defaults to
+  /// [label].
+  final String? id;
   final bool selected;
   final VoidCallback? onTap;
 
@@ -5834,7 +5896,7 @@ class ModuleButton extends StatelessWidget {
     return Tooltip(
       message: label,
       child: InkWell(
-        key: Key('module-$label'),
+        key: Key('module-${id ?? label}'),
         onTap: onTap,
         child: Container(
           width: 43,
@@ -5883,22 +5945,27 @@ class ClassicModuleWorkspace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final (title, icon, itemLabel) = switch (module) {
-      WorkspaceModule.mail => ('E-Mail', Icons.mail_outline, 'Posteingang'),
+      WorkspaceModule.mail => (
+        l10n.mailModule,
+        Icons.mail_outline,
+        l10n.mailboxInbox,
+      ),
       WorkspaceModule.calendar => (
-        'Kalender',
+        l10n.mailModuleCalendar,
         Icons.calendar_month_outlined,
-        'Mein Kalender',
+        l10n.mailMyCalendar,
       ),
       WorkspaceModule.tasks => (
-        'Aufgaben',
+        l10n.mailModuleTasks,
         Icons.check_box_outlined,
-        'Meine Aufgaben',
+        l10n.mailMyTasks,
       ),
       WorkspaceModule.contacts => (
-        'Kontakte',
+        l10n.mailModuleContacts,
         Icons.people_outline,
-        'Meine Kontakte',
+        l10n.mailMyContacts,
       ),
     };
     return Row(
@@ -6789,8 +6856,8 @@ class FolderTile extends StatelessWidget {
                             : () => onToggleCollapsed!(id),
                         child: Tooltip(
                           message: collapsed
-                              ? 'Unterordner anzeigen'
-                              : 'Unterordner ausblenden',
+                              ? context.l10n.folderShowSubfolders
+                              : context.l10n.folderHideSubfolders,
                           child: Icon(
                             collapsed ? Icons.chevron_right : Icons.expand_more,
                             size: 15,
@@ -6892,6 +6959,7 @@ class MessageList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -6917,8 +6985,11 @@ class MessageList extends StatelessWidget {
               ),
               Text(
                 totalMessageCount == messages.length
-                    ? '${messages.length} Elemente'
-                    : '${messages.length} von $totalMessageCount Elementen',
+                    ? l10n.messageListCount(messages.length)
+                    : l10n.messageListCountOfTotal(
+                        messages.length,
+                        totalMessageCount,
+                      ),
                 style: TextStyle(
                   fontSize: 10,
                   color: MaicentaPalette.of(context).mutedText,
@@ -6939,18 +7010,18 @@ class MessageList extends StatelessWidget {
           child: Row(
             children: [
               _MessageFilterTab(
-                label: 'Alle',
+                label: l10n.messageFilterAll,
                 selected: filter == MailListFilter.all,
                 onTap: () => onFilterChanged(MailListFilter.all),
               ),
               _MessageFilterTab(
-                label: 'Ungelesen',
+                label: l10n.messageFilterUnread,
                 selected: filter == MailListFilter.unread,
                 onTap: () => onFilterChanged(MailListFilter.unread),
               ),
               const Spacer(),
               Text(
-                'Nach Datum',
+                l10n.messageSortByDate,
                 style: TextStyle(
                   fontSize: 10,
                   color: MaicentaPalette.of(context).mutedText,
@@ -6958,23 +7029,23 @@ class MessageList extends StatelessWidget {
               ),
               PopupMenuButton<MailListFilter>(
                 key: const Key('mail-filter'),
-                tooltip: 'Sortieren und filtern',
+                tooltip: l10n.messageFilterMenu,
                 padding: EdgeInsets.zero,
                 icon: const Icon(Icons.keyboard_arrow_down, size: 17),
                 initialValue: filter,
                 onSelected: onFilterChanged,
-                itemBuilder: (_) => const [
+                itemBuilder: (_) => [
                   PopupMenuItem(
                     value: MailListFilter.all,
-                    child: Text('Alle Nachrichten'),
+                    child: Text(l10n.messageFilterAllMessages),
                   ),
                   PopupMenuItem(
                     value: MailListFilter.unread,
-                    child: Text('Nur ungelesen'),
+                    child: Text(l10n.messageFilterUnreadOnly),
                   ),
                   PopupMenuItem(
                     value: MailListFilter.flagged,
-                    child: Text('Nur markiert'),
+                    child: Text(l10n.messageFilterFlaggedOnly),
                   ),
                 ],
               ),
@@ -6985,7 +7056,7 @@ class MessageList extends StatelessWidget {
           Expanded(
             child: Center(
               child: Text(
-                'Keine Nachrichten gefunden',
+                l10n.messageListEmpty,
                 style: TextStyle(color: MaicentaPalette.of(context).mutedText),
               ),
             ),
@@ -7012,8 +7083,8 @@ class MessageList extends StatelessWidget {
                             : const Icon(Icons.expand_more),
                         label: Text(
                           loadingMore
-                              ? 'Ältere Nachrichten werden geladen …'
-                              : 'Ältere Nachrichten laden',
+                              ? l10n.messageLoadingOlder
+                              : l10n.messageLoadOlder,
                         ),
                       ),
                     ),
@@ -7157,6 +7228,7 @@ class _MessageTileState extends State<MessageTile> {
     final junk = folderForRole('junk');
     final destinations = moveDestinations;
     final position = menuPosition(details);
+    final l10n = context.l10n;
     final action = await showMenu<MailContextAction>(
       context: context,
       position: position,
@@ -7166,24 +7238,26 @@ class _MessageTileState extends State<MessageTile> {
           icon: widget.message.draft
               ? Icons.edit_outlined
               : Icons.open_in_new_outlined,
-          label: widget.message.draft ? 'Entwurf bearbeiten' : 'Öffnen',
+          label: widget.message.draft
+              ? l10n.messageEditDraft
+              : l10n.messageOpen,
         ),
         if (!widget.message.draft) ...[
           const PopupMenuDivider(),
           _mailContextItem(
             action: MailContextAction.reply,
             icon: Icons.reply,
-            label: 'Antworten',
+            label: l10n.messageReply,
           ),
           _mailContextItem(
             action: MailContextAction.replyAll,
             icon: Icons.reply_all,
-            label: 'Allen antworten',
+            label: l10n.messageReplyAll,
           ),
           _mailContextItem(
             action: MailContextAction.forward,
             icon: Icons.forward,
-            label: 'Weiterleiten',
+            label: l10n.messageForward,
           ),
         ],
         const PopupMenuDivider(),
@@ -7194,48 +7268,48 @@ class _MessageTileState extends State<MessageTile> {
                 ? Icons.mark_email_read_outlined
                 : Icons.mark_email_unread_outlined,
             label: widget.message.unread
-                ? 'Als gelesen markieren'
-                : 'Als ungelesen markieren',
+                ? l10n.messageMarkRead
+                : l10n.messageMarkUnread,
           ),
         _mailContextItem(
           action: MailContextAction.toggleFlag,
           icon: widget.message.flagged ? Icons.flag : Icons.outlined_flag,
           label: widget.message.flagged
-              ? 'Nachverfolgung löschen'
-              : 'Zur Nachverfolgung',
+              ? l10n.messageClearFlag
+              : l10n.messageFlagForFollowUp,
         ),
         if (archive != null && currentRole != 'archive')
           _mailContextItem(
             action: MailContextAction.archive,
             icon: Icons.archive_outlined,
-            label: 'Archivieren',
+            label: l10n.messageArchive,
           ),
         if (destinations.isNotEmpty)
           _mailContextItem(
             action: MailContextAction.move,
             icon: Icons.drive_file_move_outlined,
-            label: 'Verschieben',
+            label: l10n.messageMove,
             trailing: Icons.chevron_right,
           ),
         if (!widget.message.draft && currentRole == 'junk')
           _mailContextItem(
             action: MailContextAction.notSpam,
             icon: Icons.mark_email_read_outlined,
-            label: 'Kein Spam',
+            label: l10n.messageNotJunk,
             enabled: folderForRole('inbox') != null,
           )
         else if (!widget.message.draft && junk != null)
           _mailContextItem(
             action: MailContextAction.spam,
             icon: Icons.report_gmailerrorred_outlined,
-            label: 'Als Spam behandeln',
+            label: l10n.messageMarkJunk,
           ),
         if (trash != null && currentRole != 'trash') ...[
           const PopupMenuDivider(),
           _mailContextItem(
             action: MailContextAction.delete,
             icon: Icons.delete_outline,
-            label: 'Löschen',
+            label: l10n.messageDelete,
             destructive: true,
           ),
         ],
@@ -7362,7 +7436,7 @@ class _MessageTileState extends State<MessageTile> {
                         Padding(
                           padding: const EdgeInsets.only(left: 4),
                           child: Tooltip(
-                            message: 'In den Papierkorb',
+                            message: context.l10n.messageMoveToTrash,
                             child: InkResponse(
                               key: Key('message-trash-${widget.message.id}'),
                               onTap: () => widget.onContextAction(
@@ -7570,11 +7644,7 @@ class _ReadingPaneState extends State<ReadingPane> {
     });
     if (refreshed != null && !externalImagesAllowed) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Die Serverkopie enthält keine darstellbaren externen Bilder.',
-          ),
-        ),
+        SnackBar(content: Text(context.l10n.readingNoDisplayableRemoteImages)),
       );
     }
   }
@@ -7587,14 +7657,15 @@ class _ReadingPaneState extends State<ReadingPane> {
     final onEditDraft = widget.onEditDraft;
     final onSaveAttachment = widget.onSaveAttachment;
     final zoom = widget.zoom;
+    final l10n = context.l10n;
     if (message == null) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.search_off, size: 42, color: Color(0xFFAAAAAA)),
-            SizedBox(height: 12),
-            Text('Keine Nachricht ausgewählt'),
+            const Icon(Icons.search_off, size: 42, color: Color(0xFFAAAAAA)),
+            const SizedBox(height: 12),
+            Text(l10n.readingNoMessageSelected),
           ],
         ),
       );
@@ -7661,14 +7732,14 @@ class _ReadingPaneState extends State<ReadingPane> {
                       current.draft
                           ? current.editableDraft
                                 ? current.draftSynchronized
-                                      ? 'IMAP-Entwurf · Lokal bearbeitbar und synchronisiert'
-                                      : 'Lokaler Entwurf · IMAP-Synchronisierung ausstehend'
-                                : 'Serverentwurf · Remote-Bestandteile schützen die Nachricht vor unvollständiger Bearbeitung'
+                                      ? l10n.readingImapDraftSynced
+                                      : l10n.readingLocalDraftPending
+                                : l10n.readingServerDraft
                           : externalImagesAllowed
-                          ? 'Sichere HTML-Ansicht · Externe Bilder für diese Nachricht geladen · Skripte blockiert'
+                          ? l10n.readingSafeHtmlImagesLoaded
                           : blockedRemoteImages
-                          ? 'Sichere HTML-Ansicht · Externe Bilder und Skripte sind blockiert'
-                          : 'Sichere HTML-Ansicht · Skripte und externe Inhalte sind blockiert',
+                          ? l10n.readingSafeHtmlImagesBlocked
+                          : l10n.readingSafeHtmlContentBlocked,
                       style: const TextStyle(fontSize: 11),
                     ),
                   ),
@@ -7687,8 +7758,8 @@ class _ReadingPaneState extends State<ReadingPane> {
                           : const Icon(Icons.image_outlined, size: 16),
                       label: Text(
                         blockedRemoteImages || unresolvedImages
-                            ? 'Bilder laden'
-                            : 'Inhalt erneut laden',
+                            ? l10n.readingLoadImages
+                            : l10n.readingReloadContent,
                         style: const TextStyle(fontSize: 11),
                       ),
                     ),
@@ -7701,8 +7772,8 @@ class _ReadingPaneState extends State<ReadingPane> {
                 padding: const EdgeInsets.fromLTRB(22, 18, 28, 0),
                 child: Text(
                   blockedRemoteImages
-                      ? 'Diese Nachricht enthält keinen lokal darstellbaren Text. Sie besteht möglicherweise nur aus externen Bildern.'
-                      : 'Für diese Nachricht ist kein darstellbarer Text lokal gespeichert. Der Inhalt kann erneut vom Mailserver geladen werden.',
+                      ? l10n.readingOnlyRemoteImages
+                      : l10n.readingNoLocalText,
                   style: TextStyle(
                     fontSize: 12,
                     color: MaicentaPalette.of(context).mutedText,
@@ -7723,9 +7794,7 @@ class _ReadingPaneState extends State<ReadingPane> {
                   onTapUrl: (url) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text(
-                          'Externer Link wurde nicht automatisch geöffnet: $url',
-                        ),
+                        content: Text(l10n.readingExternalLinkNotOpened(url)),
                       ),
                     );
                     return true;
@@ -7792,7 +7861,19 @@ class _ReadingPaneState extends State<ReadingPane> {
                                               ),
                                             ),
                                             Text(
-                                              '${attachment.contentType} · ${formatFileSize(attachment.sizeBytes)}${attachment.availableLocally ? '' : ' · Auf Server'}',
+                                              attachment.availableLocally
+                                                  ? l10n.readingAttachmentDetails(
+                                                      attachment.contentType,
+                                                      formatFileSize(
+                                                        attachment.sizeBytes,
+                                                      ),
+                                                    )
+                                                  : l10n.readingAttachmentDetailsOnServer(
+                                                      attachment.contentType,
+                                                      formatFileSize(
+                                                        attachment.sizeBytes,
+                                                      ),
+                                                    ),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
@@ -7808,8 +7889,8 @@ class _ReadingPaneState extends State<ReadingPane> {
                                       const SizedBox(width: 8),
                                       Tooltip(
                                         message: attachment.availableLocally
-                                            ? 'Speichern unter …'
-                                            : 'Vom Server laden und speichern …',
+                                            ? l10n.readingSaveAs
+                                            : l10n.readingDownloadAndSave,
                                         child: Icon(
                                           attachment.availableLocally
                                               ? Icons.download_outlined
@@ -7838,14 +7919,14 @@ class _ReadingPaneState extends State<ReadingPane> {
                     top: BorderSide(color: MaicentaPalette.of(context).border),
                   ),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Icons.cloud_download_outlined, size: 19),
-                    SizedBox(width: 9),
+                    const Icon(Icons.cloud_download_outlined, size: 19),
+                    const SizedBox(width: 9),
                     Expanded(
                       child: Text(
-                        'Anhang ist auf dem Mailserver vorhanden, lokal aber noch nicht verfügbar. Erneut synchronisieren oder Größenlimit prüfen.',
-                        style: TextStyle(fontSize: 11),
+                        l10n.readingAttachmentPending,
+                        style: const TextStyle(fontSize: 11),
                       ),
                     ),
                   ],
@@ -7897,8 +7978,12 @@ class _ReadingMessageHeader extends StatelessWidget {
         ),
         Text(
           message.draft
-              ? 'An: ${message.draftTo.isEmpty ? "Noch kein Empfänger" : message.draftTo}'
-              : '${message.email}  ·  an mich',
+              ? context.l10n.readingDraftTo(
+                  message.draftTo.isEmpty
+                      ? context.l10n.readingNoRecipientYet
+                      : message.draftTo,
+                )
+              : context.l10n.readingSenderToMe(message.email),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
@@ -7921,13 +8006,14 @@ class _ReadingMessageHeader extends StatelessWidget {
     );
   }
 
-  Widget _actions() {
+  Widget _actions(BuildContext context) {
+    final l10n = context.l10n;
     if (message.draft) {
       return FilledButton.icon(
         key: const Key('reading-edit-draft'),
         onPressed: onEditDraft,
         icon: const Icon(Icons.edit_outlined, size: 18),
-        label: const Text('Entwurf bearbeiten', maxLines: 1, softWrap: false),
+        label: Text(l10n.messageEditDraft, maxLines: 1, softWrap: false),
         style: FilledButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 12),
         ),
@@ -7938,18 +8024,18 @@ class _ReadingMessageHeader extends StatelessWidget {
       children: [
         IconButton(
           key: const Key('reading-reply'),
-          tooltip: 'Antworten',
+          tooltip: l10n.messageReply,
           onPressed: onReply,
           icon: const Icon(Icons.reply, size: 19),
         ),
         PopupMenuButton<String>(
-          tooltip: 'Weitere Aktionen',
+          tooltip: l10n.readingMoreActions,
           icon: const Icon(Icons.more_horiz, size: 19),
           onSelected: (value) {
             if (value == 'forward') onForward();
           },
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'forward', child: Text('Weiterleiten')),
+          itemBuilder: (_) => [
+            PopupMenuItem(value: 'forward', child: Text(l10n.messageForward)),
           ],
         ),
       ],
@@ -7978,7 +8064,7 @@ class _ReadingMessageHeader extends StatelessWidget {
             children: [
               _identity(context),
               const SizedBox(height: 8),
-              _actions(),
+              _actions(context),
             ],
           );
         }
@@ -7990,7 +8076,7 @@ class _ReadingMessageHeader extends StatelessWidget {
             const SizedBox(width: 8),
             _timestamp(context),
             const SizedBox(width: 8),
-            _actions(),
+            _actions(context),
           ],
         );
       },
@@ -8030,21 +8116,27 @@ class StatusBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final label = switch (module) {
       WorkspaceModule.mail =>
-        'Elemente: $itemCount · Ungelesen: $unreadCount'
-            '${pendingMailOperations == 0 ? '' : ' · $pendingMailOperations ausstehend'}',
+        pendingMailOperations == 0
+            ? l10n.statusMailCounts(itemCount, unreadCount)
+            : l10n.statusMailCountsPending(
+                itemCount,
+                unreadCount,
+                pendingMailOperations,
+              ),
       WorkspaceModule.calendar ||
       WorkspaceModule.tasks ||
       WorkspaceModule.contacts => summary,
     };
     final syncStatus = synchronizing
         ? catalogMessagesRemaining > 0
-              ? 'Synchronisierung läuft · noch $catalogMessagesRemaining Nachrichten'
-              : 'Synchronisierung läuft …'
+              ? l10n.statusSyncRemaining(catalogMessagesRemaining)
+              : l10n.statusSyncRunning
         : offlineMode
-        ? 'Offline · lokaler Datenbestand'
-        : 'Alle Ordner sind verfügbar';
+        ? l10n.statusOfflineLocalData
+        : l10n.statusAllFoldersAvailable;
     final primaryStatus = module == WorkspaceModule.mail
         ? '$label   |   $syncStatus'
         : label;
@@ -8085,7 +8177,7 @@ class StatusBar extends StatelessWidget {
           ),
           if (module == WorkspaceModule.mail)
             Text(
-              '${(zoom * 100).round()} %',
+              l10n.statusZoom((zoom * 100).round()),
               style: TextStyle(
                 fontSize: 10,
                 color: MaicentaPalette.of(context).mutedText,
@@ -8099,7 +8191,9 @@ class StatusBar extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           Text(
-            offlineMode ? 'Lokaler Offline-Modus' : 'Lokaler Online-Modus',
+            offlineMode
+                ? l10n.statusLocalOfflineMode
+                : l10n.statusLocalOnlineMode,
             style: TextStyle(
               fontSize: 10,
               color: MaicentaPalette.of(context).mutedText,
@@ -8138,11 +8232,11 @@ String prefixedSubject(String subject, String prefix) {
 
 List<ComposeSender> composeSenders(List<MailAccountConfig> accounts) {
   if (accounts.isEmpty) {
-    return const [
+    return [
       ComposeSender(
         accountId: 'personal',
         address: 'demo@maicenta.local',
-        label: 'Persönliches Konto <demo@maicenta.local>',
+        label: appL10n.mailPersonalAccountSender('demo@maicenta.local'),
       ),
     ];
   }
@@ -8188,10 +8282,12 @@ List<String> parseRecipientList(String value) {
 }
 
 String quotedMessage(DemoMessage message) {
-  return '\n\n--- Ursprüngliche Nachricht ---\n'
-      'Von: ${message.sender} <${message.email}>\n'
-      'Betreff: ${message.subject}\n\n'
-      '${message.preview}\n';
+  final header = appL10n.messageQuoteHeader(
+    message.sender,
+    message.email,
+    message.subject,
+  );
+  return '\n\n$header\n\n${message.preview}\n';
 }
 
 Future<String?> showTextPrompt(
@@ -8217,11 +8313,11 @@ Future<String?> showTextPrompt(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext),
-          child: const Text('Abbrechen'),
+          child: Text(dialogContext.l10n.mailPromptCancel),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(dialogContext, value),
-          child: const Text('Speichern'),
+          child: Text(dialogContext.l10n.mailPromptSave),
         ),
       ],
     ),
