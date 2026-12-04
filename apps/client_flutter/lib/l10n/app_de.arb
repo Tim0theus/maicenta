@@ -162,6 +162,33 @@
       }
     }
   },
+  "oauthMailAccessNotGranted": "Du hast MAICENTA keinen Zugriff auf deine E-Mails bei {provider} erlaubt. Bitte melde dich erneut an und setze auf der Anmeldeseite den Haken beim E-Mail-Zugriff, bevor du fortfährst.",
+  "@oauthMailAccessNotGranted": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "reauthenticationTitle": "Erneute Anmeldung nötig",
+  "reauthenticationMessage": "Der Zugriff auf „{account}“ wurde widerrufen oder ist abgelaufen. Bitte melde dich erneut an, damit MAICENTA wieder E-Mails abrufen und senden kann.",
+  "@reauthenticationMessage": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "reauthenticationShort": "„{account}“: Bitte erneut anmelden, der Zugriff wurde widerrufen oder ist abgelaufen.",
+  "@reauthenticationShort": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "reauthenticationSignIn": "Erneut anmelden",
+  "reauthenticationLater": "Später",
   "oauthSignInCancelled": "Die Anmeldung wurde abgebrochen.",
   "oauthMissingClientId": "Dieser Build enthält noch keine OAuth-App-ID für {provider}. Offizielle Builds bringen die MAICENTA-Registrierung mit; für einen eigenen Build starte mit --dart-define={defineName}=<Client-ID>.",
   "@oauthMissingClientId": {

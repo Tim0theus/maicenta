@@ -273,6 +273,30 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String oauthMailAccessNotGranted(String provider) {
+    return 'You did not allow MAICENTA to access your $provider email. Sign in again and tick the email access box on the sign-in page before you continue.';
+  }
+
+  @override
+  String get reauthenticationTitle => 'Sign-in required';
+
+  @override
+  String reauthenticationMessage(String account) {
+    return 'Access to “$account” was revoked or has expired. Sign in again so MAICENTA can fetch and send mail again.';
+  }
+
+  @override
+  String reauthenticationShort(String account) {
+    return '“$account”: Please sign in again, access was revoked or has expired.';
+  }
+
+  @override
+  String get reauthenticationSignIn => 'Sign in again';
+
+  @override
+  String get reauthenticationLater => 'Later';
+
+  @override
   String get oauthSignInCancelled => 'Sign-in was canceled.';
 
   @override

@@ -90,6 +90,16 @@ extension MailOAuthProviderConfiguration on MailOAuthProvider {
     ],
   };
 
+  /// Scopes without which the account cannot read or send mail.
+  ///
+  /// Google lets the user untick the Gmail permission on its consent page
+  /// and still finish the sign-in; the token then lacks mail access.
+  List<String> get requiredMailScopes => switch (this) {
+    MailOAuthProvider.google => const ['https://mail.google.com/'],
+    MailOAuthProvider.microsoft365 ||
+    MailOAuthProvider.microsoftGraph => const [],
+  };
+
   String get clientIdDefineName => switch (this) {
     MailOAuthProvider.microsoft365 ||
     MailOAuthProvider.microsoftGraph => 'MAICENTA_MICROSOFT_OAUTH_CLIENT_ID',
@@ -166,6 +176,16 @@ class OAuthSignInCancelled implements Exception {
 
   @override
   String toString() => appL10n.oauthSignInCancelled;
+}
+
+/// The user finished the sign-in without allowing access to their mail.
+class OAuthMailAccessNotGranted implements Exception {
+  const OAuthMailAccessNotGranted(this.provider);
+
+  final MailOAuthProvider provider;
+
+  @override
+  String toString() => appL10n.oauthMailAccessNotGranted(provider.displayName);
 }
 
 /// Opens [uri] in the system browser; returns whether that worked.
@@ -355,6 +375,7 @@ class MailOAuthService {
     if (accessToken.isEmpty || refreshToken.isEmpty || expiresIn == null) {
       throw StateError(appL10n.oauthIncompleteTokens);
     }
+    ensureMailAccessGranted(provider, payload['scope']?.toString());
     return MailOAuthTokens(
       provider: provider,
       clientId: request.clientId,
@@ -365,6 +386,20 @@ class MailOAuthService {
       tokenEndpoint: provider.tokenEndpoint,
       scopes: request.scope,
     );
+  }
+
+  /// Throws [OAuthMailAccessNotGranted] when the provider reported the
+  /// granted scopes and they lack one of [MailOAuthProvider.requiredMailScopes].
+  @visibleForTesting
+  static void ensureMailAccessGranted(
+    MailOAuthProvider provider,
+    String? grantedScope,
+  ) {
+    if (grantedScope == null) return;
+    final granted = grantedScope.split(RegExp(r'\s+')).toSet();
+    if (!provider.requiredMailScopes.every(granted.contains)) {
+      throw OAuthMailAccessNotGranted(provider);
+    }
   }
 
   /// Whether [returned] points to the same scheme, host, and path as

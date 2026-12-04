@@ -253,6 +253,65 @@ async fn load_account_credential(
     database_path: &Path,
     account_id: &AccountId,
 ) -> Result<StoredMailCredential, String> {
+    load_account_credential_refreshing(database_path, account_id, false).await
+}
+
+/// Marks an error after which the user has to sign in to the account again:
+/// the server rejected the credentials, or the provider revoked the OAuth
+/// grant. The app recognizes the prefix and offers to sign in again; the
+/// account id and the original detail follow it, separated by `:`.
+pub const REAUTHENTICATION_REQUIRED: &str = "maicenta:reauthentication-required";
+
+fn reauthentication_required(account_id: &AccountId, detail: &str) -> String {
+    format!("{REAUTHENTICATION_REQUIRED}:{account_id}:{detail}")
+}
+
+fn is_rejected_sign_in(error: &str) -> bool {
+    error.contains("mail server authentication failed")
+        || error.contains("OAuth token refresh failed")
+}
+
+/// Runs `operation` with the account's credential. When the server rejects
+/// an OAuth access token before it expires, for example because the grant
+/// was revoked and given again, it fetches a fresh token and tries once
+/// more. A sign-in that still fails is reported as
+/// [`REAUTHENTICATION_REQUIRED`].
+async fn with_account_credential<T, F, Fut>(
+    database_path: &Path,
+    account_id: &AccountId,
+    operation: F,
+) -> Result<T, String>
+where
+    F: Fn(StoredMailCredential) -> Fut,
+    Fut: std::future::Future<Output = Result<T, String>>,
+{
+    let rejected = |error: String| {
+        if is_rejected_sign_in(&error) {
+            reauthentication_required(account_id, &error)
+        } else {
+            error
+        }
+    };
+    let credential = load_account_credential(database_path, account_id)
+        .await
+        .map_err(rejected)?;
+    let oauth = matches!(credential, StoredMailCredential::OAuth2(_));
+    match operation(credential).await {
+        Err(error) if oauth && is_rejected_sign_in(&error) => {
+            let fresh = load_account_credential_refreshing(database_path, account_id, true)
+                .await
+                .map_err(rejected)?;
+            operation(fresh).await.map_err(rejected)
+        }
+        result => result.map_err(rejected),
+    }
+}
+
+async fn load_account_credential_refreshing(
+    database_path: &Path,
+    account_id: &AccountId,
+    force_refresh: bool,
+) -> Result<StoredMailCredential, String> {
     let store = open_profile_store(database_path)?;
     let access_token = store
         .get(account_id, OAUTH_ACCESS_TOKEN_KEY)
@@ -270,7 +329,9 @@ async fn load_account_credential(
     )?
     .parse::<i64>()
     .map_err(|_| "the stored OAuth token expiry is invalid".to_owned())?;
-    if expires_at_ms > current_timestamp_ms()?.saturating_add(OAUTH_REFRESH_SKEW_MS) {
+    if !force_refresh
+        && expires_at_ms > current_timestamp_ms()?.saturating_add(OAUTH_REFRESH_SKEW_MS)
+    {
         return Ok(StoredMailCredential::OAuth2(Zeroizing::new(access_token)));
     }
     let client_id = required_secret(&store, account_id, OAUTH_CLIENT_ID_KEY, "OAuth client ID")?;
@@ -1035,48 +1096,62 @@ pub async fn load_remote_message_content(
         .map(|mailbox| mailbox.id)
         .collect::<HashSet<_>>();
     drop(store);
-    let credential = load_account_credential(Path::new(&database_path), &account.id).await?;
-
-    let downloaded = match (account.provider, &metadata.identity) {
-        (MailProvider::ImapSmtp, RemoteMessageIdentity::ImapUid { uid_validity, uid }) => {
-            download_message_content(
-                &account,
-                credential.connector_credential(),
-                &metadata.remote_mailbox,
-                *uid_validity,
-                *uid,
-            )
-            .await
-            .map(CachedRemoteInput::from)
-        }
-        (MailProvider::MicrosoftGraph, RemoteMessageIdentity::ProviderId(id)) => {
-            maicenta_graph_connector::download_message_content(
-                credential.oauth_access_token()?,
-                &metadata.remote_mailbox,
-                id,
-                MailboxRole::Custom,
-            )
-            .await
-            .map(|remote| {
-                let mut input = CachedRemoteInput::from(remote);
-                // A message moved on the server into a folder that is not
-                // catalogued locally yet keeps its known mailbox until the
-                // next synchronization pass discovers the folder.
-                let known = remote_mailbox_id(&account, &input.remote_mailbox)
-                    .is_ok_and(|id| known_mailbox_ids.contains(&id));
-                if !known {
-                    input.remote_mailbox.clone_from(&metadata.remote_mailbox);
+    let downloaded =
+        with_account_credential(Path::new(&database_path), &account.id, |credential| {
+            let (account, metadata, known_mailbox_ids) = (&account, &metadata, &known_mailbox_ids);
+            async move {
+                let downloaded = match (account.provider, &metadata.identity) {
+                    (
+                        MailProvider::ImapSmtp,
+                        RemoteMessageIdentity::ImapUid { uid_validity, uid },
+                    ) => download_message_content(
+                        account,
+                        credential.connector_credential(),
+                        &metadata.remote_mailbox,
+                        *uid_validity,
+                        *uid,
+                    )
+                    .await
+                    .map(CachedRemoteInput::from),
+                    (MailProvider::MicrosoftGraph, RemoteMessageIdentity::ProviderId(id)) => {
+                        maicenta_graph_connector::download_message_content(
+                            credential.oauth_access_token()?,
+                            &metadata.remote_mailbox,
+                            id,
+                            MailboxRole::Custom,
+                        )
+                        .await
+                        .map(|remote| {
+                            let mut input = CachedRemoteInput::from(remote);
+                            // A message moved on the server into a folder that is not
+                            // catalogued locally yet keeps its known mailbox until the
+                            // next synchronization pass discovers the folder.
+                            let known = remote_mailbox_id(account, &input.remote_mailbox)
+                                .is_ok_and(|id| known_mailbox_ids.contains(&id));
+                            if !known {
+                                input.remote_mailbox.clone_from(&metadata.remote_mailbox);
+                            }
+                            input
+                        })
+                    }
+                    _ => {
+                        return Err(
+                            "the stored remote identity does not match the account's provider"
+                                .into(),
+                        );
+                    }
+                };
+                match downloaded {
+                    Ok(remote) => Ok(Some(remote)),
+                    Err(ConnectorError::RemoteMessageMissing(_)) => Ok(None),
+                    Err(error) => Err(error.to_string()),
                 }
-                input
-            })
-        }
-        _ => {
-            return Err("the stored remote identity does not match the account's provider".into());
-        }
-    };
+            }
+        })
+        .await?;
     let remote = match downloaded {
-        Ok(remote) => remote,
-        Err(ConnectorError::RemoteMessageMissing(_)) => {
+        Some(remote) => remote,
+        None => {
             let mut store = open_profile_store(&database_path)?;
             let removed_attachments = store
                 .remove_vanished_remote_messages(
@@ -1088,7 +1163,6 @@ pub async fn load_remote_message_content(
             remove_attachment_objects(Path::new(&database_path), &removed_attachments);
             return Ok(None);
         }
-        Err(error) => return Err(error.to_string()),
     };
     let mut store = open_profile_store(&database_path)?;
     let mut warnings = Vec::new();
@@ -1226,33 +1300,38 @@ pub async fn export_attachment(
         .find(|account| account.id == metadata.account_id)
         .ok_or_else(|| "mail account for this attachment no longer exists".to_owned())?;
     drop(store);
-    let credential = load_account_credential(&database_path, &account.id).await?;
-    let encoded = match (account.provider, &metadata.identity) {
-        (MailProvider::ImapSmtp, RemoteMessageIdentity::ImapUid { uid_validity, uid }) => {
-            download_attachment_part(
-                &account,
-                credential.connector_credential(),
-                &metadata.remote_mailbox,
-                *uid_validity,
-                *uid,
-                &remote_section,
-            )
-            .await
+    let (account, metadata, remote_section) = (&account, &metadata, &remote_section);
+    let encoded = with_account_credential(&database_path, &account.id, |credential| async move {
+        match (account.provider, &metadata.identity) {
+            (MailProvider::ImapSmtp, RemoteMessageIdentity::ImapUid { uid_validity, uid }) => {
+                download_attachment_part(
+                    account,
+                    credential.connector_credential(),
+                    &metadata.remote_mailbox,
+                    *uid_validity,
+                    *uid,
+                    remote_section,
+                )
+                .await
+            }
+            (MailProvider::MicrosoftGraph, RemoteMessageIdentity::ProviderId(id)) => {
+                maicenta_graph_connector::download_attachment(
+                    credential.oauth_access_token()?,
+                    id,
+                    remote_section,
+                    MAX_ON_DEMAND_ATTACHMENT_BYTES,
+                )
+                .await
+            }
+            _ => {
+                return Err(
+                    "the stored remote identity does not match the account's provider".into(),
+                );
+            }
         }
-        (MailProvider::MicrosoftGraph, RemoteMessageIdentity::ProviderId(id)) => {
-            maicenta_graph_connector::download_attachment(
-                credential.oauth_access_token()?,
-                id,
-                &remote_section,
-                MAX_ON_DEMAND_ATTACHMENT_BYTES,
-            )
-            .await
-        }
-        _ => {
-            return Err("the stored remote identity does not match the account's provider".into());
-        }
-    }
-    .map_err(|error| error.to_string())?;
+        .map_err(|error| error.to_string())
+    })
+    .await?;
     let decoded =
         decode_attachment_part(&encoded, &transfer_encoding, MAX_ON_DEMAND_ATTACHMENT_BYTES)
             .map_err(|error| error.to_string())?;
@@ -2603,9 +2682,12 @@ pub async fn synchronize_mail_account_drafts(
         .find(|account| account.id == account_id)
         .ok_or_else(|| "mail account not found".to_owned())?;
     drop(store);
-    let credential = load_account_credential(Path::new(&database_path), &account.id).await?;
     let (synchronized, warnings) =
-        synchronize_pending_drafts(&database_path, &account, &credential).await?;
+        with_account_credential(Path::new(&database_path), &account.id, |credential| {
+            let (database_path, account) = (&database_path, &account);
+            async move { synchronize_pending_drafts(database_path, account, &credential).await }
+        })
+        .await?;
     let pending = open_profile_store(&database_path)?
         .pending_mail_mutation_count()
         .map_err(|error| error.to_string())?;
@@ -2727,7 +2809,6 @@ pub async fn send_account_message(
         .find(|account| account.id == account_id)
         .ok_or_else(|| "mail account not found".to_owned())?;
     drop(store);
-    let credential = load_account_credential(&database_path, &account.id).await?;
     let outgoing = OutgoingMessage {
         from_address: input.from_address,
         to: input.to,
@@ -2739,28 +2820,34 @@ pub async fn send_account_message(
         attachments,
         high_importance: input.high_importance,
     };
-    match account.provider {
-        MailProvider::ImapSmtp => {
-            send_smtp_message(&account, credential.connector_credential(), &outgoing)
-                .await
-                .map(|response| {
-                    format!(
-                        "{} {}",
-                        response.code(),
-                        response.first_line().unwrap_or("message accepted")
-                    )
-                })
-                .map_err(|error| error.to_string())
+    // A rejected sign-in happens before the message is handed over, so the
+    // retry with a fresh token cannot send it twice.
+    let (account, outgoing) = (&account, &outgoing);
+    with_account_credential(&database_path, &account.id, |credential| async move {
+        match account.provider {
+            MailProvider::ImapSmtp => {
+                send_smtp_message(account, credential.connector_credential(), outgoing)
+                    .await
+                    .map(|response| {
+                        format!(
+                            "{} {}",
+                            response.code(),
+                            response.first_line().unwrap_or("message accepted")
+                        )
+                    })
+                    .map_err(|error| error.to_string())
+            }
+            MailProvider::MicrosoftGraph => maicenta_graph_connector::send_message(
+                credential.oauth_access_token()?,
+                account,
+                outgoing,
+            )
+            .await
+            .map(|()| "202 accepted by Microsoft Graph".to_owned())
+            .map_err(|error| error.to_string()),
         }
-        MailProvider::MicrosoftGraph => maicenta_graph_connector::send_message(
-            credential.oauth_access_token()?,
-            &account,
-            &outgoing,
-        )
-        .await
-        .map(|()| "202 accepted by Microsoft Graph".to_owned())
-        .map_err(|error| error.to_string()),
-    }
+    })
+    .await
 }
 
 fn load_outgoing_attachments(paths: &[String]) -> Result<Vec<OutgoingAttachment>, String> {
@@ -3200,15 +3287,21 @@ async fn synchronize_account(
     account: &MailAccount,
     stop: &AtomicBool,
 ) -> Result<AccountSyncReport, String> {
-    let credential = load_account_credential(Path::new(database_path), &account.id).await?;
-    match account.provider {
-        MailProvider::ImapSmtp => {
-            synchronize_imap_account(database_path, account, &credential, stop).await
-        }
-        MailProvider::MicrosoftGraph => {
-            synchronize_graph_account(database_path, account, &credential).await
-        }
-    }
+    with_account_credential(
+        Path::new(database_path),
+        &account.id,
+        |credential| async move {
+            match account.provider {
+                MailProvider::ImapSmtp => {
+                    synchronize_imap_account(database_path, account, &credential, stop).await
+                }
+                MailProvider::MicrosoftGraph => {
+                    synchronize_graph_account(database_path, account, &credential).await
+                }
+            }
+        },
+    )
+    .await
 }
 
 /// Synchronizes one Microsoft Graph account through per-folder delta queries.
@@ -6140,5 +6233,31 @@ aW5jb21pbmcgYnl0ZXM=
             "unknown accounts are rejected"
         );
         let _ = std::fs::remove_file(path);
+    }
+}
+
+#[cfg(test)]
+mod reauthentication_tests {
+    use maicenta_domain::AccountId;
+
+    use super::{REAUTHENTICATION_REQUIRED, is_rejected_sign_in, reauthentication_required};
+
+    #[test]
+    fn marks_rejected_sign_ins_for_the_app() {
+        assert!(is_rejected_sign_in(
+            "mail server authentication failed: [AUTHENTICATIONFAILED] Invalid credentials"
+        ));
+        assert!(is_rejected_sign_in(
+            "OAuth token refresh failed with HTTP 400: invalid_grant"
+        ));
+        assert!(!is_rejected_sign_in("connection timed out"));
+
+        let account = AccountId::parse("account.gmail-1").expect("valid id");
+        assert_eq!(
+            reauthentication_required(&account, "mail server authentication failed: x"),
+            format!(
+                "{REAUTHENTICATION_REQUIRED}:account.gmail-1:mail server authentication failed: x"
+            )
+        );
     }
 }
