@@ -39,6 +39,7 @@ import 'features/updates/update_dialog.dart';
 import 'features/workspace/german_dates.dart';
 import 'features/settings/app_language.dart';
 import 'l10n/l10n.dart';
+import 'src/rust/api/workspace.dart' as rust show setUiLanguage;
 import 'src/rust/frb_generated.dart';
 
 const maicentaSymbolAsset = 'assets/branding/maicenta-symbol.png';
@@ -53,6 +54,7 @@ Future<void> main() async {
       File('${supportDirectory.path}/app_language.json'),
     );
     final language = await languageStore.load();
+    onAppLanguageChanged = (code) => rust.setUiLanguage(languageCode: code);
     setAppLocale(
       language.resolve(WidgetsBinding.instance.platformDispatcher.locale),
     );

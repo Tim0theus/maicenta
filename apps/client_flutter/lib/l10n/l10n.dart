@@ -18,11 +18,22 @@ AppLocalizations _current = lookupAppLocalizations(const Locale('de'));
 /// Texts in the language the app currently shows.
 AppLocalizations get appL10n => _current;
 
+/// Called with the language code whenever the app language changes, for
+/// example to switch the texts the Rust core produces.
+void Function(String languageCode)? onAppLanguageChanged;
+
 /// Switches [appL10n] and the default `intl` locale to [locale].
 void setAppLocale(Locale locale) {
+  final previous = _current.localeName;
   _current = lookupAppLocalizations(locale);
   Intl.defaultLocale = _current.localeName;
+  if (_current.localeName != previous || !_announced) {
+    _announced = true;
+    onAppLanguageChanged?.call(_current.localeName);
+  }
 }
+
+bool _announced = false;
 
 extension AppL10nContext on BuildContext {
   /// Texts for this widget; falls back to [appL10n] outside a localized app,
