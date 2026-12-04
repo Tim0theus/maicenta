@@ -3905,6 +3905,17 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
   bool showAdvanced = false;
   int? testedConfiguration;
 
+  /// Set while a sign-in waits for the browser. The browser does not report
+  /// a closed window, so the user can always stop the wait from here.
+  Completer<void>? browserSignIn;
+
+  bool get waitingForBrowser => browserSignIn != null;
+
+  void cancelBrowserSignIn() {
+    final pending = browserSignIn;
+    if (pending != null && !pending.isCompleted) pending.complete();
+  }
+
   MailSetupMethod get method => selected?.method ?? MailSetupMethod.manual;
 
   bool get isEditing => widget.existing != null;
@@ -3986,6 +3997,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
     smtpPort.dispose();
     smtpUsername.dispose();
     password.dispose();
+    cancelBrowserSignIn();
     super.dispose();
   }
 
@@ -4207,15 +4219,24 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
     );
   }
 
-  Future<MailOAuthTokens> authorizeOAuth(MailOAuthProvider provider) {
+  Future<MailOAuthTokens> authorizeOAuth(
+    MailOAuthProvider provider,
+    Future<void> cancelled,
+  ) {
     final callback = widget.onAuthorizeOAuth;
-    if (callback != null) {
-      return callback(provider, email.text.trim());
-    }
-    return MailOAuthService().authorize(
-      provider: provider,
-      loginHint: email.text.trim(),
-    );
+    final authorization = callback != null
+        ? callback(provider, email.text.trim())
+        : MailOAuthService().authorize(
+            provider: provider,
+            loginHint: email.text.trim(),
+            cancelled: cancelled,
+          );
+    return Future.any([
+      authorization,
+      cancelled.then<MailOAuthTokens>(
+        (_) => throw const OAuthSignInCancelled(),
+      ),
+    ]);
   }
 
   Future<void> connectOAuth({bool closeAfterSuccess = false}) async {
@@ -4224,12 +4245,21 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
     setState(() {
       busy = true;
       statusSuccess = false;
-      status = '${provider.displayName} wird im Browser geöffnet …';
+      status =
+          '${provider.displayName} wird im Browser geöffnet … Fenster '
+          'geschlossen? Dann „Anmeldung abbrechen“ und neu starten.';
       applyOAuthProviderSettings(provider);
     });
     var dialogClosed = false;
+    final cancelled = Completer<void>();
+    browserSignIn = cancelled;
     try {
-      final tokens = await authorizeOAuth(provider);
+      final MailOAuthTokens tokens;
+      try {
+        tokens = await authorizeOAuth(provider, cancelled.future);
+      } finally {
+        if (identical(browserSignIn, cancelled)) browserSignIn = null;
+      }
       if (!mounted) return;
       final account = configuration(requirePassword: false);
       if (account == null) return;
@@ -4257,6 +4287,12 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
           AccountSetupResult(account: account, oauthTokens: tokens),
         );
       }
+    } on OAuthSignInCancelled {
+      if (!mounted) return;
+      setState(() {
+        status = 'Anmeldung abgebrochen.';
+        statusSuccess = false;
+      });
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
@@ -4483,13 +4519,28 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
             ]
           : [
               TextButton(
-                onPressed: busy ? null : () => Navigator.pop(context),
+                key: const Key('account-cancel'),
+                onPressed: waitingForBrowser
+                    ? () {
+                        cancelBrowserSignIn();
+                        Navigator.pop(context);
+                      }
+                    : busy
+                    ? null
+                    : () => Navigator.pop(context),
                 child: const Text('Abbrechen'),
               ),
               if (!isEditing)
                 TextButton(
                   key: const Key('account-back'),
-                  onPressed: busy ? null : backToIdentity,
+                  onPressed: waitingForBrowser
+                      ? () {
+                          cancelBrowserSignIn();
+                          backToIdentity();
+                        }
+                      : busy
+                      ? null
+                      : backToIdentity,
                   child: const Text('Zurück'),
                 ),
               if (!method.usesOAuth || isEditing)
@@ -4620,20 +4671,28 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
           ? 'Mit Microsoft anmelden'
           : 'Mit Google anmelden';
       return [
-        FilledButton.icon(
-          key: const Key('account-oauth-login'),
-          // Adding a new account: sign in, verify, and finish in one step.
-          // Editing: only refresh the sign-in; Speichern closes the dialog.
-          onPressed: busy
-              ? null
-              : () => connectOAuth(closeAfterSuccess: !isEditing),
-          icon: const Icon(Icons.open_in_browser, size: 18),
-          label: Text(
-            widget.existing?.authentication == 'oauth2'
-                ? 'Erneut im Browser anmelden'
-                : label,
+        if (waitingForBrowser)
+          OutlinedButton.icon(
+            key: const Key('account-oauth-cancel'),
+            onPressed: cancelBrowserSignIn,
+            icon: const Icon(Icons.close, size: 18),
+            label: const Text('Anmeldung abbrechen'),
+          )
+        else
+          FilledButton.icon(
+            key: const Key('account-oauth-login'),
+            // Adding a new account: sign in, verify, and finish in one step.
+            // Editing: only refresh the sign-in; Speichern closes the dialog.
+            onPressed: busy
+                ? null
+                : () => connectOAuth(closeAfterSuccess: !isEditing),
+            icon: const Icon(Icons.open_in_browser, size: 18),
+            label: Text(
+              widget.existing?.authentication == 'oauth2'
+                  ? 'Erneut im Browser anmelden'
+                  : label,
+            ),
           ),
-        ),
         const SizedBox(height: 6),
         Text(
           isEditing

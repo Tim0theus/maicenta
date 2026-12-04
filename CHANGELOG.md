@@ -37,6 +37,10 @@ section of the tagged version into the GitHub Release notes.
 - The account dialog recommended Microsoft 365 for Gmail addresses because
   Microsoft's tenant lookup also answers for `gmail.com`. Gmail domains and
   mail servers at Google now take precedence.
+- A browser sign-in that was abandoned, for example by closing the browser
+  window, no longer leaves the account dialog stuck. While MAICENTA waits for
+  the browser, "Cancel sign-in", "Back", and "Cancel" stay available, and the
+  sign-in can be started again.
 
 ## [0.1.0-beta.2] - 2026-12-03
 

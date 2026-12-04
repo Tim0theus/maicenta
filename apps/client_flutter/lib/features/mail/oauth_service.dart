@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
@@ -157,6 +158,14 @@ class MailOAuthTokens {
   final String scopes;
 }
 
+/// The user stopped a sign-in before the provider redirected back.
+class OAuthSignInCancelled implements Exception {
+  const OAuthSignInCancelled();
+
+  @override
+  String toString() => 'Die Anmeldung wurde abgebrochen.';
+}
+
 /// Opens [uri] in the system browser; returns whether that worked.
 typedef OAuthBrowserLauncher = Future<bool> Function(Uri uri);
 
@@ -184,9 +193,12 @@ class MailOAuthService {
   final http.Client _client;
   final OAuthBrowserLauncher _openBrowser;
 
+  /// Completing [cancelled] stops a sign-in that still waits for the
+  /// browser and makes this throw [OAuthSignInCancelled].
   Future<MailOAuthTokens> authorize({
     required MailOAuthProvider provider,
     required String loginHint,
+    Future<void>? cancelled,
   }) async {
     final clientId = provider.configuredClientId.trim();
     if (clientId.isEmpty) {
@@ -213,6 +225,7 @@ class MailOAuthService {
         loginHint: loginHint,
         clientId: clientId,
         clientSecret: clientSecret,
+        cancelled: cancelled,
       );
     }
 
@@ -231,11 +244,17 @@ class MailOAuthService {
       redirectUri: redirectUri,
       loginHint: loginHint,
     );
-    final result = await FlutterWebAuth2.authenticate(
-      url: request.authorizationUri.toString(),
-      callbackUrlScheme: loopbackCallback ? redirectUri : callback.scheme,
-      options: FlutterWebAuth2Options(useWebview: !loopbackCallback),
-    );
+    final String result;
+    try {
+      result = await FlutterWebAuth2.authenticate(
+        url: request.authorizationUri.toString(),
+        callbackUrlScheme: loopbackCallback ? redirectUri : callback.scheme,
+        options: FlutterWebAuth2Options(useWebview: !loopbackCallback),
+      );
+    } on PlatformException catch (error) {
+      if (error.code == 'CANCELED') throw const OAuthSignInCancelled();
+      rethrow;
+    }
     final returned = Uri.parse(result);
     // Entra ID requires custom schemes in the form `scheme://host`, so the
     // callback carries its path segment as the URI host. Providers may
@@ -260,6 +279,7 @@ class MailOAuthService {
     required String loginHint,
     required String clientId,
     required String clientSecret,
+    Future<void>? cancelled,
   }) async {
     final receiver = await LoopbackRedirectReceiver.start();
     try {
@@ -274,7 +294,7 @@ class MailOAuthService {
           'Der Browser für die Anmeldung ließ sich nicht öffnen.',
         );
       }
-      final returned = await receiver.waitForRedirect();
+      final returned = await receiver.waitForRedirect(cancelled: cancelled);
       return await _exchangeCode(request, returned, clientSecret: clientSecret);
     } finally {
       await receiver.close();
@@ -439,10 +459,22 @@ class LoopbackRedirectReceiver {
   Uri get redirectUri => Uri.parse('http://127.0.0.1:${_server.port}/');
 
   /// Waits for the provider's redirect and returns it with its query.
+  ///
+  /// The browser gives no signal when its window is closed, so the caller
+  /// completes [cancelled] when the user gives up; this then throws
+  /// [OAuthSignInCancelled].
   Future<Uri> waitForRedirect({
     Duration timeout = const Duration(minutes: 10),
+    Future<void>? cancelled,
   }) async {
     final completer = Completer<Uri>();
+    unawaited(
+      cancelled?.then((_) {
+        if (!completer.isCompleted) {
+          completer.completeError(const OAuthSignInCancelled());
+        }
+      }),
+    );
     final subscription = _server.listen((request) async {
       final parameters = request.uri.queryParameters;
       final isRedirect =
