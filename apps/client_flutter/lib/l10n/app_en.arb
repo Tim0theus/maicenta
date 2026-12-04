@@ -26,5 +26,241 @@
   "virtualFlagged": "Flagged",
   "virtualUnread": "Unread",
   "optionsLanguage": "Language",
-  "optionsLanguageSystem": "System language"
+  "optionsLanguageSystem": "System language",
+  "mailTitleAppModules": "MAICENTA modules",
+  "mailTitleLogo": "MAICENTA logo",
+  "mailSyncAllFolders": "Sync all folders",
+  "mailSearchHintWithContent": "Search subjects, people, content, and attachments",
+  "mailSearchHint": "Search subject, sender, or recipient",
+  "mailSearchIncludesContent": "Message text and attachment names are searched",
+  "mailSearchIncludeContent": "Also search message text and attachment names",
+  "mailNotifications": "Notifications",
+  "mailSettings": "Settings",
+  "mailLocalProfile": "Local profile",
+  "mailModuleCalendar": "Calendar",
+  "mailModuleTasks": "Tasks",
+  "mailModuleContacts": "Contacts",
+  "mailModuleMoreApps": "More apps",
+  "mailMyCalendar": "My Calendar",
+  "mailMyTasks": "My Tasks",
+  "mailMyContacts": "My Contacts",
+  "ribbonTabFile": "File",
+  "ribbonTabHome": "Home",
+  "ribbonTabSendReceive": "Send / Receive",
+  "ribbonTabFolder": "Folder",
+  "ribbonTabView": "View",
+  "ribbonNewMail": "New Email",
+  "ribbonNewEvent": "New Event",
+  "ribbonNewTask": "New Task",
+  "ribbonNewContact": "New Contact",
+  "ribbonGroupNew": "New",
+  "ribbonGroupActions": "Actions",
+  "ribbonRefresh": "Refresh",
+  "ribbonOptions": "Options",
+  "ribbonGroupSendReceive": "Send and Receive",
+  "ribbonAllFolders": "All Folders",
+  "ribbonUpdateFolder": "Update Folder",
+  "ribbonGroupConnection": "Connection",
+  "ribbonWorkOnline": "Work Online",
+  "ribbonWorkOffline": "Work Offline",
+  "ribbonShowProgress": "Show Progress",
+  "ribbonNewFolder": "New Folder",
+  "ribbonGroupFolderActions": "Folder Actions",
+  "ribbonRename": "Rename",
+  "ribbonDeleteFolder": "Delete Folder",
+  "ribbonMarkAllRead": "Mark All as Read",
+  "ribbonGroupLayout": "Layout",
+  "ribbonFolderPane": "Folder Pane",
+  "ribbonReadingPane": "Reading Pane",
+  "ribbonGroupCurrentView": "Current View",
+  "ribbonSort": "Sort",
+  "ribbonZoom": "Zoom",
+  "ribbonGroupProfile": "Profile",
+  "ribbonImportExport": "Import/Export",
+  "ribbonGroupApplication": "Application",
+  "ribbonGroupDraft": "Draft",
+  "ribbonGroupRespond": "Respond",
+  "ribbonGroupDelete": "Delete",
+  "ribbonGroupTags": "Tags",
+  "ribbonFollowUp": "Follow Up",
+  "ribbonSynchronize": "Sync",
+  "folderShowSubfolders": "Show subfolders",
+  "folderHideSubfolders": "Hide subfolders",
+  "messageListCount": "{count, plural, one{{count} item} other{{count} items}}",
+  "@messageListCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "messageListCountOfTotal": "{total, plural, one{{shown} of {total} item} other{{shown} of {total} items}}",
+  "@messageListCountOfTotal": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "messageFilterAll": "All",
+  "messageFilterUnread": "Unread",
+  "messageSortByDate": "By Date",
+  "messageFilterMenu": "Sort and filter",
+  "messageFilterAllMessages": "All messages",
+  "messageFilterUnreadOnly": "Unread only",
+  "messageFilterFlaggedOnly": "Flagged only",
+  "messageListEmpty": "No messages found",
+  "messageLoadingOlder": "Loading older messages…",
+  "messageLoadOlder": "Load older messages",
+  "messageEditDraft": "Edit Draft",
+  "messageOpen": "Open",
+  "messageReply": "Reply",
+  "messageReplyAll": "Reply All",
+  "messageForward": "Forward",
+  "messageMarkRead": "Mark as Read",
+  "messageMarkUnread": "Mark as Unread",
+  "messageClearFlag": "Clear Flag",
+  "messageFlagForFollowUp": "Flag for Follow Up",
+  "messageArchive": "Archive",
+  "messageMove": "Move",
+  "messageNotJunk": "Not Junk",
+  "messageMarkJunk": "Mark as Junk",
+  "messageDelete": "Delete",
+  "messageMoveToTrash": "Move to Trash",
+  "messageQuoteHeader": "--- Original Message ---\nFrom: {sender} <{email}>\nSubject: {subject}",
+  "@messageQuoteHeader": {
+    "placeholders": {
+      "sender": {
+        "type": "String"
+      },
+      "email": {
+        "type": "String"
+      },
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "mailPersonalAccountSender": "Personal account <{address}>",
+  "@mailPersonalAccountSender": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "mailPromptCancel": "Cancel",
+  "mailPromptSave": "Save",
+  "readingNoDisplayableRemoteImages": "The server copy contains no external images that can be displayed.",
+  "readingNoMessageSelected": "No message selected",
+  "readingImapDraftSynced": "IMAP draft · Editable locally and synced",
+  "readingLocalDraftPending": "Local draft · IMAP sync pending",
+  "readingServerDraft": "Server draft · Remote parts protect the message from incomplete editing",
+  "readingSafeHtmlImagesLoaded": "Safe HTML view · External images loaded for this message · Scripts blocked",
+  "readingSafeHtmlImagesBlocked": "Safe HTML view · External images and scripts are blocked",
+  "readingSafeHtmlContentBlocked": "Safe HTML view · Scripts and external content are blocked",
+  "readingLoadImages": "Load images",
+  "readingReloadContent": "Reload content",
+  "readingOnlyRemoteImages": "This message contains no text that can be displayed locally. It may consist only of external images.",
+  "readingNoLocalText": "No displayable text is stored locally for this message. The content can be reloaded from the mail server.",
+  "readingExternalLinkNotOpened": "External link was not opened automatically: {url}",
+  "@readingExternalLinkNotOpened": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "readingAttachmentDetails": "{type} · {size}",
+  "@readingAttachmentDetails": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "readingAttachmentDetailsOnServer": "{type} · {size} · On server",
+  "@readingAttachmentDetailsOnServer": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "readingSaveAs": "Save as…",
+  "readingDownloadAndSave": "Download from server and save…",
+  "readingAttachmentPending": "The attachment is on the mail server but not yet available locally. Sync again or check the size limit.",
+  "readingDraftTo": "To: {recipients}",
+  "@readingDraftTo": {
+    "placeholders": {
+      "recipients": {
+        "type": "String"
+      }
+    }
+  },
+  "readingNoRecipientYet": "No recipient yet",
+  "readingSenderToMe": "{email}  ·  to me",
+  "@readingSenderToMe": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "readingMoreActions": "More actions",
+  "statusMailCounts": "Items: {items} · Unread: {unread}",
+  "@statusMailCounts": {
+    "placeholders": {
+      "items": {
+        "type": "int"
+      },
+      "unread": {
+        "type": "int"
+      }
+    }
+  },
+  "statusMailCountsPending": "Items: {items} · Unread: {unread} · {pending} pending",
+  "@statusMailCountsPending": {
+    "placeholders": {
+      "items": {
+        "type": "int"
+      },
+      "unread": {
+        "type": "int"
+      },
+      "pending": {
+        "type": "int"
+      }
+    }
+  },
+  "statusSyncRemaining": "{count, plural, one{Syncing · 1 message left} other{Syncing · {count} messages left}}",
+  "@statusSyncRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statusSyncRunning": "Syncing…",
+  "statusOfflineLocalData": "Offline · local data",
+  "statusAllFoldersAvailable": "All folders are available",
+  "statusZoom": "{percent}%",
+  "@statusZoom": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "statusLocalOfflineMode": "Local offline mode",
+  "statusLocalOnlineMode": "Local online mode"
 }

@@ -26,5 +26,241 @@
   "virtualFlagged": "Markiert",
   "virtualUnread": "Ungelesen",
   "optionsLanguage": "Sprache",
-  "optionsLanguageSystem": "Systemsprache"
+  "optionsLanguageSystem": "Systemsprache",
+  "mailTitleAppModules": "MAICENTA-Module",
+  "mailTitleLogo": "MAICENTA-Logo",
+  "mailSyncAllFolders": "Alle Ordner synchronisieren",
+  "mailSearchHintWithContent": "Betreff, Personen, Inhalte und Anhänge durchsuchen",
+  "mailSearchHint": "Betreff, Absender oder Empfänger durchsuchen",
+  "mailSearchIncludesContent": "Mailtexte und Anhangsnamen werden durchsucht",
+  "mailSearchIncludeContent": "Auch Mailtexte und Anhangsnamen durchsuchen",
+  "mailNotifications": "Benachrichtigungen",
+  "mailSettings": "Einstellungen",
+  "mailLocalProfile": "Lokales Profil",
+  "mailModuleCalendar": "Kalender",
+  "mailModuleTasks": "Aufgaben",
+  "mailModuleContacts": "Kontakte",
+  "mailModuleMoreApps": "Weitere Apps",
+  "mailMyCalendar": "Mein Kalender",
+  "mailMyTasks": "Meine Aufgaben",
+  "mailMyContacts": "Meine Kontakte",
+  "ribbonTabFile": "Datei",
+  "ribbonTabHome": "Start",
+  "ribbonTabSendReceive": "Senden/Empfangen",
+  "ribbonTabFolder": "Ordner",
+  "ribbonTabView": "Ansicht",
+  "ribbonNewMail": "Neue E-Mail",
+  "ribbonNewEvent": "Neuer Termin",
+  "ribbonNewTask": "Neue Aufgabe",
+  "ribbonNewContact": "Neuer Kontakt",
+  "ribbonGroupNew": "Neu",
+  "ribbonGroupActions": "Aktionen",
+  "ribbonRefresh": "Aktualisieren",
+  "ribbonOptions": "Optionen",
+  "ribbonGroupSendReceive": "Senden und Empfangen",
+  "ribbonAllFolders": "Alle Ordner",
+  "ribbonUpdateFolder": "Ordner aktualisieren",
+  "ribbonGroupConnection": "Verbindung",
+  "ribbonWorkOnline": "Online arbeiten",
+  "ribbonWorkOffline": "Offline arbeiten",
+  "ribbonShowProgress": "Fortschritt anzeigen",
+  "ribbonNewFolder": "Neuer Ordner",
+  "ribbonGroupFolderActions": "Ordneraktionen",
+  "ribbonRename": "Umbenennen",
+  "ribbonDeleteFolder": "Ordner löschen",
+  "ribbonMarkAllRead": "Alle als gelesen",
+  "ribbonGroupLayout": "Layout",
+  "ribbonFolderPane": "Ordnerbereich",
+  "ribbonReadingPane": "Lesebereich",
+  "ribbonGroupCurrentView": "Aktuelle Ansicht",
+  "ribbonSort": "Sortieren",
+  "ribbonZoom": "Zoom",
+  "ribbonGroupProfile": "Profil",
+  "ribbonImportExport": "Import/Export",
+  "ribbonGroupApplication": "Anwendung",
+  "ribbonGroupDraft": "Entwurf",
+  "ribbonGroupRespond": "Antworten",
+  "ribbonGroupDelete": "Löschen",
+  "ribbonGroupTags": "Kategorien",
+  "ribbonFollowUp": "Nachverfolgen",
+  "ribbonSynchronize": "Synchronisieren",
+  "folderShowSubfolders": "Unterordner anzeigen",
+  "folderHideSubfolders": "Unterordner ausblenden",
+  "messageListCount": "{count} Elemente",
+  "@messageListCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "messageListCountOfTotal": "{shown} von {total} Elementen",
+  "@messageListCountOfTotal": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "messageFilterAll": "Alle",
+  "messageFilterUnread": "Ungelesen",
+  "messageSortByDate": "Nach Datum",
+  "messageFilterMenu": "Sortieren und filtern",
+  "messageFilterAllMessages": "Alle Nachrichten",
+  "messageFilterUnreadOnly": "Nur ungelesen",
+  "messageFilterFlaggedOnly": "Nur markiert",
+  "messageListEmpty": "Keine Nachrichten gefunden",
+  "messageLoadingOlder": "Ältere Nachrichten werden geladen …",
+  "messageLoadOlder": "Ältere Nachrichten laden",
+  "messageEditDraft": "Entwurf bearbeiten",
+  "messageOpen": "Öffnen",
+  "messageReply": "Antworten",
+  "messageReplyAll": "Allen antworten",
+  "messageForward": "Weiterleiten",
+  "messageMarkRead": "Als gelesen markieren",
+  "messageMarkUnread": "Als ungelesen markieren",
+  "messageClearFlag": "Nachverfolgung löschen",
+  "messageFlagForFollowUp": "Zur Nachverfolgung",
+  "messageArchive": "Archivieren",
+  "messageMove": "Verschieben",
+  "messageNotJunk": "Kein Spam",
+  "messageMarkJunk": "Als Spam behandeln",
+  "messageDelete": "Löschen",
+  "messageMoveToTrash": "In den Papierkorb",
+  "messageQuoteHeader": "--- Ursprüngliche Nachricht ---\nVon: {sender} <{email}>\nBetreff: {subject}",
+  "@messageQuoteHeader": {
+    "placeholders": {
+      "sender": {
+        "type": "String"
+      },
+      "email": {
+        "type": "String"
+      },
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "mailPersonalAccountSender": "Persönliches Konto <{address}>",
+  "@mailPersonalAccountSender": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "mailPromptCancel": "Abbrechen",
+  "mailPromptSave": "Speichern",
+  "readingNoDisplayableRemoteImages": "Die Serverkopie enthält keine darstellbaren externen Bilder.",
+  "readingNoMessageSelected": "Keine Nachricht ausgewählt",
+  "readingImapDraftSynced": "IMAP-Entwurf · Lokal bearbeitbar und synchronisiert",
+  "readingLocalDraftPending": "Lokaler Entwurf · IMAP-Synchronisierung ausstehend",
+  "readingServerDraft": "Serverentwurf · Remote-Bestandteile schützen die Nachricht vor unvollständiger Bearbeitung",
+  "readingSafeHtmlImagesLoaded": "Sichere HTML-Ansicht · Externe Bilder für diese Nachricht geladen · Skripte blockiert",
+  "readingSafeHtmlImagesBlocked": "Sichere HTML-Ansicht · Externe Bilder und Skripte sind blockiert",
+  "readingSafeHtmlContentBlocked": "Sichere HTML-Ansicht · Skripte und externe Inhalte sind blockiert",
+  "readingLoadImages": "Bilder laden",
+  "readingReloadContent": "Inhalt erneut laden",
+  "readingOnlyRemoteImages": "Diese Nachricht enthält keinen lokal darstellbaren Text. Sie besteht möglicherweise nur aus externen Bildern.",
+  "readingNoLocalText": "Für diese Nachricht ist kein darstellbarer Text lokal gespeichert. Der Inhalt kann erneut vom Mailserver geladen werden.",
+  "readingExternalLinkNotOpened": "Externer Link wurde nicht automatisch geöffnet: {url}",
+  "@readingExternalLinkNotOpened": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "readingAttachmentDetails": "{type} · {size}",
+  "@readingAttachmentDetails": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "readingAttachmentDetailsOnServer": "{type} · {size} · Auf Server",
+  "@readingAttachmentDetailsOnServer": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "readingSaveAs": "Speichern unter …",
+  "readingDownloadAndSave": "Vom Server laden und speichern …",
+  "readingAttachmentPending": "Anhang ist auf dem Mailserver vorhanden, lokal aber noch nicht verfügbar. Erneut synchronisieren oder Größenlimit prüfen.",
+  "readingDraftTo": "An: {recipients}",
+  "@readingDraftTo": {
+    "placeholders": {
+      "recipients": {
+        "type": "String"
+      }
+    }
+  },
+  "readingNoRecipientYet": "Noch kein Empfänger",
+  "readingSenderToMe": "{email}  ·  an mich",
+  "@readingSenderToMe": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "readingMoreActions": "Weitere Aktionen",
+  "statusMailCounts": "Elemente: {items} · Ungelesen: {unread}",
+  "@statusMailCounts": {
+    "placeholders": {
+      "items": {
+        "type": "int"
+      },
+      "unread": {
+        "type": "int"
+      }
+    }
+  },
+  "statusMailCountsPending": "Elemente: {items} · Ungelesen: {unread} · {pending} ausstehend",
+  "@statusMailCountsPending": {
+    "placeholders": {
+      "items": {
+        "type": "int"
+      },
+      "unread": {
+        "type": "int"
+      },
+      "pending": {
+        "type": "int"
+      }
+    }
+  },
+  "statusSyncRemaining": "Synchronisierung läuft · noch {count} Nachrichten",
+  "@statusSyncRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statusSyncRunning": "Synchronisierung läuft …",
+  "statusOfflineLocalData": "Offline · lokaler Datenbestand",
+  "statusAllFoldersAvailable": "Alle Ordner sind verfügbar",
+  "statusZoom": "{percent} %",
+  "@statusZoom": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "statusLocalOfflineMode": "Lokaler Offline-Modus",
+  "statusLocalOnlineMode": "Lokaler Online-Modus"
 }
