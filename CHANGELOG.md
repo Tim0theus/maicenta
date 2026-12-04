@@ -9,6 +9,8 @@ section of the tagged version into the GitHub Release notes.
 
 ### Added
 
+- A Dark Mode / Light Mode button in the View tab of the ribbon switches the
+  app's appearance with one click.
 - Google sign-in in the browser for Gmail and Google Workspace accounts. It
   opens the system browser on every platform and receives Google's answer on
   a local address, so no password or app password is needed. Official builds
@@ -30,6 +32,14 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- HTML mails that center their content in a width-limited table, such as
+  Google's account security alerts and many newsletters, no longer show
+  their text as a narrow column of single letters. Such tables now take the
+  available width up to the maximum the mail asks for.
+- In dark mode, mails that bring their own text or background colors are
+  shown on a light background, so dark text stays readable. A sun and moon
+  button next to the safe-view notice switches a single mail between a light
+  and a dark background.
 - Removing an account no longer blocks the app. The account, its folders,
   and its messages disappear at once and are deleted in the background. A
   running synchronization stops before the next account or IMAP folder

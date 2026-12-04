@@ -5158,6 +5158,36 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Profilschema {profileSchema}, diese Version unterstützt bis Schema {supportedSchema}.'**
   String newerProfileDetails(int profileSchema, int supportedSchema);
+
+  /// No description provided for @mailBodyShowLight.
+  ///
+  /// In de, this message translates to:
+  /// **'Mail auf hellem Hintergrund anzeigen'**
+  String get mailBodyShowLight;
+
+  /// No description provided for @mailBodyShowDark.
+  ///
+  /// In de, this message translates to:
+  /// **'Mail auf dunklem Hintergrund anzeigen'**
+  String get mailBodyShowDark;
+
+  /// No description provided for @ribbonGroupAppearance.
+  ///
+  /// In de, this message translates to:
+  /// **'Darstellung'**
+  String get ribbonGroupAppearance;
+
+  /// No description provided for @ribbonDarkMode.
+  ///
+  /// In de, this message translates to:
+  /// **'Dunkler Modus'**
+  String get ribbonDarkMode;
+
+  /// No description provided for @ribbonLightMode.
+  ///
+  /// In de, this message translates to:
+  /// **'Heller Modus'**
+  String get ribbonLightMode;
 }
 
 class _AppLocalizationsDelegate

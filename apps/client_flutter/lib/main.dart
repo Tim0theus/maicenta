@@ -354,6 +354,8 @@ class RibbonCommands {
     required this.accountSettings,
     required this.importExport,
     required this.options,
+    this.toggleDarkMode,
+    this.darkMode = false,
   });
 
   final VoidCallback newItem;
@@ -377,6 +379,10 @@ class RibbonCommands {
   final VoidCallback accountSettings;
   final VoidCallback importExport;
   final VoidCallback options;
+
+  /// Switches the app between light and dark mode; hidden when null.
+  final VoidCallback? toggleDarkMode;
+  final bool darkMode;
 }
 
 class WorkspaceShell extends StatefulWidget {
@@ -2789,7 +2795,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           : selectedMessage.clamp(0, refreshedVisible.length - 1);
     });
     if (shouldAdoptTheme) {
-      unawaited(adoptSnapshotTheme(snapshot.darkModeEnabled));
+      unawaited(changeDarkMode(snapshot.darkModeEnabled));
     }
     if (selectedFolder != previouslySelectedFolder) restartIdleWatcher();
     if (activeQuery.trim().isNotEmpty) {
@@ -2797,7 +2803,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     }
   }
 
-  Future<void> adoptSnapshotTheme(bool enabled) async {
+  Future<void> changeDarkMode(bool enabled) async {
     try {
       await widget.onDarkModeChanged?.call(enabled);
     } on Object catch (error) {
@@ -3354,6 +3360,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
               accountSettings: showAccountSettings,
               importExport: exportWorkspace,
               options: showOptions,
+              toggleDarkMode: widget.onDarkModeChanged == null
+                  ? null
+                  : () => unawaited(changeDarkMode(!widget.darkModeEnabled)),
+              darkMode: widget.darkModeEnabled,
             ),
           ),
           Expanded(child: moduleView()),
@@ -5555,6 +5565,22 @@ class _RibbonState extends State<Ribbon> {
               ),
             ],
           ),
+          if (widget.commands.toggleDarkMode case final toggleDarkMode?)
+            _RibbonGroup(
+              label: l10n.ribbonGroupAppearance,
+              children: [
+                RibbonAction(
+                  icon: widget.commands.darkMode
+                      ? Icons.light_mode_outlined
+                      : Icons.dark_mode_outlined,
+                  id: 'Dunkler Modus',
+                  label: widget.commands.darkMode
+                      ? l10n.ribbonLightMode
+                      : l10n.ribbonDarkMode,
+                  onTap: toggleDarkMode,
+                ),
+              ],
+            ),
         ],
       );
     }
@@ -7590,12 +7616,16 @@ class _ReadingPaneState extends State<ReadingPane> {
   bool externalImagesAllowed = false;
   bool loadingRemoteContent = false;
 
+  /// The user's light or dark background choice for this message.
+  bool? lightBodyChoice;
+
   @override
   void didUpdateWidget(covariant ReadingPane oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.message?.id != widget.message?.id) {
       externalImagesAllowed = false;
       loadingRemoteContent = false;
+      lightBodyChoice = null;
     }
   }
 
@@ -7646,6 +7676,11 @@ class _ReadingPaneState extends State<ReadingPane> {
 
     final current = message;
     final blockedRemoteImages = hasBlockedRemoteImages(current.body);
+    final lightBody = showMailOnLightBackground(
+      darkTheme: Theme.of(context).brightness == Brightness.dark,
+      html: current.body,
+      choice: lightBodyChoice,
+    );
     final unresolvedImages = hasUnresolvedMessageImages(current.body);
     final hasVisibleText = hasDisplayableMessageText(
       current.body,
@@ -7737,6 +7772,11 @@ class _ReadingPaneState extends State<ReadingPane> {
                       ),
                     ),
                   ],
+                  MailBodyAppearanceToggle(
+                    light: lightBody,
+                    onChanged: (light) =>
+                        setState(() => lightBodyChoice = light),
+                  ),
                 ],
               ),
             ),
@@ -7753,16 +7793,23 @@ class _ReadingPaneState extends State<ReadingPane> {
                   ),
                 ),
               ),
-            Padding(
+            MailBodySurface(
+              light: lightBody,
               padding: const EdgeInsets.fromLTRB(22, 22, 28, 28),
               child: SelectionArea(
                 child: HtmlWidget(
                   key: const Key('sanitized-html-body'),
-                  current.body,
+                  relaxMailTableSizing(
+                    lightBody ? current.body : withoutMailColors(current.body),
+                  ),
                   factoryBuilder: () => SafeMailWidgetFactory(
                     allowRemoteImages: () => externalImagesAllowed,
                   ),
-                  rebuildTriggers: [externalImagesAllowed, current.body],
+                  rebuildTriggers: [
+                    externalImagesAllowed,
+                    current.body,
+                    lightBody,
+                  ],
                   textStyle: TextStyle(fontSize: 13 * zoom, height: 1.48),
                   onTapUrl: (url) {
                     ScaffoldMessenger.of(context).showSnackBar(
