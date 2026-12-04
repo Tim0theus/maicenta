@@ -26,5 +26,328 @@
   "virtualFlagged": "Markiert",
   "virtualUnread": "Ungelesen",
   "optionsLanguage": "Sprache",
-  "optionsLanguageSystem": "Systemsprache"
+  "optionsLanguageSystem": "Systemsprache",
+  "workspaceTaskCreated": "Die Aufgabe wurde angelegt.",
+  "workspaceTaskDeleted": "Die Aufgabe wurde gelöscht.",
+  "workspaceDeleteTaskTitle": "Aufgabe löschen?",
+  "workspaceDeletedPermanently": "„{name}“ wird endgültig entfernt.",
+  "@workspaceDeletedPermanently": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceContactSaved": "Der Kontakt wurde gespeichert.",
+  "workspaceContactDeleted": "Der Kontakt wurde gelöscht.",
+  "workspaceDeleteContactTitle": "Kontakt löschen?",
+  "workspaceCancel": "Abbrechen",
+  "workspaceDelete": "Löschen",
+  "workspaceClose": "Schließen",
+  "workspaceSave": "Speichern",
+  "workspaceReminderAllDay": "Ganztägig am {date}",
+  "@workspaceReminderAllDay": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceReminderStarts": "Beginn: {dateTime}",
+  "@workspaceReminderStarts": {
+    "placeholders": {
+      "dateTime": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceReminderNoDueDate": "Aufgabe ohne Fälligkeitsdatum",
+  "workspaceReminderDue": "Fällig am {date}",
+  "@workspaceReminderDue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceUpdatesOffline": "Im Offline-Modus wird nicht nach Updates gesucht.",
+  "workspaceUpToDate": "MAICENTA ist auf dem neuesten Stand.",
+  "workspaceUpdateCheckFailedTitle": "Update-Suche fehlgeschlagen",
+  "workspaceUpdateCheckFailedMessage": "Die Release-Liste konnte nicht abgerufen werden.\n\n{error}",
+  "@workspaceUpdateCheckFailedMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceChangeNotSavedTitle": "Änderung nicht gespeichert",
+  "workspaceChangeNotSavedMessage": "Die lokale Datenbank konnte die Änderung nicht übernehmen.\n\n{error}",
+  "@workspaceChangeNotSavedMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceAttachmentSaved": "„{fileName}“ wurde gespeichert.",
+  "@workspaceAttachmentSaved": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceAttachmentNotSaved": "Anhang konnte nicht gespeichert werden",
+  "workspaceModuleCalendar": "Kalender",
+  "workspaceModuleTasks": "Aufgaben",
+  "workspaceModuleContacts": "Kontakte",
+  "workspaceNotificationsTitle": "Benachrichtigungen",
+  "workspaceNotificationsMessage": "Keine neuen Benachrichtigungen. Der lokale Workspace ist bereit.",
+  "workspaceSettingsTitle": "Einstellungen",
+  "workspaceSettingsMessage": "Datenschutz: Externe Mail-Inhalte werden blockiert. Der Offline-Modus kann im Reiter „Senden/Empfangen“ geändert werden.",
+  "workspaceAppModulesTitle": "MAICENTA-Module",
+  "workspaceAppModulesMessage": "E-Mail, Kalender, Aufgaben und Kontakte sind unten im klassischen Navigationsbereich verfügbar.",
+  "workspaceSyncStatusTitle": "Synchronisierungsstatus",
+  "workspaceSyncNoPending": "Keine ausstehenden Serveränderungen.",
+  "workspaceSyncPending": "{count} Serveränderungen warten auf den nächsten IMAP-Abgleich.",
+  "@workspaceSyncPending": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceSyncRunning": "Der Abgleich mit den Konten läuft.",
+  "workspaceSyncCatalogRemaining": "{count} Nachrichtenmetadaten werden noch katalogisiert.",
+  "@workspaceSyncCatalogRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceSyncLastPass": "Letzter Abgleich: {delta} Ordner per Delta, {full} als Vollabgleich.",
+  "@workspaceSyncLastPass": {
+    "placeholders": {
+      "delta": {
+        "type": "int"
+      },
+      "full": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceSyncQresync": "{count} Ordner nutzten QRESYNC für Löschungsänderungen.",
+  "@workspaceSyncQresync": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceMyCalendars": "MEINE KALENDER",
+  "workspacePersonalCalendar": "Persönlicher Kalender",
+  "workspaceConnectCalendarAccount": "Kalenderkonto verbinden",
+  "workspaceTaskLists": "AUFGABENLISTEN",
+  "workspaceAddressBooks": "ADRESSBÜCHER",
+  "workspaceMyContacts": "Meine Kontakte",
+  "workspaceCalendarSummary": "{events} Termine · {today} heute",
+  "@workspaceCalendarSummary": {
+    "placeholders": {
+      "events": {
+        "type": "int"
+      },
+      "today": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceTasksSummary": "{open} offene Aufgaben",
+  "@workspaceTasksSummary": {
+    "placeholders": {
+      "open": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceTasksSummaryOverdue": "{open} offene Aufgaben · {overdue} überfällig",
+  "@workspaceTasksSummaryOverdue": {
+    "placeholders": {
+      "open": {
+        "type": "int"
+      },
+      "overdue": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceContactsSummary": "{count, plural, one{1 Kontakt} other{{count} Kontakte}}",
+  "@workspaceContactsSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceMoreAppsTitle": "Weitere Apps",
+  "workspaceMoreAppsMessage": "Notizen, Vault, Assistant und Erweiterungen folgen in späteren Roadmap-Phasen.",
+  "accountsRemoveTitle": "Konto entfernen?",
+  "accountsRemoveMailMessage": "„{name}“ und alle lokal zwischengespeicherten Nachrichten dieses Kontos werden entfernt. Auf dem Mailserver bleiben die Nachrichten unverändert.",
+  "@accountsRemoveMailMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsRemoveConfirm": "Konto entfernen",
+  "accountsNotSavedTitle": "Konto nicht gespeichert",
+  "accountsNotSavedMailMessage": "Konfiguration oder verschlüsselter Profilspeicher ist fehlgeschlagen.\n\n{error}",
+  "@accountsNotSavedMailMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsSavedSyncStarts": "Konto gespeichert. Die erste Synchronisierung startet.",
+  "accountsNotSavedDavMessage": "Der Server konnte nicht erreicht werden oder das verschlüsselte Profil hat die Änderung nicht übernommen.\n\n{error}",
+  "@accountsNotSavedDavMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsDavSaved": "Konto gespeichert. Kalender und Kontakte werden abgeglichen.",
+  "accountsRemoveDavMessage": "„{name}“ wird mit allen lokal gespeicherten Kalendern, Aufgabenlisten und Adressbüchern dieses Kontos entfernt. Auf dem Server bleibt alles unverändert.",
+  "@accountsRemoveDavMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsRemoved": "Das Konto wurde entfernt.",
+  "accountsAliasesNotSavedTitle": "Absenderadressen nicht gespeichert",
+  "accountsAliasesNotSavedMessage": "Das verschlüsselte Profil konnte nicht aktualisiert werden.\n\n{error}",
+  "@accountsAliasesNotSavedMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsNoAliasesLeft": "Keine Aliase mehr für {name}.",
+  "@accountsNoAliasesLeft": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsAliasesSaved": "Absenderadressen gespeichert. Wähle sie beim Schreiben im Feld „Von“.",
+  "accountsNotRemovedTitle": "Konto nicht entfernt",
+  "accountsNotRemovedMessage": "Das verschlüsselte Profil hat die Änderung nicht übernommen. „{name}“ bleibt eingerichtet.\n\n{error}",
+  "@accountsNotRemovedMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsRemovedFromProfile": "„{name}“ und seine Zugangsdaten wurden aus dem Profil entfernt.",
+  "@accountsRemovedFromProfile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsMailSection": "E-MAIL-KONTEN",
+  "accountsNoMailAccount": "Noch kein echtes Mailkonto eingerichtet. Füge ein IMAP-/SMTP-Konto hinzu, um Nachrichten zu synchronisieren.",
+  "accountsAliasCount": "{count, plural, one{1 Alias} other{{count} Aliase}}",
+  "@accountsAliasCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountsNotSyncedYet": "Noch nicht synchronisiert",
+  "accountsLastSynced": "Zuletzt synchronisiert: {dateTime}",
+  "@accountsLastSynced": {
+    "placeholders": {
+      "dateTime": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsDavLastSynced": "Zuletzt: {dateTime}",
+  "@accountsDavLastSynced": {
+    "placeholders": {
+      "dateTime": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsEdit": "Bearbeiten",
+  "accountsSenderAddresses": "Absenderadressen",
+  "accountsRemove": "Entfernen",
+  "accountsDavSection": "KALENDER- UND KONTAKTKONTEN (CALDAV/CARDDAV)",
+  "accountsNoDavAccount": "Noch kein Kalender- oder Kontaktkonto verbunden. Ein CalDAV/CardDAV-Konto gleicht Kalender, Aufgabenlisten und Adressbücher in beide Richtungen ab.",
+  "accountsConnectDav": "Kalender/Kontakte verbinden",
+  "accountsAddMail": "E-Mail-Konto hinzufügen",
+  "profileTransferTitle": "Profil sichern oder wiederherstellen",
+  "profileTransferMessage": "Eine vollständige Profilsicherung enthält Konten, Nachrichten, Anhänge, Kalender, Aufgaben, Kontakte und Zugangsdaten. Sie ist immer mit einem eigenen Exportpasswort verschlüsselt.",
+  "profileImport": "Importieren",
+  "profileCreateBackup": "Sicherung erstellen",
+  "profileFileType": "MAICENTA-Profil",
+  "profileBackupCreatedTitle": "Profilsicherung erstellt",
+  "profileBackupCreatedMessage": "Das vollständige verschlüsselte Profil wurde gespeichert unter:\n\n{path}\n\nBewahre das Exportpasswort getrennt auf. Ohne dieses Passwort kann die Sicherung nicht wiederhergestellt werden.",
+  "@profileBackupCreatedMessage": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "profileExportFailed": "Export fehlgeschlagen",
+  "profileReplaceTitle": "Aktuelles Profil ersetzen?",
+  "profileReplaceMessage": "Die ausgewählte Sicherung ersetzt das aktuell geöffnete lokale Profil. Während des Imports bleibt eine Rückrollkopie erhalten.",
+  "profileRestore": "Profil wiederherstellen",
+  "profileRestoredTitle": "Profil wiederhergestellt",
+  "profileRestoredMessage": "Konten, lokale Daten und enthaltene Zugangsdaten wurden aus der verschlüsselten Sicherung übernommen.",
+  "profileImportFailed": "Import fehlgeschlagen",
+  "profileSetExportPassword": "Exportpasswort festlegen",
+  "profileExportPassword": "Exportpasswort",
+  "profilePassword": "Passwort",
+  "profilePasswordHelper": "Mindestens 12 Zeichen; nicht wiederherstellbar",
+  "profileRepeatPassword": "Passwort wiederholen",
+  "profilePasswordTooShort": "Mindestens 12 Zeichen erforderlich",
+  "profilePasswordsDoNotMatch": "Die Passwörter stimmen nicht überein",
+  "profileEncrypt": "Verschlüsseln",
+  "profileUnlock": "Entsperren",
+  "profileLocalTitle": "Lokales Profil",
+  "profileNoMailAccount": "Noch kein Mailkonto eingerichtet.\n\nUnter Datei → Kontoeinstellungen fügst du ein Konto hinzu.",
+  "optionsTitle": "Optionen",
+  "optionsDarkMode": "Dunkler Modus",
+  "optionsDarkModeSubtitle": "Darstellung für dieses Profil verwenden",
+  "optionsOfflineMode": "Offline-Modus",
+  "optionsOfflineModeSubtitle": "Keine Netzwerkverbindungen aufbauen",
+  "optionsShowFolderPane": "Ordnerbereich anzeigen",
+  "optionsShowReadingPane": "Lesebereich anzeigen",
+  "optionsHtmlFilter": "HTML-Sicherheitsfilter",
+  "optionsAlwaysOn": "Immer aktiv",
+  "optionsAutomaticUpdates": "Automatisch nach Updates suchen",
+  "optionsAutomaticUpdatesSubtitle": "Einmal täglich die Releases auf GitHub prüfen",
+  "optionsAutomaticUpdatesUnsupported": "Nur in mit dem Installer eingerichteten Versionen verfügbar",
+  "optionsCheckForUpdates": "Nach Updates suchen",
+  "optionsAbout": "Über MAICENTA",
+  "optionsAboutSubtitle": "Version, Plattform, Lizenzen und Fehlermeldung",
+  "optionsDone": "Fertig"
 }
