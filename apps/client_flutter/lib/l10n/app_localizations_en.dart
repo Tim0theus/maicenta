@@ -190,7 +190,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Enter your email address. MAICENTA detects the right way to connect and suggests it. You can change the choice at any time.';
 
   @override
-  String get accountSetupAccountName => 'Account name';
+  String get accountSetupAccountName => 'Account name (shown only in MAICENTA)';
+
+  @override
+  String get accountSetupSenderName =>
+      'Your name (shown to recipients as the sender)';
 
   @override
   String get accountSetupEmailAddress => 'Email address';
@@ -689,6 +693,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get messageFilterFlaggedOnly => 'Flagged only';
+
+  @override
+  String get messageListFirstSync =>
+      'Loading your mail …\nThe newest messages appear in a moment.';
 
   @override
   String get messageListEmpty => 'No messages found';

@@ -28,7 +28,7 @@ use maicenta_domain::{
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
-const CURRENT_SCHEMA_VERSION: u32 = 20;
+const CURRENT_SCHEMA_VERSION: u32 = 21;
 const SQLITE_HEADER: &[u8; 16] = b"SQLite format 3\0";
 const FAVORITE_MAILBOXES_KEY: &str = "favorite_mailbox_ids";
 const COLLAPSED_MAILBOXES_KEY: &str = "collapsed_mailbox_ids";
@@ -2779,7 +2779,7 @@ impl MailAccountStore for SqliteMailStore {
                 "SELECT id, display_name, email,
                         imap_host, imap_port, imap_security, imap_username,
                         smtp_host, smtp_port, smtp_security, smtp_username,
-                        last_sync_at_ms, provider
+                        last_sync_at_ms, provider, sender_name
                  FROM mail_accounts
                  ORDER BY display_name COLLATE NOCASE, id",
             )
@@ -2800,6 +2800,7 @@ impl MailAccountStore for SqliteMailStore {
                     smtp_username: row.get(10)?,
                     last_sync_at_ms: row.get(11)?,
                     provider: row.get(12)?,
+                    sender_name: row.get(13)?,
                 })
             })
             .map_err(storage_error)?;
@@ -2850,11 +2851,12 @@ impl MailAccountStore for SqliteMailStore {
                     id, display_name, email,
                     imap_host, imap_port, imap_security, imap_username,
                     smtp_host, smtp_port, smtp_security, smtp_username,
-                    last_sync_at_ms, provider
-                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
+                    last_sync_at_ms, provider, sender_name
+                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
                  ON CONFLICT(id) DO UPDATE SET
                     provider = excluded.provider,
                     display_name = excluded.display_name,
+                    sender_name = excluded.sender_name,
                     email = excluded.email,
                     imap_host = excluded.imap_host,
                     imap_port = excluded.imap_port,
@@ -2879,6 +2881,11 @@ impl MailAccountStore for SqliteMailStore {
                     account.smtp_username,
                     account.last_sync_at_ms,
                     mail_provider_to_str(account.provider),
+                    account
+                        .email
+                        .display_name()
+                        .map(str::trim)
+                        .filter(|name| !name.is_empty()),
                 ],
             )
             .map_err(storage_error)?;
@@ -3795,6 +3802,10 @@ fn migrate(
 
     if version < 20 {
         apply_migration_v20(connection)?;
+    }
+
+    if version < 21 {
+        apply_migration_v21(connection)?;
     }
 
     Ok(())
@@ -5188,6 +5199,35 @@ fn apply_migration_v20(connection: &mut Connection) -> Result<(), ApplicationErr
     transaction.commit().map_err(storage_error)
 }
 
+/// Stores the name recipients see as the sender, separate from the account
+/// label. Until now the label, such as "Gmail" or "Work", was sent as the
+/// sender name. Existing accounts start without a sender name, so they send
+/// the bare address until the user enters one.
+fn apply_migration_v21(connection: &mut Connection) -> Result<(), ApplicationError> {
+    let transaction = connection.transaction().map_err(storage_error)?;
+    let has_sender_name: bool = transaction
+        .query_row(
+            "SELECT EXISTS(
+                SELECT 1 FROM pragma_table_info('mail_accounts') WHERE name = 'sender_name'
+            )",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(storage_error)?;
+    if !has_sender_name {
+        transaction
+            .execute_batch(
+                "ALTER TABLE mail_accounts ADD COLUMN sender_name TEXT
+                    CHECK (sender_name IS NULL OR length(sender_name) BETWEEN 1 AND 255);",
+            )
+            .map_err(storage_error)?;
+    }
+    transaction
+        .execute_batch("PRAGMA user_version = 21;")
+        .map_err(storage_error)?;
+    transaction.commit().map_err(storage_error)
+}
+
 fn search_expression(
     query: &str,
     include_content: bool,
@@ -5243,6 +5283,7 @@ struct RawMailAccount {
     smtp_security: String,
     smtp_username: String,
     last_sync_at_ms: Option<i64>,
+    sender_name: Option<String>,
 }
 
 impl RawMailAccount {
@@ -5250,8 +5291,7 @@ impl RawMailAccount {
         Ok(MailAccount {
             id: AccountId::parse(self.id).map_err(invalid_data)?,
             provider: mail_provider_from_str(&self.provider)?,
-            email: MailAddress::new(self.email, Some(self.display_name.clone()))
-                .map_err(invalid_data)?,
+            email: MailAddress::new(self.email, self.sender_name).map_err(invalid_data)?,
             display_name: self.display_name,
             imap_host: self.imap_host,
             imap_port: self.imap_port,
@@ -5787,6 +5827,28 @@ mod tests {
             aliases: Vec::new(),
             last_sync_at_ms: None,
         }
+    }
+
+    #[test]
+    fn stores_the_sender_name_apart_from_the_account_label() {
+        let mut store = SqliteMailStore::open_in_memory().expect("profile");
+        let mut account = mail_account();
+        account.email = MailAddress::new("user@example.org", Some("Timm Beckmann".into()))
+            .expect("named address");
+        store.save_mail_account(&account).expect("save account");
+        let stored = &store.list_mail_accounts().expect("accounts")[0];
+        assert_eq!(stored.display_name, "Arbeit");
+        assert_eq!(stored.email.display_name(), Some("Timm Beckmann"));
+
+        // Without a sender name the label is not used in its place.
+        account.email = MailAddress::new("user@example.org", None).expect("bare address");
+        store.save_mail_account(&account).expect("save account");
+        let stored = &store.list_mail_accounts().expect("accounts")[0];
+        assert_eq!(stored.email.display_name(), None);
+        assert_eq!(
+            stored.sender_identity("user@example.org"),
+            MailAddress::new("user@example.org", None).ok()
+        );
     }
 
     #[test]

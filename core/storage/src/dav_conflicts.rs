@@ -368,7 +368,7 @@ mod tests {
             connection
                 .query_row("PRAGMA user_version", [], |row| row.get::<_, u32>(0))
                 .unwrap(),
-            20
+            crate::CURRENT_SCHEMA_VERSION
         );
         assert_eq!(
             connection

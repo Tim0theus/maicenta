@@ -2433,6 +2433,7 @@ impl SseDecode for crate::api::workspace::MailAccountDto {
         let mut var_smtpPort = <u16>::sse_decode(deserializer);
         let mut var_smtpSecurity = <String>::sse_decode(deserializer);
         let mut var_smtpUsername = <String>::sse_decode(deserializer);
+        let mut var_senderName = <Option<String>>::sse_decode(deserializer);
         let mut var_authentication = <String>::sse_decode(deserializer);
         let mut var_oauthProvider = <Option<String>>::sse_decode(deserializer);
         let mut var_aliases =
@@ -2451,6 +2452,7 @@ impl SseDecode for crate::api::workspace::MailAccountDto {
             smtp_port: var_smtpPort,
             smtp_security: var_smtpSecurity,
             smtp_username: var_smtpUsername,
+            sender_name: var_senderName,
             authentication: var_authentication,
             oauth_provider: var_oauthProvider,
             aliases: var_aliases,
@@ -2474,6 +2476,7 @@ impl SseDecode for crate::api::workspace::MailAccountInput {
         let mut var_smtpPort = <u16>::sse_decode(deserializer);
         let mut var_smtpSecurity = <String>::sse_decode(deserializer);
         let mut var_smtpUsername = <String>::sse_decode(deserializer);
+        let mut var_senderName = <Option<String>>::sse_decode(deserializer);
         let mut var_aliases =
             <Vec<crate::api::workspace::SenderAliasDto>>::sse_decode(deserializer);
         return crate::api::workspace::MailAccountInput {
@@ -2489,6 +2492,7 @@ impl SseDecode for crate::api::workspace::MailAccountInput {
             smtp_port: var_smtpPort,
             smtp_security: var_smtpSecurity,
             smtp_username: var_smtpUsername,
+            sender_name: var_senderName,
             aliases: var_aliases,
         };
     }
@@ -2874,6 +2878,7 @@ impl SseDecode for crate::api::workspace::WorkspaceSnapshot {
             <Vec<crate::api::workspace::CollectionDto>>::sse_decode(deserializer);
         let mut var_syncWarnings = <Vec<String>>::sse_decode(deserializer);
         let mut var_catalogMessagesRemaining = <u32>::sse_decode(deserializer);
+        let mut var_mailboxesRemaining = <u32>::sse_decode(deserializer);
         let mut var_deltaMailboxesSynchronized = <u32>::sse_decode(deserializer);
         let mut var_fullMailboxesReconciled = <u32>::sse_decode(deserializer);
         let mut var_qresyncMailboxesSynchronized = <u32>::sse_decode(deserializer);
@@ -2893,6 +2898,7 @@ impl SseDecode for crate::api::workspace::WorkspaceSnapshot {
             collections: var_collections,
             sync_warnings: var_syncWarnings,
             catalog_messages_remaining: var_catalogMessagesRemaining,
+            mailboxes_remaining: var_mailboxesRemaining,
             delta_mailboxes_synchronized: var_deltaMailboxesSynchronized,
             full_mailboxes_reconciled: var_fullMailboxesReconciled,
             qresync_mailboxes_synchronized: var_qresyncMailboxesSynchronized,
@@ -3567,6 +3573,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace::MailAccountDto {
             self.smtp_port.into_into_dart().into_dart(),
             self.smtp_security.into_into_dart().into_dart(),
             self.smtp_username.into_into_dart().into_dart(),
+            self.sender_name.into_into_dart().into_dart(),
             self.authentication.into_into_dart().into_dart(),
             self.oauth_provider.into_into_dart().into_dart(),
             self.aliases.into_into_dart().into_dart(),
@@ -3602,6 +3609,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace::MailAccountInput {
             self.smtp_port.into_into_dart().into_dart(),
             self.smtp_security.into_into_dart().into_dart(),
             self.smtp_username.into_into_dart().into_dart(),
+            self.sender_name.into_into_dart().into_dart(),
             self.aliases.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -3906,6 +3914,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace::WorkspaceSnapshot 
             self.collections.into_into_dart().into_dart(),
             self.sync_warnings.into_into_dart().into_dart(),
             self.catalog_messages_remaining.into_into_dart().into_dart(),
+            self.mailboxes_remaining.into_into_dart().into_dart(),
             self.delta_mailboxes_synchronized
                 .into_into_dart()
                 .into_dart(),
@@ -4359,6 +4368,7 @@ impl SseEncode for crate::api::workspace::MailAccountDto {
         <u16>::sse_encode(self.smtp_port, serializer);
         <String>::sse_encode(self.smtp_security, serializer);
         <String>::sse_encode(self.smtp_username, serializer);
+        <Option<String>>::sse_encode(self.sender_name, serializer);
         <String>::sse_encode(self.authentication, serializer);
         <Option<String>>::sse_encode(self.oauth_provider, serializer);
         <Vec<crate::api::workspace::SenderAliasDto>>::sse_encode(self.aliases, serializer);
@@ -4381,6 +4391,7 @@ impl SseEncode for crate::api::workspace::MailAccountInput {
         <u16>::sse_encode(self.smtp_port, serializer);
         <String>::sse_encode(self.smtp_security, serializer);
         <String>::sse_encode(self.smtp_username, serializer);
+        <Option<String>>::sse_encode(self.sender_name, serializer);
         <Vec<crate::api::workspace::SenderAliasDto>>::sse_encode(self.aliases, serializer);
     }
 }
@@ -4651,6 +4662,7 @@ impl SseEncode for crate::api::workspace::WorkspaceSnapshot {
         <Vec<crate::api::workspace::CollectionDto>>::sse_encode(self.collections, serializer);
         <Vec<String>>::sse_encode(self.sync_warnings, serializer);
         <u32>::sse_encode(self.catalog_messages_remaining, serializer);
+        <u32>::sse_encode(self.mailboxes_remaining, serializer);
         <u32>::sse_encode(self.delta_mailboxes_synchronized, serializer);
         <u32>::sse_encode(self.full_mailboxes_reconciled, serializer);
         <u32>::sse_encode(self.qresync_mailboxes_synchronized, serializer);

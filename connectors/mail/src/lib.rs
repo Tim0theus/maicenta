@@ -446,9 +446,11 @@ async fn test_account_inner(
 /// attachment metadata records per mailbox are catalogued during each pass;
 /// the caller can immediately continue while `catalog_remaining` is non-zero.
 ///
-/// Once `stop` is set, the pass ends before the next mailbox. The result then
-/// lists every mailbox but carries states and messages only for the mailboxes
-/// synchronized so far, so the caller can save it as usual.
+/// Once `stop` is set, or after `mailbox_limit` mailboxes, the pass ends
+/// before the next mailbox. The result then lists every mailbox but carries
+/// states and messages only for the mailboxes synchronized so far, so the
+/// caller can save it as usual. A first pass limited to one mailbox shows the
+/// folder list and the inbox quickly; the next pass continues with the rest.
 ///
 /// # Errors
 ///
@@ -459,6 +461,7 @@ pub async fn synchronize_mailboxes(
     known_messages: &[KnownRemoteMessage],
     mailbox_checkpoints: &[RemoteMailboxCheckpoint],
     message_limit_per_mailbox: usize,
+    mailbox_limit: usize,
     stop: &AtomicBool,
 ) -> Result<ImapSyncResult, ConnectorError> {
     tokio::time::timeout(
@@ -469,6 +472,7 @@ pub async fn synchronize_mailboxes(
             known_messages,
             mailbox_checkpoints,
             message_limit_per_mailbox,
+            mailbox_limit,
             stop,
         ),
     )
@@ -902,6 +906,7 @@ async fn synchronize_mailboxes_inner(
     known_messages: &[KnownRemoteMessage],
     mailbox_checkpoints: &[RemoteMailboxCheckpoint],
     message_limit_per_mailbox: usize,
+    mailbox_limit: usize,
     stop: &AtomicBool,
 ) -> Result<ImapSyncResult, ConnectorError> {
     validate_account(account)?;
@@ -914,6 +919,7 @@ async fn synchronize_mailboxes_inner(
                 known_messages,
                 mailbox_checkpoints,
                 message_limit_per_mailbox,
+                mailbox_limit,
                 stop,
             )
             .await;
@@ -927,6 +933,7 @@ async fn synchronize_mailboxes_inner(
                 known_messages,
                 mailbox_checkpoints,
                 message_limit_per_mailbox,
+                mailbox_limit,
                 stop,
             )
             .await;
@@ -1216,6 +1223,7 @@ async fn synchronize_session<T>(
     known_messages: &[KnownRemoteMessage],
     mailbox_checkpoints: &[RemoteMailboxCheckpoint],
     message_limit_per_mailbox: usize,
+    mailbox_limit: usize,
     stop: &AtomicBool,
 ) -> Result<ImapSyncResult, ConnectorError>
 where
@@ -1284,7 +1292,7 @@ where
     let mut flag_updates = Vec::new();
     let mut mailbox_states = Vec::new();
     for mailbox in selected_mailboxes {
-        if stop.load(Ordering::Relaxed) {
+        if stop.load(Ordering::Relaxed) || mailbox_states.len() >= mailbox_limit {
             break;
         }
         let checkpoint = mailbox_checkpoints
