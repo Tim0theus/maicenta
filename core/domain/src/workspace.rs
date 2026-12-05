@@ -48,7 +48,7 @@ pub struct MailAccount {
     /// Additional sender addresses the provider lets this account submit as,
     /// for example aliases configured at Strato, IONOS or mailbox.org, or
     /// Exchange "send as" addresses. The primary `email` is never repeated
-    /// here. An alias without a display name uses `display_name`.
+    /// here. An alias without a display name uses the sender name of `email`.
     pub aliases: Vec<MailAddress>,
     pub last_sync_at_ms: Option<i64>,
 }
@@ -57,13 +57,18 @@ impl MailAccount {
     /// Resolves the sender identity used for a message sent from `address`.
     ///
     /// The primary address and every configured alias are accepted, compared
-    /// case-insensitively. The returned address always carries a display
-    /// name: the alias's own name or, as a fallback, the account name.
+    /// case-insensitively. The returned address carries the alias's own
+    /// name or, as a fallback, the sender name of the primary `email`. The
+    /// account's `display_name` is only a label in the app and is never sent:
+    /// without a sender name, recipients see the bare address.
     /// Returns `None` for an address that does not belong to this account so
     /// a composer can never submit with an arbitrary `From` header.
     #[must_use]
     pub fn sender_identity(&self, address: &str) -> Option<MailAddress> {
-        let fallback_name = Some(self.display_name.trim())
+        let fallback_name = self
+            .email
+            .display_name()
+            .map(str::trim)
             .filter(|name| !name.is_empty())
             .map(str::to_owned);
         if self.email.address().eq_ignore_ascii_case(address) {
@@ -326,8 +331,9 @@ mod tests {
         let account = MailAccount {
             id: AccountId::parse("strato").expect("account id"),
             provider: MailProvider::ImapSmtp,
-            display_name: "Timm Beckmann".into(),
-            email: MailAddress::new("timm@example.org", None).expect("primary"),
+            display_name: "Strato".into(),
+            email: MailAddress::new("timm@example.org", Some("Timm Beckmann".into()))
+                .expect("primary"),
             imap_host: "imap.example.org".into(),
             imap_port: 993,
             imap_security: TransportSecurity::Tls,
@@ -360,6 +366,21 @@ mod tests {
         assert_eq!(unnamed.display_name(), Some("Timm Beckmann"));
 
         assert_eq!(account.sender_identity("ceo@bank.example"), None);
+
+        // The account label "Strato" is never sent; without a sender name
+        // recipients see the bare address.
+        let unnamed_account = MailAccount {
+            email: MailAddress::new("timm@example.org", None).expect("primary"),
+            ..account
+        };
+        let bare = unnamed_account
+            .sender_identity("timm@example.org")
+            .expect("primary");
+        assert_eq!(bare.display_name(), None);
+        let alias = unnamed_account
+            .sender_identity("info@example.org")
+            .expect("alias");
+        assert_eq!(alias.display_name(), None);
     }
 
     #[test]

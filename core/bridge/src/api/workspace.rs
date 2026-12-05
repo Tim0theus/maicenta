@@ -531,6 +531,10 @@ pub struct WorkspaceSnapshot {
     /// Compact IMAP catalogue entries still scheduled for automatic
     /// continuation after the current synchronization pass.
     pub catalog_messages_remaining: u32,
+    /// Mailboxes the pass did not reach, for example after the quick first
+    /// pass of a new account that only fetches the folder list and the
+    /// inbox. The app continues right away while this is non-zero.
+    pub mailboxes_remaining: u32,
     pub delta_mailboxes_synchronized: u32,
     pub full_mailboxes_reconciled: u32,
     pub qresync_mailboxes_synchronized: u32,
@@ -702,6 +706,9 @@ pub struct MailAccountDto {
     pub smtp_port: u16,
     pub smtp_security: String,
     pub smtp_username: String,
+    /// Name recipients see as the sender; `None` sends the bare address.
+    /// The `display_name` is only the account's label in the app.
+    pub sender_name: Option<String>,
     pub authentication: String,
     pub oauth_provider: Option<String>,
     /// Send-as aliases in their configured order.
@@ -799,6 +806,9 @@ pub struct MailAccountInput {
     pub smtp_port: u16,
     pub smtp_security: String,
     pub smtp_username: String,
+    /// Name recipients see as the sender; blank or `None` sends the bare
+    /// address. Never derived from `display_name`, the account's label.
+    pub sender_name: Option<String>,
     /// Complete replacement list of send-as aliases. Saving an account with an
     /// empty list removes all aliases, so callers must pass the existing ones
     /// when only credentials or server settings change.
@@ -2744,6 +2754,7 @@ async fn synchronize_mail_accounts_until(
         .map_err(|error| error.to_string())?;
     let mut sync_warnings = Vec::new();
     let mut catalog_messages_remaining = 0_u32;
+    let mut mailboxes_remaining = 0_u32;
     let mut delta_mailboxes_synchronized = 0_u32;
     let mut full_mailboxes_reconciled = 0_u32;
     let mut qresync_mailboxes_synchronized = 0_u32;
@@ -2755,6 +2766,8 @@ async fn synchronize_mail_accounts_until(
             Ok(report) => {
                 catalog_messages_remaining =
                     catalog_messages_remaining.saturating_add(report.catalog_messages_remaining);
+                mailboxes_remaining =
+                    mailboxes_remaining.saturating_add(report.mailboxes_remaining);
                 delta_mailboxes_synchronized = delta_mailboxes_synchronized
                     .saturating_add(report.delta_mailboxes_synchronized);
                 full_mailboxes_reconciled =
@@ -2775,6 +2788,7 @@ async fn synchronize_mail_accounts_until(
     let mut snapshot = load_snapshot(&store)?;
     snapshot.sync_warnings = sync_warnings;
     snapshot.catalog_messages_remaining = catalog_messages_remaining;
+    snapshot.mailboxes_remaining = mailboxes_remaining;
     snapshot.delta_mailboxes_synchronized = delta_mailboxes_synchronized;
     snapshot.full_mailboxes_reconciled = full_mailboxes_reconciled;
     snapshot.qresync_mailboxes_synchronized = qresync_mailboxes_synchronized;
@@ -3029,6 +3043,7 @@ fn attachment_content_type(path: &Path) -> &'static str {
 struct AccountSyncReport {
     warnings: Vec<String>,
     catalog_messages_remaining: u32,
+    mailboxes_remaining: u32,
     delta_mailboxes_synchronized: u32,
     full_mailboxes_reconciled: u32,
     qresync_mailboxes_synchronized: u32,
@@ -3514,6 +3529,7 @@ async fn synchronize_graph_account(
     Ok(AccountSyncReport {
         warnings,
         catalog_messages_remaining,
+        mailboxes_remaining: 0,
         delta_mailboxes_synchronized: u32::try_from(synchronized.mailbox_states.len())
             .unwrap_or(u32::MAX),
         full_mailboxes_reconciled: 0,
@@ -3621,16 +3637,32 @@ async fn synchronize_imap_account(
             })
         })
         .collect::<Vec<_>>();
+    // The first pass of a new account fetches only the folder list and the
+    // inbox, so its newest mail appears within seconds; the app starts the
+    // next pass for the other folders right away.
+    let mailbox_limit = if mailbox_checkpoints.is_empty() {
+        1
+    } else {
+        usize::MAX
+    };
     let synchronized = synchronize_mailboxes(
         account,
         credential.connector_credential(),
         &known_messages,
         &mailbox_checkpoints,
         25,
+        mailbox_limit,
         stop,
     )
     .await
     .map_err(|error| error.to_string())?;
+    let mailboxes_remaining = u32::try_from(
+        synchronized
+            .mailboxes
+            .len()
+            .saturating_sub(synchronized.mailbox_states.len()),
+    )
+    .unwrap_or(u32::MAX);
     let mut store = open_profile_store(database_path)?;
     let existing_mailboxes = store
         .list_mailboxes(&account.id)
@@ -3750,6 +3782,7 @@ async fn synchronize_imap_account(
     Ok(AccountSyncReport {
         warnings,
         catalog_messages_remaining,
+        mailboxes_remaining,
         delta_mailboxes_synchronized: u32::try_from(delta_mailboxes_synchronized)
             .unwrap_or(u32::MAX),
         full_mailboxes_reconciled: u32::try_from(full_mailboxes_reconciled).unwrap_or(u32::MAX),
@@ -3999,6 +4032,12 @@ fn mail_account_from_input(input: MailAccountInput) -> Result<MailAccount, Strin
     }
     let provider = parse_mail_provider(&input.provider)?;
     let display_name = validated_text(input.display_name, "account display name", 100)?;
+    let sender_name = input
+        .sender_name
+        .map(|name| name.trim().to_owned())
+        .filter(|name| !name.is_empty())
+        .map(|name| validated_text(name, "sender name", 255))
+        .transpose()?;
     let imap_host = validated_server_name(input.imap_host, "IMAP server")?;
     let smtp_host = validated_server_name(input.smtp_host, "SMTP server")?;
     let imap_username = validated_text(input.imap_username, "IMAP username", 320)?;
@@ -4010,8 +4049,7 @@ fn mail_account_from_input(input: MailAccountInput) -> Result<MailAccount, Strin
     Ok(MailAccount {
         id,
         provider,
-        email: MailAddress::new(input.email, Some(display_name.clone()))
-            .map_err(|error| error.to_string())?,
+        email: MailAddress::new(input.email, sender_name).map_err(|error| error.to_string())?,
         display_name,
         imap_host,
         imap_port: input.imap_port,
@@ -4382,6 +4420,7 @@ fn load_snapshot(store: &SqliteMailStore) -> Result<WorkspaceSnapshot, String> {
             .collect(),
         sync_warnings: Vec::new(),
         catalog_messages_remaining: 0,
+        mailboxes_remaining: 0,
         delta_mailboxes_synchronized: 0,
         full_mailboxes_reconciled: 0,
         qresync_mailboxes_synchronized: 0,
@@ -4658,6 +4697,7 @@ fn mail_account_dto(account: MailAccount, oauth_provider: Option<String>) -> Mai
         smtp_port: account.smtp_port,
         smtp_security: transport_security_name(account.smtp_security).into(),
         smtp_username: account.smtp_username,
+        sender_name: account.email.display_name().map(str::to_owned),
         authentication: authentication.into(),
         oauth_provider,
         aliases: account
@@ -5481,6 +5521,7 @@ mod tests {
             smtp_port: 587,
             smtp_security: "starttls".into(),
             smtp_username: "user@example.org".into(),
+            sender_name: None,
             aliases: Vec::new(),
         })
         .expect("account");
@@ -5547,6 +5588,7 @@ mod tests {
             smtp_port: 587,
             smtp_security: "starttls".into(),
             smtp_username: "user@example.org".into(),
+            sender_name: None,
             aliases: Vec::new(),
         })
         .expect("account");
@@ -5654,6 +5696,7 @@ aW5jb21pbmcgYnl0ZXM=
             smtp_port: 587,
             smtp_security: "starttls".into(),
             smtp_username: "user@example.org".into(),
+            sender_name: None,
             aliases: Vec::new(),
         })
         .expect("account");
@@ -5741,6 +5784,7 @@ aW5jb21pbmcgYnl0ZXM=
                 smtp_port: 587,
                 smtp_security: "starttls".into(),
                 smtp_username: "alex@example.org".into(),
+                sender_name: None,
                 aliases: Vec::new(),
             },
             OAuthTokenInput {
@@ -5807,6 +5851,7 @@ aW5jb21pbmcgYnl0ZXM=
                     smtp_port: 1,
                     smtp_security: "tls".into(),
                     smtp_username: format!("{id}@example.org"),
+                    sender_name: None,
                     aliases: Vec::new(),
                 },
                 "password-marker".into(),
@@ -5855,6 +5900,7 @@ aW5jb21pbmcgYnl0ZXM=
             smtp_port: 465,
             smtp_security: "tls".into(),
             smtp_username: "alex@gmail.com".into(),
+            sender_name: None,
             aliases: Vec::new(),
         };
         let tokens = |client_secret: Option<&str>| OAuthTokenInput {
@@ -5941,6 +5987,7 @@ aW5jb21pbmcgYnl0ZXM=
                 smtp_port: 587,
                 smtp_security: "starttls".into(),
                 smtp_username: "portable@example.org".into(),
+                sender_name: None,
                 aliases: Vec::new(),
             },
             "vault-secret-marker".into(),
@@ -5986,6 +6033,7 @@ aW5jb21pbmcgYnl0ZXM=
             smtp_port: 587,
             smtp_security: "starttls".into(),
             smtp_username: "portable@example.org".into(),
+            sender_name: None,
             aliases: Vec::new(),
         })
         .expect("restored account id");
@@ -6192,6 +6240,7 @@ aW5jb21pbmcgYnl0ZXM=
                 smtp_port: 465,
                 smtp_security: "tls".into(),
                 smtp_username: "user@example.org".into(),
+                sender_name: None,
                 aliases: vec![SenderAliasDto {
                     address: "kontakt@example.org".into(),
                     display_name: Some("Support".into()),

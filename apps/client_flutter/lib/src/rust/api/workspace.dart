@@ -6,7 +6,7 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `attachment_content_type`, `attachment_object_path`, `bounded_line`, `cache_remote_message`, `calendar_event_dto`, `cleanup_import_backups`, `collection_dto`, `compact_preview`, `connector_credential`, `contact_dto`, `contact_label_key`, `copy_local_attachment`, `current_timestamp_ms`, `dav_account_dto`, `dav_account_from_input`, `discovered_collection_dto`, `draft_recipient_list`, `imap_identities`, `import_backup_path`, `install_staged_profile`, `is_iso_calendar_date`, `load_account_credential`, `load_outgoing_attachments`, `load_snapshot`, `load_stored_outgoing_attachments`, `local_mailbox`, `mail_account_dto`, `mail_account_from_input`, `mail_provider_name`, `mailbox_dto`, `mailbox_role_name`, `message_dto`, `message_dtos`, `migrate_legacy_credentials`, `next_sync_metadata`, `oauth_access_token`, `oauth_refresh_form`, `open_profile_store`, `optional_text`, `parse_contact_label`, `parse_mail_provider`, `parse_task_priority`, `parse_task_status`, `parse_transport_security`, `persist_attachment_objects`, `plain_text_as_html`, `profile_object_root`, `profile_vault`, `recurrence_dto`, `recurrence_from_dto`, `remote_mailbox_id`, `remote_message_id`, `remove_attachment_objects`, `remove_oauth_secrets`, `replace_cached_vault`, `required_secret`, `rollback_imported_profile`, `seed_local_area`, `sender_aliases_from_input`, `synchronize_account`, `synchronize_graph_account`, `synchronize_imap_account`, `synchronize_mail_accounts_until`, `synchronize_pending_drafts`, `synchronized_draft_ids`, `task_dto`, `task_priority_key`, `task_status_key`, `transport_security_name`, `validate_combined_outgoing_attachments`, `validate_draft_metadata`, `validate_oauth_provider_for_account`, `validate_oauth_token_endpoint`, `validate_oauth_token_input`, `validate_outgoing_attachment_set`, `validated_display_name`, `validated_server_name`, `validated_text`, `welcome_message`, `write_exported_attachment`
+// These functions are ignored because they are not marked as `pub`: `attachment_content_type`, `attachment_object_path`, `bounded_line`, `cache_remote_message`, `calendar_event_dto`, `cleanup_import_backups`, `collection_dto`, `compact_preview`, `connector_credential`, `contact_dto`, `contact_label_key`, `copy_local_attachment`, `current_timestamp_ms`, `dav_account_dto`, `dav_account_from_input`, `discovered_collection_dto`, `draft_recipient_list`, `imap_identities`, `import_backup_path`, `install_staged_profile`, `is_iso_calendar_date`, `is_rejected_sign_in`, `load_account_credential_refreshing`, `load_account_credential`, `load_outgoing_attachments`, `load_snapshot`, `load_stored_outgoing_attachments`, `local_mailbox`, `mail_account_dto`, `mail_account_from_input`, `mail_provider_name`, `mailbox_dto`, `mailbox_role_name`, `message_dto`, `message_dtos`, `migrate_legacy_credentials`, `next_sync_metadata`, `oauth_access_token`, `oauth_refresh_form`, `open_profile_store`, `optional_text`, `parse_contact_label`, `parse_mail_provider`, `parse_task_priority`, `parse_task_status`, `parse_transport_security`, `persist_attachment_objects`, `plain_text_as_html`, `profile_object_root`, `profile_vault`, `reauthentication_required`, `recurrence_dto`, `recurrence_from_dto`, `remote_mailbox_id`, `remote_message_id`, `remove_attachment_objects`, `remove_oauth_secrets`, `replace_cached_vault`, `required_secret`, `rollback_imported_profile`, `seed_local_area`, `sender_aliases_from_input`, `synchronize_account`, `synchronize_graph_account`, `synchronize_imap_account`, `synchronize_mail_accounts_until`, `synchronize_pending_drafts`, `synchronized_draft_ids`, `task_dto`, `task_priority_key`, `task_status_key`, `transport_security_name`, `validate_combined_outgoing_attachments`, `validate_draft_metadata`, `validate_oauth_provider_for_account`, `validate_oauth_token_endpoint`, `validate_oauth_token_input`, `validate_outgoing_attachment_set`, `validated_display_name`, `validated_server_name`, `validated_text`, `welcome_message`, `with_account_credential`, `write_exported_attachment`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AccountSyncReport`, `CachedRemoteInput`, `PendingDraftUpload`, `RemoteAttachmentDescriptor`, `StoredMailCredential`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `from`, `from`
 
@@ -1301,6 +1301,10 @@ class MailAccountDto {
   final int smtpPort;
   final String smtpSecurity;
   final String smtpUsername;
+
+  /// Name recipients see as the sender; `None` sends the bare address.
+  /// The `display_name` is only the account's label in the app.
+  final String? senderName;
   final String authentication;
   final String? oauthProvider;
 
@@ -1321,6 +1325,7 @@ class MailAccountDto {
     required this.smtpPort,
     required this.smtpSecurity,
     required this.smtpUsername,
+    this.senderName,
     required this.authentication,
     this.oauthProvider,
     required this.aliases,
@@ -1341,6 +1346,7 @@ class MailAccountDto {
       smtpPort.hashCode ^
       smtpSecurity.hashCode ^
       smtpUsername.hashCode ^
+      senderName.hashCode ^
       authentication.hashCode ^
       oauthProvider.hashCode ^
       aliases.hashCode ^
@@ -1363,6 +1369,7 @@ class MailAccountDto {
           smtpPort == other.smtpPort &&
           smtpSecurity == other.smtpSecurity &&
           smtpUsername == other.smtpUsername &&
+          senderName == other.senderName &&
           authentication == other.authentication &&
           oauthProvider == other.oauthProvider &&
           aliases == other.aliases &&
@@ -1389,6 +1396,10 @@ class MailAccountInput {
   final String smtpSecurity;
   final String smtpUsername;
 
+  /// Name recipients see as the sender; blank or `None` sends the bare
+  /// address. Never derived from `display_name`, the account's label.
+  final String? senderName;
+
   /// Complete replacement list of send-as aliases. Saving an account with an
   /// empty list removes all aliases, so callers must pass the existing ones
   /// when only credentials or server settings change.
@@ -1407,6 +1418,7 @@ class MailAccountInput {
     required this.smtpPort,
     required this.smtpSecurity,
     required this.smtpUsername,
+    this.senderName,
     required this.aliases,
   });
 
@@ -1424,6 +1436,7 @@ class MailAccountInput {
       smtpPort.hashCode ^
       smtpSecurity.hashCode ^
       smtpUsername.hashCode ^
+      senderName.hashCode ^
       aliases.hashCode;
 
   @override
@@ -1443,6 +1456,7 @@ class MailAccountInput {
           smtpPort == other.smtpPort &&
           smtpSecurity == other.smtpSecurity &&
           smtpUsername == other.smtpUsername &&
+          senderName == other.senderName &&
           aliases == other.aliases;
 }
 
@@ -1916,6 +1930,11 @@ class WorkspaceSnapshot {
   /// Compact IMAP catalogue entries still scheduled for automatic
   /// continuation after the current synchronization pass.
   final int catalogMessagesRemaining;
+
+  /// Mailboxes the pass did not reach, for example after the quick first
+  /// pass of a new account that only fetches the folder list and the
+  /// inbox. The app continues right away while this is non-zero.
+  final int mailboxesRemaining;
   final int deltaMailboxesSynchronized;
   final int fullMailboxesReconciled;
   final int qresyncMailboxesSynchronized;
@@ -1936,6 +1955,7 @@ class WorkspaceSnapshot {
     required this.collections,
     required this.syncWarnings,
     required this.catalogMessagesRemaining,
+    required this.mailboxesRemaining,
     required this.deltaMailboxesSynchronized,
     required this.fullMailboxesReconciled,
     required this.qresyncMailboxesSynchronized,
@@ -1958,6 +1978,7 @@ class WorkspaceSnapshot {
       collections.hashCode ^
       syncWarnings.hashCode ^
       catalogMessagesRemaining.hashCode ^
+      mailboxesRemaining.hashCode ^
       deltaMailboxesSynchronized.hashCode ^
       fullMailboxesReconciled.hashCode ^
       qresyncMailboxesSynchronized.hashCode ^
@@ -1982,6 +2003,7 @@ class WorkspaceSnapshot {
           collections == other.collections &&
           syncWarnings == other.syncWarnings &&
           catalogMessagesRemaining == other.catalogMessagesRemaining &&
+          mailboxesRemaining == other.mailboxesRemaining &&
           deltaMailboxesSynchronized == other.deltaMailboxesSynchronized &&
           fullMailboxesReconciled == other.fullMailboxesReconciled &&
           qresyncMailboxesSynchronized == other.qresyncMailboxesSynchronized &&

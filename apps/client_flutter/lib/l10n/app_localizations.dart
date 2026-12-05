@@ -395,8 +395,14 @@ abstract class AppLocalizations {
   /// No description provided for @accountSetupAccountName.
   ///
   /// In de, this message translates to:
-  /// **'Kontoname'**
+  /// **'Kontoname (nur in MAICENTA sichtbar)'**
   String get accountSetupAccountName;
+
+  /// No description provided for @accountSetupSenderName.
+  ///
+  /// In de, this message translates to:
+  /// **'Dein Name (sehen Empfänger als Absender)'**
+  String get accountSetupSenderName;
 
   /// No description provided for @accountSetupEmailAddress.
   ///
@@ -1247,6 +1253,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Nur markiert'**
   String get messageFilterFlaggedOnly;
+
+  /// No description provided for @messageListFirstSync.
+  ///
+  /// In de, this message translates to:
+  /// **'Deine E-Mails werden geladen …\nDie neuesten Nachrichten erscheinen gleich.'**
+  String get messageListFirstSync;
 
   /// No description provided for @messageListEmpty.
   ///

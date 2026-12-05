@@ -1643,6 +1643,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     if (!automatic) showNotice(context.l10n.shellSyncRunning);
     final warnings = <String>{};
     int? previousRemaining;
+    var partialPasses = 0;
     String? davSummary;
     try {
       while (mailAccounts.isNotEmpty &&
@@ -1654,6 +1655,15 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         warnings.addAll(snapshot.syncWarnings);
         replaceWorkspace(snapshot);
         final remaining = snapshot.catalogMessagesRemaining;
+        // A pass that left folders out, like the quick first pass of a new
+        // account, continues right away. Its counts cover only the folders
+        // it reached, so it is no measure for the stall check.
+        if (snapshot.mailboxesRemaining > 0 && partialPasses < 3) {
+          partialPasses++;
+          previousRemaining = null;
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          continue;
+        }
         if (remaining == 0) break;
         if (previousRemaining != null && remaining >= previousRemaining) {
           warnings.add(context.l10n.shellCatalogStalled);
@@ -3481,6 +3491,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   Widget moduleView() {
     return switch (module) {
       WorkspaceModule.mail => MailWorkspace(
+        firstSyncRunning:
+            synchronizing &&
+            mailAccounts.any((account) => account.lastSyncAt == null),
         messages: filteredMessages,
         folders: visibleFolders,
         accounts: mailAccounts,
@@ -4045,6 +4058,9 @@ enum _AccountSetupStep { identity, method }
 class _AccountSetupDialogState extends State<AccountSetupDialog> {
   late String accountId;
   final displayName = TextEditingController();
+
+  /// The name recipients see as the sender; empty sends the bare address.
+  final senderName = TextEditingController();
   final email = TextEditingController();
   final imapHost = TextEditingController();
   final imapPort = TextEditingController(text: '993');
@@ -4090,6 +4106,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
     accountId =
         account?.id ?? 'account.${DateTime.now().microsecondsSinceEpoch}';
     displayName.text = account?.displayName ?? '';
+    senderName.text = account?.senderName ?? '';
     email.text = account?.email ?? '';
     imapHost.text = account?.imapHost ?? '';
     imapPort.text = '${account?.imapPort ?? 993}';
@@ -4149,6 +4166,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
   @override
   void dispose() {
     displayName.dispose();
+    senderName.dispose();
     email.dispose();
     imapHost.dispose();
     imapPort.dispose();
@@ -4234,6 +4252,9 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
       smtpPort: parsedSmtpPort,
       smtpSecurity: smtpSecurity,
       smtpUsername: smtpUsername.text.trim(),
+      senderName: senderName.text.trim().isEmpty
+          ? null
+          : senderName.text.trim(),
       authentication: oauthProvider == null ? 'password' : 'oauth2',
       oauthProvider: oauthProvider?.storageName,
       aliases: widget.existing?.aliases ?? const [],
@@ -4744,6 +4765,11 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
         ),
         const SizedBox(height: 14),
         _AccountField(
+          key: const Key('account-sender-name'),
+          label: context.l10n.accountSetupSenderName,
+          controller: senderName,
+        ),
+        _AccountField(
           key: const Key('account-display-name'),
           label: context.l10n.accountSetupAccountName,
           controller: displayName,
@@ -4773,6 +4799,14 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
           email.text.trim(),
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
+        if (isEditing) ...[
+          const SizedBox(height: 10),
+          _AccountField(
+            key: const Key('account-sender-name'),
+            label: context.l10n.accountSetupSenderName,
+            controller: senderName,
+          ),
+        ],
         if (detected != null) ...[
           const SizedBox(height: 2),
           Text(
@@ -6163,6 +6197,7 @@ class MailWorkspace extends StatelessWidget {
     required this.onMessageDropped,
     required this.onFavoriteFolderOrderChanged,
     required this.totalMessageCount,
+    this.firstSyncRunning = false,
     required this.hasMoreMessages,
     required this.loadingMoreMessages,
     required this.onLoadMoreMessages,
@@ -6202,6 +6237,10 @@ class MailWorkspace extends StatelessWidget {
   final void Function(DemoMessage message, MailFolder folder) onMessageDropped;
   final ValueChanged<List<String>> onFavoriteFolderOrderChanged;
   final int totalMessageCount;
+
+  /// Whether a new account is fetching its mail for the first time, so an
+  /// empty list means "not loaded yet" rather than "no mail".
+  final bool firstSyncRunning;
   final bool hasMoreMessages;
   final bool loadingMoreMessages;
   final VoidCallback onLoadMoreMessages;
@@ -6261,6 +6300,7 @@ class MailWorkspace extends StatelessWidget {
                         : 355
                   : constraints.maxWidth - (folderPaneShown ? 245 : 0),
               child: MessageList(
+                firstSyncRunning: firstSyncRunning,
                 messages: messages,
                 folders: folders,
                 selectedIndex: selectedMessage,
@@ -7021,6 +7061,7 @@ class FolderTile extends StatelessWidget {
 class MessageList extends StatelessWidget {
   const MessageList({
     super.key,
+    this.firstSyncRunning = false,
     required this.messages,
     required this.folders,
     required this.selectedIndex,
@@ -7038,6 +7079,9 @@ class MessageList extends StatelessWidget {
     required this.onFilterChanged,
   });
 
+  /// Shows a loading hint instead of "no messages" while a new account
+  /// fetches its mail for the first time.
+  final bool firstSyncRunning;
   final List<DemoMessage> messages;
   final List<MailFolder> folders;
   final int selectedIndex;
@@ -7150,7 +7194,31 @@ class MessageList extends StatelessWidget {
             ],
           ),
         ),
-        if (messages.isEmpty)
+        if (messages.isEmpty && firstSyncRunning)
+          Expanded(
+            child: Center(
+              key: const Key('message-list-first-sync'),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    l10n.messageListFirstSync,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: MaicentaPalette.of(context).mutedText,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+        else if (messages.isEmpty)
           Expanded(
             child: Center(
               child: Text(

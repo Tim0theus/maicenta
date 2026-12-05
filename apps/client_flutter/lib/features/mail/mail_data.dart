@@ -200,6 +200,7 @@ class MailAccountConfig {
     required this.smtpPort,
     required this.smtpSecurity,
     required this.smtpUsername,
+    this.senderName,
     this.authentication = 'password',
     this.oauthProvider,
     this.aliases = const [],
@@ -221,6 +222,10 @@ class MailAccountConfig {
   final int smtpPort;
   final String smtpSecurity;
   final String smtpUsername;
+
+  /// Name recipients see as the sender. Without one, mail goes out with the
+  /// bare address; [displayName] is only the account's label in the app.
+  final String? senderName;
   final String authentication;
   final String? oauthProvider;
 
@@ -232,13 +237,13 @@ class MailAccountConfig {
   List<MailSenderIdentity> get senderIdentities => [
     MailSenderIdentity(
       address: email,
-      displayName: displayName,
+      displayName: senderName ?? '',
       isPrimary: true,
     ),
     for (final alias in aliases)
       MailSenderIdentity(
         address: alias.address,
-        displayName: alias.displayName ?? displayName,
+        displayName: alias.displayName ?? senderName ?? '',
       ),
   ];
 
@@ -265,6 +270,7 @@ class MailAccountConfig {
       smtpPort: smtpPort,
       smtpSecurity: smtpSecurity,
       smtpUsername: smtpUsername,
+      senderName: senderName,
       authentication: authentication,
       oauthProvider: oauthProvider,
       aliases: aliases ?? this.aliases,
@@ -290,6 +296,7 @@ class WorkspaceDataSnapshot {
     required this.pendingMailOperations,
     this.syncWarnings = const [],
     this.catalogMessagesRemaining = 0,
+    this.mailboxesRemaining = 0,
     this.deltaMailboxesSynchronized = 0,
     this.fullMailboxesReconciled = 0,
     this.qresyncMailboxesSynchronized = 0,
@@ -318,6 +325,10 @@ class WorkspaceDataSnapshot {
   final int pendingMailOperations;
   final List<String> syncWarnings;
   final int catalogMessagesRemaining;
+
+  /// Mailboxes a synchronization pass did not reach yet, for example after
+  /// the quick first pass of a new account; the next pass continues.
+  final int mailboxesRemaining;
   final int deltaMailboxesSynchronized;
   final int fullMailboxesReconciled;
   final int qresyncMailboxesSynchronized;
@@ -1538,6 +1549,7 @@ WorkspaceDataSnapshot _workspaceData(rust.WorkspaceSnapshot snapshot) {
             smtpUsername: account.smtpUsername,
             authentication: account.authentication,
             oauthProvider: account.oauthProvider,
+            senderName: account.senderName,
             aliases: account.aliases
                 .map(
                   (alias) => MailSenderAlias(
@@ -1557,6 +1569,7 @@ WorkspaceDataSnapshot _workspaceData(rust.WorkspaceSnapshot snapshot) {
     pendingMailOperations: snapshot.pendingMailOperations,
     syncWarnings: snapshot.syncWarnings,
     catalogMessagesRemaining: snapshot.catalogMessagesRemaining,
+    mailboxesRemaining: snapshot.mailboxesRemaining,
     deltaMailboxesSynchronized: snapshot.deltaMailboxesSynchronized,
     fullMailboxesReconciled: snapshot.fullMailboxesReconciled,
     qresyncMailboxesSynchronized: snapshot.qresyncMailboxesSynchronized,
@@ -1616,6 +1629,7 @@ rust.MailAccountInput _mailAccountInput(MailAccountConfig account) {
     smtpPort: account.smtpPort,
     smtpSecurity: account.smtpSecurity,
     smtpUsername: account.smtpUsername,
+    senderName: account.senderName,
     aliases: account.aliases
         .map(
           (alias) => rust.SenderAliasDto(

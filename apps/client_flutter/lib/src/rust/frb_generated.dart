@@ -2408,8 +2408,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MailAccountDto dco_decode_mail_account_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 16)
-      throw Exception('unexpected arr length: expect 16 but see ${arr.length}');
+    if (arr.length != 17)
+      throw Exception('unexpected arr length: expect 17 but see ${arr.length}');
     return MailAccountDto(
       id: dco_decode_String(arr[0]),
       provider: dco_decode_String(arr[1]),
@@ -2423,10 +2423,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       smtpPort: dco_decode_u_16(arr[9]),
       smtpSecurity: dco_decode_String(arr[10]),
       smtpUsername: dco_decode_String(arr[11]),
-      authentication: dco_decode_String(arr[12]),
-      oauthProvider: dco_decode_opt_String(arr[13]),
-      aliases: dco_decode_list_sender_alias_dto(arr[14]),
-      lastSyncAtMs: dco_decode_opt_box_autoadd_i_64(arr[15]),
+      senderName: dco_decode_opt_String(arr[12]),
+      authentication: dco_decode_String(arr[13]),
+      oauthProvider: dco_decode_opt_String(arr[14]),
+      aliases: dco_decode_list_sender_alias_dto(arr[15]),
+      lastSyncAtMs: dco_decode_opt_box_autoadd_i_64(arr[16]),
     );
   }
 
@@ -2434,8 +2435,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MailAccountInput dco_decode_mail_account_input(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 13)
-      throw Exception('unexpected arr length: expect 13 but see ${arr.length}');
+    if (arr.length != 14)
+      throw Exception('unexpected arr length: expect 14 but see ${arr.length}');
     return MailAccountInput(
       id: dco_decode_String(arr[0]),
       provider: dco_decode_String(arr[1]),
@@ -2449,7 +2450,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       smtpPort: dco_decode_u_16(arr[9]),
       smtpSecurity: dco_decode_String(arr[10]),
       smtpUsername: dco_decode_String(arr[11]),
-      aliases: dco_decode_list_sender_alias_dto(arr[12]),
+      senderName: dco_decode_opt_String(arr[12]),
+      aliases: dco_decode_list_sender_alias_dto(arr[13]),
     );
   }
 
@@ -2713,8 +2715,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   WorkspaceSnapshot dco_decode_workspace_snapshot(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 18)
-      throw Exception('unexpected arr length: expect 18 but see ${arr.length}');
+    if (arr.length != 19)
+      throw Exception('unexpected arr length: expect 19 but see ${arr.length}');
     return WorkspaceSnapshot(
       mailboxes: dco_decode_list_mailbox_dto(arr[0]),
       favoriteMailboxIds: dco_decode_list_String(arr[1]),
@@ -2730,10 +2732,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       collections: dco_decode_list_collection_dto(arr[11]),
       syncWarnings: dco_decode_list_String(arr[12]),
       catalogMessagesRemaining: dco_decode_u_32(arr[13]),
-      deltaMailboxesSynchronized: dco_decode_u_32(arr[14]),
-      fullMailboxesReconciled: dco_decode_u_32(arr[15]),
-      qresyncMailboxesSynchronized: dco_decode_u_32(arr[16]),
-      pendingMailOperations: dco_decode_u_32(arr[17]),
+      mailboxesRemaining: dco_decode_u_32(arr[14]),
+      deltaMailboxesSynchronized: dco_decode_u_32(arr[15]),
+      fullMailboxesReconciled: dco_decode_u_32(arr[16]),
+      qresyncMailboxesSynchronized: dco_decode_u_32(arr[17]),
+      pendingMailOperations: dco_decode_u_32(arr[18]),
     );
   }
 
@@ -3467,6 +3470,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_smtpPort = sse_decode_u_16(deserializer);
     var var_smtpSecurity = sse_decode_String(deserializer);
     var var_smtpUsername = sse_decode_String(deserializer);
+    var var_senderName = sse_decode_opt_String(deserializer);
     var var_authentication = sse_decode_String(deserializer);
     var var_oauthProvider = sse_decode_opt_String(deserializer);
     var var_aliases = sse_decode_list_sender_alias_dto(deserializer);
@@ -3484,6 +3488,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       smtpPort: var_smtpPort,
       smtpSecurity: var_smtpSecurity,
       smtpUsername: var_smtpUsername,
+      senderName: var_senderName,
       authentication: var_authentication,
       oauthProvider: var_oauthProvider,
       aliases: var_aliases,
@@ -3506,6 +3511,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_smtpPort = sse_decode_u_16(deserializer);
     var var_smtpSecurity = sse_decode_String(deserializer);
     var var_smtpUsername = sse_decode_String(deserializer);
+    var var_senderName = sse_decode_opt_String(deserializer);
     var var_aliases = sse_decode_list_sender_alias_dto(deserializer);
     return MailAccountInput(
       id: var_id,
@@ -3520,6 +3526,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       smtpPort: var_smtpPort,
       smtpSecurity: var_smtpSecurity,
       smtpUsername: var_smtpUsername,
+      senderName: var_senderName,
       aliases: var_aliases,
     );
   }
@@ -3888,6 +3895,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_collections = sse_decode_list_collection_dto(deserializer);
     var var_syncWarnings = sse_decode_list_String(deserializer);
     var var_catalogMessagesRemaining = sse_decode_u_32(deserializer);
+    var var_mailboxesRemaining = sse_decode_u_32(deserializer);
     var var_deltaMailboxesSynchronized = sse_decode_u_32(deserializer);
     var var_fullMailboxesReconciled = sse_decode_u_32(deserializer);
     var var_qresyncMailboxesSynchronized = sse_decode_u_32(deserializer);
@@ -3907,6 +3915,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       collections: var_collections,
       syncWarnings: var_syncWarnings,
       catalogMessagesRemaining: var_catalogMessagesRemaining,
+      mailboxesRemaining: var_mailboxesRemaining,
       deltaMailboxesSynchronized: var_deltaMailboxesSynchronized,
       fullMailboxesReconciled: var_fullMailboxesReconciled,
       qresyncMailboxesSynchronized: var_qresyncMailboxesSynchronized,
@@ -4527,6 +4536,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_16(self.smtpPort, serializer);
     sse_encode_String(self.smtpSecurity, serializer);
     sse_encode_String(self.smtpUsername, serializer);
+    sse_encode_opt_String(self.senderName, serializer);
     sse_encode_String(self.authentication, serializer);
     sse_encode_opt_String(self.oauthProvider, serializer);
     sse_encode_list_sender_alias_dto(self.aliases, serializer);
@@ -4551,6 +4561,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_16(self.smtpPort, serializer);
     sse_encode_String(self.smtpSecurity, serializer);
     sse_encode_String(self.smtpUsername, serializer);
+    sse_encode_opt_String(self.senderName, serializer);
     sse_encode_list_sender_alias_dto(self.aliases, serializer);
   }
 
@@ -4836,6 +4847,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_list_collection_dto(self.collections, serializer);
     sse_encode_list_String(self.syncWarnings, serializer);
     sse_encode_u_32(self.catalogMessagesRemaining, serializer);
+    sse_encode_u_32(self.mailboxesRemaining, serializer);
     sse_encode_u_32(self.deltaMailboxesSynchronized, serializer);
     sse_encode_u_32(self.fullMailboxesReconciled, serializer);
     sse_encode_u_32(self.qresyncMailboxesSynchronized, serializer);

@@ -943,6 +943,60 @@ void main() {
     expect(find.text('user@example.org'), findsWidgets);
   });
 
+  testWidgets('continues right after a pass that left folders out', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final dataSource = RecordingMailDataSource(
+      configuredAccounts: const [_workAccount],
+      // The quick first pass reaches only the inbox; its small catalogue
+      // count must not make the larger full pass look stalled.
+      syncCatalogRemaining: const [10, 400, 150, 0],
+      syncMailboxesRemaining: const [8],
+    );
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+
+    await tester.tap(find.byKey(const Key('ribbon-tab-Senden/Empfangen')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('ribbon-action-Alle Ordner')));
+    await tester.pumpAndSettle();
+
+    expect(dataSource.synchronizeCalls, 4);
+    expect(find.textContaining('keinen weiteren Fortschritt'), findsNothing);
+  });
+
+  testWidgets('says that mail is loading while a new account syncs', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final gate = Completer<void>();
+    final dataSource = RecordingMailDataSource(
+      configuredAccounts: const [_workAccount],
+      configuredMessages: const [],
+      synchronizeGate: gate,
+    );
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('ribbon-tab-Senden/Empfangen')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('ribbon-action-Alle Ordner')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byKey(const Key('message-list-first-sync')), findsOneWidget);
+    expect(find.text('Keine Nachrichten gefunden'), findsNothing);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('switches to calendar module', (tester) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1;
@@ -1972,6 +2026,7 @@ void main() {
     const account = MailAccountConfig(
       id: 'account.work',
       displayName: 'Arbeit',
+      senderName: 'Arbeit',
       email: 'user@example.org',
       imapHost: 'imap.example.org',
       imapPort: 993,
@@ -2050,7 +2105,8 @@ void main() {
     expect(find.text('Arbeit <user@example.org>'), findsOneWidget);
     await tester.tap(find.byKey(const Key('compose-from')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Privat <private@example.org>').last);
+    // Without a sender name, the address alone is what recipients see.
+    await tester.tap(find.text('private@example.org').last);
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('compose-to')),
@@ -3037,6 +3093,13 @@ void main() {
     await tester.tap(find.byKey(const Key('open-auto-account')));
     await tester.pumpAndSettle();
     await _enterIdentity(tester, 'Arbeit', 'user@example.org');
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const Key('account-sender-name')),
+        matching: find.byType(TextField),
+      ),
+      '  Timm Beckmann ',
+    );
     await tester.tap(find.byKey(const Key('account-continue')));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -3047,6 +3110,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(connectionTests, 1);
+    // The label stays in the app; recipients see the sender name.
+    expect(result?.account.displayName, 'Arbeit');
+    expect(result?.account.senderName, 'Timm Beckmann');
+    expect(
+      result?.account.senderIdentities.first.label,
+      'Timm Beckmann <user@example.org>',
+    );
     expect(result?.account.imapHost, 'mail.example.org');
     expect(result?.account.smtpPort, 587);
     expect(result?.account.provider, 'imap');
@@ -3632,6 +3702,7 @@ Licensed under the Apache License, Version 2.0.
     const account = MailAccountConfig(
       id: 'account.strato',
       displayName: 'Timm Beckmann',
+      senderName: 'Timm Beckmann',
       email: 'timm@example.org',
       imapHost: 'imap.strato.de',
       imapPort: 993,
@@ -3699,6 +3770,7 @@ Licensed under the Apache License, Version 2.0.
     const account = MailAccountConfig(
       id: 'account.strato',
       displayName: 'Timm Beckmann',
+      senderName: 'Timm Beckmann',
       email: 'timm@example.org',
       imapHost: 'imap.strato.de',
       imapPort: 993,
@@ -3769,6 +3841,7 @@ Licensed under the Apache License, Version 2.0.
     const account = MailAccountConfig(
       id: 'account.strato',
       displayName: 'Timm Beckmann',
+      senderName: 'Timm Beckmann',
       email: 'timm@example.org',
       imapHost: 'imap.strato.de',
       imapPort: 993,
@@ -3822,7 +3895,13 @@ Future<void> _enterIdentity(
   String name,
   String address,
 ) async {
-  await tester.enterText(find.widgetWithText(TextField, 'Kontoname'), name);
+  await tester.enterText(
+    find.descendant(
+      of: find.byKey(const Key('account-display-name')),
+      matching: find.byType(TextField),
+    ),
+    name,
+  );
   await tester.enterText(
     find.widgetWithText(TextField, 'E-Mail-Adresse'),
     address,
@@ -3902,6 +3981,7 @@ class RecordingMailDataSource implements MailDataSource {
     this.syncFullMailboxes = 0,
     this.syncQresyncMailboxes = 0,
     this.syncWarnings = const [],
+    this.syncMailboxesRemaining = const [],
     this.pendingOperations = 0,
     this.draftSyncOutcome = const DraftSyncOutcome(synchronized: 1, pending: 0),
     List<LocalCalendarItem>? configuredCalendarEvents,
@@ -3923,6 +4003,9 @@ class RecordingMailDataSource implements MailDataSource {
 
   /// Warnings every mail synchronization reports.
   final List<String> syncWarnings;
+
+  /// Mailboxes each successive synchronization pass leaves out.
+  final List<int> syncMailboxesRemaining;
 
   /// What a DAV connection test reports.
   final List<DiscoveredCollection> discoveredCollections;
@@ -4374,6 +4457,9 @@ class RecordingMailDataSource implements MailDataSource {
       catalogMessagesRemaining: remainingIndex < syncCatalogRemaining.length
           ? syncCatalogRemaining[remainingIndex]
           : 0,
+      mailboxesRemaining: remainingIndex < syncMailboxesRemaining.length
+          ? syncMailboxesRemaining[remainingIndex]
+          : 0,
       deltaMailboxesSynchronized: syncDeltaMailboxes,
       fullMailboxesReconciled: syncFullMailboxes,
       qresyncMailboxesSynchronized: syncQresyncMailboxes,
@@ -4436,3 +4522,18 @@ class RecordingSystemNotifier implements SystemNotifier {
     scheduled.add(notifications);
   }
 }
+
+/// An IMAP account that has never been synchronized.
+const _workAccount = MailAccountConfig(
+  id: 'account.work',
+  displayName: 'Arbeit',
+  email: 'user@example.org',
+  imapHost: 'imap.example.org',
+  imapPort: 993,
+  imapSecurity: 'tls',
+  imapUsername: 'user@example.org',
+  smtpHost: 'smtp.example.org',
+  smtpPort: 587,
+  smtpSecurity: 'starttls',
+  smtpUsername: 'user@example.org',
+);

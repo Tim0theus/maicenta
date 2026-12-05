@@ -27,6 +27,15 @@ section of the tagged version into the GitHub Release notes.
 
 ### Changed
 
+- The account dialog has a separate field for your name, which recipients
+  see as the sender. Until now the account name, a label such as "Gmail" or
+  "Work", went out as the sender name. The account name is now only shown in
+  MAICENTA. Existing accounts send the bare address until a name is entered
+  under Account Settings.
+- The first synchronization of a new IMAP account fetches the folder list
+  and the inbox first, so the newest mail appears within seconds; the other
+  folders follow right after. Until then the message list says that mail is
+  loading instead of "No messages found".
 - After a mail is deleted, moved, or flagged, the selection stays in place:
   the next mail below is selected instead of jumping back to the top.
 
