@@ -22,7 +22,7 @@ use maicenta_domain::{
     Mailbox, MailboxId, MailboxRole, MessageAttachment, MessageBody, MessageFlag, MessageId,
     MessageRecipients, MessageSummary, PostalAddress, Recurrence, RecurrenceFrequency,
     RemoteDeletion, SyncMetadata, TaskItem, TaskPriority, TaskStatus, TransportSecurity,
-    WorkspaceItemId,
+    WorkspaceItemId, WorkspaceSpace,
 };
 use maicenta_graph_connector::{
     GraphDraftIdentity, GraphDraftOperation, GraphMailboxCheckpoint, GraphMessage, GraphMutation,
@@ -510,6 +510,40 @@ pub struct MessageAttachmentDto {
 }
 
 /// Complete initial state required by the mail workspace.
+/// A space such as "Work" or "Private"; see [`WorkspaceSpace`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SpaceDto {
+    pub id: String,
+    pub name: String,
+    /// Index into the app's space color palette.
+    pub color: u8,
+    /// Mail account ids, CalDAV/CardDAV account ids, or `personal` for the
+    /// local area.
+    pub account_ids: Vec<String>,
+}
+
+impl From<WorkspaceSpace> for SpaceDto {
+    fn from(space: WorkspaceSpace) -> Self {
+        Self {
+            id: space.id,
+            name: space.name,
+            color: space.color,
+            account_ids: space.account_ids,
+        }
+    }
+}
+
+impl From<SpaceDto> for WorkspaceSpace {
+    fn from(space: SpaceDto) -> Self {
+        Self {
+            id: space.id,
+            name: space.name.trim().to_owned(),
+            color: space.color,
+            account_ids: space.account_ids,
+        }
+    }
+}
+
 pub struct WorkspaceSnapshot {
     pub mailboxes: Vec<MailboxDto>,
     pub favorite_mailbox_ids: Vec<String>,
@@ -518,6 +552,10 @@ pub struct WorkspaceSnapshot {
     /// User-defined folder order: listed mailboxes precede unlisted siblings.
     pub mailbox_order_ids: Vec<String>,
     pub dark_mode_enabled: bool,
+    /// User-defined views that show only the accounts assigned to them.
+    pub spaces: Vec<SpaceDto>,
+    /// The space the workspace shows; `None` shows every account.
+    pub active_space_id: Option<String>,
     pub messages: Vec<MessageDto>,
     pub calendar_events: Vec<CalendarEventDto>,
     pub tasks: Vec<TaskDto>,
@@ -1853,6 +1891,33 @@ pub fn save_mailbox_order(database_path: String, mailbox_ids: Vec<String>) -> Re
         .collect::<Result<Vec<_>, _>>()?;
     open_profile_store(Path::new(&database_path))?
         .save_mailbox_order_ids(&mailbox_ids)
+        .map_err(|error| error.to_string())
+}
+
+/// Replaces the user's spaces in the encrypted profile.
+///
+/// # Errors
+///
+/// Returns a validation or storage error when a space is invalid or the list
+/// cannot be committed.
+pub fn save_spaces(database_path: String, spaces: Vec<SpaceDto>) -> Result<(), String> {
+    let spaces = spaces
+        .into_iter()
+        .map(WorkspaceSpace::from)
+        .collect::<Vec<_>>();
+    open_profile_store(Path::new(&database_path))?
+        .save_spaces(&spaces)
+        .map_err(|error| error.to_string())
+}
+
+/// Persists which space the workspace shows; `None` shows every account.
+///
+/// # Errors
+///
+/// Returns a storage error when the preference cannot be committed.
+pub fn save_active_space(database_path: String, space_id: Option<String>) -> Result<(), String> {
+    open_profile_store(Path::new(&database_path))?
+        .save_active_space_id(space_id.as_deref())
         .map_err(|error| error.to_string())
 }
 
@@ -4378,7 +4443,20 @@ fn load_snapshot(store: &SqliteMailStore) -> Result<WorkspaceSnapshot, String> {
         messages.extend(message_dtos(store, summaries)?);
     }
 
+    let spaces: Vec<SpaceDto> = store
+        .spaces()
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .map(SpaceDto::from)
+        .collect();
+    // A deleted space must not keep the workspace filtered.
+    let active_space_id = store
+        .active_space_id()
+        .map_err(|error| error.to_string())?
+        .filter(|id| spaces.iter().any(|space| &space.id == id));
     Ok(WorkspaceSnapshot {
+        spaces,
+        active_space_id,
         dark_mode_enabled: store
             .dark_mode_enabled()
             .map_err(|error| error.to_string())?,

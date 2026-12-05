@@ -8,7 +8,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `attachment_content_type`, `attachment_object_path`, `bounded_line`, `cache_remote_message`, `calendar_event_dto`, `cleanup_import_backups`, `collection_dto`, `compact_preview`, `connector_credential`, `contact_dto`, `contact_label_key`, `copy_local_attachment`, `current_timestamp_ms`, `dav_account_dto`, `dav_account_from_input`, `discovered_collection_dto`, `draft_recipient_list`, `imap_identities`, `import_backup_path`, `install_staged_profile`, `is_iso_calendar_date`, `is_rejected_sign_in`, `load_account_credential_refreshing`, `load_account_credential`, `load_outgoing_attachments`, `load_snapshot`, `load_stored_outgoing_attachments`, `local_mailbox`, `mail_account_dto`, `mail_account_from_input`, `mail_provider_name`, `mailbox_dto`, `mailbox_role_name`, `message_dto`, `message_dtos`, `migrate_legacy_credentials`, `next_sync_metadata`, `oauth_access_token`, `oauth_refresh_form`, `open_profile_store`, `optional_text`, `parse_contact_label`, `parse_mail_provider`, `parse_task_priority`, `parse_task_status`, `parse_transport_security`, `persist_attachment_objects`, `plain_text_as_html`, `profile_object_root`, `profile_vault`, `reauthentication_required`, `recurrence_dto`, `recurrence_from_dto`, `remote_mailbox_id`, `remote_message_id`, `remove_attachment_objects`, `remove_oauth_secrets`, `replace_cached_vault`, `required_secret`, `rollback_imported_profile`, `seed_local_area`, `sender_aliases_from_input`, `synchronize_account`, `synchronize_graph_account`, `synchronize_imap_account`, `synchronize_mail_accounts_until`, `synchronize_pending_drafts`, `synchronized_draft_ids`, `task_dto`, `task_priority_key`, `task_status_key`, `transport_security_name`, `validate_combined_outgoing_attachments`, `validate_draft_metadata`, `validate_oauth_provider_for_account`, `validate_oauth_token_endpoint`, `validate_oauth_token_input`, `validate_outgoing_attachment_set`, `validated_display_name`, `validated_server_name`, `validated_text`, `welcome_message`, `with_account_credential`, `write_exported_attachment`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AccountSyncReport`, `CachedRemoteInput`, `PendingDraftUpload`, `RemoteAttachmentDescriptor`, `StoredMailCredential`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `eq`, `fmt`, `from`, `from`, `from`, `from`
 
 /// Opens the local profile database and returns its mail workspace snapshot.
 ///
@@ -291,6 +291,31 @@ Future<void> saveMailboxOrder({
   databasePath: databasePath,
   mailboxIds: mailboxIds,
 );
+
+/// Replaces the user's spaces in the encrypted profile.
+///
+/// # Errors
+///
+/// Returns a validation or storage error when a space is invalid or the list
+/// cannot be committed.
+Future<void> saveSpaces({
+  required String databasePath,
+  required List<SpaceDto> spaces,
+}) => RustLib.instance.api.crateApiWorkspaceSaveSpaces(
+  databasePath: databasePath,
+  spaces: spaces,
+);
+
+/// Persists which space the workspace shows; `None` shows every account.
+///
+/// # Errors
+///
+/// Returns a storage error when the preference cannot be committed.
+Future<void> saveActiveSpace({required String databasePath, String? spaceId}) =>
+    RustLib.instance.api.crateApiWorkspaceSaveActiveSpace(
+      databasePath: databasePath,
+      spaceId: spaceId,
+    );
 
 /// Persists the selected light or dark desktop color scheme in the encrypted
 /// profile.
@@ -1841,6 +1866,41 @@ class SenderAliasDto {
           displayName == other.displayName;
 }
 
+/// Complete initial state required by the mail workspace.
+/// A space such as "Work" or "Private"; see [`WorkspaceSpace`].
+class SpaceDto {
+  final String id;
+  final String name;
+
+  /// Index into the app's space color palette.
+  final int color;
+
+  /// Mail account ids, CalDAV/CardDAV account ids, or `personal` for the
+  /// local area.
+  final List<String> accountIds;
+
+  const SpaceDto({
+    required this.id,
+    required this.name,
+    required this.color,
+    required this.accountIds,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^ name.hashCode ^ color.hashCode ^ accountIds.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SpaceDto &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          color == other.color &&
+          accountIds == other.accountIds;
+}
+
 /// One local task. `status` is one of `not_started`, `in_progress`,
 /// `waiting`, `deferred`, `completed`; `priority` is `low`, `normal`, or
 /// `high`.
@@ -1903,7 +1963,6 @@ class TaskDto {
           collectionId == other.collectionId;
 }
 
-/// Complete initial state required by the mail workspace.
 class WorkspaceSnapshot {
   final List<MailboxDto> mailboxes;
   final List<String> favoriteMailboxIds;
@@ -1914,6 +1973,12 @@ class WorkspaceSnapshot {
   /// User-defined folder order: listed mailboxes precede unlisted siblings.
   final List<String> mailboxOrderIds;
   final bool darkModeEnabled;
+
+  /// User-defined views that show only the accounts assigned to them.
+  final List<SpaceDto> spaces;
+
+  /// The space the workspace shows; `None` shows every account.
+  final String? activeSpaceId;
   final List<MessageDto> messages;
   final List<CalendarEventDto> calendarEvents;
   final List<TaskDto> tasks;
@@ -1946,6 +2011,8 @@ class WorkspaceSnapshot {
     required this.collapsedMailboxIds,
     required this.mailboxOrderIds,
     required this.darkModeEnabled,
+    required this.spaces,
+    this.activeSpaceId,
     required this.messages,
     required this.calendarEvents,
     required this.tasks,
@@ -1969,6 +2036,8 @@ class WorkspaceSnapshot {
       collapsedMailboxIds.hashCode ^
       mailboxOrderIds.hashCode ^
       darkModeEnabled.hashCode ^
+      spaces.hashCode ^
+      activeSpaceId.hashCode ^
       messages.hashCode ^
       calendarEvents.hashCode ^
       tasks.hashCode ^
@@ -1994,6 +2063,8 @@ class WorkspaceSnapshot {
           collapsedMailboxIds == other.collapsedMailboxIds &&
           mailboxOrderIds == other.mailboxOrderIds &&
           darkModeEnabled == other.darkModeEnabled &&
+          spaces == other.spaces &&
+          activeSpaceId == other.activeSpaceId &&
           messages == other.messages &&
           calendarEvents == other.calendarEvents &&
           tasks == other.tasks &&

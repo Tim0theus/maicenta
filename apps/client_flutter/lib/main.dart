@@ -42,6 +42,9 @@ import 'features/workspace/german_dates.dart';
 import 'features/workspace/motion.dart';
 import 'features/workspace/notice.dart';
 import 'features/workspace/shortcuts.dart';
+import 'features/workspace/space_switcher.dart';
+import 'features/workspace/spaces.dart';
+import 'features/workspace/spaces_dialog.dart';
 import 'features/settings/app_language.dart';
 import 'l10n/l10n.dart';
 import 'src/rust/api/workspace.dart' as rust show setUiLanguage;
@@ -487,6 +490,12 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   final Set<String> notifiedReminderIds = {};
   bool reminderDialogOpen = false;
   late List<DavAccountConfig> davAccounts;
+
+  /// User-defined views; see [WorkspaceSpace].
+  List<WorkspaceSpace> spaces = const [];
+
+  /// The space the workspace shows; `null` shows every account.
+  String? activeSpaceId;
   late List<WorkspaceCollection> collections;
   double readingZoom = 1;
   late List<LocalCalendarItem> calendarItems;
@@ -510,6 +519,11 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     contacts = widget.mailDataSource.contacts.toList();
     mailAccounts = widget.mailDataSource.mailAccounts.toList();
     davAccounts = widget.mailDataSource.davAccounts.toList();
+    spaces = widget.mailDataSource.spaces.toList();
+    activeSpaceId = widget.mailDataSource.activeSpaceId;
+    if (!spaces.any((space) => space.id == activeSpaceId)) {
+      activeSpaceId = null;
+    }
     collections = widget.mailDataSource.collections.toList();
     offlineMode = mailAccounts.isEmpty && davAccounts.isEmpty;
     pendingMailOperations = widget.mailDataSource.pendingMailOperations;
@@ -691,6 +705,12 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         (message) => message.mailboxId == selectedFolder,
       );
     }
+    // Searches and virtual folders cover only the active space's accounts.
+    if (activeSpace != null) {
+      candidates = candidates.where(
+        (message) => inActiveSpace(message.accountId),
+      );
+    }
     candidates = switch (mailFilter) {
       MailListFilter.all => candidates,
       MailListFilter.unread => candidates.where(
@@ -854,8 +874,149 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     }
   }
 
+  WorkspaceSpace? get activeSpace =>
+      spaces.where((space) => space.id == activeSpaceId).firstOrNull;
+
+  /// Whether the active space shows [accountId]; "All" shows everything.
+  bool inActiveSpace(String accountId) =>
+      activeSpace?.contains(accountId) ?? true;
+
+  /// The account a calendar, task list or address book belongs to; local
+  /// items (no collection) belong to the local area.
+  String accountOfCollection(String? collectionId) {
+    if (collectionId == null) return localAreaAccountId;
+    return collections
+            .where((collection) => collection.id == collectionId)
+            .firstOrNull
+            ?.accountId ??
+        localAreaAccountId;
+  }
+
+  bool collectionInActiveSpace(String? collectionId) =>
+      inActiveSpace(accountOfCollection(collectionId));
+
+  /// Loaded mails of the accounts the active space shows.
+  Iterable<DemoMessage> get spaceMessages =>
+      messages.where((message) => inActiveSpace(message.accountId));
+
+  /// The folder to open when the selected one is not part of the space:
+  /// the first visible favorite, else the first visible inbox or folder.
+  String? firstFolderInSpace() {
+    final visible = folders
+        .where((folder) => inActiveSpace(folder.accountId))
+        .toList();
+    if (visible.isEmpty) return null;
+    for (final id in favoriteFolderIds) {
+      if (visible.any((folder) => folder.id == id)) return id;
+    }
+    return (visible.where((folder) => folder.role == 'inbox').firstOrNull ??
+            visible.first)
+        .id;
+  }
+
+  Future<void> selectSpace(String? spaceId) async {
+    if (spaceId == activeSpaceId) return;
+    final previousFolder = selectedFolder;
+    setState(() {
+      activeSpaceId = spaceId;
+      final current = folders
+          .where((folder) => folder.id == selectedFolder)
+          .firstOrNull;
+      if (!selectedFolder.startsWith('virtual.') &&
+          (current == null || !inActiveSpace(current.accountId))) {
+        selectedFolder = firstFolderInSpace() ?? selectedFolder;
+      }
+      selectedMessage = 0;
+    });
+    if (selectedFolder != previousFolder) restartIdleWatcher();
+    try {
+      await widget.mailDataSource.saveActiveSpace(spaceId);
+    } on Object catch (error) {
+      showPersistenceError(error);
+    }
+  }
+
+  List<SpaceAccountOption> spaceAccountOptions(AppLocalizations l10n) => [
+    SpaceAccountOption(
+      id: localAreaAccountId,
+      label: l10n.localArea,
+      detail: l10n.spacesKindLocal,
+      icon: Icons.computer_outlined,
+    ),
+    for (final account in mailAccounts)
+      SpaceAccountOption(
+        id: account.id,
+        label: account.displayName,
+        detail: '${l10n.spacesKindMail} · ${account.email}',
+        icon: Icons.mail_outline,
+      ),
+    for (final account in davAccounts)
+      SpaceAccountOption(
+        id: account.id,
+        label: account.displayName,
+        detail: l10n.spacesKindDav,
+        icon: Icons.event_outlined,
+      ),
+  ];
+
+  /// Drops a removed account from every space that listed it.
+  Future<void> forgetAccountInSpaces(String accountId) async {
+    if (!spaces.any((space) => space.contains(accountId))) return;
+    final updated = [
+      for (final space in spaces)
+        space.copyWith(
+          accountIds: space.accountIds.where((id) => id != accountId).toList(),
+        ),
+    ];
+    setState(() => spaces = updated);
+    try {
+      await widget.mailDataSource.saveSpaces(updated);
+    } on Object catch (error) {
+      showPersistenceError(error);
+    }
+  }
+
+  Future<void> manageSpaces() async {
+    final result = await showSpacesDialog(
+      context,
+      spaces: spaces,
+      accounts: spaceAccountOptions(context.l10n),
+      initialSpaceId: activeSpaceId,
+    );
+    if (result == null || !mounted) return;
+    final previous = spaces;
+    setState(() => spaces = result);
+    try {
+      await widget.mailDataSource.saveSpaces(result);
+    } on Object catch (error) {
+      if (mounted) setState(() => spaces = previous);
+      showPersistenceError(error);
+      return;
+    }
+    if (!mounted) return;
+    if (activeSpaceId != null &&
+        !result.any((space) => space.id == activeSpaceId)) {
+      await selectSpace(null);
+    } else {
+      // Assignments may have changed: keep the selection inside the space.
+      final current = folders
+          .where((folder) => folder.id == selectedFolder)
+          .firstOrNull;
+      if (current != null && !inActiveSpace(current.accountId)) {
+        setState(() {
+          selectedFolder = firstFolderInSpace() ?? selectedFolder;
+          selectedMessage = 0;
+        });
+        restartIdleWatcher();
+      }
+    }
+    if (mounted) showNotice(context.l10n.spacesSaved, tone: NoticeTone.success);
+  }
+
   List<MailFolder> get visibleFolders {
-    return folders.map((folder) {
+    return folders.where((folder) => inActiveSpace(folder.accountId)).map((
+      folder,
+    ) {
       final loaded = messages.where(
         (message) => message.mailboxId == folder.id,
       );
@@ -1994,16 +2155,28 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   }
 
   /// Synchronized calendars that may hold events.
-  List<WorkspaceCollection> get eventCalendars =>
-      collections.where((collection) => collection.holdsEvents).toList();
+  List<WorkspaceCollection> get eventCalendars => collections
+      .where(
+        (collection) =>
+            collection.holdsEvents && inActiveSpace(collection.accountId),
+      )
+      .toList();
 
   /// Synchronized lists that may hold tasks.
-  List<WorkspaceCollection> get taskLists =>
-      collections.where((collection) => collection.holdsTasks).toList();
+  List<WorkspaceCollection> get taskLists => collections
+      .where(
+        (collection) =>
+            collection.holdsTasks && inActiveSpace(collection.accountId),
+      )
+      .toList();
 
   /// Synchronized address books.
-  List<WorkspaceCollection> get addressBooks =>
-      collections.where((collection) => collection.holdsContacts).toList();
+  List<WorkspaceCollection> get addressBooks => collections
+      .where(
+        (collection) =>
+            collection.holdsContacts && inActiveSpace(collection.accountId),
+      )
+      .toList();
 
   bool collectionEnabled(String? collectionId) {
     if (collectionId == null) return true;
@@ -2015,17 +2188,28 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   /// Events of the personal calendar and every switched-on calendar.
   List<LocalCalendarItem> get visibleCalendarEvents => calendarItems
       .where(
-        (event) => event.collectionId == null
-            ? calendarEnabled
-            : collectionEnabled(event.collectionId),
+        (event) =>
+            collectionInActiveSpace(event.collectionId) &&
+            (event.collectionId == null
+                ? calendarEnabled
+                : collectionEnabled(event.collectionId)),
       )
       .toList();
 
-  List<LocalTaskItem> get visibleTasks =>
-      tasks.where((task) => collectionEnabled(task.collectionId)).toList();
+  List<LocalTaskItem> get visibleTasks => tasks
+      .where(
+        (task) =>
+            collectionInActiveSpace(task.collectionId) &&
+            collectionEnabled(task.collectionId),
+      )
+      .toList();
 
   List<LocalContactItem> get visibleContacts => contacts
-      .where((contact) => collectionEnabled(contact.collectionId))
+      .where(
+        (contact) =>
+            collectionInActiveSpace(contact.collectionId) &&
+            collectionEnabled(contact.collectionId),
+      )
       .toList();
 
   Color colorForEvent(LocalCalendarItem event) {
@@ -2701,6 +2885,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       return;
     }
     if (!mounted) return;
+    unawaited(forgetAccountInSpaces(account.id));
     setState(() {
       davAccounts.removeWhere((item) => item.id == account.id);
       final removed = collections
@@ -2862,6 +3047,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       if (!mounted) return;
       accountsBeingRemoved.remove(account.id);
       replaceWorkspace(snapshot);
+      unawaited(forgetAccountInSpaces(account.id));
       showNotice(
         context.l10n.accountsRemovedFromProfile(account.displayName),
         tone: NoticeTone.success,
@@ -3211,6 +3397,13 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       if (!mounted) return;
       replaceWorkspace(snapshot);
       setState(() {
+        // An imported profile brings its own spaces; a sync never changes
+        // them, so they are adopted only here.
+        spaces = snapshot.spaces.toList();
+        activeSpaceId =
+            snapshot.spaces.any((space) => space.id == snapshot.activeSpaceId)
+            ? snapshot.activeSpaceId
+            : null;
         offlineMode = mailAccounts.isEmpty;
         offlineModeChosen = false;
       });
@@ -3501,6 +3694,12 @@ class _WorkspaceShellState extends State<WorkspaceShell>
               WorkspaceModule.tasks => l10n.workspaceModuleTasks,
               WorkspaceModule.contacts => l10n.workspaceModuleContacts,
             },
+            spaceSwitcher: SpaceSwitcher(
+              spaces: spaces,
+              activeSpaceId: activeSpaceId,
+              onSelected: (id) => unawaited(selectSpace(id)),
+              onManage: () => unawaited(manageSpaces()),
+            ),
             onSearch: searchWorkspace,
             searching: searchInProgress,
             searchActive: query.trim().isNotEmpty,
@@ -3592,8 +3791,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           StatusBar(
             module: module,
             summary: moduleSummary(),
-            itemCount: messages.length,
-            unreadCount: messages
+            itemCount: spaceMessages.length,
+            unreadCount: spaceMessages
                 .where((message) => message.unread && !message.draft)
                 .length,
             pendingMailOperations: pendingMailOperations,
@@ -3613,13 +3812,16 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         firstSyncRunning:
             synchronizing &&
             mailAccounts.any((account) => account.lastSyncAt == null),
-        flaggedMessageCount: messages
+        flaggedMessageCount: spaceMessages
             .where((message) => message.flagged)
             .length,
         messageListView: (selectedFolder, query.trim(), mailFilter),
         messages: filteredMessages,
         folders: visibleFolders,
-        accounts: mailAccounts,
+        accounts: mailAccounts
+            .where((account) => inActiveSpace(account.id))
+            .toList(),
+        showLocalArea: inActiveSpace(localAreaAccountId),
         favoriteFolderIds: favoriteFolderIds,
         collapsedFolderIds: collapsedFolderIds,
         onToggleFolderCollapsed: (folderId) =>
@@ -3696,13 +3898,14 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                   color: MaicentaPalette.of(context).mutedText,
                 ),
               ),
-              CollectionToggle(
-                key: const Key('calendar-personal-toggle'),
-                label: context.l10n.workspacePersonalCalendar,
-                color: MaicentaApp.primaryBlue,
-                enabled: calendarEnabled,
-                onChanged: (value) => setState(() => calendarEnabled = value),
-              ),
+              if (inActiveSpace(localAreaAccountId))
+                CollectionToggle(
+                  key: const Key('calendar-personal-toggle'),
+                  label: context.l10n.workspacePersonalCalendar,
+                  color: MaicentaApp.primaryBlue,
+                  enabled: calendarEnabled,
+                  onChanged: (value) => setState(() => calendarEnabled = value),
+                ),
               for (final calendar in eventCalendars)
                 CollectionToggle(
                   key: Key('collection-toggle-${calendar.id}'),
@@ -5347,6 +5550,7 @@ class AppTitleBar extends StatelessWidget {
   const AppTitleBar({
     super.key,
     this.moduleLabel,
+    this.spaceSwitcher,
     required this.onSearch,
     required this.searching,
     required this.searchActive,
@@ -5363,6 +5567,9 @@ class AppTitleBar extends StatelessWidget {
   /// Name of the active module shown next to the application name; defaults
   /// to the mail module.
   final String? moduleLabel;
+
+  /// Switcher for the active space, shown after the module name.
+  final Widget? spaceSwitcher;
   final ValueChanged<String> onSearch;
   final bool searching;
   final bool searchActive;
@@ -5446,6 +5653,10 @@ class AppTitleBar extends StatelessWidget {
               fontSize: 12,
             ),
           ),
+          if (spaceSwitcher != null) ...[
+            const SizedBox(width: 12),
+            spaceSwitcher!,
+          ],
           const SizedBox(width: 18),
           Expanded(
             child: Center(
@@ -6514,6 +6725,7 @@ class MailWorkspace extends StatelessWidget {
     required this.totalMessageCount,
     this.firstSyncRunning = false,
     this.flaggedMessageCount = 0,
+    this.showLocalArea = true,
     this.messageListView,
     required this.hasMoreMessages,
     required this.loadingMoreMessages,
@@ -6561,6 +6773,9 @@ class MailWorkspace extends StatelessWidget {
 
   /// Number of flagged mails, shown next to the For Follow Up favorite.
   final int flaggedMessageCount;
+
+  /// Whether the folder pane lists the local area; a space may hide it.
+  final bool showLocalArea;
 
   /// Folder, search and filter of the message list; see
   /// [AnimatedRemovalList.view].
@@ -6616,6 +6831,7 @@ class MailWorkspace extends StatelessWidget {
                 onModuleSelected: onModuleSelected,
                 onMoreApps: onMoreApps,
                 flaggedMessageCount: flaggedMessageCount,
+                showLocalArea: showLocalArea,
               ),
             if (folderPaneShown) const VerticalDivider(width: 1),
             SizedBox(
@@ -6694,6 +6910,7 @@ class FolderPane extends StatelessWidget {
     required this.onModuleSelected,
     required this.onMoreApps,
     this.flaggedMessageCount = 0,
+    this.showLocalArea = true,
   });
 
   final List<MailFolder> folders;
@@ -6702,6 +6919,9 @@ class FolderPane extends StatelessWidget {
 
   /// Number of flagged mails, shown next to the For Follow Up favorite.
   final int flaggedMessageCount;
+
+  /// Whether to list the local area; a space may hide it.
+  final bool showLocalArea;
   final Set<String> collapsedFolderIds;
   final ValueChanged<String>? onToggleFolderCollapsed;
 
@@ -6728,7 +6948,7 @@ class FolderPane extends StatelessWidget {
       'personal': localizations.localArea,
       for (final account in accounts) account.id: account.displayName,
     };
-    final groupIds = <String>['personal'];
+    final groupIds = <String>[if (showLocalArea) 'personal'];
     for (final account in accounts) {
       if (!groupIds.contains(account.id)) groupIds.add(account.id);
     }

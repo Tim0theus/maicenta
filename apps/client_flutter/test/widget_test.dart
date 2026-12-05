@@ -18,6 +18,7 @@ import 'package:maicenta/features/mail/account_setup_detection.dart';
 import 'package:maicenta/features/mail/mail_data.dart';
 import 'package:maicenta/features/reminders/system_notifications.dart';
 import 'package:maicenta/features/workspace/german_dates.dart';
+import 'package:maicenta/features/workspace/spaces.dart';
 import 'package:maicenta/features/mail/oauth_service.dart';
 import 'package:maicenta/features/mail/safe_message_html.dart';
 import 'package:maicenta/features/startup/newer_profile_failure.dart';
@@ -314,6 +315,242 @@ void main() {
 
     expect(tooltipFor('first.inbox').message, contains('first@example.org'));
     expect(tooltipFor('second.inbox').message, contains('second@example.org'));
+  });
+
+  group('spaces', () {
+    const workAccount = MailAccountConfig(
+      id: 'account.work',
+      displayName: 'Arbeit',
+      email: 'work@example.org',
+      imapHost: 'imap.example.org',
+      imapPort: 993,
+      imapSecurity: 'tls',
+      imapUsername: 'work@example.org',
+      smtpHost: 'smtp.example.org',
+      smtpPort: 587,
+      smtpSecurity: 'starttls',
+      smtpUsername: 'work@example.org',
+    );
+    const homeAccount = MailAccountConfig(
+      id: 'account.home',
+      displayName: 'Wohnungen',
+      email: 'home@example.org',
+      imapHost: 'imap.example.org',
+      imapPort: 993,
+      imapSecurity: 'tls',
+      imapUsername: 'home@example.org',
+      smtpHost: 'smtp.example.org',
+      smtpPort: 587,
+      smtpSecurity: 'starttls',
+      smtpUsername: 'home@example.org',
+    );
+    const workSpace = WorkspaceSpace(
+      id: 'space.work',
+      name: 'Job',
+      color: 2,
+      accountIds: ['account.work'],
+    );
+
+    RecordingMailDataSource spacesSource({
+      List<WorkspaceSpace> spaces = const [workSpace],
+      String? activeSpaceId,
+    }) => RecordingMailDataSource(
+      configuredAccounts: const [workAccount, homeAccount],
+      configuredFolders: const [
+        MailFolder(
+          id: 'work.inbox',
+          accountId: 'account.work',
+          displayName: 'INBOX',
+          role: 'inbox',
+          unreadCount: 0,
+          totalCount: 1,
+        ),
+        MailFolder(
+          id: 'home.inbox',
+          accountId: 'account.home',
+          displayName: 'INBOX',
+          role: 'inbox',
+          unreadCount: 0,
+          totalCount: 1,
+        ),
+      ],
+      configuredFavoriteFolderIds: const ['work.inbox', 'home.inbox'],
+      configuredMessages: const [
+        DemoMessage(
+          id: 'mail.work',
+          accountId: 'account.work',
+          mailboxId: 'work.inbox',
+          sender: 'Chefin',
+          email: 'boss@example.org',
+          subject: 'Quartalsplanung',
+          preview: 'Planung',
+          body: '<p>Planung</p>',
+          time: '10:00',
+          flagged: true,
+        ),
+        DemoMessage(
+          id: 'mail.home',
+          accountId: 'account.home',
+          mailboxId: 'home.inbox',
+          sender: 'Hausverwaltung',
+          email: 'haus@example.org',
+          subject: 'Nebenkostenabrechnung',
+          preview: 'Abrechnung',
+          body: '<p>Abrechnung</p>',
+          time: '09:00',
+          flagged: true,
+        ),
+      ],
+      configuredCollections: const [
+        WorkspaceCollection(
+          id: 'dav.home.cal',
+          accountId: 'dav.home',
+          kind: CollectionKind.calendar,
+          name: 'Mietertermine',
+          color: '#FF8800',
+        ),
+      ],
+      configuredSpaces: spaces,
+      configuredActiveSpaceId: activeSpaceId,
+    );
+
+    void useLargeView(WidgetTester tester) {
+      tester.view.physicalSize = const Size(1600, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+    }
+
+    Future<void> chooseSpace(WidgetTester tester, String optionKey) async {
+      await tester.tap(find.byKey(const Key('space-switcher')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key(optionKey)));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a space shows only the mail and calendars of its accounts', (
+      tester,
+    ) async {
+      useLargeView(tester);
+      final dataSource = spacesSource();
+      await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('folder-home.inbox')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('folder-virtual.flagged')));
+      await tester.pumpAndSettle();
+      expect(find.text('Quartalsplanung'), findsWidgets);
+      expect(find.text('Nebenkostenabrechnung'), findsWidgets);
+
+      await chooseSpace(tester, 'space-option-space.work');
+      expect(dataSource.activeSpaceSaves, ['space.work']);
+      expect(find.byKey(const Key('folder-work.inbox')), findsOneWidget);
+      expect(find.byKey(const Key('folder-home.inbox')), findsNothing);
+      expect(find.byKey(const Key('favorite-folder-home.inbox')), findsNothing);
+      expect(find.text('Quartalsplanung'), findsWidgets);
+      expect(find.text('Nebenkostenabrechnung'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('space-switcher')),
+          matching: find.text('Job'),
+        ),
+        findsOneWidget,
+      );
+
+      // Calendars follow their account: neither the local calendar nor the
+      // other account's calendar belongs to this space.
+      await tester.tap(find.byKey(const Key('module-Kalender')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('calendar-personal-toggle')), findsNothing);
+      expect(
+        find.byKey(const Key('collection-toggle-dav.home.cal')),
+        findsNothing,
+      );
+
+      await chooseSpace(tester, 'space-option-all');
+      expect(dataSource.activeSpaceSaves, ['space.work', null]);
+      expect(find.byKey(const Key('calendar-personal-toggle')), findsOneWidget);
+      expect(
+        find.byKey(const Key('collection-toggle-dav.home.cal')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('opens the saved space and leaves a folder outside it', (
+      tester,
+    ) async {
+      useLargeView(tester);
+      final dataSource = spacesSource(activeSpaceId: 'space.work');
+      await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('folder-home.inbox')), findsNothing);
+      expect(find.byKey(const Key('folder-work.inbox')), findsOneWidget);
+    });
+
+    testWidgets('creates a space and assigns accounts in the dialog', (
+      tester,
+    ) async {
+      useLargeView(tester);
+      final dataSource = spacesSource(spaces: const []);
+      await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+      await tester.pumpAndSettle();
+
+      await chooseSpace(tester, 'space-manage');
+      expect(find.byKey(const Key('spaces-add')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('spaces-add')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('space-name')), 'Wohnungen');
+      await tester.tap(find.byKey(const Key('space-account-account.home')));
+      await tester.tap(find.byKey(const Key('space-color-3')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('spaces-save')));
+      await tester.pumpAndSettle();
+
+      final saved = dataSource.spaceSaves.single.single;
+      expect(saved.name, 'Wohnungen');
+      expect(saved.color, 3);
+      expect(saved.accountIds, ['account.home']);
+
+      await chooseSpace(tester, 'space-option-${saved.id}');
+      expect(find.byKey(const Key('folder-home.inbox')), findsOneWidget);
+      expect(find.byKey(const Key('folder-work.inbox')), findsNothing);
+    });
+
+    testWidgets('refuses a space without a name', (tester) async {
+      useLargeView(tester);
+      final dataSource = spacesSource();
+      await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+      await tester.pumpAndSettle();
+
+      await chooseSpace(tester, 'space-manage');
+      await tester.enterText(find.byKey(const Key('space-name')), '  ');
+      await tester.tap(find.byKey(const Key('spaces-save')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('spaces-name-error')), findsOneWidget);
+      expect(dataSource.spaceSaves, isEmpty);
+    });
+
+    testWidgets('deleting the active space shows everything again', (
+      tester,
+    ) async {
+      useLargeView(tester);
+      final dataSource = spacesSource(activeSpaceId: 'space.work');
+      await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('folder-home.inbox')), findsNothing);
+
+      await chooseSpace(tester, 'space-manage');
+      await tester.tap(find.byKey(const Key('space-delete')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('space-entry-space.work')), findsNothing);
+      await tester.tap(find.byKey(const Key('spaces-save')));
+      await tester.pumpAndSettle();
+
+      expect(dataSource.spaceSaves, [<WorkspaceSpace>[]]);
+      expect(dataSource.activeSpaceSaves, [null]);
+      expect(find.byKey(const Key('folder-home.inbox')), findsOneWidget);
+    });
   });
 
   testWidgets('shows pending IMAP operations in the status bar', (
@@ -4111,6 +4348,8 @@ class RecordingMailDataSource implements MailDataSource {
       'personal.sent',
     ],
     this.configuredDarkModeEnabled = false,
+    this.configuredSpaces = const [],
+    this.configuredActiveSpaceId,
     this.configuredFolderOrderIds = const [],
     this.synchronizeGate,
     this.configuredMessages = demoMessages,
@@ -4163,6 +4402,10 @@ class RecordingMailDataSource implements MailDataSource {
   final List<MailFolder> configuredFolders;
   final List<String> configuredFavoriteFolderIds;
   final bool configuredDarkModeEnabled;
+  final List<WorkspaceSpace> configuredSpaces;
+  final String? configuredActiveSpaceId;
+  final spaceSaves = <List<WorkspaceSpace>>[];
+  final activeSpaceSaves = <String?>[];
   final List<String> configuredFolderOrderIds;
 
   /// Holds every synchronization pass until completed, simulating a long
@@ -4258,6 +4501,12 @@ class RecordingMailDataSource implements MailDataSource {
 
   @override
   bool get darkModeEnabled => configuredDarkModeEnabled;
+
+  @override
+  List<WorkspaceSpace> get spaces => configuredSpaces;
+
+  @override
+  String? get activeSpaceId => configuredActiveSpaceId;
 
   @override
   List<DemoMessage> get messages => configuredMessages;
@@ -4444,6 +4693,16 @@ class RecordingMailDataSource implements MailDataSource {
   @override
   Future<void> saveDarkMode(bool enabled) async {
     darkModeSaves.add(enabled);
+  }
+
+  @override
+  Future<void> saveSpaces(List<WorkspaceSpace> spaces) async {
+    spaceSaves.add(List<WorkspaceSpace>.of(spaces));
+  }
+
+  @override
+  Future<void> saveActiveSpace(String? spaceId) async {
+    activeSpaceSaves.add(spaceId);
   }
 
   @override

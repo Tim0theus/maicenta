@@ -2013,5 +2013,24 @@
   "shortcutKeyInsert": "Einfg",
   "@shortcutKeyControl": {
     "description": "Name of the Control key as printed on the keyboard, used in shortcut tooltips."
-  }
+  },
+  "spacesAll": "Alle",
+  "spacesSwitcherTooltip": "Bereich wechseln: zeigt nur die Konten dieses Bereichs",
+  "spacesManage": "Bereiche verwalten …",
+  "spacesDialogTitle": "Bereiche",
+  "spacesDialogIntro": "Ein Bereich zeigt nur die Konten, die du ihm zuordnest: ihre Mails, Kalender, Aufgaben und Kontakte. Alle Konten synchronisieren weiter, und alles bleibt in deinem Profil, auch beim Export.",
+  "spacesAdd": "Neuer Bereich",
+  "spacesDefaultName": "Neuer Bereich",
+  "spacesName": "Name",
+  "spacesColor": "Farbe",
+  "spacesAccounts": "Konten in diesem Bereich",
+  "spacesDelete": "Bereich löschen",
+  "spacesEmpty": "Noch keine Bereiche. Lege zum Beispiel „Arbeit“ und „Privat“ an.",
+  "spacesNoAccounts": "Noch keine Konten verbunden.",
+  "spacesKindMail": "E-Mail",
+  "spacesKindDav": "Kalender und Kontakte",
+  "spacesKindLocal": "Lokale Ordner, persönlicher Kalender, Aufgaben und Kontakte",
+  "spacesNameRequired": "Jeder Bereich braucht einen Namen.",
+  "spacesSaved": "Bereiche gespeichert.",
+  "spacesEmptyView": "In diesem Bereich ist kein Konto. Ordne ihm unter „Bereiche verwalten“ Konten zu."
 }
