@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/l10n.dart';
 import 'app_updates.dart';
+import '../workspace/motion.dart';
 
 enum _UpdateStage { offered, downloading, ready, restarting, failed }
 
@@ -15,7 +16,7 @@ Future<void> showAppUpdateDialog(
   required AppUpdateService service,
   required AvailableAppUpdate update,
 }) {
-  return showDialog<void>(
+  return showMaicentaDialog<void>(
     context: context,
     barrierDismissible: false,
     builder: (_) => AppUpdateDialog(service: service, update: update),

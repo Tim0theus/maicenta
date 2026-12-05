@@ -3211,4 +3211,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ribbonLightMode => 'Light Mode';
+
+  @override
+  String get shortcutKeyControl => 'Ctrl';
+
+  @override
+  String get shortcutKeyShift => 'Shift';
+
+  @override
+  String get shortcutKeyDelete => 'Del';
+
+  @override
+  String get shortcutKeyInsert => 'Ins';
 }

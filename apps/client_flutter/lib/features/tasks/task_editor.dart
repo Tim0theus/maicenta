@@ -4,6 +4,7 @@ import '../../l10n/l10n.dart';
 import '../calendar/event_editor.dart' show EditorAction;
 import '../workspace/german_dates.dart';
 import '../workspace/workspace_items.dart';
+import '../workspace/motion.dart';
 
 class TaskEditorResult {
   const TaskEditorResult(this.action, this.task);
@@ -19,7 +20,7 @@ Future<TaskEditorResult?> showTaskEditor(
   String initialTitle = '',
   List<WorkspaceCollection> lists = const [],
 }) {
-  return showDialog<TaskEditorResult>(
+  return showMaicentaDialog<TaskEditorResult>(
     context: context,
     barrierDismissible: false,
     builder: (dialogContext) =>
@@ -156,7 +157,7 @@ class _TaskEditorState extends State<_TaskEditor> {
   Future<void> delete() async {
     final task = widget.task;
     if (task == null) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMaicentaDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(dialogContext.l10n.taskDeleteTitle),

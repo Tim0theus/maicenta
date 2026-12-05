@@ -9,6 +9,7 @@ import 'package:flutter_quill/flutter_quill.dart';
 
 import '../../app_theme.dart';
 import '../../l10n/l10n.dart';
+import '../workspace/motion.dart';
 
 const _outlookBlue = Color(0xFF0F6CBD);
 
@@ -125,7 +126,7 @@ Future<ComposeResult?> showComposeWindow(
   bool initialHighImportance = false,
   List<ComposeSender> senders = const [],
 }) async {
-  return showDialog<ComposeResult>(
+  return showMaicentaDialog<ComposeResult>(
     context: context,
     barrierDismissible: false,
     builder: (_) => Dialog.fullscreen(
@@ -925,7 +926,7 @@ class _ComposeWindowState extends State<ComposeWindow> {
       Navigator.pop(context);
       return;
     }
-    showDialog<void>(
+    showMaicentaDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(context.l10n.composeSaveDraftQuestion),

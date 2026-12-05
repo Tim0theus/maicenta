@@ -6,6 +6,7 @@ import '../../l10n/l10n.dart';
 import 'mail_data.dart';
 import 'mailbox_labels.dart';
 import 'safe_message_html.dart';
+import '../workspace/motion.dart';
 
 const _outlookBlue = Color(0xFF0F6CBD);
 
@@ -23,7 +24,7 @@ Future<void> showMessageWindow(
   onSaveAttachment,
   required Future<DemoMessage?> Function(DemoMessage message) onReloadContent,
 }) {
-  return showDialog<void>(
+  return showMaicentaDialog<void>(
     context: context,
     barrierDismissible: false,
     builder: (_) => Dialog.fullscreen(

@@ -5236,6 +5236,30 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Heller Modus'**
   String get ribbonLightMode;
+
+  /// Name of the Control key as printed on the keyboard, used in shortcut tooltips.
+  ///
+  /// In de, this message translates to:
+  /// **'Strg'**
+  String get shortcutKeyControl;
+
+  /// No description provided for @shortcutKeyShift.
+  ///
+  /// In de, this message translates to:
+  /// **'Umschalt'**
+  String get shortcutKeyShift;
+
+  /// No description provided for @shortcutKeyDelete.
+  ///
+  /// In de, this message translates to:
+  /// **'Entf'**
+  String get shortcutKeyDelete;
+
+  /// No description provided for @shortcutKeyInsert.
+  ///
+  /// In de, this message translates to:
+  /// **'Einfg'**
+  String get shortcutKeyInsert;
 }
 
 class _AppLocalizationsDelegate

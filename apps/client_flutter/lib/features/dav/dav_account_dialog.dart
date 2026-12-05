@@ -4,6 +4,7 @@ import '../../app_theme.dart';
 import '../../l10n/l10n.dart';
 import '../workspace/german_dates.dart';
 import '../workspace/workspace_items.dart';
+import '../workspace/motion.dart';
 
 /// Outcome of the CalDAV/CardDAV account window.
 class DavAccountSetupResult {
@@ -26,7 +27,7 @@ Future<DavAccountSetupResult?> showDavAccountDialog(
   )
   onTest,
 }) {
-  return showDialog<DavAccountSetupResult>(
+  return showMaicentaDialog<DavAccountSetupResult>(
     context: context,
     barrierDismissible: false,
     builder: (dialogContext) =>

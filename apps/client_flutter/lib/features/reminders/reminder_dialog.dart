@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app_theme.dart';
 import '../../l10n/l10n.dart';
+import '../workspace/motion.dart';
 
 enum ReminderKind { event, task }
 
@@ -65,7 +66,7 @@ Future<void> showReminderDialog(
   required void Function(ReminderEntry entry, Duration delay) onSnooze,
   required void Function(ReminderEntry entry) onOpen,
 }) {
-  return showDialog<void>(
+  return showMaicentaDialog<void>(
     context: context,
     barrierDismissible: false,
     builder: (dialogContext) => _ReminderDialog(

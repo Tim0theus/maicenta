@@ -152,8 +152,32 @@ ThemeData buildMaicentaTheme(Brightness brightness) {
     fontFamily: 'Segoe UI',
     visualDensity: VisualDensity.compact,
     dividerColor: palette.border,
-    tooltipTheme: const TooltipThemeData(
-      waitDuration: Duration(milliseconds: 350),
+    tooltipTheme: TooltipThemeData(
+      waitDuration: const Duration(milliseconds: 350),
+      exitDuration: const Duration(milliseconds: 80),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xFFE6E6E6) : const Color(0xFF2B2B2B),
+        borderRadius: BorderRadius.circular(6),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x33000000),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      textStyle: TextStyle(
+        fontSize: 11.5,
+        color: dark ? const Color(0xFF1B1B1B) : Colors.white,
+      ),
+    ),
+    // Notices float above the status bar as rounded cards.
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      width: 520,
+      elevation: 6,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
     ),
     inputDecorationTheme: InputDecorationTheme(
       isDense: true,
