@@ -2006,5 +2006,12 @@
   "mailBodyShowDark": "Mail auf dunklem Hintergrund anzeigen",
   "ribbonGroupAppearance": "Darstellung",
   "ribbonDarkMode": "Dunkler Modus",
-  "ribbonLightMode": "Heller Modus"
+  "ribbonLightMode": "Heller Modus",
+  "shortcutKeyControl": "Strg",
+  "shortcutKeyShift": "Umschalt",
+  "shortcutKeyDelete": "Entf",
+  "shortcutKeyInsert": "Einfg",
+  "@shortcutKeyControl": {
+    "description": "Name of the Control key as printed on the keyboard, used in shortcut tooltips."
+  }
 }

@@ -825,14 +825,19 @@ class _DayColumn extends StatelessWidget {
                   onTap: () => onOpenEvent(item.occurrence),
                 ),
               ),
+            // The current-time line is only a marker; clicks on an event
+            // under it must still open the event.
             if (isToday)
               Positioned(
                 top: offsetFor(now) - 1,
                 left: 0,
                 right: 0,
-                child: Container(
-                  height: 2,
-                  color: Theme.of(context).colorScheme.error,
+                child: IgnorePointer(
+                  child: Container(
+                    key: const Key('calendar-now-line'),
+                    height: 2,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
                 ),
               ),
           ],

@@ -4,6 +4,7 @@ import '../../l10n/l10n.dart';
 import '../calendar/event_editor.dart' show EditorAction;
 import '../workspace/german_dates.dart';
 import '../workspace/workspace_items.dart';
+import '../workspace/motion.dart';
 
 class ContactEditorResult {
   const ContactEditorResult(this.action, this.contact);
@@ -18,7 +19,7 @@ Future<ContactEditorResult?> showContactEditor(
   LocalContactItem? contact,
   List<WorkspaceCollection> addressBooks = const [],
 }) {
-  return showDialog<ContactEditorResult>(
+  return showMaicentaDialog<ContactEditorResult>(
     context: context,
     barrierDismissible: false,
     builder: (dialogContext) =>
@@ -187,7 +188,7 @@ class _ContactEditorState extends State<_ContactEditor> {
   Future<void> delete() async {
     final contact = widget.contact;
     if (contact == null) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMaicentaDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(dialogContext.l10n.contactDeleteTitle),

@@ -24,6 +24,12 @@ section of the tagged version into the GitHub Release notes.
   Dates follow the language (`27/07/2026` and `Monday, 27 July 2026` in
   English), and so do synchronization warnings from the core and the
   welcome message of a new profile.
+- Keyboard shortcuts for the main window: new item, reply, reply all,
+  forward, delete, follow up, and sync. macOS uses the Apple Mail keys
+  (⌘N, ⌘R, ⇧⌘R, ⇧⌘F, ⌫, ⇧⌘L, ⇧⌘N); Windows and Linux use the Outlook keys
+  (Ctrl+N, Ctrl+R, Ctrl+Shift+R, Ctrl+F, Del, Insert, F9). The ribbon
+  tooltips name them. Delete and Backspace keep editing the search field
+  while it has the focus.
 
 ### Changed
 
@@ -46,8 +52,20 @@ section of the tagged version into the GitHub Release notes.
   Unread Mail shows its count.
 - After a mail is deleted, moved, or flagged, the selection stays in place:
   the next mail below is selected instead of jumping back to the top.
+- The interface moves: ribbon buttons light up and lift on hover; mail rows
+  show a hover color; a deleted or archived mail slides out of the list;
+  folder groups fold open and closed with a turning arrow; dialogs fade
+  and grow into place; and notices float as rounded cards with an icon for
+  success, warning, or information. Tooltips are rounded and appear a
+  little faster. All motion is skipped when the system is set to reduce
+  motion.
 
 ### Fixed
+
+- Reply All in the ribbon answered only the sender; it now answers all
+  recipients, like Reply All in the reading pane.
+- An appointment could not be opened by clicking where the red
+  current-time line crosses it in the calendar.
 
 - When a mail server rejects an account's sign-in, for example because its
   access was revoked in the Google or Microsoft account, MAICENTA first

@@ -39,6 +39,9 @@ import 'features/tasks/tasks_workspace.dart';
 import 'features/updates/app_updates.dart';
 import 'features/updates/update_dialog.dart';
 import 'features/workspace/german_dates.dart';
+import 'features/workspace/motion.dart';
+import 'features/workspace/notice.dart';
+import 'features/workspace/shortcuts.dart';
 import 'features/settings/app_language.dart';
 import 'l10n/l10n.dart';
 import 'src/rust/api/workspace.dart' as rust show setUiLanguage;
@@ -338,6 +341,7 @@ class RibbonCommands {
     required this.newItem,
     required this.editDraft,
     required this.reply,
+    required this.replyAll,
     required this.forward,
     required this.archive,
     required this.delete,
@@ -363,6 +367,7 @@ class RibbonCommands {
   final VoidCallback newItem;
   final VoidCallback editDraft;
   final VoidCallback reply;
+  final VoidCallback replyAll;
   final VoidCallback forward;
   final VoidCallback archive;
   final VoidCallback delete;
@@ -541,8 +546,35 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     }
   }
 
+  /// Holds the keyboard focus for the window's shortcuts; selecting a mail
+  /// takes it back from the search field so Delete removes the mail.
+  final FocusNode workspaceFocus = FocusNode(debugLabel: 'workspace');
+
+  void runShortcut(WorkspaceShortcut shortcut) {
+    final mail = module == WorkspaceModule.mail;
+    switch (shortcut) {
+      case WorkspaceShortcut.newItem:
+        unawaited(handleNewItem());
+      case WorkspaceShortcut.synchronize:
+        unawaited(synchronize());
+      case WorkspaceShortcut.reply when mail:
+        unawaited(replyToSelected());
+      case WorkspaceShortcut.replyAll when mail:
+        unawaited(replyAllToSelected());
+      case WorkspaceShortcut.forward when mail:
+        unawaited(forwardSelected());
+      case WorkspaceShortcut.delete when mail:
+        unawaited(moveSelectedTo('trash'));
+      case WorkspaceShortcut.toggleFlag when mail:
+        unawaited(toggleSelectedFlag());
+      default:
+        break;
+    }
+  }
+
   @override
   void dispose() {
+    workspaceFocus.dispose();
     WidgetsBinding.instance.removeObserver(this);
     idleWatcherGeneration += 1;
     searchDebounce?.cancel();
@@ -705,7 +737,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       } on Object catch (error) {
         if (!mounted || generation != searchGeneration) return;
         setState(() => searchInProgress = false);
-        showNotice(context.l10n.shellSearchFailed('$error'));
+        showNotice(
+          context.l10n.shellSearchFailed('$error'),
+          tone: NoticeTone.warning,
+        );
       }
     });
   }
@@ -754,7 +789,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       return null;
     }
     if (offlineMode) {
-      showNotice(context.l10n.shellContentNotAvailableOffline);
+      showNotice(
+        context.l10n.shellContentNotAvailableOffline,
+        tone: NoticeTone.warning,
+      );
       return null;
     }
     loadingMessageContents.add(message.id);
@@ -778,7 +816,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
               : selectedMessage.clamp(0, remaining - 1);
         });
         ScaffoldMessenger.of(context).clearSnackBars();
-        showNotice(context.l10n.shellMessageRemovedOnServer);
+        showNotice(
+          context.l10n.shellMessageRemovedOnServer,
+          tone: NoticeTone.warning,
+        );
         return null;
       }
       final loaded = loadedFromSource.copyWith(
@@ -904,7 +945,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       });
     } on Object catch (error) {
       if (mounted) {
-        showNotice(context.l10n.shellLoadOlderFailed('$error'));
+        showNotice(
+          context.l10n.shellLoadOlderFailed('$error'),
+          tone: NoticeTone.warning,
+        );
       }
     } finally {
       if (mounted) {
@@ -927,6 +971,12 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     final message = selectedMail;
     if (message == null) return;
     await replyToMessage(message);
+  }
+
+  Future<void> replyAllToSelected() async {
+    final message = selectedMail;
+    if (message == null) return;
+    await replyAllToMessage(message);
   }
 
   Future<void> replyAllToMessage(DemoMessage message) async {
@@ -985,7 +1035,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
 
   Future<void> forwardMessage(DemoMessage message) async {
     if (message.draft) {
-      showNotice(context.l10n.shellDraftCannotBeForwarded);
+      showNotice(
+        context.l10n.shellDraftCannotBeForwarded,
+        tone: NoticeTone.warning,
+      );
       return;
     }
     final result = await showComposeWindow(
@@ -1071,7 +1124,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           outgoingAccount != null) {
         if (offlineMode) {
           effectiveDisposition = ComposeDisposition.draft;
-          showNotice(context.l10n.shellOfflineSavedAsDraft);
+          showNotice(
+            context.l10n.shellOfflineSavedAsDraft,
+            tone: NoticeTone.success,
+          );
         } else {
           final to = parseRecipientList(result.to);
           final cc = parseRecipientList(result.cc);
@@ -1337,7 +1393,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   ) async {
     if (message.mailboxId == targetFolder.id) return;
     if (message.accountId != targetFolder.accountId) {
-      showNotice(context.l10n.shellMoveAcrossAccounts);
+      showNotice(
+        context.l10n.shellMoveAcrossAccounts,
+        tone: NoticeTone.warning,
+      );
       return;
     }
     await moveMessageFromWindow(message, targetFolder.id);
@@ -1433,7 +1492,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         )
         .firstOrNull;
     if (target == null) {
-      showNotice(context.l10n.shellNoMatchingImapFolder);
+      showNotice(
+        context.l10n.shellNoMatchingImapFolder,
+        tone: NoticeTone.warning,
+      );
       return;
     }
     if (target.id == message.mailboxId) return;
@@ -1451,7 +1513,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         previouslySelectedId == message.id ? previousIndex : selectedMessage,
       );
     });
-    showNotice(movedToRoleNotice(message.subject, role));
+    showNotice(
+      movedToRoleNotice(message.subject, role),
+      tone: NoticeTone.success,
+    );
   }
 
   /// Selection after a mail changed or left the visible list: the selected
@@ -1543,7 +1608,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   Future<void> moveSelectedTo(String role) async {
     final selected = selectedMail;
     if (selected == null) {
-      showNotice(context.l10n.shellNoMessageSelected);
+      showNotice(context.l10n.shellNoMessageSelected, tone: NoticeTone.warning);
       return;
     }
     final changed = await mutateSelected(
@@ -1551,7 +1616,12 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         mailboxId: folderIdForRole(role, accountId: message.accountId),
       ),
     );
-    if (changed) showNotice(movedToRoleNotice(selected.subject, role));
+    if (changed) {
+      showNotice(
+        movedToRoleNotice(selected.subject, role),
+        tone: NoticeTone.success,
+      );
+    }
   }
 
   Future<void> toggleSelectedFlag() async {
@@ -1610,13 +1680,19 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       pendingMailOperations = updatedPendingOperations;
       selectedMessage = 0;
     });
-    showNotice(context.l10n.shellMarkedAllRead(updates.length));
+    showNotice(
+      context.l10n.shellMarkedAllRead(updates.length),
+      tone: NoticeTone.success,
+    );
   }
 
   Future<void> synchronize({bool automatic = false}) async {
     if (removingAccount) {
       if (!automatic) {
-        showNotice(context.l10n.shellAccountRemovalInProgress);
+        showNotice(
+          context.l10n.shellAccountRemovalInProgress,
+          tone: NoticeTone.warning,
+        );
       }
       return;
     }
@@ -1628,13 +1704,19 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     }
     if (offlineMode) {
       if (!automatic) {
-        showNotice(context.l10n.shellOfflineSyncUnavailable);
+        showNotice(
+          context.l10n.shellOfflineSyncUnavailable,
+          tone: NoticeTone.warning,
+        );
       }
       return;
     }
     if (mailAccounts.isEmpty && davAccounts.isEmpty) {
       if (!automatic) {
-        showNotice(context.l10n.shellSetUpAccountFirst);
+        showNotice(
+          context.l10n.shellSetUpAccountFirst,
+          tone: NoticeTone.warning,
+        );
         await showAccountSettings();
       }
       return;
@@ -1805,12 +1887,18 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   Future<void> renameFolder() async {
     final index = folders.indexWhere((folder) => folder.id == selectedFolder);
     if (index < 0) {
-      showNotice(context.l10n.shellVirtualFavoritesNoRename);
+      showNotice(
+        context.l10n.shellVirtualFavoritesNoRename,
+        tone: NoticeTone.warning,
+      );
       return;
     }
     if (folders[index].accountId != 'personal' ||
         folders[index].role != 'custom') {
-      showNotice(context.l10n.shellOnlyOwnFoldersRename);
+      showNotice(
+        context.l10n.shellOnlyOwnFoldersRename,
+        tone: NoticeTone.warning,
+      );
       return;
     }
     final name = await showTextPrompt(
@@ -1836,7 +1924,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     if (index < 0 ||
         folders[index].accountId != 'personal' ||
         folders[index].role != 'custom') {
-      showNotice(context.l10n.shellOnlyOwnFoldersDelete);
+      showNotice(
+        context.l10n.shellOnlyOwnFoldersDelete,
+        tone: NoticeTone.warning,
+      );
       return;
     }
     final inboxId = folderIdForRole('inbox');
@@ -1868,7 +1959,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       selectedMessage = 0;
     });
     restartIdleWatcher();
-    showNotice(context.l10n.shellLocalFolderDeleted);
+    showNotice(context.l10n.shellLocalFolderDeleted, tone: NoticeTone.success);
   }
 
   Future<void> handleNewItem() async {
@@ -2012,7 +2103,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       snoozedReminders.removeWhere((key, _) => key.startsWith(event.id));
     });
     planSystemNotifications();
-    showNotice(context.l10n.shellEventSaved);
+    showNotice(context.l10n.shellEventSaved, tone: NoticeTone.success);
   }
 
   Future<void> deleteEvent(LocalCalendarItem event) async {
@@ -2028,7 +2119,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       snoozedReminders.removeWhere((key, _) => key.startsWith(event.id));
     });
     planSystemNotifications();
-    showNotice(context.l10n.shellEventDeleted);
+    showNotice(context.l10n.shellEventDeleted, tone: NoticeTone.success);
   }
 
   // ---------------------------------------------------------------------
@@ -2080,7 +2171,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         dueAt: taskFilter == TaskListFilter.today ? dateOnly(now) : null,
       ),
     );
-    if (mounted) showNotice(context.l10n.workspaceTaskCreated);
+    if (mounted) {
+      showNotice(context.l10n.workspaceTaskCreated, tone: NoticeTone.success);
+    }
   }
 
   Future<void> toggleTask(LocalTaskItem task) async {
@@ -2101,7 +2194,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       snoozedReminders.remove(task.id);
     });
     planSystemNotifications();
-    showNotice(context.l10n.workspaceTaskDeleted);
+    showNotice(context.l10n.workspaceTaskDeleted, tone: NoticeTone.success);
   }
 
   Future<void> confirmDeleteTask(LocalTaskItem task) async {
@@ -2147,7 +2240,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       }
       selectedContactId = contact.id;
     });
-    showNotice(context.l10n.workspaceContactSaved);
+    showNotice(context.l10n.workspaceContactSaved, tone: NoticeTone.success);
   }
 
   Future<void> deleteContact(LocalContactItem contact) async {
@@ -2162,7 +2255,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       contacts.removeWhere((item) => item.id == contact.id);
       if (selectedContactId == contact.id) selectedContactId = null;
     });
-    showNotice(context.l10n.workspaceContactDeleted);
+    showNotice(context.l10n.workspaceContactDeleted, tone: NoticeTone.success);
   }
 
   Future<void> confirmDeleteContact(LocalContactItem contact) async {
@@ -2186,7 +2279,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   }
 
   Future<bool> confirmDeletion(String title, String message) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMaicentaDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(title),
@@ -2453,7 +2546,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   }
 
   Future<void> showAccountSettings() async {
-    final action = await showDialog<AccountManagementAction>(
+    final action = await showMaicentaDialog<AccountManagementAction>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AccountManagerDialog(
@@ -2478,7 +2571,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     }
     if (action.type == AccountManagementActionType.delete) {
       final account = action.account!;
-      final confirmed = await showDialog<bool>(
+      final confirmed = await showMaicentaDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: Text(dialogContext.l10n.accountsRemoveTitle),
@@ -2510,7 +2603,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   /// Opens the mail account dialog to add an account or, with [existing],
   /// to change it or sign in to it again; saves and synchronizes the result.
   Future<void> setupMailAccount(MailAccountConfig? existing) async {
-    final result = await showDialog<AccountSetupResult>(
+    final result = await showMaicentaDialog<AccountSetupResult>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AccountSetupDialog(
@@ -2553,7 +2646,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       offlineMode = false;
       offlineModeChosen = false;
     });
-    showNotice(context.l10n.accountsSavedSyncStarts);
+    showNotice(context.l10n.accountsSavedSyncStarts, tone: NoticeTone.success);
     await synchronize();
   }
 
@@ -2590,7 +2683,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       offlineMode = false;
       offlineModeChosen = false;
     });
-    showNotice(context.l10n.accountsDavSaved);
+    showNotice(context.l10n.accountsDavSaved, tone: NoticeTone.success);
     await synchronize();
   }
 
@@ -2623,11 +2716,11 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       if (mailAccounts.isEmpty && davAccounts.isEmpty) offlineMode = true;
     });
     planSystemNotifications();
-    showNotice(context.l10n.accountsRemoved);
+    showNotice(context.l10n.accountsRemoved, tone: NoticeTone.success);
   }
 
   Future<void> editSenderAliases(MailAccountConfig account) async {
-    final aliases = await showDialog<List<MailSenderAlias>>(
+    final aliases = await showMaicentaDialog<List<MailSenderAlias>>(
       context: context,
       barrierDismissible: false,
       builder: (_) => SenderAliasesDialog(account: account),
@@ -2769,7 +2862,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       if (!mounted) return;
       accountsBeingRemoved.remove(account.id);
       replaceWorkspace(snapshot);
-      showNotice(context.l10n.accountsRemovedFromProfile(account.displayName));
+      showNotice(
+        context.l10n.accountsRemovedFromProfile(account.displayName),
+        tone: NoticeTone.success,
+      );
     } finally {
       accountsBeingRemoved.remove(account.id);
       if (accountsBeingRemoved.isEmpty) stopSynchronizationRequested = false;
@@ -2862,7 +2958,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     final userOffline = offlineMode && offlineModeChosen;
     if (automatic && (userOffline || !service.automaticCheckDue)) return;
     if (!automatic && userOffline) {
-      showNotice(context.l10n.workspaceUpdatesOffline);
+      showNotice(
+        context.l10n.workspaceUpdatesOffline,
+        tone: NoticeTone.warning,
+      );
       return;
     }
     updateCheckRunning = true;
@@ -2870,7 +2969,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       final update = await service.check(automatic: automatic);
       if (!mounted) return;
       if (update == null) {
-        if (!automatic) showNotice(context.l10n.workspaceUpToDate);
+        if (!automatic) {
+          showNotice(context.l10n.workspaceUpToDate, tone: NoticeTone.success);
+        }
         return;
       }
       await showAppUpdateDialog(context, service: service, update: update);
@@ -2886,11 +2987,11 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     }
   }
 
-  void showNotice(String message) {
+  void showNotice(String message, {NoticeTone tone = NoticeTone.info}) {
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ).showSnackBar(SnackBar(content: NoticeContent(message, tone: tone)));
   }
 
   void showPersistenceError(Object error) {
@@ -2928,7 +3029,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     }
     signInOfferOpen = true;
     unawaited(() async {
-      final signIn = await showDialog<bool>(
+      final signIn = await showMaicentaDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: Text(dialogContext.l10n.reauthenticationTitle),
@@ -2962,7 +3063,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   }
 
   void showInformation(String title, String message) {
-    showDialog<void>(
+    showMaicentaDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title),
@@ -2989,7 +3090,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         destination.path,
       );
       if (!mounted) return;
-      showNotice(context.l10n.workspaceAttachmentSaved(attachment.fileName));
+      showNotice(
+        context.l10n.workspaceAttachmentSaved(attachment.fileName),
+        tone: NoticeTone.success,
+      );
     } on Object catch (error) {
       if (!mounted) return;
       if (!offerSignInAgain(error)) {
@@ -3002,7 +3106,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   }
 
   Future<void> exportWorkspace() async {
-    final action = await showDialog<ProfileTransferAction>(
+    final action = await showMaicentaDialog<ProfileTransferAction>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(dialogContext.l10n.profileTransferTitle),
@@ -3081,7 +3185,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     if (!mounted || source == null) return;
     final password = await requestProfilePassword(confirmPassword: false);
     if (!mounted || password == null) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMaicentaDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(dialogContext.l10n.profileReplaceTitle),
@@ -3134,7 +3238,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     final password = TextEditingController();
     final confirmation = TextEditingController();
     String? validationError;
-    final result = await showDialog<String>(
+    final result = await showMaicentaDialog<String>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, updateDialog) => AlertDialog(
@@ -3214,7 +3318,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   }
 
   void showOptions() {
-    showDialog<void>(
+    showMaicentaDialog<void>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, updateDialog) => AlertDialog(
@@ -3376,6 +3480,17 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    return WorkspaceShortcuts(
+      onShortcut: runShortcut,
+      child: Focus(
+        focusNode: workspaceFocus,
+        autofocus: true,
+        child: workspaceScaffold(context, l10n),
+      ),
+    );
+  }
+
+  Widget workspaceScaffold(BuildContext context, AppLocalizations l10n) {
     return Scaffold(
       body: Column(
         children: [
@@ -3426,6 +3541,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
               newItem: handleNewItem,
               editDraft: editSelectedDraft,
               reply: replyToSelected,
+              replyAll: replyAllToSelected,
               forward: forwardSelected,
               archive: () => moveSelectedTo('archive'),
               delete: () => moveSelectedTo('trash'),
@@ -3500,6 +3616,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         flaggedMessageCount: messages
             .where((message) => message.flagged)
             .length,
+        messageListView: (selectedFolder, query.trim(), mailFilter),
         messages: filteredMessages,
         folders: visibleFolders,
         accounts: mailAccounts,
@@ -3512,7 +3629,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
             unawaited(updateFolderOrder(folderIds)),
         selectedMessage: selectedMessage,
         selectedFolder: selectedFolder,
-        onMessageSelected: selectMessage,
+        onMessageSelected: (index) {
+          workspaceFocus.requestFocus();
+          unawaited(selectMessage(index));
+        },
         onMessageContextSelected: selectMessageForContext,
         onMessageOpened: openMessageWindow,
         onMessageContextAction: handleMailContextAction,
@@ -5294,7 +5414,11 @@ class AppTitleBar extends StatelessWidget {
           Tooltip(
             message: synchronizing
                 ? l10n.workspaceSyncRunning
-                : l10n.mailSyncAllFolders,
+                : withShortcut(
+                    context,
+                    l10n.mailSyncAllFolders,
+                    WorkspaceShortcut.synchronize,
+                  ),
             child: IconButton(
               key: const Key('title-sync'),
               onPressed: onSynchronize,
@@ -5530,7 +5654,9 @@ class _RibbonState extends State<Ribbon> {
                   InkWell(
                     key: Key('ribbon-tab-$tab'),
                     onTap: () => setState(() => selectedTab = tab),
-                    child: Container(
+                    child: AnimatedContainer(
+                      duration: Motion.of(context, Motion.fast),
+                      curve: Curves.easeOut,
                       height: 31,
                       padding: const EdgeInsets.symmetric(horizontal: 13),
                       alignment: Alignment.center,
@@ -5612,6 +5738,13 @@ class _RibbonState extends State<Ribbon> {
                 id: 'Alle Ordner',
                 spinning: widget.synchronizing,
                 label: l10n.ribbonAllFolders,
+                tooltip: widget.synchronizing
+                    ? l10n.workspaceSyncRunning
+                    : withShortcut(
+                        context,
+                        l10n.ribbonAllFolders,
+                        WorkspaceShortcut.synchronize,
+                      ),
                 onTap: widget.commands.synchronize,
               ),
               RibbonAction(
@@ -5800,18 +5933,33 @@ class _RibbonState extends State<Ribbon> {
                 icon: Icons.reply,
                 id: 'Antworten',
                 label: l10n.messageReply,
+                tooltip: withShortcut(
+                  context,
+                  l10n.messageReply,
+                  WorkspaceShortcut.reply,
+                ),
                 onTap: widget.commands.reply,
               ),
               RibbonAction(
                 icon: Icons.reply_all,
                 id: 'Allen antworten',
                 label: l10n.messageReplyAll,
-                onTap: widget.commands.reply,
+                tooltip: withShortcut(
+                  context,
+                  l10n.messageReplyAll,
+                  WorkspaceShortcut.replyAll,
+                ),
+                onTap: widget.commands.replyAll,
               ),
               RibbonAction(
                 icon: Icons.forward,
                 id: 'Weiterleiten',
                 label: l10n.messageForward,
+                tooltip: withShortcut(
+                  context,
+                  l10n.messageForward,
+                  WorkspaceShortcut.forward,
+                ),
                 onTap: widget.commands.forward,
               ),
             ],
@@ -5831,6 +5979,11 @@ class _RibbonState extends State<Ribbon> {
               icon: Icons.delete_outline,
               id: 'Löschen',
               label: l10n.messageDelete,
+              tooltip: withShortcut(
+                context,
+                l10n.messageDelete,
+                WorkspaceShortcut.delete,
+              ),
               onTap: widget.commands.delete,
             ),
           ],
@@ -5843,6 +5996,11 @@ class _RibbonState extends State<Ribbon> {
                 icon: Icons.flag_outlined,
                 id: 'Nachverfolgen',
                 label: l10n.ribbonFollowUp,
+                tooltip: withShortcut(
+                  context,
+                  l10n.ribbonFollowUp,
+                  WorkspaceShortcut.toggleFlag,
+                ),
                 onTap: widget.commands.toggleFlag,
               ),
             ],
@@ -5855,6 +6013,13 @@ class _RibbonState extends State<Ribbon> {
               id: 'Synchronisieren',
               spinning: widget.synchronizing,
               label: l10n.ribbonSynchronize,
+              tooltip: widget.synchronizing
+                  ? l10n.workspaceSyncRunning
+                  : withShortcut(
+                      context,
+                      l10n.ribbonSynchronize,
+                      WorkspaceShortcut.synchronize,
+                    ),
               onTap: widget.commands.synchronize,
             ),
           ],
@@ -5873,6 +6038,7 @@ class _RibbonState extends State<Ribbon> {
         WorkspaceModule.contacts => Icons.person_add_outlined,
       },
       label: label,
+      tooltip: withShortcut(context, label, WorkspaceShortcut.newItem),
       onTap: widget.commands.newItem,
     );
   }
@@ -5971,7 +6137,7 @@ class _SyncIconState extends State<SyncIcon>
   }
 }
 
-class RibbonAction extends StatelessWidget {
+class RibbonAction extends StatefulWidget {
   const RibbonAction({
     super.key,
     required this.icon,
@@ -5979,6 +6145,7 @@ class RibbonAction extends StatelessWidget {
     this.id,
     this.onTap,
     this.spinning = false,
+    this.tooltip,
   });
 
   final IconData icon;
@@ -5992,47 +6159,93 @@ class RibbonAction extends StatelessWidget {
   final String? id;
   final VoidCallback? onTap;
 
+  /// Shown on hover, e.g. the label with its keyboard shortcut.
+  final String? tooltip;
+
+  @override
+  State<RibbonAction> createState() => _RibbonActionState();
+}
+
+class _RibbonActionState extends State<RibbonAction> {
+  bool hovered = false;
+  bool pressed = false;
+
   @override
   Widget build(BuildContext context) {
-    return Opacity(
-      opacity: onTap == null ? 0.45 : 1,
+    final enabled = widget.onTap != null;
+    final active = enabled && hovered;
+    final color = Theme.of(context).colorScheme.onSurface;
+    final duration = Motion.of(context, Motion.fast);
+    final button = Opacity(
+      opacity: enabled ? 1 : 0.45,
       child: InkWell(
-        key: key == null ? Key('ribbon-action-${id ?? label}') : null,
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(2),
-        child: ConstrainedBox(
+        key: widget.key == null
+            ? Key('ribbon-action-${widget.id ?? widget.label}')
+            : null,
+        onTap: widget.onTap,
+        onHover: (value) => setState(() => hovered = value),
+        onHighlightChanged: (value) => setState(() => pressed = value),
+        hoverColor: Colors.transparent,
+        borderRadius: BorderRadius.circular(5),
+        child: AnimatedContainer(
+          duration: duration,
+          curve: Curves.easeOut,
           constraints: const BoxConstraints(minWidth: 58, maxWidth: 105),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (spinning)
-                  SyncIcon(
-                    icon: icon,
-                    spinning: true,
-                    size: 21,
-                    color: Theme.of(context).colorScheme.onSurface,
-                  )
-                else
-                  Icon(
-                    icon,
-                    size: 21,
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                const SizedBox(height: 3),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 10.5),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+          decoration: BoxDecoration(
+            color: active
+                ? MaicentaPalette.of(context).subtle
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(5),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // The icon lifts a little on hover and dips while pressed.
+              AnimatedSlide(
+                offset: active && !pressed
+                    ? const Offset(0, -0.08)
+                    : Offset.zero,
+                duration: duration,
+                curve: Curves.easeOut,
+                child: AnimatedScale(
+                  scale: pressed
+                      ? 0.92
+                      : active
+                      ? 1.08
+                      : 1,
+                  duration: duration,
+                  curve: Curves.easeOutBack,
+                  child: widget.spinning
+                      ? SyncIcon(
+                          icon: widget.icon,
+                          spinning: true,
+                          size: 21,
+                          color: color,
+                        )
+                      : Icon(
+                          widget.icon,
+                          size: 21,
+                          color: active
+                              ? Theme.of(context).colorScheme.primary
+                              : color,
+                        ),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                widget.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 10.5),
+              ),
+            ],
           ),
         ),
       ),
     );
+    final tooltip = widget.tooltip;
+    return tooltip == null ? button : Tooltip(message: tooltip, child: button);
   }
 }
 
@@ -6130,7 +6343,9 @@ class ModuleButton extends StatelessWidget {
       child: InkWell(
         key: Key('module-${id ?? label}'),
         onTap: onTap,
-        child: Container(
+        child: AnimatedContainer(
+          duration: Motion.of(context, Motion.fast),
+          curve: Curves.easeOut,
           width: 43,
           height: 41,
           decoration: BoxDecoration(
@@ -6299,6 +6514,7 @@ class MailWorkspace extends StatelessWidget {
     required this.totalMessageCount,
     this.firstSyncRunning = false,
     this.flaggedMessageCount = 0,
+    this.messageListView,
     required this.hasMoreMessages,
     required this.loadingMoreMessages,
     required this.onLoadMoreMessages,
@@ -6345,6 +6561,10 @@ class MailWorkspace extends StatelessWidget {
 
   /// Number of flagged mails, shown next to the For Follow Up favorite.
   final int flaggedMessageCount;
+
+  /// Folder, search and filter of the message list; see
+  /// [AnimatedRemovalList.view].
+  final Object? messageListView;
   final bool hasMoreMessages;
   final bool loadingMoreMessages;
   final VoidCallback onLoadMoreMessages;
@@ -6421,6 +6641,7 @@ class MailWorkspace extends StatelessWidget {
                 onMoved: onMessageDropped,
                 filter: filter,
                 onFilterChanged: onFilterChanged,
+                view: messageListView,
               ),
             ),
             if (showReadingPane) const VerticalDivider(width: 1),
@@ -6586,44 +6807,52 @@ class FolderPane extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (!favoritesCollapsed) ...[
-                  for (final folder in favoriteFolders)
-                    _favoriteFolderTile(
-                      context,
-                      folder: folder,
-                      secondaryLabel:
-                          favoriteLabelCounts[mailboxDisplayName(
-                                context,
-                                folder,
-                              ).trim().toLowerCase()]! >
-                              1
-                          ? _accountQualifier(folder, accountLabels)
-                          : null,
-                    ),
-                  FolderTile(
-                    id: 'virtual.unread',
-                    label: localizations.unreadEmails,
-                    icon: Icons.mark_email_unread_outlined,
-                    count: folders.fold<int>(
-                      0,
-                      (count, folder) =>
-                          count +
-                          (folder.role == 'drafts' ? 0 : folder.unreadCount),
-                    ),
-                    selected: selectedFolder == 'virtual.unread',
-                    onTap: onSelected,
+                ExpandableSection(
+                  expanded: !favoritesCollapsed,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final folder in favoriteFolders)
+                        _favoriteFolderTile(
+                          context,
+                          folder: folder,
+                          secondaryLabel:
+                              favoriteLabelCounts[mailboxDisplayName(
+                                    context,
+                                    folder,
+                                  ).trim().toLowerCase()]! >
+                                  1
+                              ? _accountQualifier(folder, accountLabels)
+                              : null,
+                        ),
+                      FolderTile(
+                        id: 'virtual.unread',
+                        label: localizations.unreadEmails,
+                        icon: Icons.mark_email_unread_outlined,
+                        count: folders.fold<int>(
+                          0,
+                          (count, folder) =>
+                              count +
+                              (folder.role == 'drafts'
+                                  ? 0
+                                  : folder.unreadCount),
+                        ),
+                        selected: selectedFolder == 'virtual.unread',
+                        onTap: onSelected,
+                      ),
+                      FolderTile(
+                        id: 'virtual.flagged',
+                        label: localizations.followUp,
+                        icon: Icons.flag_outlined,
+                        count: flaggedMessageCount == 0
+                            ? null
+                            : flaggedMessageCount,
+                        selected: selectedFolder == 'virtual.flagged',
+                        onTap: onSelected,
+                      ),
+                    ],
                   ),
-                  FolderTile(
-                    id: 'virtual.flagged',
-                    label: localizations.followUp,
-                    icon: Icons.flag_outlined,
-                    count: flaggedMessageCount == 0
-                        ? null
-                        : flaggedMessageCount,
-                    selected: selectedFolder == 'virtual.flagged',
-                    onTap: onSelected,
-                  ),
-                ],
+                ),
                 const Divider(height: 11, indent: 10, endIndent: 10),
                 for (final groupId in groupIds) ...[
                   DragTarget<FolderDragData>(
@@ -6655,14 +6884,26 @@ class FolderPane extends StatelessWidget {
                                     ),
                               child: Row(
                                 children: [
-                                  Icon(
-                                    candidates.isNotEmpty
-                                        ? Icons.remove_circle_outline
-                                        : accountCollapsed(groupId)
-                                        ? Icons.keyboard_arrow_right
-                                        : Icons.keyboard_arrow_down,
-                                    size: 16,
-                                  ),
+                                  if (candidates.isNotEmpty)
+                                    const Icon(
+                                      Icons.remove_circle_outline,
+                                      size: 16,
+                                    )
+                                  else
+                                    AnimatedRotation(
+                                      turns: accountCollapsed(groupId)
+                                          ? -0.25
+                                          : 0,
+                                      duration: Motion.of(
+                                        context,
+                                        Motion.medium,
+                                      ),
+                                      curve: Curves.easeOutCubic,
+                                      child: const Icon(
+                                        Icons.keyboard_arrow_down,
+                                        size: 16,
+                                      ),
+                                    ),
                                   const SizedBox(width: 2),
                                   Expanded(
                                     child: Text(
@@ -6706,8 +6947,13 @@ class FolderPane extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (!accountCollapsed(groupId))
-                    ..._accountFolderTiles(context, groupId),
+                  ExpandableSection(
+                    expanded: !accountCollapsed(groupId),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: _accountFolderTiles(context, groupId),
+                    ),
+                  ),
                 ],
               ],
             ),
@@ -6975,11 +7221,11 @@ class _FolderGroupLabel extends StatelessWidget {
         alignment: Alignment.centerLeft,
         child: Row(
           children: [
-            Icon(
-              collapsed
-                  ? Icons.keyboard_arrow_right
-                  : Icons.keyboard_arrow_down,
-              size: 16,
+            AnimatedRotation(
+              turns: collapsed ? -0.25 : 0,
+              duration: Motion.of(context, Motion.medium),
+              curve: Curves.easeOutCubic,
+              child: const Icon(Icons.keyboard_arrow_down, size: 16),
             ),
             const SizedBox(width: 2),
             Text(
@@ -7075,7 +7321,9 @@ class FolderTile extends StatelessWidget {
     return InkWell(
       key: Key('$keyPrefix-$id'),
       onTap: () => onTap(id),
-      child: Container(
+      child: AnimatedContainer(
+        duration: Motion.of(context, Motion.fast),
+        curve: Curves.easeOut,
         height: 27,
         decoration: BoxDecoration(
           color: selected
@@ -7108,9 +7356,11 @@ class FolderTile extends StatelessWidget {
                           message: collapsed
                               ? context.l10n.folderShowSubfolders
                               : context.l10n.folderHideSubfolders,
-                          child: Icon(
-                            collapsed ? Icons.chevron_right : Icons.expand_more,
-                            size: 15,
+                          child: AnimatedRotation(
+                            turns: collapsed ? -0.25 : 0,
+                            duration: Motion.of(context, Motion.medium),
+                            curve: Curves.easeOutCubic,
+                            child: const Icon(Icons.expand_more, size: 15),
                           ),
                         ),
                       )
@@ -7189,6 +7439,7 @@ class MessageList extends StatelessWidget {
     required this.onMoved,
     required this.filter,
     required this.onFilterChanged,
+    this.view,
   });
 
   /// Shows a loading hint instead of "no messages" while a new account
@@ -7210,6 +7461,9 @@ class MessageList extends StatelessWidget {
   final void Function(DemoMessage message, MailFolder folder) onMoved;
   final MailListFilter filter;
   final ValueChanged<MailListFilter> onFilterChanged;
+
+  /// Folder, search and filter of the list; see [AnimatedRemovalList.view].
+  final Object? view;
 
   @override
   Widget build(BuildContext context) {
@@ -7341,45 +7595,46 @@ class MessageList extends StatelessWidget {
           )
         else
           Expanded(
-            child: ListView.builder(
-              itemCount: messages.length + (hasMore ? 1 : 0),
-              itemBuilder: (context, index) {
-                if (index == messages.length) {
-                  return SizedBox(
-                    height: 54,
-                    child: Center(
-                      child: TextButton.icon(
-                        key: const Key('load-more-messages'),
-                        onPressed: loadingMore ? null : onLoadMore,
-                        icon: loadingMore
-                            ? const SizedBox.square(
-                                dimension: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.expand_more),
-                        label: Text(
-                          loadingMore
-                              ? l10n.messageLoadingOlder
-                              : l10n.messageLoadOlder,
+            child: AnimatedRemovalList<DemoMessage>(
+              items: messages,
+              view: view,
+              idOf: (message) => message.id,
+              footer: hasMore
+                  ? SizedBox(
+                      height: 54,
+                      child: Center(
+                        child: TextButton.icon(
+                          key: const Key('load-more-messages'),
+                          onPressed: loadingMore ? null : onLoadMore,
+                          icon: loadingMore
+                              ? const SizedBox.square(
+                                  dimension: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.expand_more),
+                          label: Text(
+                            loadingMore
+                                ? l10n.messageLoadingOlder
+                                : l10n.messageLoadOlder,
+                          ),
                         ),
                       ),
-                    ),
-                  );
-                }
-                final message = messages[index];
-                return MessageTile(
-                  message: message,
-                  folders: folders,
-                  selected: index == selectedIndex,
-                  onTap: () => onSelected(index),
-                  onContextSelect: () => onContextSelected(index),
-                  onDoubleTap: () => onOpened(index),
-                  onContextAction: (action) => onContextAction(message, action),
-                  onMoved: (folder) => onMoved(message, folder),
-                );
-              },
+                    )
+                  : null,
+              itemBuilder: (context, message, index) => MessageTile(
+                message: message,
+                folders: folders,
+                // Rows that are sliding out get index -1 and never show as
+                // selected.
+                selected: index >= 0 && index == selectedIndex,
+                onTap: () => onSelected(index),
+                onContextSelect: () => onContextSelected(index),
+                onDoubleTap: () => onOpened(index),
+                onContextAction: (action) => onContextAction(message, action),
+                onMoved: (folder) => onMoved(message, folder),
+              ),
             ),
           ),
       ],
@@ -7457,6 +7712,7 @@ class MessageTile extends StatefulWidget {
 
 class _MessageTileState extends State<MessageTile> {
   DateTime? lastTapAt;
+  bool hovered = false;
 
   MailFolder? get currentFolder => widget.folders
       .where((folder) => folder.id == widget.message.mailboxId)
@@ -7636,18 +7892,29 @@ class _MessageTileState extends State<MessageTile> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = MaicentaPalette.of(context);
+    final background = widget.selected
+        ? palette.selectedStrong
+        : widget.message.unread
+        ? palette.unread
+        : palette.window;
     final tile = InkWell(
       onTap: handleTap,
       onSecondaryTapDown: showContextMenu,
-      child: Container(
+      onHover: (value) => setState(() => hovered = value),
+      hoverColor: Colors.transparent,
+      child: AnimatedContainer(
+        duration: Motion.of(context, Motion.fast),
+        curve: Curves.easeOut,
         height: 70,
         padding: const EdgeInsets.fromLTRB(11, 7, 9, 6),
         decoration: BoxDecoration(
-          color: widget.selected
-              ? MaicentaPalette.of(context).selectedStrong
-              : widget.message.unread
-              ? MaicentaPalette.of(context).unread
-              : MaicentaPalette.of(context).window,
+          color: hovered && !widget.selected
+              ? Color.alphaBlend(
+                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.07),
+                  background,
+                )
+              : background,
           border: Border(
             bottom: BorderSide(color: MaicentaPalette.of(context).border),
           ),
@@ -8584,7 +8851,7 @@ Future<String?> showTextPrompt(
   String initialValue = '',
 }) async {
   var value = initialValue;
-  return showDialog<String>(
+  return showMaicentaDialog<String>(
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: Text(title),

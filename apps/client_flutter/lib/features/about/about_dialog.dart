@@ -7,6 +7,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../build_version.dart';
 import '../../l10n/l10n.dart';
+import '../workspace/motion.dart';
 
 /// Public project links shown in the about dialog.
 const maicentaRepositoryUrl = 'https://github.com/Tim0theus/maicenta';
@@ -134,7 +135,7 @@ Future<void> showMaicentaAboutDialog(
   BuildContext context, {
   Future<MaicentaBuildInfo> Function()? loadBuildInfo,
 }) {
-  return showDialog<void>(
+  return showMaicentaDialog<void>(
     context: context,
     builder: (dialogContext) => FutureBuilder<MaicentaBuildInfo>(
       future: (loadBuildInfo ?? MaicentaBuildInfo.load)(),

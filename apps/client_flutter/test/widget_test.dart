@@ -1,11 +1,11 @@
 import 'dart:io';
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:desktop_drop/desktop_drop.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:maicenta/main.dart';
@@ -526,6 +526,103 @@ void main() {
     expect(tiles().singleWhere((tile) => tile.selected).message.id, ids[2]);
   });
 
+  testWidgets('a deleted mail slides out of the list', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final dataSource = RecordingMailDataSource();
+
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    await tester.pumpAndSettle();
+    final id = tester
+        .widget<MessageTile>(find.byType(MessageTile).first)
+        .message
+        .id;
+    await tester.tap(find.byKey(Key('message-trash-$id')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+
+    // The row is still there for a moment while it slides out ...
+    expect(find.byKey(ValueKey('leaving-$id')), findsOneWidget);
+
+    await tester.pumpAndSettle();
+    // ... and gone afterwards.
+    expect(find.byKey(ValueKey('leaving-$id')), findsNothing);
+    expect(
+      tester
+          .widgetList<MessageTile>(find.byType(MessageTile))
+          .where((tile) => tile.message.id == id),
+      isEmpty,
+    );
+    expect(find.byKey(const Key('notice-icon-success')), findsOneWidget);
+  });
+
+  testWidgets('keyboard shortcuts act on the selected mail', (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final dataSource = RecordingMailDataSource();
+
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(MessageTile).first);
+    await tester.pumpAndSettle();
+
+    // Delete inside the search field edits the text and keeps the mail.
+    await tester.tap(find.byKey(const Key('global-search')));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await tester.pump();
+    // Selecting the unread mail only marked it as read.
+    Iterable<DemoMessage> trashed() => dataSource.updatedMessages.where(
+      (message) => message.mailboxId == 'personal.trash',
+    );
+    expect(trashed(), isEmpty);
+
+    // Selecting a mail takes the focus back; Delete trashes it. (A second
+    // click on the same row would count as a double click.)
+    final second = tester
+        .widget<MessageTile>(find.byType(MessageTile).at(1))
+        .message;
+    await tester.tap(find.byType(MessageTile).at(1));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.pumpAndSettle();
+    expect(trashed().single.id, second.id);
+
+    // Ctrl+R answers the mail that is selected now.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    final subject = tester.widget<TextField>(
+      find.byKey(const Key('compose-subject')),
+    );
+    expect(subject.controller?.text, startsWith('Re: '));
+    await tester.tap(find.byKey(const Key('compose-close')));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('ribbon tooltips name the keyboard shortcut', (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaicentaApp());
+    await tester.pumpAndSettle();
+
+    Finder tooltip(String message) => find.byWidgetPredicate(
+      (widget) => widget is Tooltip && widget.message == message,
+    );
+    expect(tooltip('Antworten (Strg+R)'), findsOneWidget);
+    expect(tooltip('Allen antworten (Strg+Umschalt+R)'), findsOneWidget);
+    expect(tooltip('Löschen (Entf)'), findsOneWidget);
+  });
+
   testWidgets('mails in the trash have no trash button', (tester) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1;
@@ -1019,13 +1116,14 @@ void main() {
 
     // The title bar button and both Send/Receive ribbon buttons turn.
     expect(find.byKey(const Key('sync-icon-spinning')), findsNWidgets(3));
+    // The title bar and "Alle Ordner" say why in their tooltips.
     expect(
       find.byWidgetPredicate(
         (widget) =>
             widget is Tooltip &&
             widget.message == 'Der Abgleich mit den Konten läuft.',
       ),
-      findsOneWidget,
+      findsNWidgets(2),
     );
 
     gate.complete();

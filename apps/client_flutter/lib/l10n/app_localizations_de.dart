@@ -3151,4 +3151,16 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get ribbonLightMode => 'Heller Modus';
+
+  @override
+  String get shortcutKeyControl => 'Strg';
+
+  @override
+  String get shortcutKeyShift => 'Umschalt';
+
+  @override
+  String get shortcutKeyDelete => 'Entf';
+
+  @override
+  String get shortcutKeyInsert => 'Einfg';
 }

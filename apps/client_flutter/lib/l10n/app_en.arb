@@ -1753,5 +1753,9 @@
   "mailBodyShowDark": "Show mail on a dark background",
   "ribbonGroupAppearance": "Appearance",
   "ribbonDarkMode": "Dark Mode",
-  "ribbonLightMode": "Light Mode"
+  "ribbonLightMode": "Light Mode",
+  "shortcutKeyControl": "Ctrl",
+  "shortcutKeyShift": "Shift",
+  "shortcutKeyDelete": "Del",
+  "shortcutKeyInsert": "Ins"
 }

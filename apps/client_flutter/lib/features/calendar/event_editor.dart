@@ -4,6 +4,7 @@ import '../../l10n/l10n.dart';
 import '../workspace/german_dates.dart';
 import '../workspace/workspace_items.dart';
 import 'recurrence.dart';
+import '../workspace/motion.dart';
 
 /// What the user decided in an item editor.
 enum EditorAction { save, delete }
@@ -31,7 +32,7 @@ Future<EventEditorResult?> showEventEditor(
   List<WorkspaceCollection> calendars = const [],
   String? initialCollectionId,
 }) {
-  return showDialog<EventEditorResult>(
+  return showMaicentaDialog<EventEditorResult>(
     context: context,
     barrierDismissible: false,
     builder: (dialogContext) => _EventEditor(
@@ -293,7 +294,7 @@ class _EventEditorState extends State<_EventEditor> {
   }
 
   Future<bool> confirm(String title, String message, Key key) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMaicentaDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(title),
