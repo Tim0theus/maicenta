@@ -2494,8 +2494,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MailAccountDto dco_decode_mail_account_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 17)
-      throw Exception('unexpected arr length: expect 17 but see ${arr.length}');
+    if (arr.length != 18)
+      throw Exception('unexpected arr length: expect 18 but see ${arr.length}');
     return MailAccountDto(
       id: dco_decode_String(arr[0]),
       provider: dco_decode_String(arr[1]),
@@ -2514,6 +2514,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       oauthProvider: dco_decode_opt_String(arr[14]),
       aliases: dco_decode_list_sender_alias_dto(arr[15]),
       lastSyncAtMs: dco_decode_opt_box_autoadd_i_64(arr[16]),
+      calendarAccessMissing: dco_decode_bool(arr[17]),
     );
   }
 
@@ -3589,6 +3590,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_oauthProvider = sse_decode_opt_String(deserializer);
     var var_aliases = sse_decode_list_sender_alias_dto(deserializer);
     var var_lastSyncAtMs = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_calendarAccessMissing = sse_decode_bool(deserializer);
     return MailAccountDto(
       id: var_id,
       provider: var_provider,
@@ -3607,6 +3609,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       oauthProvider: var_oauthProvider,
       aliases: var_aliases,
       lastSyncAtMs: var_lastSyncAtMs,
+      calendarAccessMissing: var_calendarAccessMissing,
     );
   }
 
@@ -4686,6 +4689,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.oauthProvider, serializer);
     sse_encode_list_sender_alias_dto(self.aliases, serializer);
     sse_encode_opt_box_autoadd_i_64(self.lastSyncAtMs, serializer);
+    sse_encode_bool(self.calendarAccessMissing, serializer);
   }
 
   @protected

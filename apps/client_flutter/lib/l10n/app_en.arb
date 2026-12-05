@@ -182,7 +182,7 @@
   "setupDetectionImapPasswordDescription": "The servers were detected automatically. You sign in with the password of your mailbox.",
   "setupDetectionManualDescription": "For special cases or when automatic detection found nothing.",
   "setupDetectionExchangeOnPremisesDescription": "This version doesn't support on-premises Exchange servers yet. Ask your administrator for IMAP access.",
-  "setupDetectionMicrosoftGraphTechnical": "OAuth 2.0 with PKCE, Microsoft Graph API (Mail.ReadWrite, Mail.Send). No push notifications; periodic sync.",
+  "setupDetectionMicrosoftGraphTechnical": "OAuth 2.0 with PKCE, Microsoft Graph API (Mail.ReadWrite, Mail.Send, Calendars.ReadWrite, Contacts.ReadWrite, Tasks.ReadWrite). Calendars, contacts, and To Do lists come along automatically. No push notifications; periodic sync.",
   "setupDetectionMicrosoftImapTechnical": "OAuth 2.0 with PKCE, IMAP and SMTP with XOAUTH2 via outlook.office365.com and smtp.office365.com.",
   "setupDetectionGoogleTechnical": "OAuth 2.0 with PKCE, IMAP and SMTP with XOAUTH2 via imap.gmail.com and smtp.gmail.com.",
   "setupDetectionImapPasswordTechnical": "IMAP and SMTP with password. Servers from domain autoconfiguration, DNS, or the provider database.",
@@ -1776,5 +1776,7 @@
   "spacesKindLocal": "Local folders, personal calendar, tasks and contacts",
   "spacesNameRequired": "Every space needs a name.",
   "spacesSaved": "Spaces saved.",
-  "spacesEmptyView": "This space has no accounts. Assign accounts under “Manage spaces”."
+  "spacesEmptyView": "This space has no accounts. Assign accounts under “Manage spaces”.",
+  "calendarAccessConnect": "{account}: connect calendars, contacts and tasks",
+  "calendarAccessTooltip": "Sign in once more so MAICENTA may synchronize the calendars, contacts, and tasks of this Microsoft account."
 }

@@ -28,7 +28,7 @@ use maicenta_domain::{
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
-const CURRENT_SCHEMA_VERSION: u32 = 21;
+const CURRENT_SCHEMA_VERSION: u32 = 22;
 const SQLITE_HEADER: &[u8; 16] = b"SQLite format 3\0";
 const FAVORITE_MAILBOXES_KEY: &str = "favorite_mailbox_ids";
 const COLLAPSED_MAILBOXES_KEY: &str = "collapsed_mailbox_ids";
@@ -2403,8 +2403,9 @@ impl DavStore for SqliteMailStore {
     }
 
     fn delete_dav_account(&mut self, account_id: &AccountId) -> Result<(), ApplicationError> {
-        let deleted = self
-            .connection()?
+        let mut connection = self.connection()?;
+        let transaction = connection.transaction().map_err(storage_error)?;
+        let deleted = transaction
             .execute(
                 "DELETE FROM dav_accounts WHERE id = ?1",
                 [account_id.as_str()],
@@ -2413,7 +2414,15 @@ impl DavStore for SqliteMailStore {
         if deleted == 0 {
             return Err(ApplicationError::NotFound);
         }
-        Ok(())
+        // Collections have no foreign key to their account (see v22); their
+        // records follow them through the collection foreign keys.
+        transaction
+            .execute(
+                "DELETE FROM dav_collections WHERE account_id = ?1",
+                [account_id.as_str()],
+            )
+            .map_err(storage_error)?;
+        transaction.commit().map_err(storage_error)
     }
 
     fn update_dav_account_last_sync(
@@ -2997,6 +3006,14 @@ impl MailAccountStore for SqliteMailStore {
         transaction
             .execute(
                 "DELETE FROM mailboxes WHERE account_id = ?1",
+                [account_id.as_str()],
+            )
+            .map_err(storage_error)?;
+        // Calendars, address books, and task lists a Microsoft account brought
+        // along, with their records.
+        transaction
+            .execute(
+                "DELETE FROM dav_collections WHERE account_id = ?1",
                 [account_id.as_str()],
             )
             .map_err(storage_error)?;
@@ -3903,6 +3920,10 @@ fn migrate(
 
     if version < 21 {
         apply_migration_v21(connection)?;
+    }
+
+    if version < 22 {
+        apply_migration_v22(connection)?;
     }
 
     Ok(())
@@ -5322,6 +5343,74 @@ fn apply_migration_v21(connection: &mut Connection) -> Result<(), ApplicationErr
     transaction
         .execute_batch("PRAGMA user_version = 21;")
         .map_err(storage_error)?;
+    transaction.commit().map_err(storage_error)
+}
+
+/// Lets a collection belong to a mail account as well as a DAV account:
+/// Microsoft accounts bring their calendars, address books, and task lists
+/// through Microsoft Graph. `SQLite` cannot reference two parent tables, so
+/// the foreign key to `dav_accounts` goes; deleting either kind of account
+/// removes its collections explicitly.
+///
+/// The table is rebuilt following the `SQLite` procedure for schema changes:
+/// foreign keys are switched off so dropping the old table does not cascade
+/// into the records that reference it by name.
+fn apply_migration_v22(connection: &mut Connection) -> Result<(), ApplicationError> {
+    // `legacy_alter_table` keeps the rename from re-checking unrelated
+    // triggers and views; none of them refers to this table.
+    connection
+        .execute_batch("PRAGMA foreign_keys = OFF; PRAGMA legacy_alter_table = ON;")
+        .map_err(storage_error)?;
+    let result = rebuild_dav_collections(connection);
+    let restored = connection
+        .execute_batch("PRAGMA legacy_alter_table = OFF; PRAGMA foreign_keys = ON;")
+        .map_err(storage_error);
+    result.and(restored)
+}
+
+fn rebuild_dav_collections(connection: &mut Connection) -> Result<(), ApplicationError> {
+    let transaction = connection.transaction().map_err(storage_error)?;
+    transaction
+        .execute_batch(
+            "
+            CREATE TABLE dav_collections_v22 (
+                id TEXT PRIMARY KEY NOT NULL,
+                account_id TEXT NOT NULL,
+                kind TEXT NOT NULL
+                    CHECK (kind IN ('calendar', 'task_list', 'address_book')),
+                href TEXT NOT NULL,
+                display_name TEXT NOT NULL,
+                color TEXT,
+                ctag TEXT,
+                enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+                position INTEGER NOT NULL DEFAULT 0 CHECK (position >= 0),
+                UNIQUE (account_id, href)
+            ) STRICT;
+
+            INSERT INTO dav_collections_v22 (
+                id, account_id, kind, href, display_name, color, ctag, enabled, position
+            )
+            SELECT id, account_id, kind, href, display_name, color, ctag, enabled, position
+            FROM dav_collections;
+
+            DROP TABLE dav_collections;
+            ALTER TABLE dav_collections_v22 RENAME TO dav_collections;
+            CREATE INDEX dav_collections_account ON dav_collections (account_id);
+
+            PRAGMA user_version = 22;
+            ",
+        )
+        .map_err(storage_error)?;
+    let violations: i64 = transaction
+        .query_row("SELECT count(*) FROM pragma_foreign_key_check", [], |row| {
+            row.get(0)
+        })
+        .map_err(storage_error)?;
+    if violations > 0 {
+        return Err(ApplicationError::Storage(
+            "collections lost their references during the upgrade".into(),
+        ));
+    }
     transaction.commit().map_err(storage_error)
 }
 
@@ -7930,6 +8019,125 @@ mod tests {
 
     #[test]
     #[allow(clippy::too_many_lines)]
+    fn upgrades_collections_without_losing_their_records() {
+        type Migration = fn(&mut Connection) -> Result<(), ApplicationError>;
+
+        let mut connection = Connection::open_in_memory().expect("connection");
+        connection
+            .execute_batch("PRAGMA foreign_keys = ON;")
+            .expect("foreign keys");
+        let steps: [Migration; 21] = [
+            super::apply_migration_v1,
+            super::apply_migration_v2,
+            super::apply_migration_v3,
+            super::apply_migration_v4,
+            super::apply_migration_v5,
+            super::apply_migration_v6,
+            super::apply_migration_v7,
+            super::apply_migration_v8,
+            super::apply_migration_v9,
+            super::apply_migration_v10,
+            super::apply_migration_v11,
+            super::apply_migration_v12,
+            super::apply_migration_v13,
+            super::apply_migration_v14,
+            super::apply_migration_v15,
+            super::apply_migration_v16,
+            super::apply_migration_v17,
+            super::apply_migration_v18,
+            super::apply_migration_v19,
+            super::apply_migration_v20,
+            super::apply_migration_v21,
+        ];
+        for step in steps {
+            step(&mut connection).expect("older migration");
+        }
+        connection
+            .execute_batch(
+                "
+                INSERT INTO dav_accounts (id, display_name, server_url, username)
+                VALUES ('dav.home', 'Nextcloud', 'https://cloud.example.org/', 'timm');
+                INSERT INTO dav_collections (id, account_id, kind, href, display_name)
+                VALUES ('dav.home.cal', 'dav.home', 'calendar', '/cal/', 'Privat');
+                INSERT INTO calendar_events (id, title, starts_at_ms, ends_at_ms, collection_id)
+                VALUES ('dav.home.cal.ev', 'Termin', 1000, 2000, 'dav.home.cal');
+                INSERT INTO dav_deleted_items (collection_id, href)
+                VALUES ('dav.home.cal', '/cal/old.ics');
+                ",
+            )
+            .expect("v21 data");
+
+        super::migrate(&mut connection, None).expect("upgrade");
+
+        let count = |sql: &str| -> i64 {
+            connection
+                .query_row(sql, [], |row| row.get(0))
+                .expect("count")
+        };
+        assert_eq!(count("PRAGMA user_version"), 22);
+        assert_eq!(count("SELECT count(*) FROM calendar_events"), 1);
+        assert_eq!(count("SELECT count(*) FROM dav_deleted_items"), 1);
+        assert_eq!(count("SELECT count(*) FROM dav_collections"), 1);
+        // The records still cascade with their collection.
+        connection
+            .execute("DELETE FROM dav_collections WHERE id = 'dav.home.cal'", [])
+            .expect("delete collection");
+        assert_eq!(count("SELECT count(*) FROM calendar_events"), 0);
+        assert_eq!(count("SELECT count(*) FROM dav_deleted_items"), 0);
+    }
+
+    #[test]
+    fn a_mail_account_owns_collections_until_it_is_removed() {
+        let mut store = SqliteMailStore::open_in_memory().expect("profile");
+        let account = mail_account();
+        store.save_mail_account(&account).expect("save account");
+        let calendar = DavCollection {
+            id: CollectionId::parse("work-account.calendar").expect("collection id"),
+            account_id: account.id.clone(),
+            kind: CollectionKind::Calendar,
+            href: "AAMkAGI2".into(),
+            display_name: "Kalender".into(),
+            color: None,
+            ctag: None,
+            enabled: true,
+            position: 0,
+        };
+        store
+            .save_dav_collection(&calendar)
+            .expect("a mail account may own a collection");
+        let event = CalendarEvent {
+            id: WorkspaceItemId::parse("work-account.calendar.ev1").expect("event id"),
+            title: "Teamrunde".into(),
+            starts_at_ms: 1_785_830_400_000,
+            ends_at_ms: 1_785_834_000_000,
+            all_day: false,
+            location: None,
+            description: None,
+            reminder_minutes_before: None,
+            reminder_dismissed_through_ms: None,
+            recurrence: None,
+            exception_dates: Vec::new(),
+            sync: SyncMetadata {
+                collection_id: Some(calendar.id.clone()),
+                uid: None,
+                remote_href: Some("AAMkAGI2-event".into()),
+                etag: Some("W/\"1\"".into()),
+                dirty: false,
+            },
+        };
+        store.save_calendar_event(&event).expect("save event");
+
+        store
+            .delete_mail_account(&account.id)
+            .expect("delete account");
+        assert_eq!(
+            store.list_dav_collections().expect("collections"),
+            Vec::new()
+        );
+        assert_eq!(store.find_calendar_event(&event.id), Ok(None));
+    }
+
+    #[test]
     fn keeps_dav_accounts_collections_and_pending_deletions() {
         let database = TemporaryDatabase::new();
         let mut store = SqliteMailStore::open(&database.path).expect("open database");
