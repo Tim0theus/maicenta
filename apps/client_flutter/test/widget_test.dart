@@ -997,6 +997,42 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('turns the sync icons while a sync is running', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final gate = Completer<void>();
+    final dataSource = RecordingMailDataSource(
+      configuredAccounts: const [_workAccount],
+      synchronizeGate: gate,
+    );
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('ribbon-tab-Senden/Empfangen')));
+    await tester.pump();
+    expect(find.byKey(const Key('sync-icon-spinning')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('ribbon-action-Alle Ordner')));
+    await tester.pump();
+    await tester.pump();
+
+    // The title bar button and both Send/Receive ribbon buttons turn.
+    expect(find.byKey(const Key('sync-icon-spinning')), findsNWidgets(3));
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Tooltip &&
+            widget.message == 'Der Abgleich mit den Konten läuft.',
+      ),
+      findsOneWidget,
+    );
+
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('sync-icon-spinning')), findsNothing);
+  });
+
   testWidgets('switches to calendar module', (tester) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1;
@@ -1966,10 +2002,20 @@ void main() {
 
     final dataSource = RecordingMailDataSource();
     await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    final followUp = find.byKey(const Key('folder-virtual.flagged'));
+    // The demo data already holds one flagged mail.
+    expect(
+      find.descendant(of: followUp, matching: find.text('1')),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const Key('ribbon-action-Nachverfolgen')));
     await tester.pump();
     expect(dataSource.updatedMessages.single.flagged, isTrue);
-    await tester.tap(find.byKey(const Key('folder-virtual.flagged')));
+    expect(
+      find.descendant(of: followUp, matching: find.text('2')),
+      findsOneWidget,
+    );
+    await tester.tap(followUp);
     await tester.pump();
     expect(find.text('Willkommen bei MAICENTA'), findsWidgets);
 

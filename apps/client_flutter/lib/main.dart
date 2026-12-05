@@ -3391,6 +3391,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
             includesContent: searchIncludesContent,
             onIncludeContent: includeMessageContentInSearch,
             onSynchronize: synchronize,
+            synchronizing: synchronizing,
             onNotifications: () => showInformation(
               l10n.workspaceNotificationsTitle,
               l10n.workspaceNotificationsMessage,
@@ -3418,6 +3419,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           Ribbon(
             module: module,
             offlineMode: offlineMode,
+            synchronizing: synchronizing,
             selectedIsDraft: selectedMail?.draft ?? false,
             commands: RibbonCommands(
               newItem: handleNewItem,
@@ -3494,6 +3496,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         firstSyncRunning:
             synchronizing &&
             mailAccounts.any((account) => account.lastSyncAt == null),
+        flaggedMessageCount: messages
+            .where((message) => message.flagged)
+            .length,
         messages: filteredMessages,
         folders: visibleFolders,
         accounts: mailAccounts,
@@ -5227,6 +5232,7 @@ class AppTitleBar extends StatelessWidget {
     required this.includesContent,
     required this.onIncludeContent,
     required this.onSynchronize,
+    this.synchronizing = false,
     required this.onNotifications,
     required this.onSettings,
     required this.onAppMenu,
@@ -5242,6 +5248,9 @@ class AppTitleBar extends StatelessWidget {
   final bool includesContent;
   final VoidCallback onIncludeContent;
   final VoidCallback onSynchronize;
+
+  /// Spins the sync icon so a running sync is visible where it is started.
+  final bool synchronizing;
   final VoidCallback onNotifications;
   final VoidCallback onSettings;
   final VoidCallback onAppMenu;
@@ -5281,10 +5290,20 @@ class AppTitleBar extends StatelessWidget {
               ),
             ),
           ),
-          _TitleIcon(
-            icon: Icons.sync,
-            label: l10n.mailSyncAllFolders,
-            onPressed: onSynchronize,
+          Tooltip(
+            message: synchronizing
+                ? l10n.workspaceSyncRunning
+                : l10n.mailSyncAllFolders,
+            child: IconButton(
+              key: const Key('title-sync'),
+              onPressed: onSynchronize,
+              visualDensity: VisualDensity.compact,
+              icon: SyncIcon(
+                spinning: synchronizing,
+                size: 18,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+            ),
           ),
           const SizedBox(width: 4),
           Text(
@@ -5437,12 +5456,16 @@ class Ribbon extends StatefulWidget {
     required this.module,
     required this.commands,
     required this.offlineMode,
+    this.synchronizing = false,
     required this.selectedIsDraft,
   });
 
   final WorkspaceModule module;
   final RibbonCommands commands;
   final bool offlineMode;
+
+  /// Spins the sync buttons while a sync is running.
+  final bool synchronizing;
   final bool selectedIsDraft;
 
   @override
@@ -5586,12 +5609,14 @@ class _RibbonState extends State<Ribbon> {
               RibbonAction(
                 icon: Icons.sync,
                 id: 'Alle Ordner',
+                spinning: widget.synchronizing,
                 label: l10n.ribbonAllFolders,
                 onTap: widget.commands.synchronize,
               ),
               RibbonAction(
                 icon: Icons.refresh,
                 id: 'Ordner aktualisieren',
+                spinning: widget.synchronizing,
                 label: l10n.ribbonUpdateFolder,
                 onTap: widget.commands.synchronize,
               ),
@@ -5827,6 +5852,7 @@ class _RibbonState extends State<Ribbon> {
             RibbonAction(
               icon: Icons.sync,
               id: 'Synchronisieren',
+              spinning: widget.synchronizing,
               label: l10n.ribbonSynchronize,
               onTap: widget.commands.synchronize,
             ),
@@ -5883,6 +5909,67 @@ class _RibbonGroup extends StatelessWidget {
   }
 }
 
+/// An icon that turns continuously while [spinning], used for sync buttons.
+class SyncIcon extends StatefulWidget {
+  const SyncIcon({
+    super.key,
+    this.icon = Icons.sync,
+    required this.spinning,
+    required this.size,
+    this.color,
+  });
+
+  final IconData icon;
+  final bool spinning;
+  final double size;
+  final Color? color;
+
+  @override
+  State<SyncIcon> createState() => _SyncIconState();
+}
+
+class _SyncIconState extends State<SyncIcon>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.spinning) controller.repeat();
+  }
+
+  @override
+  void didUpdateWidget(SyncIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.spinning && !controller.isAnimating) {
+      controller.repeat();
+    } else if (!widget.spinning && controller.isAnimating) {
+      controller.stop();
+      controller.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = Icon(widget.icon, size: widget.size, color: widget.color);
+    if (!widget.spinning) return icon;
+    return RotationTransition(
+      key: const Key('sync-icon-spinning'),
+      turns: controller.drive(Tween<double>(begin: 0, end: -1)),
+      child: icon,
+    );
+  }
+}
+
 class RibbonAction extends StatelessWidget {
   const RibbonAction({
     super.key,
@@ -5890,10 +5977,14 @@ class RibbonAction extends StatelessWidget {
     required this.label,
     this.id,
     this.onTap,
+    this.spinning = false,
   });
 
   final IconData icon;
   final String label;
+
+  /// Rotates the icon, e.g. for a sync button while a sync is running.
+  final bool spinning;
 
   /// Names the widget key independently of the shown language; defaults to
   /// [label].
@@ -5915,11 +6006,19 @@ class RibbonAction extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(
-                  icon,
-                  size: 21,
-                  color: Theme.of(context).colorScheme.onSurface,
-                ),
+                if (spinning)
+                  SyncIcon(
+                    icon: icon,
+                    spinning: true,
+                    size: 21,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  )
+                else
+                  Icon(
+                    icon,
+                    size: 21,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
                 const SizedBox(height: 3),
                 Text(
                   label,
@@ -6198,6 +6297,7 @@ class MailWorkspace extends StatelessWidget {
     required this.onFavoriteFolderOrderChanged,
     required this.totalMessageCount,
     this.firstSyncRunning = false,
+    this.flaggedMessageCount = 0,
     required this.hasMoreMessages,
     required this.loadingMoreMessages,
     required this.onLoadMoreMessages,
@@ -6241,6 +6341,9 @@ class MailWorkspace extends StatelessWidget {
   /// Whether a new account is fetching its mail for the first time, so an
   /// empty list means "not loaded yet" rather than "no mail".
   final bool firstSyncRunning;
+
+  /// Number of flagged mails, shown next to the For Follow Up favorite.
+  final int flaggedMessageCount;
   final bool hasMoreMessages;
   final bool loadingMoreMessages;
   final VoidCallback onLoadMoreMessages;
@@ -6291,6 +6394,7 @@ class MailWorkspace extends StatelessWidget {
                 module: module,
                 onModuleSelected: onModuleSelected,
                 onMoreApps: onMoreApps,
+                flaggedMessageCount: flaggedMessageCount,
               ),
             if (folderPaneShown) const VerticalDivider(width: 1),
             SizedBox(
@@ -6367,11 +6471,15 @@ class FolderPane extends StatelessWidget {
     required this.module,
     required this.onModuleSelected,
     required this.onMoreApps,
+    this.flaggedMessageCount = 0,
   });
 
   final List<MailFolder> folders;
   final List<MailAccountConfig> accounts;
   final List<String> favoriteFolderIds;
+
+  /// Number of flagged mails, shown next to the For Follow Up favorite.
+  final int flaggedMessageCount;
   final Set<String> collapsedFolderIds;
   final ValueChanged<String>? onToggleFolderCollapsed;
 
@@ -6508,6 +6616,9 @@ class FolderPane extends StatelessWidget {
                     id: 'virtual.flagged',
                     label: localizations.followUp,
                     icon: Icons.flag_outlined,
+                    count: flaggedMessageCount == 0
+                        ? null
+                        : flaggedMessageCount,
                     selected: selectedFolder == 'virtual.flagged',
                     onTap: onSelected,
                   ),
