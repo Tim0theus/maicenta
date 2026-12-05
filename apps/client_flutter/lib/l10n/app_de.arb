@@ -240,7 +240,7 @@
   "setupDetectionImapPasswordDescription": "Die Server wurden automatisch erkannt. Du meldest dich mit dem Passwort deines E-Mail-Postfachs an.",
   "setupDetectionManualDescription": "Für Sonderfälle oder wenn die automatische Erkennung nichts gefunden hat.",
   "setupDetectionExchangeOnPremisesDescription": "Diese Version unterstützt lokale Exchange-Server noch nicht. Frag deine Administration nach einem IMAP-Zugang.",
-  "setupDetectionMicrosoftGraphTechnical": "OAuth 2.0 mit PKCE, Microsoft Graph API (Mail.ReadWrite, Mail.Send). Keine Push-Benachrichtigungen; regelmäßiger Abgleich.",
+  "setupDetectionMicrosoftGraphTechnical": "OAuth 2.0 mit PKCE, Microsoft Graph API (Mail.ReadWrite, Mail.Send, Calendars.ReadWrite, Contacts.ReadWrite, Tasks.ReadWrite). Kalender, Kontakte und To-Do-Listen kommen automatisch mit. Keine Push-Benachrichtigungen; regelmäßiger Abgleich.",
   "setupDetectionMicrosoftImapTechnical": "OAuth 2.0 mit PKCE, IMAP und SMTP mit XOAUTH2 über outlook.office365.com und smtp.office365.com.",
   "setupDetectionGoogleTechnical": "OAuth 2.0 mit PKCE, IMAP und SMTP mit XOAUTH2 über imap.gmail.com und smtp.gmail.com.",
   "setupDetectionImapPasswordTechnical": "IMAP und SMTP mit Passwort. Server aus Domain-Autokonfiguration, DNS oder Providerdatenbank.",
@@ -2032,5 +2032,14 @@
   "spacesKindLocal": "Lokale Ordner, persönlicher Kalender, Aufgaben und Kontakte",
   "spacesNameRequired": "Jeder Bereich braucht einen Namen.",
   "spacesSaved": "Bereiche gespeichert.",
-  "spacesEmptyView": "In diesem Bereich ist kein Konto. Ordne ihm unter „Bereiche verwalten“ Konten zu."
+  "spacesEmptyView": "In diesem Bereich ist kein Konto. Ordne ihm unter „Bereiche verwalten“ Konten zu.",
+  "calendarAccessConnect": "{account}: Kalender, Kontakte und Aufgaben verbinden",
+  "@calendarAccessConnect": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarAccessTooltip": "Einmal neu anmelden, damit MAICENTA Kalender, Kontakte und Aufgaben dieses Microsoft-Kontos abgleichen darf."
 }

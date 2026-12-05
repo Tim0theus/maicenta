@@ -723,7 +723,7 @@ abstract class AppLocalizations {
   /// No description provided for @setupDetectionMicrosoftGraphTechnical.
   ///
   /// In de, this message translates to:
-  /// **'OAuth 2.0 mit PKCE, Microsoft Graph API (Mail.ReadWrite, Mail.Send). Keine Push-Benachrichtigungen; regelmäßiger Abgleich.'**
+  /// **'OAuth 2.0 mit PKCE, Microsoft Graph API (Mail.ReadWrite, Mail.Send, Calendars.ReadWrite, Contacts.ReadWrite, Tasks.ReadWrite). Kalender, Kontakte und To-Do-Listen kommen automatisch mit. Keine Push-Benachrichtigungen; regelmäßiger Abgleich.'**
   String get setupDetectionMicrosoftGraphTechnical;
 
   /// No description provided for @setupDetectionMicrosoftImapTechnical.
@@ -5374,6 +5374,18 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'In diesem Bereich ist kein Konto. Ordne ihm unter „Bereiche verwalten“ Konten zu.'**
   String get spacesEmptyView;
+
+  /// No description provided for @calendarAccessConnect.
+  ///
+  /// In de, this message translates to:
+  /// **'{account}: Kalender, Kontakte und Aufgaben verbinden'**
+  String calendarAccessConnect(String account);
+
+  /// No description provided for @calendarAccessTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Einmal neu anmelden, damit MAICENTA Kalender, Kontakte und Aufgaben dieses Microsoft-Kontos abgleichen darf.'**
+  String get calendarAccessTooltip;
 }
 
 class _AppLocalizationsDelegate

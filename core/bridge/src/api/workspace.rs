@@ -15,7 +15,11 @@ use maicenta_application::{
     PendingDraftAction, RemoteMailboxSyncState, RemoteMessageIdentity, RemoteMessageMetadata,
     SecretStore, WorkspaceStore, language::localized,
 };
-use maicenta_dav_connector::{DavClient, DiscoveredCollection, sync as dav_sync};
+use maicenta_dav_connector::{
+    DavClient, DiscoveredCollection,
+    graph::{self as graph_sync, GraphError, GraphSyncError},
+    sync as dav_sync,
+};
 use maicenta_domain::{
     AccountId, AttachmentId, CalendarEvent, CollectionId, CollectionKind, Contact, ContactEmail,
     ContactLabel, ContactPhone, DavAccount, DavCollection, MailAccount, MailAddress, MailProvider,
@@ -752,6 +756,9 @@ pub struct MailAccountDto {
     /// Send-as aliases in their configured order.
     pub aliases: Vec<SenderAliasDto>,
     pub last_sync_at_ms: Option<i64>,
+    /// A Microsoft Graph account signed in before MAICENTA asked for
+    /// calendar, contact, and task access; a new sign-in grants it.
+    pub calendar_access_missing: bool,
 }
 
 /// User-created local message passed from the composition workflow.
@@ -2428,8 +2435,42 @@ pub async fn synchronize_dav_accounts(database_path: String) -> Result<DavSyncDt
             Err(error) => warnings.push(format!("{}: {error}", account.display_name)),
         }
     }
+    // Microsoft accounts bring their calendars, contacts, and To Do lists.
+    let graph_accounts: Vec<MailAccount> = store
+        .list_mail_accounts()
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .filter(|account| account.provider == MailProvider::MicrosoftGraph)
+        .collect();
+    for account in graph_accounts {
+        if SYNCHRONIZATION_STOP_REQUESTED.load(Ordering::SeqCst) {
+            break;
+        }
+        if !graph_calendar_access(&store, &account.id)? {
+            continue;
+        }
+        match synchronize_graph_collections(&database_path, &mut store, &account.id).await {
+            Ok(report) => {
+                for collection in &report.collections {
+                    uploaded = uploaded.saturating_add(collection.uploaded);
+                    downloaded = downloaded.saturating_add(collection.downloaded);
+                    removed = removed
+                        .saturating_add(collection.removed_locally)
+                        .saturating_add(collection.removed_remotely);
+                }
+                warnings.extend(
+                    report
+                        .warnings
+                        .into_iter()
+                        .map(|warning| format!("{}: {warning}", account.display_name)),
+                );
+            }
+            Err(error) => warnings.push(format!("{}: {error}", account.display_name)),
+        }
+    }
     // Notices outlive failed discovery, missing credentials and removed
     // collections/accounts. Do not hide them behind a successful network pass.
+
     for warning in dav_sync::conflict_warnings(&store, None).map_err(|error| error.to_string())? {
         if !warnings.contains(&warning) {
             warnings.push(warning);
@@ -2443,6 +2484,62 @@ pub async fn synchronize_dav_accounts(database_path: String) -> Result<DavSyncDt
         warnings,
         snapshot,
     })
+}
+
+/// Whether a Microsoft account granted calendar, contact, and task access
+/// when it signed in.
+fn graph_calendar_access(store: &SqliteMailStore, account_id: &AccountId) -> Result<bool, String> {
+    Ok(store
+        .get(account_id, OAUTH_SCOPES_KEY)
+        .map_err(|error| error.to_string())?
+        .is_some_and(|scopes| graph_sync::grants_calendar_access(&scopes)))
+}
+
+/// Synchronizes the calendars, contacts, and To Do lists of a Microsoft
+/// account. A rejected access token is refreshed once; a sign-in that still
+/// fails is reported as [`REAUTHENTICATION_REQUIRED`].
+async fn synchronize_graph_collections(
+    database_path: &str,
+    store: &mut SqliteMailStore,
+    account_id: &AccountId,
+) -> Result<dav_sync::SyncReport, String> {
+    let path = Path::new(database_path);
+    let sign_in_failed = |error: String| {
+        if is_rejected_sign_in(&error) {
+            reauthentication_required(account_id, &error)
+        } else {
+            error
+        }
+    };
+    let token = |credential: StoredMailCredential| match credential {
+        StoredMailCredential::OAuth2(token) => Ok(token),
+        StoredMailCredential::Password(_) => {
+            Err("a Microsoft account needs an OAuth sign-in".to_owned())
+        }
+    };
+    let access_token = token(
+        load_account_credential(path, account_id)
+            .await
+            .map_err(sign_in_failed)?,
+    )?;
+    match graph_sync::synchronize_account(store, account_id, &access_token).await {
+        Err(GraphSyncError::Graph(GraphError::Unauthorized(_))) => {
+            let fresh = token(
+                load_account_credential_refreshing(path, account_id, true)
+                    .await
+                    .map_err(sign_in_failed)?,
+            )?;
+            graph_sync::synchronize_account(store, account_id, &fresh)
+                .await
+                .map_err(|error| match error {
+                    GraphSyncError::Graph(GraphError::Unauthorized(detail)) => {
+                        reauthentication_required(account_id, &detail)
+                    }
+                    other => other.to_string(),
+                })
+        }
+        result => result.map_err(|error| error.to_string()),
+    }
 }
 
 /// Saves account configuration and places its password inside the encrypted
@@ -4375,7 +4472,11 @@ fn load_snapshot(store: &SqliteMailStore) -> Result<WorkspaceSnapshot, String> {
             let provider = store
                 .get(&account.id, OAUTH_PROVIDER_KEY)
                 .map_err(|error| error.to_string())?;
-            Ok(mail_account_dto(account, provider))
+            let calendar_access_missing = account.provider == MailProvider::MicrosoftGraph
+                && !graph_calendar_access(store, &account.id)?;
+            let mut dto = mail_account_dto(account, provider);
+            dto.calendar_access_missing = calendar_access_missing;
+            Ok(dto)
         })
         .collect::<Result<Vec<_>, String>>()?;
     let mut account_ids =
@@ -4787,6 +4888,7 @@ fn mail_account_dto(account: MailAccount, oauth_provider: Option<String>) -> Mai
             })
             .collect(),
         last_sync_at_ms: account.last_sync_at_ms,
+        calendar_access_missing: false,
     }
 }
 

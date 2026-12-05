@@ -13,8 +13,9 @@
 /// in any organizational directory and personal Microsoft accounts") with the
 /// redirect URIs `com.maicenta.app://oauth2redirect` and
 /// `http://localhost:43821/oauth2redirect`, public client flows enabled, and
-/// the delegated permissions `Mail.ReadWrite`, `Mail.Send`, `offline_access`,
-/// `openid`, `profile`, `email` (Microsoft Graph) plus
+/// the delegated permissions `Mail.ReadWrite`, `Mail.Send`,
+/// `Calendars.ReadWrite`, `Contacts.ReadWrite`, `Tasks.ReadWrite`,
+/// `offline_access`, `openid`, `profile`, `email` (Microsoft Graph) plus
 /// `IMAP.AccessAsUser.All` and `SMTP.Send` (Office 365 Exchange Online).
 /// Both Microsoft providers share this registration.
 ///

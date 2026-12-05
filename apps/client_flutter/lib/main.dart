@@ -1919,7 +1919,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         }
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
-      if (davAccounts.isNotEmpty &&
+      if (synchronizesCollections &&
           mounted &&
           !offlineMode &&
           !stopSynchronizationRequested) {
@@ -2162,11 +2162,32 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       )
       .toList();
 
-  /// Synchronized lists that may hold tasks.
+  /// Synchronized lists that may hold tasks. Microsoft calendars hold only
+  /// appointments; their tasks live in To Do lists.
   List<WorkspaceCollection> get taskLists => collections
       .where(
         (collection) =>
-            collection.holdsTasks && inActiveSpace(collection.accountId),
+            collection.holdsTasks &&
+            !(collection.holdsEvents &&
+                mailAccounts.any(
+                  (account) => account.id == collection.accountId,
+                )) &&
+            inActiveSpace(collection.accountId),
+      )
+      .toList();
+
+  /// Whether a sync pass also reconciles calendars, contacts, and tasks.
+  bool get synchronizesCollections =>
+      davAccounts.isNotEmpty ||
+      mailAccounts.any(
+        (account) => account.bringsCalendars && !account.calendarAccessMissing,
+      );
+
+  /// Microsoft accounts of the active space that still need a new sign-in
+  /// to bring their calendars, contacts, and tasks.
+  List<MailAccountConfig> get accountsWithoutCalendarAccess => mailAccounts
+      .where(
+        (account) => account.calendarAccessMissing && inActiveSpace(account.id),
       )
       .toList();
 
@@ -3916,7 +3937,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                   onChanged: (value) =>
                       unawaited(toggleCollection(calendar, value)),
                 ),
-              if (davAccounts.isEmpty)
+              ...calendarAccessPrompts(context),
+              if (davAccounts.isEmpty &&
+                  eventCalendars.isEmpty &&
+                  accountsWithoutCalendarAccess.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: TextButton.icon(
@@ -3984,6 +4008,13 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                   ),
                 ),
             ],
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: calendarAccessPrompts(context),
+              ),
+            ),
           ],
         ),
         child: TasksWorkspace(
@@ -4001,7 +4032,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         module: module,
         onModuleSelected: selectModule,
         onMoreApps: showMoreApps,
-        sidebar: addressBooks.isEmpty
+        sidebar: addressBooks.isEmpty && accountsWithoutCalendarAccess.isEmpty
             ? null
             : Padding(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
@@ -4033,6 +4064,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                         onChanged: (value) =>
                             unawaited(toggleCollection(book, value)),
                       ),
+                    ...calendarAccessPrompts(context),
                   ],
                 ),
               ),
@@ -4051,6 +4083,31 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       ),
     };
   }
+
+  /// Offers a new sign-in to Microsoft accounts that were added before
+  /// MAICENTA asked for their calendars, contacts, and tasks.
+  List<Widget> calendarAccessPrompts(BuildContext context) => [
+    for (final account in accountsWithoutCalendarAccess)
+      Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Tooltip(
+          message: context.l10n.calendarAccessTooltip,
+          child: OutlinedButton.icon(
+            key: Key('calendar-access-${account.id}'),
+            onPressed: () => unawaited(setupMailAccount(account)),
+            style: OutlinedButton.styleFrom(
+              alignment: Alignment.centerLeft,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            ),
+            icon: const Icon(Icons.event_available_outlined, size: 16),
+            label: Text(
+              context.l10n.calendarAccessConnect(account.displayName),
+              style: const TextStyle(fontSize: 12),
+            ),
+          ),
+        ),
+      ),
+  ];
 
   /// Status-bar text for the calendar, task, and contact modules.
   String moduleSummary() {
