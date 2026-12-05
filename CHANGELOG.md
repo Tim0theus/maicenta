@@ -36,6 +36,11 @@ section of the tagged version into the GitHub Release notes.
   and the inbox first, so the newest mail appears within seconds; the other
   folders follow right after. Until then the message list says that mail is
   loading instead of "No messages found".
+- The sync buttons in the title bar and the Send / Receive tab turn while a
+  sync is running, and their tooltip says so. Before, a click only answered
+  "Sync is already running".
+- The For Follow Up favorite shows how many flagged mails there are, like
+  Unread Mail shows its count.
 - After a mail is deleted, moved, or flagged, the selection stays in place:
   the next mail below is selected instead of jumping back to the top.
 
