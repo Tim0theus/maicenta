@@ -17,6 +17,7 @@ class MaicentaPalette extends ThemeExtension<MaicentaPalette> {
     required this.mutedText,
     required this.warning,
     required this.dangerTint,
+    required this.danger,
     required this.titleBar,
   });
 
@@ -32,6 +33,9 @@ class MaicentaPalette extends ThemeExtension<MaicentaPalette> {
   final Color mutedText;
   final Color warning;
   final Color dangerTint;
+
+  /// Red for destructive actions such as moving a mail to the trash.
+  final Color danger;
   final Color titleBar;
 
   static const light = MaicentaPalette(
@@ -47,6 +51,7 @@ class MaicentaPalette extends ThemeExtension<MaicentaPalette> {
     mutedText: Color(0xFF666666),
     warning: Color(0xFFFFF4CE),
     dangerTint: Color(0xFFFFE4E1),
+    danger: Color(0xFFC42B1C),
     titleBar: Color(0xFF242424),
   );
 
@@ -63,6 +68,7 @@ class MaicentaPalette extends ThemeExtension<MaicentaPalette> {
     mutedText: Color(0xFFB9B9B9),
     warning: Color(0xFF514516),
     dangerTint: Color(0xFF512B2B),
+    danger: Color(0xFFFF6B60),
     titleBar: Color(0xFF111111),
   );
 
@@ -83,6 +89,7 @@ class MaicentaPalette extends ThemeExtension<MaicentaPalette> {
     Color? mutedText,
     Color? warning,
     Color? dangerTint,
+    Color? danger,
     Color? titleBar,
   }) {
     return MaicentaPalette(
@@ -98,6 +105,7 @@ class MaicentaPalette extends ThemeExtension<MaicentaPalette> {
       mutedText: mutedText ?? this.mutedText,
       warning: warning ?? this.warning,
       dangerTint: dangerTint ?? this.dangerTint,
+      danger: danger ?? this.danger,
       titleBar: titleBar ?? this.titleBar,
     );
   }
@@ -118,6 +126,7 @@ class MaicentaPalette extends ThemeExtension<MaicentaPalette> {
       mutedText: Color.lerp(mutedText, other.mutedText, t)!,
       warning: Color.lerp(warning, other.warning, t)!,
       dangerTint: Color.lerp(dangerTint, other.dangerTint, t)!,
+      danger: Color.lerp(danger, other.danger, t)!,
       titleBar: Color.lerp(titleBar, other.titleBar, t)!,
     );
   }

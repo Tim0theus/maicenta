@@ -36,6 +36,9 @@ section of the tagged version into the GitHub Release notes.
   and the inbox first, so the newest mail appears within seconds; the other
   folders follow right after. Until then the message list says that mail is
   loading instead of "No messages found".
+- The trash button on each mail is red. On hover it fills, grows a little,
+  gets a soft red background, and gives a short wiggle, unless the system
+  is set to reduce motion.
 - The sync buttons in the title bar and the Send / Receive tab turn while a
   sync is running, and their tooltip says so. Before, a click only answered
   "Sync is already running".
