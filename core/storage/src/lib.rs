@@ -24,7 +24,7 @@ use maicenta_domain::{
     Mailbox, MailboxId, MailboxRole, MessageAttachment, MessageBody, MessageFlag, MessageId,
     MessageRecipients, MessageSummary, PostalAddress, Recurrence, RecurrenceFrequency,
     RemoteDeletion, SyncMetadata, TaskItem, TaskPriority, TaskStatus, TransportSecurity,
-    WorkspaceItemId,
+    WorkspaceItemId, WorkspaceSpace, validate_spaces,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -34,6 +34,8 @@ const FAVORITE_MAILBOXES_KEY: &str = "favorite_mailbox_ids";
 const COLLAPSED_MAILBOXES_KEY: &str = "collapsed_mailbox_ids";
 const MAILBOX_ORDER_KEY: &str = "mailbox_order_ids";
 const DARK_MODE_KEY: &str = "dark_mode_enabled";
+const SPACES_KEY: &str = "spaces";
+const ACTIVE_SPACE_KEY: &str = "active_space_id";
 
 static DATABASE_OPERATION_LOCKS: OnceLock<Mutex<HashMap<PathBuf, Weak<Mutex<()>>>>> =
     OnceLock::new();
@@ -212,6 +214,29 @@ impl SqliteMailStore {
             _operation_guard: operation_guard,
             connection_guard,
         })
+    }
+
+    fn workspace_preference(&self, key: &str) -> Result<Option<String>, ApplicationError> {
+        self.connection()?
+            .query_row(
+                "SELECT value FROM workspace_preferences WHERE key = ?1",
+                [key],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()
+            .map_err(storage_error)
+    }
+
+    fn save_workspace_preference(&self, key: &str, value: &str) -> Result<(), ApplicationError> {
+        self.connection()?
+            .execute(
+                "INSERT INTO workspace_preferences (key, value)
+                 VALUES (?1, ?2)
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                params![key, value],
+            )
+            .map_err(storage_error)?;
+        Ok(())
     }
 }
 
@@ -1547,6 +1572,40 @@ impl WorkspaceStore for SqliteMailStore {
             )
             .map_err(storage_error)?;
         Ok(())
+    }
+
+    fn spaces(&self) -> Result<Vec<WorkspaceSpace>, ApplicationError> {
+        let value = self.workspace_preference(SPACES_KEY)?.unwrap_or_default();
+        value
+            .lines()
+            .filter(|line| !line.is_empty())
+            .map(decode_space)
+            .collect()
+    }
+
+    fn save_spaces(&mut self, spaces: &[WorkspaceSpace]) -> Result<(), ApplicationError> {
+        validate_spaces(spaces).map_err(ApplicationError::Storage)?;
+        let value = spaces
+            .iter()
+            .map(encode_space)
+            .collect::<Vec<_>>()
+            .join("\n");
+        self.save_workspace_preference(SPACES_KEY, &value)
+    }
+
+    fn active_space_id(&self) -> Result<Option<String>, ApplicationError> {
+        Ok(self
+            .workspace_preference(ACTIVE_SPACE_KEY)?
+            .filter(|value| !value.is_empty()))
+    }
+
+    fn save_active_space_id(&mut self, space_id: Option<&str>) -> Result<(), ApplicationError> {
+        if let Some(id) = space_id
+            && (id.is_empty() || id.len() > 64 || id.chars().any(char::is_control))
+        {
+            return Err(ApplicationError::Storage("invalid space id".into()));
+        }
+        self.save_workspace_preference(ACTIVE_SPACE_KEY, space_id.unwrap_or_default())
     }
 
     fn favorite_mailbox_ids(&self) -> Result<Option<Vec<MailboxId>>, ApplicationError> {
@@ -3700,6 +3759,44 @@ fn refresh_mailbox_counts(transaction: &rusqlite::Transaction<'_>) -> Result<(),
         .map_err(storage_error)
 }
 
+/// One space per line: `id`, color, name and comma-separated account ids,
+/// separated by tabs. Validation keeps tabs, commas and line breaks out of
+/// every field.
+fn encode_space(space: &WorkspaceSpace) -> String {
+    format!(
+        "{}\t{}\t{}\t{}",
+        space.id,
+        space.color,
+        space.name.trim(),
+        space.account_ids.join(",")
+    )
+}
+
+fn decode_space(line: &str) -> Result<WorkspaceSpace, ApplicationError> {
+    let mut fields = line.splitn(4, '\t');
+    let (Some(id), Some(color), Some(name), Some(accounts)) =
+        (fields.next(), fields.next(), fields.next(), fields.next())
+    else {
+        return Err(ApplicationError::Storage(
+            "stored space is incomplete".into(),
+        ));
+    };
+    let space = WorkspaceSpace {
+        id: id.to_owned(),
+        name: name.to_owned(),
+        color: color
+            .parse()
+            .map_err(|_| ApplicationError::Storage("stored space color is invalid".into()))?,
+        account_ids: accounts
+            .split(',')
+            .filter(|id| !id.is_empty())
+            .map(str::to_owned)
+            .collect(),
+    };
+    space.validate().map_err(ApplicationError::Storage)?;
+    Ok(space)
+}
+
 fn migrate(
     connection: &mut Connection,
     database_path: Option<&Path>,
@@ -5619,7 +5716,7 @@ mod tests {
         MailAddress, MailProvider, Mailbox, MailboxId, MailboxRole, MessageAttachment, MessageBody,
         MessageFlag, MessageId, MessageRecipients, MessageSummary, PostalAddress, Recurrence,
         RecurrenceFrequency, RemoteDeletion, SyncMetadata, TaskItem, TaskPriority, TaskStatus,
-        TransportSecurity, WorkspaceItemId,
+        TransportSecurity, WorkspaceItemId, WorkspaceSpace,
     };
 
     use rusqlite::Connection;
@@ -7364,6 +7461,50 @@ mod tests {
         let result = store.update_message_state(&message.id, &other_mailbox.id, false, false);
         assert!(matches!(result, Err(ApplicationError::Storage(_))));
         assert_eq!(store.list_messages(&inbox.id, 20).expect("inbox").len(), 1);
+    }
+
+    #[test]
+    fn persists_spaces_and_the_active_space() {
+        let database = TemporaryDatabase::new();
+        let work = WorkspaceSpace {
+            id: "space.work".into(),
+            name: " Arbeit ".into(),
+            color: 2,
+            account_ids: vec!["account.work".into(), "dav.work".into()],
+        };
+        let private = WorkspaceSpace {
+            id: "space.private".into(),
+            name: "Privat & Wohnungen".into(),
+            color: 0,
+            account_ids: vec!["personal".into()],
+        };
+        {
+            let mut store = SqliteMailStore::open(&database.path).expect("database");
+            assert_eq!(store.spaces(), Ok(Vec::new()));
+            assert_eq!(store.active_space_id(), Ok(None));
+            store
+                .save_spaces(&[work.clone(), private.clone()])
+                .expect("spaces");
+            store
+                .save_active_space_id(Some("space.work"))
+                .expect("active space");
+        }
+
+        let mut reopened = SqliteMailStore::open(&database.path).expect("reopen database");
+        let stored = reopened.spaces().expect("stored spaces");
+        assert_eq!(stored.len(), 2);
+        assert_eq!(stored[0].name, "Arbeit", "names are stored trimmed");
+        assert_eq!(stored[0].account_ids, work.account_ids);
+        assert_eq!(stored[1], private);
+        assert_eq!(reopened.active_space_id(), Ok(Some("space.work".into())));
+
+        let mut broken = private.clone();
+        broken.name = "Zeile\numbruch".into();
+        assert!(reopened.save_spaces(&[broken]).is_err());
+        reopened.save_active_space_id(None).expect("show all");
+        assert_eq!(reopened.active_space_id(), Ok(None));
+        reopened.save_spaces(&[]).expect("remove all spaces");
+        assert_eq!(reopened.spaces(), Ok(Vec::new()));
     }
 
     #[test]

@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 51346528;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1078391169;
 
 // Section: executor
 
@@ -849,6 +849,41 @@ fn wire__crate__api__workspace__reset_synchronization_stop_impl(
         },
     )
 }
+fn wire__crate__api__workspace__save_active_space_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "save_active_space",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_database_path = <String>::sse_decode(&mut deserializer);
+            let api_space_id = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok =
+                        crate::api::workspace::save_active_space(api_database_path, api_space_id)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__workspace__save_collapsed_mailboxes_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1337,6 +1372,41 @@ fn wire__crate__api__workspace__save_oauth_mail_account_impl(
                         api_input,
                         api_tokens,
                     )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__workspace__save_spaces_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "save_spaces",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_database_path = <String>::sse_decode(&mut deserializer);
+            let api_spaces = <Vec<crate::api::workspace::SpaceDto>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok =
+                        crate::api::workspace::save_spaces(api_database_path, api_spaces)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -2262,6 +2332,18 @@ impl SseDecode for Vec<crate::api::workspace::SenderAliasDto> {
     }
 }
 
+impl SseDecode for Vec<crate::api::workspace::SpaceDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::workspace::SpaceDto>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::workspace::TaskDto> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2794,6 +2876,22 @@ impl SseDecode for crate::api::workspace::SenderAliasDto {
     }
 }
 
+impl SseDecode for crate::api::workspace::SpaceDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_color = <u8>::sse_decode(deserializer);
+        let mut var_accountIds = <Vec<String>>::sse_decode(deserializer);
+        return crate::api::workspace::SpaceDto {
+            id: var_id,
+            name: var_name,
+            color: var_color,
+            account_ids: var_accountIds,
+        };
+    }
+}
+
 impl SseDecode for crate::api::workspace::TaskDto {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2865,6 +2963,8 @@ impl SseDecode for crate::api::workspace::WorkspaceSnapshot {
         let mut var_collapsedMailboxIds = <Vec<String>>::sse_decode(deserializer);
         let mut var_mailboxOrderIds = <Vec<String>>::sse_decode(deserializer);
         let mut var_darkModeEnabled = <bool>::sse_decode(deserializer);
+        let mut var_spaces = <Vec<crate::api::workspace::SpaceDto>>::sse_decode(deserializer);
+        let mut var_activeSpaceId = <Option<String>>::sse_decode(deserializer);
         let mut var_messages = <Vec<crate::api::workspace::MessageDto>>::sse_decode(deserializer);
         let mut var_calendarEvents =
             <Vec<crate::api::workspace::CalendarEventDto>>::sse_decode(deserializer);
@@ -2889,6 +2989,8 @@ impl SseDecode for crate::api::workspace::WorkspaceSnapshot {
             collapsed_mailbox_ids: var_collapsedMailboxIds,
             mailbox_order_ids: var_mailboxOrderIds,
             dark_mode_enabled: var_darkModeEnabled,
+            spaces: var_spaces,
+            active_space_id: var_activeSpaceId,
             messages: var_messages,
             calendar_events: var_calendarEvents,
             tasks: var_tasks,
@@ -2992,112 +3094,116 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        23 => wire__crate__api__workspace__save_collapsed_mailboxes_impl(
+        23 => {
+            wire__crate__api__workspace__save_active_space_impl(port, ptr, rust_vec_len, data_len)
+        }
+        24 => wire__crate__api__workspace__save_collapsed_mailboxes_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        24 => wire__crate__api__workspace__save_collection_enabled_impl(
+        25 => wire__crate__api__workspace__save_collection_enabled_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        25 => wire__crate__api__workspace__save_dark_mode_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__workspace__save_dav_account_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__workspace__save_favorite_mailboxes_impl(
+        26 => wire__crate__api__workspace__save_dark_mode_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__workspace__save_dav_account_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__workspace__save_favorite_mailboxes_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        28 => wire__crate__api__workspace__save_local_calendar_event_impl(
+        29 => wire__crate__api__workspace__save_local_calendar_event_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        29 => {
+        30 => {
             wire__crate__api__workspace__save_local_contact_impl(port, ptr, rust_vec_len, data_len)
         }
-        30 => {
+        31 => {
             wire__crate__api__workspace__save_local_message_impl(port, ptr, rust_vec_len, data_len)
         }
-        31 => wire__crate__api__workspace__save_local_task_impl(port, ptr, rust_vec_len, data_len),
-        32 => {
+        32 => wire__crate__api__workspace__save_local_task_impl(port, ptr, rust_vec_len, data_len),
+        33 => {
             wire__crate__api__workspace__save_mail_account_impl(port, ptr, rust_vec_len, data_len)
         }
-        33 => wire__crate__api__workspace__save_mail_account_aliases_impl(
+        34 => wire__crate__api__workspace__save_mail_account_aliases_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        34 => {
+        35 => {
             wire__crate__api__workspace__save_mailbox_order_impl(port, ptr, rust_vec_len, data_len)
         }
-        35 => wire__crate__api__workspace__save_oauth_mail_account_impl(
+        36 => wire__crate__api__workspace__save_oauth_mail_account_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        36 => wire__crate__api__workspace__search_profile_messages_impl(
+        37 => wire__crate__api__workspace__save_spaces_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__workspace__search_profile_messages_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        37 => wire__crate__api__workspace__send_account_message_impl(
+        39 => wire__crate__api__workspace__send_account_message_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        39 => wire__crate__api__workspace__synchronize_dav_accounts_impl(
+        41 => wire__crate__api__workspace__synchronize_dav_accounts_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        40 => wire__crate__api__workspace__synchronize_mail_account_drafts_impl(
+        42 => wire__crate__api__workspace__synchronize_mail_account_drafts_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        41 => wire__crate__api__workspace__synchronize_mail_accounts_impl(
+        43 => wire__crate__api__workspace__synchronize_mail_accounts_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        42 => wire__crate__api__workspace__test_dav_account_connection_impl(
+        44 => wire__crate__api__workspace__test_dav_account_connection_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        43 => wire__crate__api__workspace__test_mail_account_connection_impl(
+        45 => wire__crate__api__workspace__test_mail_account_connection_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        44 => wire__crate__api__workspace__test_oauth_mail_account_connection_impl(
+        46 => wire__crate__api__workspace__test_oauth_mail_account_connection_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        45 => wire__crate__api__workspace__update_local_message_impl(
+        47 => wire__crate__api__workspace__update_local_message_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        46 => wire__crate__api__workspace__wait_for_mailbox_idle_change_impl(
+        48 => wire__crate__api__workspace__wait_for_mailbox_idle_change_impl(
             port,
             ptr,
             rust_vec_len,
@@ -3126,7 +3232,7 @@ fn pde_ffi_dispatcher_sync_impl(
             rust_vec_len,
             data_len,
         ),
-        38 => wire__crate__api__workspace__set_ui_language_impl(ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__workspace__set_ui_language_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3867,6 +3973,29 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::workspace::SenderAliasDto>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::workspace::SpaceDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.name.into_into_dart().into_dart(),
+            self.color.into_into_dart().into_dart(),
+            self.account_ids.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::workspace::SpaceDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::workspace::SpaceDto>
+    for crate::api::workspace::SpaceDto
+{
+    fn into_into_dart(self) -> crate::api::workspace::SpaceDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::workspace::TaskDto {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -3905,6 +4034,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace::WorkspaceSnapshot 
             self.collapsed_mailbox_ids.into_into_dart().into_dart(),
             self.mailbox_order_ids.into_into_dart().into_dart(),
             self.dark_mode_enabled.into_into_dart().into_dart(),
+            self.spaces.into_into_dart().into_dart(),
+            self.active_space_id.into_into_dart().into_dart(),
             self.messages.into_into_dart().into_dart(),
             self.calendar_events.into_into_dart().into_dart(),
             self.tasks.into_into_dart().into_dart(),
@@ -4265,6 +4396,16 @@ impl SseEncode for Vec<crate::api::workspace::SenderAliasDto> {
     }
 }
 
+impl SseEncode for Vec<crate::api::workspace::SpaceDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::workspace::SpaceDto>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::workspace::TaskDto> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -4592,6 +4733,16 @@ impl SseEncode for crate::api::workspace::SenderAliasDto {
     }
 }
 
+impl SseEncode for crate::api::workspace::SpaceDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <u8>::sse_encode(self.color, serializer);
+        <Vec<String>>::sse_encode(self.account_ids, serializer);
+    }
+}
+
 impl SseEncode for crate::api::workspace::TaskDto {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -4650,6 +4801,8 @@ impl SseEncode for crate::api::workspace::WorkspaceSnapshot {
         <Vec<String>>::sse_encode(self.collapsed_mailbox_ids, serializer);
         <Vec<String>>::sse_encode(self.mailbox_order_ids, serializer);
         <bool>::sse_encode(self.dark_mode_enabled, serializer);
+        <Vec<crate::api::workspace::SpaceDto>>::sse_encode(self.spaces, serializer);
+        <Option<String>>::sse_encode(self.active_space_id, serializer);
         <Vec<crate::api::workspace::MessageDto>>::sse_encode(self.messages, serializer);
         <Vec<crate::api::workspace::CalendarEventDto>>::sse_encode(
             self.calendar_events,

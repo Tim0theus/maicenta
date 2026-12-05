@@ -3223,4 +3223,66 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shortcutKeyInsert => 'Ins';
+
+  @override
+  String get spacesAll => 'All';
+
+  @override
+  String get spacesSwitcherTooltip =>
+      'Switch space: shows only this space\'s accounts';
+
+  @override
+  String get spacesManage => 'Manage spaces…';
+
+  @override
+  String get spacesDialogTitle => 'Spaces';
+
+  @override
+  String get spacesDialogIntro =>
+      'A space shows only the accounts you assign to it: their mail, calendars, tasks and contacts. All accounts keep syncing, and everything stays in your profile, including exports.';
+
+  @override
+  String get spacesAdd => 'New space';
+
+  @override
+  String get spacesDefaultName => 'New space';
+
+  @override
+  String get spacesName => 'Name';
+
+  @override
+  String get spacesColor => 'Color';
+
+  @override
+  String get spacesAccounts => 'Accounts in this space';
+
+  @override
+  String get spacesDelete => 'Delete space';
+
+  @override
+  String get spacesEmpty =>
+      'No spaces yet. Create, for example, “Work” and “Private”.';
+
+  @override
+  String get spacesNoAccounts => 'No accounts connected yet.';
+
+  @override
+  String get spacesKindMail => 'Email';
+
+  @override
+  String get spacesKindDav => 'Calendars and contacts';
+
+  @override
+  String get spacesKindLocal =>
+      'Local folders, personal calendar, tasks and contacts';
+
+  @override
+  String get spacesNameRequired => 'Every space needs a name.';
+
+  @override
+  String get spacesSaved => 'Spaces saved.';
+
+  @override
+  String get spacesEmptyView =>
+      'This space has no accounts. Assign accounts under “Manage spaces”.';
 }

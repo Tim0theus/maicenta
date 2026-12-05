@@ -5260,6 +5260,120 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Einfg'**
   String get shortcutKeyInsert;
+
+  /// No description provided for @spacesAll.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle'**
+  String get spacesAll;
+
+  /// No description provided for @spacesSwitcherTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Bereich wechseln: zeigt nur die Konten dieses Bereichs'**
+  String get spacesSwitcherTooltip;
+
+  /// No description provided for @spacesManage.
+  ///
+  /// In de, this message translates to:
+  /// **'Bereiche verwalten …'**
+  String get spacesManage;
+
+  /// No description provided for @spacesDialogTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Bereiche'**
+  String get spacesDialogTitle;
+
+  /// No description provided for @spacesDialogIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Ein Bereich zeigt nur die Konten, die du ihm zuordnest: ihre Mails, Kalender, Aufgaben und Kontakte. Alle Konten synchronisieren weiter, und alles bleibt in deinem Profil, auch beim Export.'**
+  String get spacesDialogIntro;
+
+  /// No description provided for @spacesAdd.
+  ///
+  /// In de, this message translates to:
+  /// **'Neuer Bereich'**
+  String get spacesAdd;
+
+  /// No description provided for @spacesDefaultName.
+  ///
+  /// In de, this message translates to:
+  /// **'Neuer Bereich'**
+  String get spacesDefaultName;
+
+  /// No description provided for @spacesName.
+  ///
+  /// In de, this message translates to:
+  /// **'Name'**
+  String get spacesName;
+
+  /// No description provided for @spacesColor.
+  ///
+  /// In de, this message translates to:
+  /// **'Farbe'**
+  String get spacesColor;
+
+  /// No description provided for @spacesAccounts.
+  ///
+  /// In de, this message translates to:
+  /// **'Konten in diesem Bereich'**
+  String get spacesAccounts;
+
+  /// No description provided for @spacesDelete.
+  ///
+  /// In de, this message translates to:
+  /// **'Bereich löschen'**
+  String get spacesDelete;
+
+  /// No description provided for @spacesEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Bereiche. Lege zum Beispiel „Arbeit“ und „Privat“ an.'**
+  String get spacesEmpty;
+
+  /// No description provided for @spacesNoAccounts.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Konten verbunden.'**
+  String get spacesNoAccounts;
+
+  /// No description provided for @spacesKindMail.
+  ///
+  /// In de, this message translates to:
+  /// **'E-Mail'**
+  String get spacesKindMail;
+
+  /// No description provided for @spacesKindDav.
+  ///
+  /// In de, this message translates to:
+  /// **'Kalender und Kontakte'**
+  String get spacesKindDav;
+
+  /// No description provided for @spacesKindLocal.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokale Ordner, persönlicher Kalender, Aufgaben und Kontakte'**
+  String get spacesKindLocal;
+
+  /// No description provided for @spacesNameRequired.
+  ///
+  /// In de, this message translates to:
+  /// **'Jeder Bereich braucht einen Namen.'**
+  String get spacesNameRequired;
+
+  /// No description provided for @spacesSaved.
+  ///
+  /// In de, this message translates to:
+  /// **'Bereiche gespeichert.'**
+  String get spacesSaved;
+
+  /// No description provided for @spacesEmptyView.
+  ///
+  /// In de, this message translates to:
+  /// **'In diesem Bereich ist kein Konto. Ordne ihm unter „Bereiche verwalten“ Konten zu.'**
+  String get spacesEmptyView;
 }
 
 class _AppLocalizationsDelegate
