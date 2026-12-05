@@ -30,6 +30,7 @@ import 'features/mail/oauth_service.dart';
 import 'features/mail/reauthentication.dart';
 import 'features/mail/safe_message_html.dart';
 import 'features/mail/sender_aliases_dialog.dart';
+import 'features/mail/trash_button.dart';
 import 'features/reminders/reminder_dialog.dart';
 import 'features/reminders/system_notifications.dart';
 import 'features/startup/newer_profile_failure.dart';
@@ -7635,7 +7636,6 @@ class _MessageTileState extends State<MessageTile> {
 
   @override
   Widget build(BuildContext context) {
-    final mutedText = MaicentaPalette.of(context).mutedText;
     final tile = InkWell(
       onTap: handleTap,
       onSecondaryTapDown: showContextMenu,
@@ -7712,22 +7712,11 @@ class _MessageTileState extends State<MessageTile> {
                       if (canMoveToTrash)
                         Padding(
                           padding: const EdgeInsets.only(left: 4),
-                          child: Tooltip(
-                            message: context.l10n.messageMoveToTrash,
-                            child: InkResponse(
-                              key: Key('message-trash-${widget.message.id}'),
-                              onTap: () => widget.onContextAction(
-                                MailContextAction.delete,
-                              ),
-                              radius: 13,
-                              child: Padding(
-                                padding: const EdgeInsets.all(1),
-                                child: Icon(
-                                  Icons.delete_outline,
-                                  size: 15,
-                                  color: mutedText,
-                                ),
-                              ),
+                          child: TrashButton(
+                            key: Key('message-trash-${widget.message.id}'),
+                            tooltip: context.l10n.messageMoveToTrash,
+                            onTap: () => widget.onContextAction(
+                              MailContextAction.delete,
                             ),
                           ),
                         ),
