@@ -394,7 +394,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setupDetectionMicrosoftGraphTechnical =>
-      'OAuth 2.0 with PKCE, Microsoft Graph API (Mail.ReadWrite, Mail.Send). No push notifications; periodic sync.';
+      'OAuth 2.0 with PKCE, Microsoft Graph API (Mail.ReadWrite, Mail.Send, Calendars.ReadWrite, Contacts.ReadWrite, Tasks.ReadWrite). Calendars, contacts, and To Do lists come along automatically. No push notifications; periodic sync.';
 
   @override
   String get setupDetectionMicrosoftImapTechnical =>
@@ -3285,4 +3285,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get spacesEmptyView =>
       'This space has no accounts. Assign accounts under “Manage spaces”.';
+
+  @override
+  String calendarAccessConnect(String account) {
+    return '$account: connect calendars, contacts and tasks';
+  }
+
+  @override
+  String get calendarAccessTooltip =>
+      'Sign in once more so MAICENTA may synchronize the calendars, contacts, and tasks of this Microsoft account.';
 }

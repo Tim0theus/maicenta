@@ -82,6 +82,10 @@ extension MailOAuthProviderConfiguration on MailOAuthProvider {
       'offline_access',
       'https://graph.microsoft.com/Mail.ReadWrite',
       'https://graph.microsoft.com/Mail.Send',
+      // Calendars, contacts, and To Do lists come along with the account.
+      'https://graph.microsoft.com/Calendars.ReadWrite',
+      'https://graph.microsoft.com/Contacts.ReadWrite',
+      'https://graph.microsoft.com/Tasks.ReadWrite',
     ],
     MailOAuthProvider.google => const [
       'openid',

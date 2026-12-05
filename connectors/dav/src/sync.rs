@@ -88,7 +88,7 @@ pub fn collection_id_for(account_id: &AccountId, href: &str) -> CollectionId {
     CollectionId::parse(format!("{account_id}.{}", stable_key(href))).expect("derived identifier")
 }
 
-fn item_id_for(collection_id: &CollectionId, href: &str) -> WorkspaceItemId {
+pub(crate) fn item_id_for(collection_id: &CollectionId, href: &str) -> WorkspaceItemId {
     WorkspaceItemId::parse(format!("{collection_id}.{}", stable_key(href)))
         .expect("derived identifier")
 }
@@ -201,7 +201,7 @@ pub fn conflict_warnings<S: DavStore>(
     }).collect())
 }
 
-fn now_ms() -> i64 {
+pub(crate) fn now_ms() -> i64 {
     i64::try_from(
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -214,14 +214,14 @@ fn now_ms() -> i64 {
 /// A local record of any of the three kinds, with the pieces the
 /// synchronization needs.
 #[derive(Clone, Debug, Eq, PartialEq)]
-enum LocalRecord {
+pub(crate) enum LocalRecord {
     Event(CalendarEvent),
     Task(TaskItem),
     Contact(Contact),
 }
 
 impl LocalRecord {
-    fn kind(&self) -> DavItemKind {
+    pub(crate) fn kind(&self) -> DavItemKind {
         match self {
             Self::Event(_) => DavItemKind::Event,
             Self::Task(_) => DavItemKind::Task,
@@ -229,7 +229,7 @@ impl LocalRecord {
         }
     }
 
-    fn id(&self) -> &WorkspaceItemId {
+    pub(crate) fn id(&self) -> &WorkspaceItemId {
         match self {
             Self::Event(event) => &event.id,
             Self::Task(task) => &task.id,
@@ -237,7 +237,7 @@ impl LocalRecord {
         }
     }
 
-    fn sync(&self) -> &SyncMetadata {
+    pub(crate) fn sync(&self) -> &SyncMetadata {
         match self {
             Self::Event(event) => &event.sync,
             Self::Task(task) => &task.sync,
@@ -245,7 +245,7 @@ impl LocalRecord {
         }
     }
 
-    fn sync_mut(&mut self) -> &mut SyncMetadata {
+    pub(crate) fn sync_mut(&mut self) -> &mut SyncMetadata {
         match self {
             Self::Event(event) => &mut event.sync,
             Self::Task(task) => &mut task.sync,
@@ -284,7 +284,7 @@ impl LocalRecord {
         }
     }
 
-    fn save<S: WorkspaceStore>(&self, store: &mut S) -> Result<(), ApplicationError> {
+    pub(crate) fn save<S: WorkspaceStore>(&self, store: &mut S) -> Result<(), ApplicationError> {
         match self {
             Self::Event(event) => store.save_calendar_event(event),
             Self::Task(task) => store.save_task(task),
@@ -292,7 +292,7 @@ impl LocalRecord {
         }
     }
 
-    fn delete<S: WorkspaceStore>(&self, store: &mut S) -> Result<(), ApplicationError> {
+    pub(crate) fn delete<S: WorkspaceStore>(&self, store: &mut S) -> Result<(), ApplicationError> {
         match self {
             Self::Event(event) => store.delete_calendar_event(&event.id),
             Self::Task(task) => store.delete_task(&task.id),
@@ -301,7 +301,7 @@ impl LocalRecord {
     }
 }
 
-fn local_records<S: WorkspaceStore>(
+pub(crate) fn local_records<S: WorkspaceStore>(
     store: &S,
     collection: &DavCollection,
 ) -> Result<Vec<LocalRecord>, ApplicationError> {

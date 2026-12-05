@@ -104,7 +104,7 @@ pub fn parse_moment(property: &Property) -> Result<Moment, IcalError> {
     })
 }
 
-fn local_midnight_ms(date: NaiveDate) -> i64 {
+pub(crate) fn local_midnight_ms(date: NaiveDate) -> i64 {
     let naive = date.and_hms_opt(0, 0, 0).expect("midnight");
     local_datetime_ms(naive)
 }
@@ -116,7 +116,7 @@ fn local_datetime_ms(naive: NaiveDateTime) -> i64 {
     )
 }
 
-fn local_date(at_ms: i64) -> NaiveDate {
+pub(crate) fn local_date(at_ms: i64) -> NaiveDate {
     DateTime::<Utc>::from_timestamp_millis(at_ms)
         .unwrap_or_default()
         .with_timezone(&Local)
