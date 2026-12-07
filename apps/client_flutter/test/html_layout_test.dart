@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
+import 'package:html/parser.dart' show parseFragment;
 import 'package:maicenta/features/mail/safe_message_html.dart';
 
 // Shape of Google's account security alert after the Rust sanitizer: a card
@@ -65,6 +66,83 @@ void main() {
   testWidgets('a limited mail table still fits a narrow pane', (tester) async {
     expect(await headingWidth(tester, 360), 320);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('text between fixed spacer cells takes the remaining width', (
+    tester,
+  ) async {
+    // Shape of an IONOS invoice: a 640 px card whose text sits between two
+    // 20 px spacer cells. The renderer used to split the row into thirds,
+    // so the text got 209 px and wrapped after every word.
+    const spacer =
+        '<td width="20" style="min-width:20px;width:20px;line-height:1px;'
+        'font-size:0px"><img src="maicenta-blocked-image:https%3A%2F%2F'
+        'example.org%2Fspacer.png" width="20" height="1" '
+        'style="display:block;width:20px;height:1px" alt=" "></td>';
+    const invoice =
+        '<table width="640" style="width:640px"><tbody><tr>'
+        '<td width="640" style="min-width:640px;width:640px">'
+        '<table role="presentation" width="100%" '
+        'style="width:100%;border-spacing:0"><tbody><tr valign="top">'
+        '$spacer<td align="left"><p>Hallo Anna, Ihre aktuelle Rechnung liegt '
+        'jetzt in Ihrem Kundenkonto bereit.</p></td>$spacer'
+        '</tr></tbody></table></td></tr></tbody></table>';
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: SizedBox(
+              width: 900,
+              child: HtmlWidget(
+                relaxMailTableSizing(invoice),
+                factoryBuilder: () =>
+                    SafeMailWidgetFactory(allowRemoteImages: () => false),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final text = tester.getRect(
+      find.textContaining('Hallo Anna', findRichText: true).first,
+    );
+    expect(text.left, lessThan(40), reason: 'the left spacer stays narrow');
+    expect(text.width, greaterThan(560));
+  });
+
+  test('recognizes tables whose own cells have pixel widths', () {
+    bool fixed(String html) =>
+        tableHasFixedWidthCells(parseFragment(html).children.first);
+    expect(
+      fixed('<table><tr><td width="20"></td><td>x</td></tr></table>'),
+      isTrue,
+    );
+    expect(
+      fixed(
+        '<table><tbody><tr><td style="color:red;width: 8px"></td></tr></tbody></table>',
+      ),
+      isTrue,
+    );
+    expect(
+      fixed('<table><tr><td width="50%">a</td><td>b</td></tr></table>'),
+      isFalse,
+    );
+    expect(
+      fixed('<table><tr><td style="min-width:20px">a</td></tr></table>'),
+      isFalse,
+    );
+    expect(
+      fixed(
+        '<table><tr><td><table><tr><td width="20"></td></tr></table></td></tr></table>',
+      ),
+      isFalse,
+      reason: 'cells of nested tables belong to those tables',
+    );
   });
 
   darkModeTests();

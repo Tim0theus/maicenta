@@ -152,7 +152,7 @@
   "accountSetupPort": "Port",
   "accountSetupSecurity": "Security",
   "mailDataYesterday": "Yesterday",
-  "mailDataShortDate": "{day}/{month}",
+  "mailDataShortDate": "{day}/{month}/{year}",
   "oauthMailAccessNotGranted": "You did not allow MAICENTA to access your {provider} email. Sign in again and tick the email access box on the sign-in page before you continue.",
   "reauthenticationTitle": "Sign-in required",
   "reauthenticationMessage": "Access to “{account}” was revoked or has expired. Sign in again so MAICENTA can fetch and send mail again.",
@@ -384,14 +384,15 @@
     }
   },
   "readingNoRecipientYet": "No recipient yet",
-  "readingSenderToMe": "{email}  ·  to me",
-  "@readingSenderToMe": {
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  },
+  "readingSenderTo": "{email}  ·  to {recipients}",
+  "readingRecipientMe": "me ({address})",
+  "readingRecipientsUnknown": "unknown recipients",
+  "readingRecipientsShow": "Show all recipients",
+  "readingRecipientsHide": "Hide recipients",
+  "readingAddressFrom": "From",
+  "readingAddressTo": "To",
+  "readingAddressCc": "Cc",
+  "readingAddressBcc": "Bcc",
   "readingMoreActions": "More actions",
   "statusMailCounts": "Items: {items} · Unread: {unread}",
   "@statusMailCounts": {

@@ -272,8 +272,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mailDataYesterday => 'Yesterday';
 
   @override
-  String mailDataShortDate(String day, String month) {
-    return '$day/$month';
+  String mailDataShortDate(String day, String month, String year) {
+    return '$day/$month/$year';
   }
 
   @override
@@ -843,9 +843,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readingNoRecipientYet => 'No recipient yet';
 
   @override
-  String readingSenderToMe(String email) {
-    return '$email  ·  to me';
+  String readingSenderTo(String email, String recipients) {
+    return '$email  ·  to $recipients';
   }
+
+  @override
+  String readingRecipientMe(String address) {
+    return 'me ($address)';
+  }
+
+  @override
+  String get readingRecipientsUnknown => 'unknown recipients';
+
+  @override
+  String get readingRecipientsShow => 'Show all recipients';
+
+  @override
+  String get readingRecipientsHide => 'Hide recipients';
+
+  @override
+  String get readingAddressFrom => 'From';
+
+  @override
+  String get readingAddressTo => 'To';
+
+  @override
+  String get readingAddressCc => 'Cc';
+
+  @override
+  String get readingAddressBcc => 'Bcc';
 
   @override
   String get readingMoreActions => 'More actions';

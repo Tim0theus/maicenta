@@ -9,6 +9,10 @@ section of the tagged version into the GitHub Release notes.
 
 ### Added
 
+- The reading pane names the recipients of a mail instead of a bare "to me":
+  the account's own address appears as "me (address)", followed by the other
+  recipients. A click on the line shows From, To, Cc, and Bcc in full, ready
+  to copy.
 - Find the mails that take up the most space. The message list can be sorted
   by size (largest first) from the sort menu in its header, and the "…" menu
   of an account shows the largest mails of all its folders. Each row then
@@ -52,6 +56,9 @@ section of the tagged version into the GitHub Release notes.
 
 ### Changed
 
+- Mails older than yesterday show their full date including the year
+  (07.12.2023) in the message list and the reading pane, since a folder can
+  span many years.
 - The account dialog has a separate field for your name, which recipients
   see as the sender. Until now the account name, a label such as "Gmail" or
   "Work", went out as the sender name. The account name is now only shown in
@@ -81,6 +88,8 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- Mails that place their text between narrow spacer cells, such as IONOS
+  invoices, use the full width again instead of wrapping after every word.
 - Reply All in the ribbon answered only the sender; it now answers all
   recipients, like Reply All in the reading pane.
 - An appointment could not be opened by clicking where the red
