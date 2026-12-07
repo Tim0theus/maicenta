@@ -12,8 +12,8 @@ use std::{
 
 use maicenta_application::{
     DavStore, LocalDraftMetadata, LocalDraftStore, MailAccountStore, MailStore, MailSyncStore,
-    PendingDraftAction, RemoteMailboxSyncState, RemoteMessageIdentity, RemoteMessageMetadata,
-    SecretStore, WorkspaceStore, language::localized,
+    PaneWidths, PendingDraftAction, RemoteMailboxSyncState, RemoteMessageIdentity,
+    RemoteMessageMetadata, SecretStore, WorkspaceStore, language::localized,
 };
 use maicenta_dav_connector::{
     DavClient, DiscoveredCollection,
@@ -563,6 +563,10 @@ pub struct WorkspaceSnapshot {
     /// User-defined folder order: listed mailboxes precede unlisted siblings.
     pub mailbox_order_ids: Vec<String>,
     pub dark_mode_enabled: bool,
+    /// Widths the user dragged the folder pane and message list to; `None`
+    /// keeps the default layout.
+    pub folder_pane_width: Option<u32>,
+    pub message_list_width: Option<u32>,
     /// User-defined views that show only the accounts assigned to them.
     pub spaces: Vec<SpaceDto>,
     /// The space the workspace shows; `None` shows every account.
@@ -2041,6 +2045,26 @@ pub fn save_active_space(database_path: String, space_id: Option<String>) -> Res
 pub fn save_dark_mode(database_path: String, enabled: bool) -> Result<(), String> {
     open_profile_store(Path::new(&database_path))?
         .save_dark_mode_enabled(enabled)
+        .map_err(|error| error.to_string())
+}
+
+/// Persists the widths the user dragged the folder pane and the message
+/// list to.
+///
+/// # Errors
+///
+/// Returns an encrypted-profile storage error.
+pub fn save_pane_widths(
+    database_path: String,
+    folder_pane: u32,
+    message_list: u32,
+) -> Result<(), String> {
+    let clamp = |width: u32| u16::try_from(width).unwrap_or(u16::MAX);
+    open_profile_store(Path::new(&database_path))?
+        .save_pane_widths(PaneWidths {
+            folder_pane: clamp(folder_pane),
+            message_list: clamp(message_list),
+        })
         .map_err(|error| error.to_string())
 }
 
@@ -4920,12 +4944,15 @@ fn load_snapshot(store: &SqliteMailStore) -> Result<WorkspaceSnapshot, String> {
         .active_space_id()
         .map_err(|error| error.to_string())?
         .filter(|id| spaces.iter().any(|space| &space.id == id));
+    let pane_widths = store.pane_widths().map_err(|error| error.to_string())?;
     Ok(WorkspaceSnapshot {
         spaces,
         active_space_id,
         dark_mode_enabled: store
             .dark_mode_enabled()
             .map_err(|error| error.to_string())?,
+        folder_pane_width: pane_widths.map(|widths| u32::from(widths.folder_pane)),
+        message_list_width: pane_widths.map(|widths| u32::from(widths.message_list)),
         favorite_mailbox_ids,
         collapsed_mailbox_ids,
         mailbox_order_ids,

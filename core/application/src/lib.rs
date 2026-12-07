@@ -772,6 +772,14 @@ pub trait MailSyncStore: Send + Sync {
     fn pending_mail_mutation_count(&self) -> Result<u32, ApplicationError>;
 }
 
+/// Widths of the mail panes in logical pixels; the reading pane takes the
+/// rest of the window.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct PaneWidths {
+    pub folder_pane: u16,
+    pub message_list: u16,
+}
+
 /// Local persistence contract for the personal workspace modules.
 pub trait WorkspaceStore: Send + Sync {
     /// Loads whether the profile explicitly uses the dark color scheme.
@@ -787,6 +795,21 @@ pub trait WorkspaceStore: Send + Sync {
     ///
     /// Returns a storage error when the preference cannot be committed.
     fn save_dark_mode_enabled(&mut self, enabled: bool) -> Result<(), ApplicationError>;
+
+    /// Loads the widths the user dragged the folder pane and the message
+    /// list to; `None` keeps the default layout.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the preference cannot be read.
+    fn pane_widths(&self) -> Result<Option<PaneWidths>, ApplicationError>;
+
+    /// Persists the dragged pane widths.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the preference cannot be committed.
+    fn save_pane_widths(&mut self, widths: PaneWidths) -> Result<(), ApplicationError>;
 
     /// Loads the user's ordered favorite mailboxes. `None` means the profile
     /// has not initialized this preference yet.

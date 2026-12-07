@@ -383,6 +383,22 @@ Future<void> saveDarkMode({
   enabled: enabled,
 );
 
+/// Persists the widths the user dragged the folder pane and the message
+/// list to.
+///
+/// # Errors
+///
+/// Returns an encrypted-profile storage error.
+Future<void> savePaneWidths({
+  required String databasePath,
+  required int folderPane,
+  required int messageList,
+}) => RustLib.instance.api.crateApiWorkspaceSavePaneWidths(
+  databasePath: databasePath,
+  folderPane: folderPane,
+  messageList: messageList,
+);
+
 /// Creates or updates a local calendar event.
 ///
 /// # Errors
@@ -2081,6 +2097,11 @@ class WorkspaceSnapshot {
   final List<String> mailboxOrderIds;
   final bool darkModeEnabled;
 
+  /// Widths the user dragged the folder pane and message list to; `None`
+  /// keeps the default layout.
+  final int? folderPaneWidth;
+  final int? messageListWidth;
+
   /// User-defined views that show only the accounts assigned to them.
   final List<SpaceDto> spaces;
 
@@ -2118,6 +2139,8 @@ class WorkspaceSnapshot {
     required this.collapsedMailboxIds,
     required this.mailboxOrderIds,
     required this.darkModeEnabled,
+    this.folderPaneWidth,
+    this.messageListWidth,
     required this.spaces,
     this.activeSpaceId,
     required this.messages,
@@ -2143,6 +2166,8 @@ class WorkspaceSnapshot {
       collapsedMailboxIds.hashCode ^
       mailboxOrderIds.hashCode ^
       darkModeEnabled.hashCode ^
+      folderPaneWidth.hashCode ^
+      messageListWidth.hashCode ^
       spaces.hashCode ^
       activeSpaceId.hashCode ^
       messages.hashCode ^
@@ -2170,6 +2195,8 @@ class WorkspaceSnapshot {
           collapsedMailboxIds == other.collapsedMailboxIds &&
           mailboxOrderIds == other.mailboxOrderIds &&
           darkModeEnabled == other.darkModeEnabled &&
+          folderPaneWidth == other.folderPaneWidth &&
+          messageListWidth == other.messageListWidth &&
           spaces == other.spaces &&
           activeSpaceId == other.activeSpaceId &&
           messages == other.messages &&

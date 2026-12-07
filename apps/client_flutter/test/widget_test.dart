@@ -17,6 +17,7 @@ import 'package:maicenta/features/mail/account_autodiscovery.dart';
 import 'package:maicenta/features/mail/account_setup_detection.dart';
 import 'package:maicenta/features/mail/mail_data.dart';
 import 'package:maicenta/features/mail/trash_button.dart';
+import 'package:maicenta/features/workspace/pane_resize_handle.dart';
 import 'package:maicenta/features/reminders/system_notifications.dart';
 import 'package:maicenta/features/workspace/german_dates.dart';
 import 'package:maicenta/features/workspace/spaces.dart';
@@ -460,6 +461,114 @@ void main() {
         recipientSummary(l10n(), undisclosed, null),
         'unbekannte Empfänger',
       );
+    });
+  });
+
+  group('resizable panes', () {
+    Future<RecordingMailDataSource> pumpWorkspace(
+      WidgetTester tester, {
+      MailPaneWidths? saved,
+    }) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final dataSource = RecordingMailDataSource(configuredPaneWidths: saved);
+      await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+      await tester.pumpAndSettle();
+      return dataSource;
+    }
+
+    double width(WidgetTester tester, Type type) =>
+        tester.getSize(find.byType(type)).width;
+
+    testWidgets('dragging a divider resizes the panes and remembers it', (
+      tester,
+    ) async {
+      final dataSource = await pumpWorkspace(tester);
+      expect(width(tester, MessageList), 355);
+      final readingBefore = width(tester, ReadingPane);
+
+      await tester.drag(
+        find.byKey(const Key('message-list-resize')),
+        const Offset(120, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(width(tester, MessageList), closeTo(475, 1));
+      expect(width(tester, ReadingPane), closeTo(readingBefore - 120, 1));
+
+      await tester.drag(
+        find.byKey(const Key('folder-pane-resize')),
+        const Offset(-60, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSize(find.byKey(const Key('classic-folder-pane'))).width,
+        closeTo(184, 1),
+      );
+      expect(dataSource.paneWidthSaves, hasLength(2));
+      expect(dataSource.paneWidthSaves.last.folderPane, closeTo(184, 1));
+      expect(dataSource.paneWidthSaves.last.messageList, closeTo(475, 1));
+
+      // A double click restores the default widths.
+      final handle = find.byKey(const Key('message-list-resize'));
+      await tester.tap(handle);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(handle);
+      await tester.pumpAndSettle();
+      expect(width(tester, MessageList), 355);
+      expect(dataSource.paneWidthSaves.last.messageList, 355);
+    });
+
+    testWidgets('the narrowest panes still lay out cleanly', (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final dataSource = RecordingMailDataSource(
+        configuredAccounts: const [
+          MailAccountConfig(
+            id: 'account.long',
+            displayName: 'Ein sehr langer Kontoname für die Ordnerleiste',
+            email: 'jemand.mit.langer.adresse@example.org',
+            imapHost: 'imap.example.org',
+            imapPort: 993,
+            imapSecurity: 'tls',
+            imapUsername: 'jemand.mit.langer.adresse@example.org',
+            smtpHost: 'smtp.example.org',
+            smtpPort: 587,
+            smtpSecurity: 'starttls',
+            smtpUsername: 'jemand.mit.langer.adresse@example.org',
+          ),
+        ],
+        configuredPaneWidths: const MailPaneWidths(
+          folderPane: 0,
+          messageList: 0,
+        ),
+      );
+      await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSize(find.byKey(const Key('classic-folder-pane'))).width,
+        PaneLimits.minFolderPane,
+      );
+      expect(width(tester, MessageList), PaneLimits.minMessageList);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('saved widths are used on start and fit the window', (
+      tester,
+    ) async {
+      await pumpWorkspace(
+        tester,
+        saved: const MailPaneWidths(folderPane: 300, messageList: 2000),
+      );
+      expect(
+        tester.getSize(find.byKey(const Key('classic-folder-pane'))).width,
+        300,
+      );
+      // Too wide for the window: the reading pane keeps its minimum.
+      expect(width(tester, ReadingPane), closeTo(PaneLimits.minReadingPane, 1));
     });
   });
 
@@ -4954,6 +5063,7 @@ class RecordingMailDataSource implements MailDataSource {
       'personal.sent',
     ],
     this.configuredDarkModeEnabled = false,
+    this.configuredPaneWidths,
     this.configuredSpaces = const [],
     this.configuredActiveSpaceId,
     this.configuredFolderOrderIds = const [],
@@ -5008,6 +5118,7 @@ class RecordingMailDataSource implements MailDataSource {
   final List<MailFolder> configuredFolders;
   final List<String> configuredFavoriteFolderIds;
   final bool configuredDarkModeEnabled;
+  final MailPaneWidths? configuredPaneWidths;
   final List<WorkspaceSpace> configuredSpaces;
   final String? configuredActiveSpaceId;
   final spaceSaves = <List<WorkspaceSpace>>[];
@@ -5048,6 +5159,7 @@ class RecordingMailDataSource implements MailDataSource {
   int loadMailboxPageCalls = 0;
   final largestRequests = <(String, String?, int)>[];
   final emptiedFolders = <String>[];
+  final paneWidthSaves = <MailPaneWidths>[];
   final permanentlyDeleted = <String>[];
   final List<DemoMessage> updatedMessages = [];
   final List<List<String>> favoriteFolderSaves = [];
@@ -5341,6 +5453,14 @@ class RecordingMailDataSource implements MailDataSource {
   @override
   Future<void> saveDarkMode(bool enabled) async {
     darkModeSaves.add(enabled);
+  }
+
+  @override
+  MailPaneWidths? get paneWidths => configuredPaneWidths;
+
+  @override
+  Future<void> savePaneWidths(MailPaneWidths widths) async {
+    paneWidthSaves.add(widths);
   }
 
   @override

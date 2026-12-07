@@ -262,6 +262,7 @@
   "ribbonSynchronize": "Sync",
   "folderShowSubfolders": "Show subfolders",
   "folderHideSubfolders": "Hide subfolders",
+  "paneResizeTooltip": "Drag to change the width · Double-click: default width",
   "folderMarkAllRead": "Mark all as read",
   "folderEmpty": "Empty folder",
   "folderNew": "New folder",
