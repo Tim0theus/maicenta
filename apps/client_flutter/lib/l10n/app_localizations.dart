@@ -1506,11 +1506,59 @@ abstract class AppLocalizations {
   /// **'Noch kein Empfänger'**
   String get readingNoRecipientYet;
 
-  /// No description provided for @readingSenderToMe.
+  /// No description provided for @readingSenderTo.
   ///
   /// In de, this message translates to:
-  /// **'{email}  ·  an mich'**
-  String readingSenderToMe(String email);
+  /// **'{email}  ·  an {recipients}'**
+  String readingSenderTo(String email, String recipients);
+
+  /// No description provided for @readingRecipientMe.
+  ///
+  /// In de, this message translates to:
+  /// **'mich ({address})'**
+  String readingRecipientMe(String address);
+
+  /// No description provided for @readingRecipientsUnknown.
+  ///
+  /// In de, this message translates to:
+  /// **'unbekannte Empfänger'**
+  String get readingRecipientsUnknown;
+
+  /// No description provided for @readingRecipientsShow.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle Empfänger anzeigen'**
+  String get readingRecipientsShow;
+
+  /// No description provided for @readingRecipientsHide.
+  ///
+  /// In de, this message translates to:
+  /// **'Empfänger ausblenden'**
+  String get readingRecipientsHide;
+
+  /// No description provided for @readingAddressFrom.
+  ///
+  /// In de, this message translates to:
+  /// **'Von'**
+  String get readingAddressFrom;
+
+  /// No description provided for @readingAddressTo.
+  ///
+  /// In de, this message translates to:
+  /// **'An'**
+  String get readingAddressTo;
+
+  /// No description provided for @readingAddressCc.
+  ///
+  /// In de, this message translates to:
+  /// **'Cc'**
+  String get readingAddressCc;
+
+  /// No description provided for @readingAddressBcc.
+  ///
+  /// In de, this message translates to:
+  /// **'Bcc'**
+  String get readingAddressBcc;
 
   /// No description provided for @readingMoreActions.
   ///

@@ -473,14 +473,32 @@
     }
   },
   "readingNoRecipientYet": "Noch kein Empfänger",
-  "readingSenderToMe": "{email}  ·  an mich",
-  "@readingSenderToMe": {
+  "readingSenderTo": "{email}  ·  an {recipients}",
+  "@readingSenderTo": {
     "placeholders": {
       "email": {
+        "type": "String"
+      },
+      "recipients": {
         "type": "String"
       }
     }
   },
+  "readingRecipientMe": "mich ({address})",
+  "@readingRecipientMe": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "readingRecipientsUnknown": "unbekannte Empfänger",
+  "readingRecipientsShow": "Alle Empfänger anzeigen",
+  "readingRecipientsHide": "Empfänger ausblenden",
+  "readingAddressFrom": "Von",
+  "readingAddressTo": "An",
+  "readingAddressCc": "Cc",
+  "readingAddressBcc": "Bcc",
   "readingMoreActions": "Weitere Aktionen",
   "statusMailCounts": "Elemente: {items} · Ungelesen: {unread}",
   "@statusMailCounts": {

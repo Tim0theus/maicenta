@@ -9,6 +9,10 @@ section of the tagged version into the GitHub Release notes.
 
 ### Added
 
+- The reading pane names the recipients of a mail instead of a bare "to me":
+  the account's own address appears as "me (address)", followed by the other
+  recipients. A click on the line shows From, To, Cc, and Bcc in full, ready
+  to copy.
 - Find the mails that take up the most space. The message list can be sorted
   by size (largest first) from the sort menu in its header, and the "…" menu
   of an account shows the largest mails of all its folders. Each row then
@@ -81,6 +85,8 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- Mails that place their text between narrow spacer cells, such as IONOS
+  invoices, use the full width again instead of wrapping after every word.
 - Reply All in the ribbon answered only the sender; it now answers all
   recipients, like Reply All in the reading pane.
 - An appointment could not be opened by clicking where the red

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
+import 'package:html/dom.dart' as dom;
 
 import '../../app_theme.dart';
 import '../../l10n/l10n.dart';
@@ -206,4 +207,60 @@ class SafeMailWidgetFactory extends WidgetFactory {
     }
     return super.imageProviderFromNetwork(candidate);
   }
+
+  /// Lets tables with fixed-width cells size their columns by content.
+  ///
+  /// The HTML renderer gives a table that must fill the pane equal columns
+  /// and ignores cell widths. Mail layouts put the text between narrow
+  /// spacer cells (`<td width="20">`), so the text got a third of the width
+  /// and the spacers the rest. Without the minimum width, the renderer
+  /// measures the cells: spacers keep their width and the text column takes
+  /// the remaining space, as in a browser.
+  @override
+  Widget? buildHorizontalScrollView(BuildTree tree, Widget child) {
+    var table = child;
+    if (table is CssSizingHint && tableHasFixedWidthCells(tree.element)) {
+      table = CssSizingHint(
+        maxHeight: table.maxHeight,
+        maxWidth: table.maxWidth,
+        minHeight: table.minHeight,
+        minWidth: 0,
+        child: table.child,
+      );
+    }
+    return super.buildHorizontalScrollView(tree, table);
+  }
+}
+
+final _fixedCssWidth = RegExp(
+  r'(^|;)\s*width\s*:\s*\d+(\.\d+)?px\s*(;|$)',
+  caseSensitive: false,
+);
+
+/// Whether a cell of [table] itself (not of a nested table) has a width in
+/// pixels, from its `width` attribute or its style.
+bool tableHasFixedWidthCells(dom.Element table) {
+  bool isFixed(dom.Element cell) {
+    final width = cell.attributes['width']?.trim() ?? '';
+    return RegExp(r'^\d+(px)?$').hasMatch(width) ||
+        _fixedCssWidth.hasMatch(cell.attributes['style'] ?? '');
+  }
+
+  Iterable<dom.Element> rows(dom.Element parent) sync* {
+    for (final child in parent.children) {
+      switch (child.localName) {
+        case 'tr':
+          yield child;
+        case 'thead' || 'tbody' || 'tfoot':
+          yield* rows(child);
+      }
+    }
+  }
+
+  return rows(table).any(
+    (row) => row.children.any(
+      (cell) =>
+          (cell.localName == 'td' || cell.localName == 'th') && isFixed(cell),
+    ),
+  );
 }

@@ -317,6 +317,151 @@ void main() {
     expect(tooltipFor('second.inbox').message, contains('second@example.org'));
   });
 
+  group('reading pane recipients', () {
+    const account = MailAccountConfig(
+      id: 'account.web',
+      displayName: 'web.de',
+      email: 'timm@web.example',
+      imapHost: 'imap.example.org',
+      imapPort: 993,
+      imapSecurity: 'tls',
+      imapUsername: 'timm@web.example',
+      smtpHost: 'smtp.example.org',
+      smtpPort: 587,
+      smtpSecurity: 'starttls',
+      smtpUsername: 'timm@web.example',
+    );
+    const invoice = DemoMessage(
+      id: 'mail.invoice',
+      accountId: 'account.web',
+      mailboxId: 'web.inbox',
+      sender: 'Rechnungsstelle',
+      email: 'noreply@billing.example',
+      subject: 'Ihre Rechnung',
+      preview: 'Rechnung',
+      body: '<p>Rechnung</p>',
+      time: '10:00',
+      toRecipients: 'Beckmann, Timm <TIMM@web.example>',
+      ccRecipients: 'Buchhaltung <buchhaltung@example.org>',
+    );
+    l10n() => lookupAppLocalizations(const Locale('de'));
+
+    testWidgets('names the own address and shows all recipients on click', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaicentaApp(
+          mailDataSource: RecordingMailDataSource(
+            configuredAccounts: const [account],
+            configuredFolders: const [
+              MailFolder(
+                id: 'web.inbox',
+                accountId: 'account.web',
+                displayName: 'INBOX',
+                role: 'inbox',
+                unreadCount: 0,
+                totalCount: 1,
+              ),
+            ],
+            configuredFavoriteFolderIds: const [],
+            configuredMessages: const [invoice],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('folder-web.inbox')).first);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'noreply@billing.example  ·  an mich (TIMM@web.example), Buchhaltung',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('reading-recipients-details')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('reading-recipients-toggle')));
+      await tester.pumpAndSettle();
+      final details = find.byKey(const Key('reading-recipients-details'));
+      expect(details, findsOneWidget);
+      expect(
+        find.descendant(
+          of: details,
+          matching: find.text('Beckmann, Timm <TIMM@web.example>'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: details, matching: find.text('Cc')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: details, matching: find.text('Bcc')),
+        findsNothing,
+        reason: 'empty address fields are left out',
+      );
+    });
+
+    test('keeps commas inside display names', () {
+      expect(
+        parseRecipientList(
+          'Beckmann, Timm <timm@example.org>; anna@example.org',
+        ),
+        ['Beckmann, Timm <timm@example.org>', 'anna@example.org'],
+      );
+      expect(parseRecipientList('anna@example.org, bob'), [
+        'anna@example.org',
+        'bob',
+      ]);
+    });
+
+    test('summarizes many recipients and unknown ones', () {
+      const many = DemoMessage(
+        id: 'mail.many',
+        mailboxId: 'web.inbox',
+        sender: 'Team',
+        email: 'team@example.org',
+        subject: 'Hallo',
+        preview: '',
+        body: '',
+        time: '10:00',
+        toRecipients:
+            'Anna <anna@example.org>, bob@example.org, timm@web.example, '
+            'carla@example.org',
+      );
+      expect(
+        recipientSummary(l10n(), many, account),
+        'mich (timm@web.example), Anna +2',
+      );
+      expect(
+        recipientSummary(l10n(), invoice.copyWith(), null),
+        'Beckmann, Timm, Buchhaltung',
+      );
+      const undisclosed = DemoMessage(
+        id: 'mail.bcc',
+        mailboxId: 'web.inbox',
+        sender: 'Newsletter',
+        email: 'news@example.org',
+        subject: 'News',
+        preview: '',
+        body: '',
+        time: '10:00',
+      );
+      expect(
+        recipientSummary(l10n(), undisclosed, account),
+        'mich (timm@web.example)',
+      );
+      expect(
+        recipientSummary(l10n(), undisclosed, null),
+        'unbekannte Empfänger',
+      );
+    });
+  });
+
   group('message sizes', () {
     const account = MailAccountConfig(
       id: 'account.work',

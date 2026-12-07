@@ -7064,6 +7064,9 @@ class MailWorkspace extends StatelessWidget {
               Expanded(
                 child: ReadingPane(
                   message: selected,
+                  account: accounts
+                      .where((account) => account.id == selected?.accountId)
+                      .firstOrNull,
                   onReply: onReply,
                   onForward: onForward,
                   onEditDraft: onEditDraft,
@@ -8597,9 +8600,14 @@ class ReadingPane extends StatefulWidget {
     required this.onSaveAttachment,
     this.onReloadContent,
     required this.zoom,
+    this.account,
   });
 
   final DemoMessage? message;
+
+  /// The account the message belongs to; recognizes its own addresses
+  /// among the recipients.
+  final MailAccountConfig? account;
   final VoidCallback onReply;
   final VoidCallback onForward;
   final VoidCallback onEditDraft;
@@ -8712,6 +8720,7 @@ class _ReadingPaneState extends State<ReadingPane> {
                   const SizedBox(height: 13),
                   _ReadingMessageHeader(
                     message: current,
+                    account: widget.account,
                     onReply: onReply,
                     onForward: onForward,
                     onEditDraft: onEditDraft,
@@ -8958,25 +8967,40 @@ class _ReadingPaneState extends State<ReadingPane> {
   }
 }
 
-class _ReadingMessageHeader extends StatelessWidget {
+class _ReadingMessageHeader extends StatefulWidget {
   const _ReadingMessageHeader({
     required this.message,
+    this.account,
     required this.onReply,
     required this.onForward,
     required this.onEditDraft,
   });
 
   final DemoMessage message;
+  final MailAccountConfig? account;
   final VoidCallback onReply;
   final VoidCallback onForward;
   final VoidCallback onEditDraft;
+
+  @override
+  State<_ReadingMessageHeader> createState() => _ReadingMessageHeaderState();
+}
+
+class _ReadingMessageHeaderState extends State<_ReadingMessageHeader> {
+  bool showRecipients = false;
+
+  @override
+  void didUpdateWidget(_ReadingMessageHeader oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.message.id != widget.message.id) showRecipients = false;
+  }
 
   Widget _avatar(BuildContext context) {
     return CircleAvatar(
       radius: 17,
       backgroundColor: MaicentaPalette.of(context).selected,
       child: Text(
-        initials(message.sender),
+        initials(widget.message.sender),
         style: const TextStyle(
           color: MaicentaApp.primaryBlue,
           fontWeight: FontWeight.w600,
@@ -8990,33 +9014,128 @@ class _ReadingMessageHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          message.sender,
+          widget.message.sender,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
-        Text(
-          message.draft
-              ? context.l10n.readingDraftTo(
-                  message.draftTo.isEmpty
-                      ? context.l10n.readingNoRecipientYet
-                      : message.draftTo,
-                )
-              : context.l10n.readingSenderToMe(message.email),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 11,
-            color: MaicentaPalette.of(context).mutedText,
-          ),
-        ),
+        if (widget.message.draft)
+          Text(
+            context.l10n.readingDraftTo(
+              widget.message.draftTo.isEmpty
+                  ? context.l10n.readingNoRecipientYet
+                  : widget.message.draftTo,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11,
+              color: MaicentaPalette.of(context).mutedText,
+            ),
+          )
+        else
+          _recipientLine(context),
       ],
+    );
+  }
+
+  /// Sender address and a short list of recipients; a click shows them all.
+  Widget _recipientLine(BuildContext context) {
+    final l10n = context.l10n;
+    final muted = MaicentaPalette.of(context).mutedText;
+    return Tooltip(
+      message: showRecipients
+          ? l10n.readingRecipientsHide
+          : l10n.readingRecipientsShow,
+      child: InkWell(
+        key: const Key('reading-recipients-toggle'),
+        borderRadius: BorderRadius.circular(4),
+        onTap: () => setState(() => showRecipients = !showRecipients),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                l10n.readingSenderTo(
+                  widget.message.email,
+                  recipientSummary(l10n, widget.message, widget.account),
+                ),
+                key: const Key('reading-recipients-summary'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11, color: muted),
+              ),
+            ),
+            AnimatedRotation(
+              turns: showRecipients ? 0.5 : 0,
+              duration: Motion.of(context, Motion.medium),
+              curve: Curves.easeOutCubic,
+              child: Icon(Icons.expand_more, size: 15, color: muted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Every header address of the message, selectable for copying.
+  Widget _recipientDetails(BuildContext context) {
+    final l10n = context.l10n;
+    final palette = MaicentaPalette.of(context);
+    final message = widget.message;
+    final rows = <(String, String)>[
+      (
+        l10n.readingAddressFrom,
+        message.sender.isEmpty || message.sender == message.email
+            ? message.email
+            : '${message.sender} <${message.email}>',
+      ),
+      (l10n.readingAddressTo, message.toRecipients),
+      (l10n.readingAddressCc, message.ccRecipients),
+      (l10n.readingAddressBcc, message.bccRecipients),
+    ].where((row) => row.$2.trim().isNotEmpty);
+    return Container(
+      key: const Key('reading-recipients-details'),
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      decoration: BoxDecoration(
+        color: palette.pane,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: palette.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (label, value) in rows)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 44,
+                    child: Text(
+                      label,
+                      style: TextStyle(fontSize: 11, color: palette.mutedText),
+                    ),
+                  ),
+                  Expanded(
+                    child: SelectableText(
+                      parseRecipientList(value).join(', '),
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 
   Widget _timestamp(BuildContext context) {
     return Text(
-      message.time,
+      widget.message.time,
       maxLines: 1,
       style: TextStyle(
         fontSize: 11,
@@ -9027,10 +9146,10 @@ class _ReadingMessageHeader extends StatelessWidget {
 
   Widget _actions(BuildContext context) {
     final l10n = context.l10n;
-    if (message.draft) {
+    if (widget.message.draft) {
       return FilledButton.icon(
         key: const Key('reading-edit-draft'),
-        onPressed: onEditDraft,
+        onPressed: widget.onEditDraft,
         icon: const Icon(Icons.edit_outlined, size: 18),
         label: Text(l10n.messageEditDraft, maxLines: 1, softWrap: false),
         style: FilledButton.styleFrom(
@@ -9044,14 +9163,14 @@ class _ReadingMessageHeader extends StatelessWidget {
         IconButton(
           key: const Key('reading-reply'),
           tooltip: l10n.messageReply,
-          onPressed: onReply,
+          onPressed: widget.onReply,
           icon: const Icon(Icons.reply, size: 19),
         ),
         PopupMenuButton<String>(
           tooltip: l10n.readingMoreActions,
           icon: const Icon(Icons.more_horiz, size: 19),
           onSelected: (value) {
-            if (value == 'forward') onForward();
+            if (value == 'forward') widget.onForward();
           },
           itemBuilder: (_) => [
             PopupMenuItem(value: 'forward', child: Text(l10n.messageForward)),
@@ -9075,6 +9194,20 @@ class _ReadingMessageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _headerLayout(context),
+        if (!widget.message.draft)
+          ExpandableSection(
+            expanded: showRecipients,
+            child: _recipientDetails(context),
+          ),
+      ],
+    );
+  }
+
+  Widget _headerLayout(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < 440) {
@@ -9292,12 +9425,75 @@ String recipientAddress(String recipient) {
   return (match?.group(1) ?? recipient).trim();
 }
 
+/// Splits a header or input list of recipients at commas and semicolons.
+///
+/// Display names may contain a comma themselves
+/// (`Beckmann, Timm <timm@example.org>`); a part without an address is
+/// joined with the following `Name <address>` part instead of becoming a
+/// recipient of its own.
 List<String> parseRecipientList(String value) {
-  return value
+  final parts = value
       .split(RegExp(r'[,;]'))
       .map((recipient) => recipient.trim())
       .where((recipient) => recipient.isNotEmpty)
-      .toList(growable: false);
+      .toList();
+  final namedAddress = RegExp(r'^[^<@]+<[^<>]+>$');
+  final recipients = <String>[];
+  for (var index = 0; index < parts.length; index++) {
+    final part = parts[index];
+    final next = index + 1 < parts.length ? parts[index + 1] : null;
+    if (!part.contains('@') &&
+        !part.contains('<') &&
+        next != null &&
+        namedAddress.hasMatch(next)) {
+      parts[index + 1] = '$part, $next';
+      continue;
+    }
+    recipients.add(part);
+  }
+  return List.unmodifiable(recipients);
+}
+
+/// The display name of a `Name <address>` recipient, without quotes.
+String recipientName(String recipient) {
+  final bracket = recipient.indexOf('<');
+  if (bracket <= 0) return '';
+  return recipient.substring(0, bracket).trim().replaceAll('"', '').trim();
+}
+
+/// A short list of a received message's recipients for its header: the
+/// account's own addresses first as "me (address)", then names, at most two
+/// and the number of the others.
+String recipientSummary(
+  AppLocalizations l10n,
+  DemoMessage message,
+  MailAccountConfig? account,
+) {
+  final recipients = [
+    ...parseRecipientList(message.toRecipients),
+    ...parseRecipientList(message.ccRecipients),
+  ];
+  bool isOwn(String recipient) =>
+      account?.senderFor(recipientAddress(recipient)) != null;
+  if (recipients.isEmpty) {
+    return account == null
+        ? l10n.readingRecipientsUnknown
+        : l10n.readingRecipientMe(account.email);
+  }
+  final ordered = [
+    ...recipients.where(isOwn),
+    ...recipients.where((recipient) => !isOwn(recipient)),
+  ];
+  String label(String recipient) {
+    final address = recipientAddress(recipient);
+    if (isOwn(recipient)) return l10n.readingRecipientMe(address);
+    final name = recipientName(recipient);
+    return name.isEmpty ? address : name;
+  }
+
+  final shown = ordered.take(2).map(label).join(', ');
+  final others = ordered.length - 2;
+  return others > 0 ? '$shown +$others' : shown;
 }
 
 String quotedMessage(DemoMessage message) {

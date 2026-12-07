@@ -832,9 +832,35 @@ class AppLocalizationsDe extends AppLocalizations {
   String get readingNoRecipientYet => 'Noch kein Empfänger';
 
   @override
-  String readingSenderToMe(String email) {
-    return '$email  ·  an mich';
+  String readingSenderTo(String email, String recipients) {
+    return '$email  ·  an $recipients';
   }
+
+  @override
+  String readingRecipientMe(String address) {
+    return 'mich ($address)';
+  }
+
+  @override
+  String get readingRecipientsUnknown => 'unbekannte Empfänger';
+
+  @override
+  String get readingRecipientsShow => 'Alle Empfänger anzeigen';
+
+  @override
+  String get readingRecipientsHide => 'Empfänger ausblenden';
+
+  @override
+  String get readingAddressFrom => 'Von';
+
+  @override
+  String get readingAddressTo => 'An';
+
+  @override
+  String get readingAddressCc => 'Cc';
+
+  @override
+  String get readingAddressBcc => 'Bcc';
 
   @override
   String get readingMoreActions => 'Weitere Aktionen';

@@ -384,14 +384,15 @@
     }
   },
   "readingNoRecipientYet": "No recipient yet",
-  "readingSenderToMe": "{email}  ·  to me",
-  "@readingSenderToMe": {
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  },
+  "readingSenderTo": "{email}  ·  to {recipients}",
+  "readingRecipientMe": "me ({address})",
+  "readingRecipientsUnknown": "unknown recipients",
+  "readingRecipientsShow": "Show all recipients",
+  "readingRecipientsHide": "Hide recipients",
+  "readingAddressFrom": "From",
+  "readingAddressTo": "To",
+  "readingAddressCc": "Cc",
+  "readingAddressBcc": "Bcc",
   "readingMoreActions": "More actions",
   "statusMailCounts": "Items: {items} · Unread: {unread}",
   "@statusMailCounts": {
