@@ -97,6 +97,9 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- Resizing the window while a mail with an embedded image was open could
+  break the layout of the whole window (striped bar at the bottom, debug
+  builds only).
 - Mails that place their text between narrow spacer cells, such as IONOS
   invoices, use the full width again instead of wrapping after every word.
 - Reply All in the ribbon answered only the sender; it now answers all
