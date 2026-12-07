@@ -9,6 +9,13 @@ section of the tagged version into the GitHub Release notes.
 
 ### Added
 
+- Find the mails that take up the most space. The message list can be sorted
+  by size (largest first) from the sort menu in its header, and the "…" menu
+  of an account shows the largest mails of all its folders. Each row then
+  shows the mail's size on the server; mails of 10 MB or more are
+  highlighted. Sizes come from the server (`RFC822.SIZE` for IMAP, the
+  message size property for Microsoft Graph); mails synchronized earlier get
+  theirs during the next syncs.
 - Microsoft accounts connected through Microsoft Graph bring their
   calendars, contact folders, and Microsoft To Do lists along, without a
   server address. They synchronize in both directions with every sync and

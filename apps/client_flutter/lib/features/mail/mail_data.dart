@@ -73,6 +73,7 @@ class DemoMessage {
     this.ccRecipients = '',
     this.bccRecipients = '',
     this.editorDeltaJson = '',
+    this.sizeBytes,
   });
 
   final String id;
@@ -99,6 +100,9 @@ class DemoMessage {
   final String ccRecipients;
   final String bccRecipients;
   final String editorDeltaJson;
+
+  /// Size of the complete message on the server; `null` while unknown.
+  final int? sizeBytes;
 
   DemoMessage copyWith({
     String? mailboxId,
@@ -131,8 +135,19 @@ class DemoMessage {
       ccRecipients: ccRecipients,
       bccRecipients: bccRecipients,
       editorDeltaJson: editorDeltaJson,
+      sizeBytes: sizeBytes,
     );
   }
+}
+
+/// Orders messages largest first; messages of unknown size come last.
+int compareBySize(DemoMessage left, DemoMessage right) {
+  final leftSize = left.sizeBytes;
+  final rightSize = right.sizeBytes;
+  if (leftSize == rightSize) return 0;
+  if (leftSize == null) return 1;
+  if (rightSize == null) return -1;
+  return rightSize.compareTo(leftSize);
 }
 
 class MailAttachmentData {
@@ -450,6 +465,15 @@ abstract interface class MailDataSource {
     int limit = 100,
   });
 
+  /// Loads cached messages largest first: of one mailbox when [mailboxId] is
+  /// given, otherwise of every mailbox of the account.
+  Future<List<DemoMessage>> loadLargestMessages(
+    String accountId, {
+    String? mailboxId,
+    required int offset,
+    int limit = 100,
+  });
+
   Future<int> updateMessage(DemoMessage message);
   Future<void> createFolder(MailFolder folder);
   Future<void> renameFolder(MailFolder folder);
@@ -670,6 +694,25 @@ class DemoMailDataSource implements MailDataSource {
         .skip(offset)
         .take(limit)
         .toList(growable: false);
+  }
+
+  @override
+  Future<List<DemoMessage>> loadLargestMessages(
+    String accountId, {
+    String? mailboxId,
+    required int offset,
+    int limit = 100,
+  }) async {
+    final matching =
+        demoMessages
+            .where(
+              (message) =>
+                  message.accountId == accountId &&
+                  (mailboxId == null || message.mailboxId == mailboxId),
+            )
+            .toList()
+          ..sort(compareBySize);
+    return matching.skip(offset).take(limit).toList(growable: false);
   }
 
   @override
@@ -1051,6 +1094,23 @@ class RustMailDataSource implements MailDataSource {
   }) async {
     final page = await rust.loadMailboxMessages(
       databasePath: databasePath,
+      mailboxId: mailboxId,
+      offset: offset,
+      limit: limit,
+    );
+    return page.map(_messageData).toList(growable: false);
+  }
+
+  @override
+  Future<List<DemoMessage>> loadLargestMessages(
+    String accountId, {
+    String? mailboxId,
+    required int offset,
+    int limit = 100,
+  }) async {
+    final page = await rust.loadLargestMessages(
+      databasePath: databasePath,
+      accountId: accountId,
       mailboxId: mailboxId,
       offset: offset,
       limit: limit,
@@ -1677,6 +1737,7 @@ DemoMessage _messageData(rust.MessageDto message) {
     bccRecipients: message.bccRecipients,
     editorDeltaJson: message.editorDeltaJson,
     hasAttachment: message.hasAttachment,
+    sizeBytes: message.sizeBytes,
     attachments: message.attachments
         .map(
           (attachment) => MailAttachmentData(

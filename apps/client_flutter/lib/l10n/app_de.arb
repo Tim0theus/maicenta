@@ -372,7 +372,6 @@
   },
   "messageFilterAll": "Alle",
   "messageFilterUnread": "Ungelesen",
-  "messageSortByDate": "Nach Datum",
   "messageFilterMenu": "Sortieren und filtern",
   "messageFilterAllMessages": "Alle Nachrichten",
   "messageFilterUnreadOnly": "Nur ungelesen",
@@ -748,6 +747,26 @@
   "shellSortReceived": "Empfangsreihenfolge",
   "shellSortSender": "Absender",
   "shellSortSubject": "Betreff",
+  "shellSortSize": "Größe (größte zuerst)",
+  "messageSortMenu": "Sortierung ändern",
+  "messageSizeUnknown": "Größe noch unbekannt – sie wird beim nächsten Abgleich ermittelt",
+  "messageSizeTooltip": "Größe auf dem Server: {size}",
+  "@messageSizeTooltip": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "largestMessagesMenu": "Größte E-Mails anzeigen",
+  "largestMessagesTitle": "Größte E-Mails · {account}",
+  "@largestMessagesTitle": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
   "shellReadingZoom": "Lesezoom: {percent} %",
   "@shellReadingZoom": {
     "placeholders": {

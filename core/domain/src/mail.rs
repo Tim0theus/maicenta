@@ -107,6 +107,8 @@ pub struct MessageSummary {
     pub received_at_ms: i64,
     pub flags: Vec<MessageFlag>,
     pub has_attachments: bool,
+    /// Size of the complete message on the server in bytes, when known.
+    pub size_bytes: Option<u64>,
 }
 
 impl MessageSummary {
@@ -193,6 +195,7 @@ mod tests {
             received_at_ms: 0,
             flags: vec![MessageFlag::Flagged],
             has_attachments: false,
+            size_bytes: None,
         };
 
         assert!(summary.is_unread());

@@ -40,6 +40,8 @@ const OPERATION_TIMEOUT: Duration = Duration::from_secs(120);
 const SYNC_OPERATION_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 const MAX_CATALOG_MESSAGES_PER_MAILBOX: usize = 250;
 const MAX_FLAG_REFRESH_PER_MAILBOX: usize = 500;
+/// Cached messages whose size is looked up per mailbox and pass.
+const MAX_SIZE_BACKFILL_PER_MAILBOX: usize = 2_000;
 const MAX_SELECTIVE_ATTACHMENT_BYTES: usize = 128 * 1024 * 1024;
 const MAX_SYNC_HEADER_BYTES: usize = 256 * 1024;
 const MAX_SYNC_TEXT_PARTS: usize = 4;
@@ -142,6 +144,8 @@ pub struct RemoteMessage {
     /// False when a declared display part was omitted or not returned by the
     /// server. Attachments are intentionally excluded and do not affect this.
     pub body_complete: bool,
+    /// `RFC822.SIZE` of the complete message on the server.
+    pub size_bytes: Option<u64>,
 }
 
 /// Result of one bounded IMAP IDLE wait on a selected mailbox.
@@ -175,6 +179,8 @@ pub struct KnownRemoteMessage {
     pub uid: u32,
     pub needs_catalog_refresh: bool,
     pub needs_body_refresh: bool,
+    /// The message was cached before its `RFC822.SIZE` was recorded.
+    pub needs_size: bool,
 }
 
 /// Persisted mailbox state used to select a cheap incremental IMAP path.
@@ -193,6 +199,8 @@ pub struct RemoteMailboxCheckpoint {
 pub struct RemoteFlagUpdate {
     pub local_key: String,
     pub flags: Vec<MessageFlag>,
+    /// Size of the complete message on the server, when it was reported.
+    pub size_bytes: Option<u64>,
 }
 
 /// Complete UID snapshot for one mailbox selected during this pass.
@@ -239,6 +247,7 @@ enum ValidatedSectionPath {
 struct PendingRemoteMessage {
     uid: u32,
     flags: Vec<MessageFlag>,
+    size_bytes: Option<u64>,
     header: Vec<u8>,
     attachments: Vec<RemoteAttachmentPart>,
     renderable_parts: Vec<RenderablePart>,
@@ -1630,7 +1639,7 @@ where
             .collect::<Vec<_>>()
             .join(",");
         let fetched = session
-            .uid_fetch(sequence, "(UID FLAGS)")
+            .uid_fetch(sequence, "(UID FLAGS RFC822.SIZE)")
             .await
             .map_err(|error| ConnectorError::Protocol(error.to_string()))?
             .try_collect::<Vec<_>>()
@@ -1646,6 +1655,7 @@ where
             updates.push(RemoteFlagUpdate {
                 local_key: known.local_key.clone(),
                 flags: message_flags(&message),
+                size_bytes: message.size.map(u64::from),
             });
         }
     }
@@ -1788,6 +1798,7 @@ where
             Some(RemoteFlagUpdate {
                 local_key: known.local_key.clone(),
                 flags: message_flags(&message),
+                size_bytes: message.size.map(u64::from),
             })
         })
         .collect();
@@ -1944,6 +1955,30 @@ async fn fetch_mailbox_flag_updates<T>(
 where
     T: AsyncRead + AsyncWrite + Unpin + Debug + Send,
 {
+    let (mailbox_name, uid_validity, known_messages) = (
+        context.mailbox_name,
+        context.uid_validity,
+        context.known_messages,
+    );
+    let mut result = fetch_changed_or_known_flags(session, context).await?;
+    backfill_message_sizes(
+        session,
+        mailbox_name,
+        uid_validity,
+        known_messages,
+        &mut result.updates,
+    )
+    .await;
+    Ok(result)
+}
+
+async fn fetch_changed_or_known_flags<T>(
+    session: &mut Session<T>,
+    context: FlagSyncContext<'_>,
+) -> Result<FlagSyncResult, ConnectorError>
+where
+    T: AsyncRead + AsyncWrite + Unpin + Debug + Send,
+{
     let known_in_mailbox = known_messages_for_mailbox(
         context.mailbox_name,
         context.uid_validity,
@@ -2021,6 +2056,36 @@ where
                 .or(previous_modseq),
             qresync_used: false,
         }),
+    }
+}
+
+/// Adds the sizes of messages cached before sizes were recorded. CONDSTORE
+/// only reports changed messages, so these are fetched explicitly, newest
+/// first. The lookup is best effort; missing sizes are retried next pass.
+async fn backfill_message_sizes<T>(
+    session: &mut Session<T>,
+    mailbox_name: &str,
+    uid_validity: u32,
+    known_messages: &[KnownRemoteMessage],
+    updates: &mut Vec<RemoteFlagUpdate>,
+) where
+    T: AsyncRead + AsyncWrite + Unpin + Debug + Send,
+{
+    let reported = updates
+        .iter()
+        .filter(|update| update.size_bytes.is_some())
+        .map(|update| update.local_key.as_str())
+        .collect::<HashSet<_>>();
+    let missing = known_messages_for_mailbox(mailbox_name, uid_validity, known_messages)
+        .into_iter()
+        .filter(|known| known.needs_size && !reported.contains(known.local_key.as_str()))
+        .take(MAX_SIZE_BACKFILL_PER_MAILBOX)
+        .collect::<Vec<_>>();
+    if missing.is_empty() {
+        return;
+    }
+    if let Ok(fetched) = fetch_known_flag_updates(session, &missing).await {
+        updates.extend(fetched);
     }
 }
 
@@ -2154,7 +2219,7 @@ where
         .uid_fetch(
             sequence,
             format!(
-                "(UID FLAGS BODY.PEEK[HEADER]<0.{}> BODYSTRUCTURE)",
+                "(UID FLAGS RFC822.SIZE BODY.PEEK[HEADER]<0.{}> BODYSTRUCTURE)",
                 MAX_SYNC_HEADER_BYTES + 1
             ),
         )
@@ -2184,6 +2249,7 @@ where
             Some(PendingRemoteMessage {
                 uid,
                 flags: message_flags(&message),
+                size_bytes: message.size.map(u64::from),
                 body_complete: structure_complete
                     && !header.is_empty()
                     && header.len() <= MAX_SYNC_HEADER_BYTES,
@@ -2244,6 +2310,7 @@ fn catalog_message(
         catalog_complete,
         body_requested: false,
         body_complete: false,
+        size_bytes: pending.size_bytes,
     }
 }
 
@@ -2351,6 +2418,7 @@ where
         catalog_complete,
         body_requested: true,
         body_complete: pending.body_complete,
+        size_bytes: pending.size_bytes,
     }
 }
 
@@ -2975,6 +3043,7 @@ mod tests {
             uid: 6,
             needs_catalog_refresh: true,
             needs_body_refresh: false,
+            needs_size: false,
         }];
         let work = plan_incremental_mailbox_work("INBOX", 42, &[1, 2, 3, 4, 5, 6], &known, 2);
         assert_eq!(work.catalog_uids, [1, 2, 3, 4, 5, 6]);
@@ -2992,6 +3061,7 @@ mod tests {
                 uid,
                 needs_catalog_refresh: true,
                 needs_body_refresh: false,
+                needs_size: false,
             })
             .collect::<Vec<_>>();
         let uids = (1..=252).collect::<Vec<_>>();
