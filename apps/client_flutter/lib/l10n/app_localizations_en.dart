@@ -680,9 +680,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get messageFilterUnread => 'Unread';
 
   @override
-  String get messageSortByDate => 'By Date';
-
-  @override
   String get messageFilterMenu => 'Sort and filter';
 
   @override
@@ -1153,6 +1150,29 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shellSortSubject => 'Subject';
+
+  @override
+  String get shellSortSize => 'Size (largest first)';
+
+  @override
+  String get messageSortMenu => 'Change sort order';
+
+  @override
+  String get messageSizeUnknown =>
+      'Size not known yet – it is determined during the next synchronization';
+
+  @override
+  String messageSizeTooltip(String size) {
+    return 'Size on the server: $size';
+  }
+
+  @override
+  String get largestMessagesMenu => 'Show largest emails';
+
+  @override
+  String largestMessagesTitle(String account) {
+    return 'Largest emails · $account';
+  }
 
   @override
   String shellReadingZoom(int percent) {

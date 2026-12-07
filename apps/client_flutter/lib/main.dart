@@ -335,7 +335,10 @@ enum MailContextAction {
   move,
 }
 
-enum MailSort { received, sender, subject }
+enum MailSort { received, size, sender, subject }
+
+/// Prefix of the view that lists one account's largest messages.
+const largestMessagesFolderPrefix = 'virtual.largest.';
 
 enum ProfileTransferAction { export, import }
 
@@ -467,6 +470,15 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   int searchGeneration = 0;
   MailListFilter mailFilter = MailListFilter.all;
   MailSort mailSort = MailSort.received;
+
+  /// Messages loaded per size-ordered view (`mailbox:<id>` or
+  /// `account:<id>`), the views loaded completely, and the messages that are
+  /// only present because of such a view. The latter must not count towards
+  /// the date-ordered paging of a folder.
+  final Map<String, int> largestLoaded = {};
+  final Set<String> largestComplete = {};
+  final Set<String> largestLoading = {};
+  final Set<String> sizeLoadedIds = {};
   bool offlineMode = true;
 
   /// Whether the user switched offline mode on. Without accounts it is on by
@@ -665,6 +677,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       selectedFolder = folderId;
       selectedMessage = 0;
     });
+    unawaited(loadLargestMessages());
     restartIdleWatcher();
   }
 
@@ -694,6 +707,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       } else {
         candidates = searchResults;
       }
+    } else if (largestAccountId case final accountId?) {
+      candidates = messages.where((message) => message.accountId == accountId);
     } else if (selectedFolder == 'virtual.flagged') {
       candidates = messages.where((message) => message.flagged);
     } else if (selectedFolder == 'virtual.unread') {
@@ -719,9 +734,15 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       MailListFilter.flagged => candidates.where((message) => message.flagged),
     };
     final result = candidates.toList();
+    if (largestAccountId != null) {
+      result.sort(compareBySize);
+      return result;
+    }
     switch (mailSort) {
       case MailSort.received:
         break;
+      case MailSort.size:
+        result.sort(compareBySize);
       case MailSort.sender:
         result.sort((left, right) => left.sender.compareTo(right.sender));
       case MailSort.subject:
@@ -1078,21 +1099,116 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     return null;
   }
 
+  /// Messages of a folder loaded in date order, see [sizeLoadedIds].
+  int dateLoadedCount(MailFolder folder) => messages
+      .where(
+        (message) =>
+            message.mailboxId == folder.id &&
+            !sizeLoadedIds.contains(message.id),
+      )
+      .length;
+
   bool get canLoadMoreMessages {
+    if (sizeScope case final scope?) {
+      return !largestComplete.contains(sizeScopeKey(scope));
+    }
     final folder = selectedFolderData;
     if (folder == null || query.trim().isNotEmpty) return false;
-    final loaded = messages
-        .where((message) => message.mailboxId == folder.id)
-        .length;
-    return loaded < folder.totalCount;
+    return dateLoadedCount(folder) < folder.totalCount;
+  }
+
+  /// The account in the "largest emails" view, if it is shown.
+  bool get sortsBySize => mailSort == MailSort.size || largestAccountId != null;
+
+  String? get largestAccountId =>
+      selectedFolder.startsWith(largestMessagesFolderPrefix)
+      ? selectedFolder.substring(largestMessagesFolderPrefix.length)
+      : null;
+
+  /// The account and, for a single folder, the mailbox whose messages are
+  /// listed largest first; `null` when the list is not ordered by size.
+  (String, String?)? get sizeScope {
+    if (query.trim().isNotEmpty) return null;
+    if (largestAccountId case final accountId?) return (accountId, null);
+    if (mailSort != MailSort.size) return null;
+    final folder = selectedFolderData;
+    return folder == null ? null : (folder.accountId, folder.id);
+  }
+
+  String sizeScopeKey((String, String?) scope) => switch (scope) {
+    (final accountId, null) => 'account:$accountId',
+    (_, final String mailboxId) => 'mailbox:$mailboxId',
+  };
+
+  /// Loads the largest messages of the size-ordered view: the first page
+  /// once, or the next page when [more] is set. Smaller messages may already
+  /// be loaded, so the first pages are what makes the order reliable.
+  Future<void> loadLargestMessages({bool more = false}) async {
+    final scope = sizeScope;
+    if (scope == null) return;
+    final key = sizeScopeKey(scope);
+    if (largestComplete.contains(key) || !largestLoading.add(key)) return;
+    if (!more && largestLoaded.containsKey(key)) {
+      largestLoading.remove(key);
+      return;
+    }
+    const pageSize = 100;
+    setState(() => loadingMoreMessages = true);
+    try {
+      final offset = largestLoaded[key] ?? 0;
+      final page = await widget.mailDataSource.loadLargestMessages(
+        scope.$1,
+        mailboxId: scope.$2,
+        offset: offset,
+        limit: pageSize,
+      );
+      if (!mounted) return;
+      final knownIds = messages.map((message) => message.id).toSet();
+      setState(() {
+        for (final message in page) {
+          if (knownIds.add(message.id)) {
+            messages.add(message);
+            sizeLoadedIds.add(message.id);
+          }
+        }
+        largestLoaded[key] = offset + page.length;
+        if (page.length < pageSize) largestComplete.add(key);
+      });
+    } on Object catch (error) {
+      if (mounted) {
+        showNotice(
+          context.l10n.shellLoadOlderFailed('$error'),
+          tone: NoticeTone.warning,
+        );
+      }
+    } finally {
+      largestLoading.remove(key);
+      if (mounted) {
+        setState(() => loadingMoreMessages = largestLoading.isNotEmpty);
+      }
+    }
+  }
+
+  void showLargestMessages(String accountId) {
+    selectFolder('$largestMessagesFolderPrefix$accountId');
+  }
+
+  void changeSort(MailSort value) {
+    setState(() {
+      mailSort = value;
+      selectedMessage = 0;
+    });
+    unawaited(loadLargestMessages());
   }
 
   Future<void> loadMoreMessages() async {
+    if (sizeScope != null) {
+      await loadLargestMessages(more: true);
+      return;
+    }
     final folder = selectedFolderData;
     if (folder == null || loadingMoreMessages || !canLoadMoreMessages) return;
-    final offset = messages
-        .where((message) => message.mailboxId == folder.id)
-        .length;
+    final offset = dateLoadedCount(folder);
     setState(() => loadingMoreMessages = true);
     try {
       final page = await widget.mailDataSource.loadMailboxMessages(
@@ -1993,16 +2109,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   }
 
   void cycleSort() {
-    setState(() {
-      mailSort = MailSort.values[(mailSort.index + 1) % MailSort.values.length];
-      selectedMessage = 0;
-    });
-    final label = switch (mailSort) {
-      MailSort.received => context.l10n.shellSortReceived,
-      MailSort.sender => context.l10n.shellSortSender,
-      MailSort.subject => context.l10n.shellSortSubject,
-    };
-    showNotice(context.l10n.shellSortNotice(label));
+    changeSort(MailSort.values[(mailSort.index + 1) % MailSort.values.length]);
+    showNotice(context.l10n.shellSortNotice(mailSortLabel(context, mailSort)));
   }
 
   void cycleZoom() {
@@ -3108,6 +3216,11 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       messages = snapshot.messages
           .where((message) => !removed.contains(message.accountId))
           .toList();
+      // Size-ordered pages are not part of the snapshot; load them again.
+      largestLoaded.clear();
+      largestComplete.clear();
+      largestLoading.clear();
+      sizeLoadedIds.clear();
       calendarItems = snapshot.calendarEvents.toList();
       tasks = snapshot.tasks.toList();
       contacts = snapshot.contacts.toList();
@@ -3124,7 +3237,12 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       profileSearchResults = null;
       searchInProgress = false;
       searchIncludesContent = false;
-      if (!folders.any((folder) => folder.id == selectedFolder)) {
+      final largestAccount = largestAccountId;
+      final keepsLargestView =
+          largestAccount != null &&
+          mailAccounts.any((account) => account.id == largestAccount);
+      if (!keepsLargestView &&
+          !folders.any((folder) => folder.id == selectedFolder)) {
         selectedFolder = folderIdForRole('inbox');
       }
       final refreshedVisible = filteredMessages;
@@ -3143,6 +3261,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       unawaited(changeDarkMode(snapshot.darkModeEnabled));
     }
     if (selectedFolder != previouslySelectedFolder) restartIdleWatcher();
+    unawaited(loadLargestMessages());
     if (activeQuery.trim().isNotEmpty) {
       searchWorkspace(activeQuery, includeContent: includeContent);
     }
@@ -3883,6 +4002,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           mailFilter = value;
           selectedMessage = 0;
         }),
+        sort: mailSort,
+        onSortChanged: largestAccountId == null ? changeSort : null,
+        showMessageSizes: sortsBySize,
+        onShowLargestMessages: showLargestMessages,
         showFolderPane: showFolderPane,
         showReadingPane: showReadingPane,
         readingZoom: readingZoom,
@@ -6796,6 +6919,10 @@ class MailWorkspace extends StatelessWidget {
     required this.onNewFolder,
     required this.filter,
     required this.onFilterChanged,
+    this.sort = MailSort.received,
+    this.onSortChanged,
+    this.showMessageSizes = false,
+    this.onShowLargestMessages,
     required this.showFolderPane,
     required this.showReadingPane,
     required this.readingZoom,
@@ -6849,6 +6976,12 @@ class MailWorkspace extends StatelessWidget {
   final VoidCallback onNewFolder;
   final MailListFilter filter;
   final ValueChanged<MailListFilter> onFilterChanged;
+  final MailSort sort;
+
+  /// Changes the sort order; `null` where the order is fixed.
+  final ValueChanged<MailSort>? onSortChanged;
+  final bool showMessageSizes;
+  final ValueChanged<String>? onShowLargestMessages;
   final bool showFolderPane;
   final bool showReadingPane;
   final double readingZoom;
@@ -6884,6 +7017,7 @@ class MailWorkspace extends StatelessWidget {
                 onFavoriteFolderOrderChanged: onFavoriteFolderOrderChanged,
                 onAccountSettings: onAccountSettings,
                 onNewFolder: onNewFolder,
+                onShowLargestMessages: onShowLargestMessages,
                 module: module,
                 onModuleSelected: onModuleSelected,
                 onMoreApps: onMoreApps,
@@ -6902,7 +7036,12 @@ class MailWorkspace extends StatelessWidget {
                 messages: messages,
                 folders: folders,
                 selectedIndex: selectedMessage,
-                folder: folderDisplayName(context, folders, selectedFolder),
+                folder: folderDisplayName(
+                  context,
+                  folders,
+                  selectedFolder,
+                  accounts: accounts,
+                ),
                 totalMessageCount: totalMessageCount,
                 hasMore: hasMoreMessages,
                 loadingMore: loadingMoreMessages,
@@ -6914,6 +7053,9 @@ class MailWorkspace extends StatelessWidget {
                 onMoved: onMessageDropped,
                 filter: filter,
                 onFilterChanged: onFilterChanged,
+                sort: sort,
+                onSortChanged: onSortChanged,
+                showSizes: showMessageSizes,
                 view: messageListView,
               ),
             ),
@@ -6963,6 +7105,7 @@ class FolderPane extends StatelessWidget {
     required this.onFavoriteFolderOrderChanged,
     required this.onAccountSettings,
     required this.onNewFolder,
+    this.onShowLargestMessages,
     required this.module,
     required this.onModuleSelected,
     required this.onMoreApps,
@@ -6994,6 +7137,9 @@ class FolderPane extends StatelessWidget {
   final ValueChanged<List<String>> onFavoriteFolderOrderChanged;
   final VoidCallback onAccountSettings;
   final VoidCallback onNewFolder;
+
+  /// Opens the list of an account's largest emails.
+  final ValueChanged<String>? onShowLargestMessages;
   final WorkspaceModule module;
   final ValueChanged<WorkspaceModule> onModuleSelected;
   final VoidCallback onMoreApps;
@@ -7206,12 +7352,36 @@ class FolderPane extends StatelessWidget {
                               onSelected: (value) {
                                 if (value == 'settings') onAccountSettings();
                                 if (value == 'folder') onNewFolder();
+                                if (value == 'largest') {
+                                  onShowLargestMessages?.call(groupId);
+                                }
                               },
                               itemBuilder: (_) => [
                                 PopupMenuItem(
                                   value: 'settings',
                                   child: Text(localizations.accountSettings),
                                 ),
+                                if (groupId != 'personal' &&
+                                    onShowLargestMessages != null)
+                                  PopupMenuItem(
+                                    key: Key('account-largest-$groupId'),
+                                    value: 'largest',
+                                    child: Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.data_usage_outlined,
+                                          size: 16,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Flexible(
+                                          child: Text(
+                                            localizations.largestMessagesMenu,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 if (groupId == 'personal')
                                   PopupMenuItem(
                                     value: 'folder',
@@ -7716,6 +7886,9 @@ class MessageList extends StatelessWidget {
     required this.onMoved,
     required this.filter,
     required this.onFilterChanged,
+    this.sort = MailSort.received,
+    this.onSortChanged,
+    this.showSizes = false,
     this.view,
   });
 
@@ -7738,6 +7911,13 @@ class MessageList extends StatelessWidget {
   final void Function(DemoMessage message, MailFolder folder) onMoved;
   final MailListFilter filter;
   final ValueChanged<MailListFilter> onFilterChanged;
+  final MailSort sort;
+
+  /// Changes the sort order; `null` shows the size order as fixed.
+  final ValueChanged<MailSort>? onSortChanged;
+
+  /// Shows each message's size, for lists ordered by size.
+  final bool showSizes;
 
   /// Folder, search and filter of the list; see [AnimatedRemovalList.view].
   final Object? view;
@@ -7804,12 +7984,10 @@ class MessageList extends StatelessWidget {
                 selected: filter == MailListFilter.unread,
                 onTap: () => onFilterChanged(MailListFilter.unread),
               ),
-              const Spacer(),
-              Text(
-                l10n.messageSortByDate,
-                style: TextStyle(
-                  fontSize: 10,
-                  color: MaicentaPalette.of(context).mutedText,
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: _SortMenu(sort: sort, onChanged: onSortChanged),
                 ),
               ),
               PopupMenuButton<MailListFilter>(
@@ -7903,6 +8081,7 @@ class MessageList extends StatelessWidget {
               itemBuilder: (context, message, index) => MessageTile(
                 message: message,
                 folders: folders,
+                showSize: showSizes,
                 // Rows that are sliding out get index -1 and never show as
                 // selected.
                 selected: index >= 0 && index == selectedIndex,
@@ -7972,10 +8151,12 @@ class MessageTile extends StatefulWidget {
     required this.onDoubleTap,
     required this.onContextAction,
     required this.onMoved,
+    this.showSize = false,
   });
 
   final DemoMessage message;
   final List<MailFolder> folders;
+  final bool showSize;
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback onContextSelect;
@@ -8228,6 +8409,13 @@ class _MessageTileState extends State<MessageTile> {
                           ),
                         ),
                       ),
+                      if (widget.showSize)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: MessageSizeBadge(
+                            sizeBytes: widget.message.sizeBytes,
+                          ),
+                        ),
                       Text(
                         widget.message.time,
                         style: TextStyle(
@@ -9158,9 +9346,19 @@ Future<String?> showTextPrompt(
 String folderDisplayName(
   BuildContext context,
   List<MailFolder> folders,
-  String selectedId,
-) {
+  String selectedId, {
+  List<MailAccountConfig> accounts = const [],
+}) {
   final localizations = context.l10n;
+  if (selectedId.startsWith(largestMessagesFolderPrefix)) {
+    final accountId = selectedId.substring(largestMessagesFolderPrefix.length);
+    final account = accounts
+        .where((entry) => entry.id == accountId)
+        .firstOrNull;
+    return localizations.largestMessagesTitle(
+      account?.displayName ?? accountId,
+    );
+  }
   if (selectedId == 'virtual.flagged') return localizations.virtualFlagged;
   if (selectedId == 'virtual.unread') return localizations.virtualUnread;
   for (final folder in folders) {
@@ -9179,4 +9377,118 @@ IconData folderIcon(String role) {
     'junk' => Icons.report_gmailerrorred_outlined,
     _ => Icons.folder_outlined,
   };
+}
+
+String mailSortLabel(BuildContext context, MailSort sort) {
+  final l10n = context.l10n;
+  return switch (sort) {
+    MailSort.received => l10n.shellSortReceived,
+    MailSort.size => l10n.shellSortSize,
+    MailSort.sender => l10n.shellSortSender,
+    MailSort.subject => l10n.shellSortSubject,
+  };
+}
+
+/// The current sort order of the message list, opening a menu to change it.
+class _SortMenu extends StatelessWidget {
+  const _SortMenu({required this.sort, required this.onChanged});
+
+  final MailSort sort;
+  final ValueChanged<MailSort>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final muted = MaicentaPalette.of(context).mutedText;
+    final onChanged = this.onChanged;
+    final label = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          sort == MailSort.size ? Icons.data_usage_outlined : Icons.sort,
+          size: 13,
+          color: muted,
+        ),
+        const SizedBox(width: 4),
+        Flexible(
+          child: AnimatedSwitcher(
+            duration: Motion.of(context, Motion.medium),
+            transitionBuilder: (child, animation) =>
+                FadeTransition(opacity: animation, child: child),
+            child: Text(
+              onChanged == null
+                  ? l10n.shellSortSize
+                  : mailSortLabel(context, sort),
+              key: ValueKey(onChanged == null ? MailSort.size : sort),
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 10, color: muted),
+            ),
+          ),
+        ),
+      ],
+    );
+    if (onChanged == null) return label;
+    return PopupMenuButton<MailSort>(
+      key: const Key('mail-sort'),
+      tooltip: l10n.messageSortMenu,
+      initialValue: sort,
+      onSelected: onChanged,
+      itemBuilder: (_) => [
+        for (final value in MailSort.values)
+          CheckedPopupMenuItem(
+            key: Key('mail-sort-${value.name}'),
+            value: value,
+            checked: value == sort,
+            child: Text(mailSortLabel(context, value)),
+          ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        child: label,
+      ),
+    );
+  }
+}
+
+/// A message's size on the server, tinted for the largest ones.
+class MessageSizeBadge extends StatelessWidget {
+  const MessageSizeBadge({super.key, required this.sizeBytes});
+
+  final int? sizeBytes;
+
+  static const _large = 10 * 1024 * 1024;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final palette = MaicentaPalette.of(context);
+    final size = sizeBytes;
+    final large = size != null && size >= _large;
+    final text = size == null ? '–' : formatFileSize(size);
+    return Tooltip(
+      message: size == null
+          ? l10n.messageSizeUnknown
+          : l10n.messageSizeTooltip(text),
+      child: AnimatedContainer(
+        duration: Motion.of(context, Motion.medium),
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+        decoration: BoxDecoration(
+          color: large ? palette.dangerTint : palette.pane,
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: palette.border),
+        ),
+        child: Text(
+          text,
+          style: TextStyle(
+            fontSize: 9.5,
+            fontWeight: large ? FontWeight.w600 : FontWeight.normal,
+            color: large
+                ? Theme.of(context).colorScheme.error
+                : palette.mutedText,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ),
+    );
+  }
 }

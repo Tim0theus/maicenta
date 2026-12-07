@@ -28,7 +28,7 @@ use maicenta_domain::{
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
-const CURRENT_SCHEMA_VERSION: u32 = 22;
+const CURRENT_SCHEMA_VERSION: u32 = 23;
 const SQLITE_HEADER: &[u8; 16] = b"SQLite format 3\0";
 const FAVORITE_MAILBOXES_KEY: &str = "favorite_mailbox_ids";
 const COLLAPSED_MAILBOXES_KEY: &str = "collapsed_mailbox_ids";
@@ -340,7 +340,8 @@ impl MailStore for SqliteMailStore {
                     preview,
                     received_at_ms,
                     flags,
-                    has_attachments
+                    has_attachments,
+                    size_bytes
                 FROM messages
                 WHERE mailbox_id = ?1
                 ORDER BY received_at_ms DESC, id
@@ -363,10 +364,79 @@ impl MailStore for SqliteMailStore {
                     received_at_ms: row.get(7)?,
                     flags: row.get(8)?,
                     has_attachments: row.get(9)?,
+                    size_bytes: row.get(10)?,
                 })
             })
             .map_err(storage_error)?;
 
+        rows.map(|row| {
+            row.map_err(storage_error)
+                .and_then(RawMessageSummary::into_domain)
+        })
+        .collect()
+    }
+
+    fn list_largest_messages(
+        &self,
+        account_id: &AccountId,
+        mailbox_id: Option<&MailboxId>,
+        offset: usize,
+        limit: usize,
+    ) -> Result<Vec<MessageSummary>, ApplicationError> {
+        let offset =
+            i64::try_from(offset).map_err(|error| ApplicationError::Storage(error.to_string()))?;
+        let limit =
+            i64::try_from(limit).map_err(|error| ApplicationError::Storage(error.to_string()))?;
+        let connection = self.connection()?;
+        let mut statement = connection
+            .prepare(
+                "
+                SELECT
+                    id,
+                    account_id,
+                    mailbox_id,
+                    from_address,
+                    from_display_name,
+                    subject,
+                    preview,
+                    received_at_ms,
+                    flags,
+                    has_attachments,
+                    size_bytes
+                FROM messages
+                WHERE account_id = ?1
+                  AND (?2 IS NULL OR mailbox_id = ?2)
+                ORDER BY size_bytes IS NULL, size_bytes DESC, received_at_ms DESC, id
+                LIMIT ?3
+                OFFSET ?4
+                ",
+            )
+            .map_err(storage_error)?;
+        let rows = statement
+            .query_map(
+                params![
+                    account_id.as_str(),
+                    mailbox_id.map(MailboxId::as_str),
+                    limit,
+                    offset
+                ],
+                |row| {
+                    Ok(RawMessageSummary {
+                        id: row.get(0)?,
+                        account_id: row.get(1)?,
+                        mailbox_id: row.get(2)?,
+                        from_address: row.get(3)?,
+                        from_display_name: row.get(4)?,
+                        subject: row.get(5)?,
+                        preview: row.get(6)?,
+                        received_at_ms: row.get(7)?,
+                        flags: row.get(8)?,
+                        has_attachments: row.get(9)?,
+                        size_bytes: row.get(10)?,
+                    })
+                },
+            )
+            .map_err(storage_error)?;
         rows.map(|row| {
             row.map_err(storage_error)
                 .and_then(RawMessageSummary::into_domain)
@@ -380,7 +450,7 @@ impl MailStore for SqliteMailStore {
             .query_row(
                 "SELECT id, account_id, mailbox_id, from_address,
                         from_display_name, subject, preview, received_at_ms,
-                        flags, has_attachments
+                        flags, has_attachments, size_bytes
                  FROM messages
                  WHERE id = ?1",
                 [message_id.as_str()],
@@ -396,6 +466,7 @@ impl MailStore for SqliteMailStore {
                         received_at_ms: row.get(7)?,
                         flags: row.get(8)?,
                         has_attachments: row.get(9)?,
+                        size_bytes: row.get(10)?,
                     })
                 },
             )
@@ -432,7 +503,8 @@ impl MailStore for SqliteMailStore {
                     messages.preview,
                     messages.received_at_ms,
                     messages.flags,
-                    messages.has_attachments
+                    messages.has_attachments,
+                    messages.size_bytes
                 FROM message_search
                 JOIN messages ON messages.id = message_search.message_id
                 WHERE message_search MATCH ?1
@@ -461,6 +533,7 @@ impl MailStore for SqliteMailStore {
                     received_at_ms: row.get(7)?,
                     flags: row.get(8)?,
                     has_attachments: row.get(9)?,
+                    size_bytes: row.get(10)?,
                 })
             })
             .map_err(storage_error)?;
@@ -1199,6 +1272,50 @@ impl MailSyncStore for SqliteMailStore {
         }
         refresh_mailbox_counts(&transaction)?;
         transaction.commit().map_err(storage_error)
+    }
+
+    fn record_message_sizes(&mut self, sizes: &[(MessageId, u64)]) -> Result<(), ApplicationError> {
+        if sizes.is_empty() {
+            return Ok(());
+        }
+        let mut connection = self.connection()?;
+        let transaction = connection.transaction().map_err(storage_error)?;
+        {
+            let mut statement = transaction
+                .prepare("UPDATE messages SET size_bytes = ?1 WHERE id = ?2")
+                .map_err(storage_error)?;
+            for (message_id, size) in sizes {
+                let Ok(size) = i64::try_from(*size) else {
+                    continue;
+                };
+                statement
+                    .execute(params![size, message_id.as_str()])
+                    .map_err(storage_error)?;
+            }
+        }
+        transaction.commit().map_err(storage_error)
+    }
+
+    fn messages_without_size(
+        &self,
+        account_id: &AccountId,
+    ) -> Result<Vec<MessageId>, ApplicationError> {
+        let connection = self.connection()?;
+        let mut statement = connection
+            .prepare(
+                "SELECT id FROM messages
+                 WHERE account_id = ?1 AND size_bytes IS NULL
+                 ORDER BY received_at_ms DESC",
+            )
+            .map_err(storage_error)?;
+        let rows = statement
+            .query_map([account_id.as_str()], |row| row.get::<_, String>(0))
+            .map_err(storage_error)?;
+        rows.map(|row| {
+            row.map_err(storage_error)
+                .and_then(|id| MessageId::parse(id).map_err(invalid_data))
+        })
+        .collect()
     }
 
     fn update_remote_message_flags(
@@ -3532,9 +3649,10 @@ fn save_summary(connection: &Connection, message: &MessageSummary) -> Result<(),
                 preview,
                 received_at_ms,
                 flags,
-                has_attachments
+                has_attachments,
+                size_bytes
             )
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
             ON CONFLICT(id) DO UPDATE SET
                 account_id = excluded.account_id,
                 mailbox_id = excluded.mailbox_id,
@@ -3544,7 +3662,8 @@ fn save_summary(connection: &Connection, message: &MessageSummary) -> Result<(),
                 preview = excluded.preview,
                 received_at_ms = excluded.received_at_ms,
                 flags = excluded.flags,
-                has_attachments = excluded.has_attachments
+                has_attachments = excluded.has_attachments,
+                size_bytes = COALESCE(excluded.size_bytes, messages.size_bytes)
             ",
             params![
                 message.id.as_str(),
@@ -3557,6 +3676,7 @@ fn save_summary(connection: &Connection, message: &MessageSummary) -> Result<(),
                 message.received_at_ms,
                 encode_flags(&message.flags),
                 message.has_attachments,
+                message.size_bytes.and_then(|size| i64::try_from(size).ok()),
             ],
         )
         .map(|_| ())
@@ -3924,6 +4044,10 @@ fn migrate(
 
     if version < 22 {
         apply_migration_v22(connection)?;
+    }
+
+    if version < 23 {
+        apply_migration_v23(connection)?;
     }
 
     Ok(())
@@ -5368,6 +5492,43 @@ fn apply_migration_v22(connection: &mut Connection) -> Result<(), ApplicationErr
     result.and(restored)
 }
 
+/// Keeps the server-reported size of every message so the largest ones can
+/// be found. Synchronization fills in the sizes of messages cached before.
+fn apply_migration_v23(connection: &mut Connection) -> Result<(), ApplicationError> {
+    let transaction = connection.transaction().map_err(storage_error)?;
+    let has_column = |table: &str, name: &str| -> Result<bool, ApplicationError> {
+        transaction
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM pragma_table_info(?1) WHERE name = ?2)",
+                [table, name],
+                |row| row.get(0),
+            )
+            .map_err(storage_error)
+    };
+    if !has_column("messages", "size_bytes")? {
+        transaction
+            .execute_batch(
+                "ALTER TABLE messages ADD COLUMN size_bytes INTEGER
+                    CHECK (size_bytes IS NULL OR size_bytes >= 0);",
+            )
+            .map_err(storage_error)?;
+    }
+    if has_column("messages", "mailbox_id")? && has_column("messages", "account_id")? {
+        transaction
+            .execute_batch(
+                "CREATE INDEX IF NOT EXISTS messages_mailbox_size
+                    ON messages (mailbox_id, size_bytes DESC);
+                 CREATE INDEX IF NOT EXISTS messages_account_size
+                    ON messages (account_id, size_bytes DESC);",
+            )
+            .map_err(storage_error)?;
+    }
+    transaction
+        .execute_batch("PRAGMA user_version = 23;")
+        .map_err(storage_error)?;
+    transaction.commit().map_err(storage_error)
+}
+
 fn rebuild_dav_collections(connection: &mut Connection) -> Result<(), ApplicationError> {
     let transaction = connection.transaction().map_err(storage_error)?;
     transaction
@@ -5518,6 +5679,7 @@ struct RawMessageSummary {
     received_at_ms: i64,
     flags: u32,
     has_attachments: bool,
+    size_bytes: Option<i64>,
 }
 
 impl RawMessageSummary {
@@ -5533,6 +5695,7 @@ impl RawMessageSummary {
             received_at_ms: self.received_at_ms,
             flags: decode_flags(self.flags),
             has_attachments: self.has_attachments,
+            size_bytes: self.size_bytes.and_then(|size| u64::try_from(size).ok()),
         })
     }
 }
@@ -5893,6 +6056,7 @@ mod tests {
             received_at_ms: 1_785_312_000_000,
             flags: vec![MessageFlag::Flagged],
             has_attachments: true,
+            size_bytes: None,
         }
     }
 
@@ -6792,6 +6956,77 @@ mod tests {
     }
 
     #[test]
+    fn lists_the_largest_messages_and_keeps_known_sizes() {
+        let mut store = SqliteMailStore::open_in_memory().expect("profile");
+        let inbox = mailbox();
+        let archive = Mailbox {
+            id: MailboxId::parse("archive").expect("valid id"),
+            display_name: "Archiv".into(),
+            remote_name: Some("Archiv".into()),
+            role: MailboxRole::Archive,
+            ..mailbox()
+        };
+        store
+            .save_mailboxes(&[inbox.clone(), archive.clone()])
+            .expect("mailboxes");
+        let message = |id: &str, mailbox: &Mailbox, size: Option<u64>| {
+            let summary = MessageSummary {
+                id: MessageId::parse(id).expect("valid id"),
+                mailbox_id: mailbox.id.clone(),
+                size_bytes: size,
+                ..summary()
+            };
+            let body = MessageBody {
+                message_id: summary.id.clone(),
+                plain_text: Some("Text".into()),
+                sanitized_html: None,
+            };
+            (summary, body)
+        };
+        for (summary, body) in [
+            message("small", &inbox, Some(2_000)),
+            message("unknown", &inbox, None),
+            message("huge", &archive, Some(9_000_000)),
+            message("medium", &inbox, Some(300_000)),
+        ] {
+            store.save_message(&summary, &body).expect("message");
+        }
+        let account = AccountId::parse("personal").expect("valid id");
+        let ids = |messages: Vec<MessageSummary>| {
+            messages
+                .into_iter()
+                .map(|message| message.id.to_string())
+                .collect::<Vec<_>>()
+        };
+
+        assert_eq!(
+            ids(store
+                .list_largest_messages(&account, None, 0, 10)
+                .expect("account")),
+            ["huge", "medium", "small", "unknown"]
+        );
+        assert_eq!(
+            ids(store
+                .list_largest_messages(&account, Some(&inbox.id), 1, 10)
+                .expect("inbox page")),
+            ["small", "unknown"]
+        );
+
+        // A later save without a size keeps the known one; a reported size
+        // fills in the unknown one.
+        let (resaved, body) = message("huge", &archive, None);
+        store.save_message(&resaved, &body).expect("resave");
+        store
+            .record_message_sizes(&[(MessageId::parse("unknown").expect("valid id"), 12)])
+            .expect("sizes");
+        assert_eq!(
+            store.message_summary(&resaved.id).expect("huge").size_bytes,
+            Some(9_000_000)
+        );
+        assert_eq!(store.messages_without_size(&account), Ok(Vec::new()));
+    }
+
+    #[test]
     fn searches_message_content_and_keeps_the_index_current() {
         let mut store = SqliteMailStore::open_in_memory().expect("profile");
         let mailbox = mailbox();
@@ -6978,6 +7213,7 @@ mod tests {
                 received_at_ms: i64::from(index),
                 flags: Vec::new(),
                 has_attachments: false,
+                size_bytes: None,
             };
             let marker = if index % 100 == 0 {
                 " quantennotiz"
@@ -7905,6 +8141,7 @@ mod tests {
                         received_at_ms: 1_785_830_400_000,
                         flags: Vec::new(),
                         has_attachments: false,
+                        size_bytes: None,
                     },
                     &MessageBody {
                         message_id: id.clone(),
@@ -7980,6 +8217,7 @@ mod tests {
             received_at_ms: 1_785_830_400_000,
             flags: Vec::new(),
             has_attachments: false,
+            size_bytes: None,
         };
         store.save_mail_account(&account).expect("save account");
         store
@@ -8074,7 +8312,10 @@ mod tests {
                 .query_row(sql, [], |row| row.get(0))
                 .expect("count")
         };
-        assert_eq!(count("PRAGMA user_version"), 22);
+        assert_eq!(
+            count("PRAGMA user_version"),
+            i64::from(CURRENT_SCHEMA_VERSION)
+        );
         assert_eq!(count("SELECT count(*) FROM calendar_events"), 1);
         assert_eq!(count("SELECT count(*) FROM dav_deleted_items"), 1);
         assert_eq!(count("SELECT count(*) FROM dav_collections"), 1);

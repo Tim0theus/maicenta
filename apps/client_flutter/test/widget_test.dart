@@ -317,6 +317,135 @@ void main() {
     expect(tooltipFor('second.inbox').message, contains('second@example.org'));
   });
 
+  group('message sizes', () {
+    const account = MailAccountConfig(
+      id: 'account.work',
+      displayName: 'Arbeit',
+      email: 'work@example.org',
+      imapHost: 'imap.example.org',
+      imapPort: 993,
+      imapSecurity: 'tls',
+      imapUsername: 'work@example.org',
+      smtpHost: 'smtp.example.org',
+      smtpPort: 587,
+      smtpSecurity: 'starttls',
+      smtpUsername: 'work@example.org',
+    );
+    DemoMessage mail(String id, String mailboxId, int? size) => DemoMessage(
+      id: id,
+      accountId: 'account.work',
+      mailboxId: mailboxId,
+      sender: 'Absender $id',
+      email: 'sender@example.org',
+      subject: 'Betreff $id',
+      preview: '',
+      body: '<p>$id</p>',
+      time: '10:00',
+      sizeBytes: size,
+    );
+    final small = mail('small', 'work.inbox', 2000);
+    final recent = mail('recent', 'work.inbox', null);
+    final medium = mail('medium', 'work.inbox', 400000);
+    final huge = mail('huge', 'work.archive', 25000000);
+
+    RecordingMailDataSource sizesSource() => RecordingMailDataSource(
+      configuredAccounts: const [account],
+      configuredFolders: const [
+        MailFolder(
+          id: 'work.inbox',
+          accountId: 'account.work',
+          displayName: 'INBOX',
+          role: 'inbox',
+          unreadCount: 0,
+          totalCount: 3,
+        ),
+        MailFolder(
+          id: 'work.archive',
+          accountId: 'account.work',
+          displayName: 'Archiv',
+          role: 'archive',
+          unreadCount: 0,
+          totalCount: 1,
+        ),
+      ],
+      configuredFavoriteFolderIds: const [],
+      // The snapshot holds only the newest messages; the largest ones are
+      // loaded from the profile when the list is ordered by size.
+      configuredMessages: [small, recent],
+      configuredMailboxPage: [huge, medium, small, recent],
+    );
+
+    double rowTop(WidgetTester tester, String id) => tester
+        .getTopLeft(
+          find.descendant(
+            of: find.byType(MessageTile),
+            matching: find.text('Betreff $id'),
+          ),
+        )
+        .dy;
+
+    late RecordingMailDataSource dataSource;
+    setUp(() => dataSource = sizesSource());
+
+    Future<void> pumpWorkspace(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('sorting by size loads the largest mails of the folder', (
+      tester,
+    ) async {
+      await pumpWorkspace(tester);
+      await tester.tap(find.byKey(const Key('folder-work.inbox')).first);
+      await tester.pumpAndSettle();
+      expect(find.byType(MessageSizeBadge), findsNothing);
+
+      await tester.tap(find.byKey(const Key('mail-sort')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('mail-sort-size')));
+      await tester.pumpAndSettle();
+
+      expect(dataSource.largestRequests, [('account.work', 'work.inbox', 0)]);
+      expect(find.text('Größe (größte zuerst)'), findsOneWidget);
+      expect(rowTop(tester, 'medium'), lessThan(rowTop(tester, 'small')));
+      expect(rowTop(tester, 'small'), lessThan(rowTop(tester, 'recent')));
+      expect(find.text('390.6 KB'), findsOneWidget);
+      expect(find.text('–'), findsOneWidget, reason: 'unknown size');
+      expect(
+        find.text('Betreff huge'),
+        findsNothing,
+        reason: 'mails of other folders stay out',
+      );
+    });
+
+    testWidgets('the account menu lists its largest mails of every folder', (
+      tester,
+    ) async {
+      await pumpWorkspace(tester);
+      await tester.tap(find.byKey(const Key('account-menu-account.work')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('account-largest-account.work')));
+      await tester.pumpAndSettle();
+
+      expect(dataSource.largestRequests, [('account.work', null, 0)]);
+      expect(find.text('Größte E-Mails · Arbeit'), findsOneWidget);
+      expect(find.byKey(const Key('mail-sort')), findsNothing);
+      expect(rowTop(tester, 'huge'), lessThan(rowTop(tester, 'medium')));
+      expect(rowTop(tester, 'medium'), lessThan(rowTop(tester, 'small')));
+      expect(find.text('23.8 MB'), findsOneWidget);
+
+      // Going back to a folder restores the date order without sizes.
+      await tester.tap(find.byKey(const Key('folder-work.inbox')).first);
+      await tester.pumpAndSettle();
+      expect(find.byType(MessageSizeBadge), findsNothing);
+      expect(find.byKey(const Key('mail-sort')), findsOneWidget);
+    });
+  });
+
   group('spaces', () {
     const workAccount = MailAccountConfig(
       id: 'account.work',
@@ -4553,6 +4682,7 @@ class RecordingMailDataSource implements MailDataSource {
   bool lastSearchIncludedContent = false;
   int loadMessageContentCalls = 0;
   int loadMailboxPageCalls = 0;
+  final largestRequests = <(String, String?, int)>[];
   final List<DemoMessage> updatedMessages = [];
   final List<List<String>> favoriteFolderSaves = [];
   final List<bool> darkModeSaves = [];
@@ -4771,6 +4901,26 @@ class RecordingMailDataSource implements MailDataSource {
         .where((message) => message.mailboxId == mailboxId)
         .take(limit)
         .toList(growable: false);
+  }
+
+  @override
+  Future<List<DemoMessage>> loadLargestMessages(
+    String accountId, {
+    String? mailboxId,
+    required int offset,
+    int limit = 100,
+  }) async {
+    largestRequests.add((accountId, mailboxId, offset));
+    final matching =
+        configuredMailboxPage
+            .where(
+              (message) =>
+                  message.accountId == accountId &&
+                  (mailboxId == null || message.mailboxId == mailboxId),
+            )
+            .toList()
+          ..sort(compareBySize);
+    return matching.skip(offset).take(limit).toList(growable: false);
   }
 
   @override

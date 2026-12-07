@@ -259,6 +259,22 @@ pub trait MailStore: Send + Sync {
             .collect())
     }
 
+    /// Lists one page of locally cached messages, largest first.
+    ///
+    /// Covers one mailbox when `mailbox_id` is given, otherwise every mailbox
+    /// of the account. Messages whose size is not known yet come last.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the local data cannot be read.
+    fn list_largest_messages(
+        &self,
+        account_id: &AccountId,
+        mailbox_id: Option<&MailboxId>,
+        offset: usize,
+        limit: usize,
+    ) -> Result<Vec<MessageSummary>, ApplicationError>;
+
     /// Loads one locally cached message summary.
     ///
     /// # Errors
@@ -512,6 +528,24 @@ pub trait MailSyncStore: Send + Sync {
         metadata: &RemoteMessageMetadata,
         attachments: &[MessageAttachment],
     ) -> Result<(), ApplicationError>;
+
+    /// Records the server-reported sizes of cached messages. Unknown
+    /// messages are skipped.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the update cannot be committed.
+    fn record_message_sizes(&mut self, sizes: &[(MessageId, u64)]) -> Result<(), ApplicationError>;
+
+    /// Lists the cached messages of one account whose size is not known yet.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the local data cannot be read.
+    fn messages_without_size(
+        &self,
+        account_id: &AccountId,
+    ) -> Result<Vec<MessageId>, ApplicationError>;
 
     /// Applies a server-originated flag snapshot to one cached message.
     ///
@@ -1097,6 +1131,16 @@ mod tests {
         fn list_messages(
             &self,
             _mailbox_id: &MailboxId,
+            _limit: usize,
+        ) -> Result<Vec<maicenta_domain::MessageSummary>, ApplicationError> {
+            Ok(Vec::new())
+        }
+
+        fn list_largest_messages(
+            &self,
+            _account_id: &AccountId,
+            _mailbox_id: Option<&MailboxId>,
+            _offset: usize,
             _limit: usize,
         ) -> Result<Vec<maicenta_domain::MessageSummary>, ApplicationError> {
             Ok(Vec::new())

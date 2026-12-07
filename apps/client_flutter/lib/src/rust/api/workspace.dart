@@ -6,7 +6,7 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `attachment_content_type`, `attachment_object_path`, `bounded_line`, `cache_remote_message`, `calendar_event_dto`, `cleanup_import_backups`, `collection_dto`, `compact_preview`, `connector_credential`, `contact_dto`, `contact_label_key`, `copy_local_attachment`, `current_timestamp_ms`, `dav_account_dto`, `dav_account_from_input`, `discovered_collection_dto`, `draft_recipient_list`, `graph_calendar_access`, `imap_identities`, `import_backup_path`, `install_staged_profile`, `is_iso_calendar_date`, `is_rejected_sign_in`, `load_account_credential_refreshing`, `load_account_credential`, `load_outgoing_attachments`, `load_snapshot`, `load_stored_outgoing_attachments`, `local_mailbox`, `mail_account_dto`, `mail_account_from_input`, `mail_provider_name`, `mailbox_dto`, `mailbox_role_name`, `message_dto`, `message_dtos`, `migrate_legacy_credentials`, `next_sync_metadata`, `oauth_access_token`, `oauth_refresh_form`, `open_profile_store`, `optional_text`, `parse_contact_label`, `parse_mail_provider`, `parse_task_priority`, `parse_task_status`, `parse_transport_security`, `persist_attachment_objects`, `plain_text_as_html`, `profile_object_root`, `profile_vault`, `reauthentication_required`, `recurrence_dto`, `recurrence_from_dto`, `remote_mailbox_id`, `remote_message_id`, `remove_attachment_objects`, `remove_oauth_secrets`, `replace_cached_vault`, `required_secret`, `rollback_imported_profile`, `seed_local_area`, `sender_aliases_from_input`, `synchronize_account`, `synchronize_graph_account`, `synchronize_graph_collections`, `synchronize_imap_account`, `synchronize_mail_accounts_until`, `synchronize_pending_drafts`, `synchronized_draft_ids`, `task_dto`, `task_priority_key`, `task_status_key`, `transport_security_name`, `validate_combined_outgoing_attachments`, `validate_draft_metadata`, `validate_oauth_provider_for_account`, `validate_oauth_token_endpoint`, `validate_oauth_token_input`, `validate_outgoing_attachment_set`, `validated_display_name`, `validated_server_name`, `validated_text`, `welcome_message`, `with_account_credential`, `write_exported_attachment`
+// These functions are ignored because they are not marked as `pub`: `attachment_content_type`, `attachment_object_path`, `bounded_line`, `cache_remote_message`, `calendar_event_dto`, `cleanup_import_backups`, `collection_dto`, `compact_preview`, `connector_credential`, `contact_dto`, `contact_label_key`, `copy_local_attachment`, `current_timestamp_ms`, `dav_account_dto`, `dav_account_from_input`, `discovered_collection_dto`, `draft_recipient_list`, `fill_graph_message_sizes`, `graph_calendar_access`, `imap_identities`, `import_backup_path`, `install_staged_profile`, `is_iso_calendar_date`, `is_rejected_sign_in`, `load_account_credential_refreshing`, `load_account_credential`, `load_outgoing_attachments`, `load_snapshot`, `load_stored_outgoing_attachments`, `local_mailbox`, `mail_account_dto`, `mail_account_from_input`, `mail_provider_name`, `mailbox_dto`, `mailbox_role_name`, `message_dto`, `message_dtos`, `migrate_legacy_credentials`, `next_sync_metadata`, `oauth_access_token`, `oauth_refresh_form`, `open_profile_store`, `optional_text`, `parse_contact_label`, `parse_mail_provider`, `parse_task_priority`, `parse_task_status`, `parse_transport_security`, `persist_attachment_objects`, `plain_text_as_html`, `profile_object_root`, `profile_vault`, `reauthentication_required`, `recurrence_dto`, `recurrence_from_dto`, `remote_mailbox_id`, `remote_message_id`, `remove_attachment_objects`, `remove_oauth_secrets`, `replace_cached_vault`, `required_secret`, `rollback_imported_profile`, `seed_local_area`, `sender_aliases_from_input`, `synchronize_account`, `synchronize_graph_account`, `synchronize_graph_collections`, `synchronize_imap_account`, `synchronize_mail_accounts_until`, `synchronize_pending_drafts`, `synchronized_draft_ids`, `task_dto`, `task_priority_key`, `task_status_key`, `transport_security_name`, `validate_combined_outgoing_attachments`, `validate_draft_metadata`, `validate_oauth_provider_for_account`, `validate_oauth_token_endpoint`, `validate_oauth_token_input`, `validate_outgoing_attachment_set`, `validated_display_name`, `validated_server_name`, `validated_text`, `welcome_message`, `with_account_credential`, `write_exported_attachment`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AccountSyncReport`, `CachedRemoteInput`, `PendingDraftUpload`, `RemoteAttachmentDescriptor`, `StoredMailCredential`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `eq`, `fmt`, `from`, `from`, `from`, `from`
 
@@ -65,6 +65,29 @@ Future<List<MessageDto>> loadMailboxMessages({
   required int limit,
 }) => RustLib.instance.api.crateApiWorkspaceLoadMailboxMessages(
   databasePath: databasePath,
+  mailboxId: mailboxId,
+  offset: offset,
+  limit: limit,
+);
+
+/// Loads one page of cached messages, largest first: of one mailbox when
+/// `mailbox_id` is given, otherwise of every mailbox of the account.
+///
+/// This never performs network I/O. Messages whose size is not known yet
+/// come last.
+///
+/// # Errors
+///
+/// Returns a validation or encrypted-profile storage error.
+Future<List<MessageDto>> loadLargestMessages({
+  required String databasePath,
+  required String accountId,
+  String? mailboxId,
+  required int offset,
+  required int limit,
+}) => RustLib.instance.api.crateApiWorkspaceLoadLargestMessages(
+  databasePath: databasePath,
+  accountId: accountId,
   mailboxId: mailboxId,
   offset: offset,
   limit: limit,
@@ -1614,6 +1637,9 @@ class MessageDto {
   final bool hasAttachment;
   final List<MessageAttachmentDto> attachments;
 
+  /// Size of the complete message on the server in bytes, when known.
+  final int? sizeBytes;
+
   const MessageDto({
     required this.id,
     required this.accountId,
@@ -1639,6 +1665,7 @@ class MessageDto {
     required this.editorDeltaJson,
     required this.hasAttachment,
     required this.attachments,
+    this.sizeBytes,
   });
 
   @override
@@ -1666,7 +1693,8 @@ class MessageDto {
       bccRecipients.hashCode ^
       editorDeltaJson.hashCode ^
       hasAttachment.hashCode ^
-      attachments.hashCode;
+      attachments.hashCode ^
+      sizeBytes.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1696,7 +1724,8 @@ class MessageDto {
           bccRecipients == other.bccRecipients &&
           editorDeltaJson == other.editorDeltaJson &&
           hasAttachment == other.hasAttachment &&
-          attachments == other.attachments;
+          attachments == other.attachments &&
+          sizeBytes == other.sizeBytes;
 }
 
 /// OAuth token set returned by an Authorization Code + PKCE exchange.

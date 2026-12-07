@@ -1224,12 +1224,6 @@ abstract class AppLocalizations {
   /// **'Ungelesen'**
   String get messageFilterUnread;
 
-  /// No description provided for @messageSortByDate.
-  ///
-  /// In de, this message translates to:
-  /// **'Nach Datum'**
-  String get messageSortByDate;
-
   /// No description provided for @messageFilterMenu.
   ///
   /// In de, this message translates to:
@@ -1949,6 +1943,42 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Betreff'**
   String get shellSortSubject;
+
+  /// No description provided for @shellSortSize.
+  ///
+  /// In de, this message translates to:
+  /// **'Größe (größte zuerst)'**
+  String get shellSortSize;
+
+  /// No description provided for @messageSortMenu.
+  ///
+  /// In de, this message translates to:
+  /// **'Sortierung ändern'**
+  String get messageSortMenu;
+
+  /// No description provided for @messageSizeUnknown.
+  ///
+  /// In de, this message translates to:
+  /// **'Größe noch unbekannt – sie wird beim nächsten Abgleich ermittelt'**
+  String get messageSizeUnknown;
+
+  /// No description provided for @messageSizeTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Größe auf dem Server: {size}'**
+  String messageSizeTooltip(String size);
+
+  /// No description provided for @largestMessagesMenu.
+  ///
+  /// In de, this message translates to:
+  /// **'Größte E-Mails anzeigen'**
+  String get largestMessagesMenu;
+
+  /// No description provided for @largestMessagesTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Größte E-Mails · {account}'**
+  String largestMessagesTitle(String account);
 
   /// No description provided for @shellReadingZoom.
   ///

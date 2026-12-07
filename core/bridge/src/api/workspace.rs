@@ -174,6 +174,7 @@ struct CachedRemoteInput {
     catalog_complete: bool,
     body_requested: bool,
     body_complete: bool,
+    size_bytes: Option<u64>,
 }
 
 /// One server-side attachment that can be fetched later by its section or ID.
@@ -211,6 +212,7 @@ impl From<RemoteMessage> for CachedRemoteInput {
             catalog_complete: remote.catalog_complete,
             body_requested: remote.body_requested,
             body_complete: remote.body_complete,
+            size_bytes: remote.size_bytes,
         }
     }
 }
@@ -237,6 +239,8 @@ impl From<GraphMessage> for CachedRemoteInput {
             catalog_complete: remote.catalog_complete,
             body_requested: remote.body_requested,
             body_complete: remote.body_complete,
+            // Graph reports sizes separately; see `fill_graph_message_sizes`.
+            size_bytes: None,
         }
     }
 }
@@ -502,6 +506,8 @@ pub struct MessageDto {
     pub editor_delta_json: String,
     pub has_attachment: bool,
     pub attachments: Vec<MessageAttachmentDto>,
+    /// Size of the complete message on the server in bytes, when known.
+    pub size_bytes: Option<u32>,
 }
 
 /// Downloadable attachment metadata transferred to Flutter.
@@ -1005,6 +1011,41 @@ pub fn load_mailbox_messages(
     message_dtos(&store, summaries)
 }
 
+/// Loads one page of cached messages, largest first: of one mailbox when
+/// `mailbox_id` is given, otherwise of every mailbox of the account.
+///
+/// This never performs network I/O. Messages whose size is not known yet
+/// come last.
+///
+/// # Errors
+///
+/// Returns a validation or encrypted-profile storage error.
+pub fn load_largest_messages(
+    database_path: String,
+    account_id: String,
+    mailbox_id: Option<String>,
+    offset: u32,
+    limit: u32,
+) -> Result<Vec<MessageDto>, String> {
+    if limit == 0 {
+        return Ok(Vec::new());
+    }
+    let store = open_profile_store(database_path)?;
+    let account_id = AccountId::parse(account_id).map_err(|error| error.to_string())?;
+    let mailbox_id = mailbox_id
+        .map(MailboxId::parse)
+        .transpose()
+        .map_err(|error| error.to_string())?;
+    let offset = usize::try_from(offset).map_err(|error| error.to_string())?;
+    let limit = usize::try_from(limit)
+        .map_err(|error| error.to_string())?
+        .min(MAX_MESSAGE_PAGE_SIZE);
+    let summaries = store
+        .list_largest_messages(&account_id, mailbox_id.as_ref(), offset, limit)
+        .map_err(|error| error.to_string())?;
+    message_dtos(&store, summaries)
+}
+
 /// Persists a locally composed message and its body atomically.
 ///
 /// # Errors
@@ -1068,6 +1109,7 @@ pub fn save_local_message(
         received_at_ms: input.received_at_ms,
         flags,
         has_attachments: input.has_attachment,
+        size_bytes: None,
     };
     let body = MessageBody {
         message_id: message_id.clone(),
@@ -3636,8 +3678,12 @@ async fn synchronize_graph_account(
         catalog_messages_remaining = catalog_messages_remaining
             .saturating_add(u32::try_from(state.catalog_remaining).unwrap_or(u32::MAX));
     }
+    let mut reported_sizes = Vec::new();
     for update in synchronized.flag_updates {
         let message_id = MessageId::parse(update.local_key).map_err(|error| error.to_string())?;
+        if let Some(size) = update.size_bytes {
+            reported_sizes.push((message_id.clone(), size));
+        }
         if pending_message_ids.contains(&message_id) {
             continue;
         }
@@ -3645,6 +3691,9 @@ async fn synchronize_graph_account(
             .update_remote_message_flags(&message_id, &update.flags)
             .map_err(|error| error.to_string())?;
     }
+    store
+        .record_message_sizes(&reported_sizes)
+        .map_err(|error| error.to_string())?;
     for remote in synchronized.messages {
         let remote = CachedRemoteInput::from(remote);
         let message_id = remote_message_id(account, &remote)?;
@@ -3688,6 +3737,8 @@ async fn synchronize_graph_account(
     store
         .update_account_last_sync(&account.id, now)
         .map_err(|error| error.to_string())?;
+    drop(store);
+    fill_graph_message_sizes(database_path, &account.id, access_token).await?;
     Ok(AccountSyncReport {
         warnings,
         catalog_messages_remaining,
@@ -3783,6 +3834,11 @@ async fn synchronize_imap_account(
                     >= FULL_MAILBOX_RECONCILE_INTERVAL_MS,
         })
         .collect::<Vec<_>>();
+    let without_size = open_profile_store(database_path)?
+        .messages_without_size(&account.id)
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .collect::<HashSet<_>>();
     let known_messages = open_profile_store(database_path)?
         .remote_messages_for_account(&account.id)
         .map_err(|error| error.to_string())?
@@ -3796,6 +3852,7 @@ async fn synchronize_imap_account(
                 uid,
                 needs_catalog_refresh: !metadata.catalog_complete,
                 needs_body_refresh: metadata.body_requested && !metadata.body_complete,
+                needs_size: without_size.contains(&metadata.message_id),
             })
         })
         .collect::<Vec<_>>();
@@ -3874,8 +3931,12 @@ async fn synchronize_imap_account(
         catalog_messages_remaining = catalog_messages_remaining
             .saturating_add(u32::try_from(state.catalog_remaining).unwrap_or(u32::MAX));
     }
+    let mut reported_sizes = Vec::new();
     for update in synchronized.flag_updates {
         let message_id = MessageId::parse(update.local_key).map_err(|error| error.to_string())?;
+        if let Some(size) = update.size_bytes {
+            reported_sizes.push((message_id.clone(), size));
+        }
         if pending_message_ids.contains(&message_id) {
             continue;
         }
@@ -3883,6 +3944,9 @@ async fn synchronize_imap_account(
             .update_remote_message_flags(&message_id, &update.flags)
             .map_err(|error| error.to_string())?;
     }
+    store
+        .record_message_sizes(&reported_sizes)
+        .map_err(|error| error.to_string())?;
     for remote in synchronized.messages {
         let remote = CachedRemoteInput::from(remote);
         let message_id = remote_message_id(account, &remote)?;
@@ -3951,6 +4015,63 @@ async fn synchronize_imap_account(
         qresync_mailboxes_synchronized: u32::try_from(qresync_mailboxes_synchronized)
             .unwrap_or(u32::MAX),
     })
+}
+
+/// Fills in the mailbox sizes of Graph messages that were catalogued without
+/// one. Graph's delta listing does not report sizes, so they are looked up
+/// separately; a failed lookup is simply repeated on the next pass.
+async fn fill_graph_message_sizes(
+    database_path: &str,
+    account_id: &AccountId,
+    access_token: &str,
+) -> Result<(), String> {
+    let mut wanted: HashMap<String, HashSet<String>> = HashMap::new();
+    let mut local_ids = HashMap::new();
+    {
+        let store = open_profile_store(database_path)?;
+        let missing = store
+            .messages_without_size(account_id)
+            .map_err(|error| error.to_string())?
+            .into_iter()
+            .collect::<HashSet<_>>();
+        if missing.is_empty() {
+            return Ok(());
+        }
+        for metadata in store
+            .remote_messages_for_account(account_id)
+            .map_err(|error| error.to_string())?
+        {
+            if !missing.contains(&metadata.message_id) {
+                continue;
+            }
+            let Some(id) = metadata.identity.provider_id() else {
+                continue;
+            };
+            wanted
+                .entry(metadata.remote_mailbox.clone())
+                .or_default()
+                .insert(id.to_owned());
+            local_ids.insert(id.to_owned(), metadata.message_id);
+        }
+    }
+    if wanted.is_empty() {
+        return Ok(());
+    }
+    let wanted = wanted
+        .into_iter()
+        .map(|(folder, ids)| (folder, ids.into_iter().collect()))
+        .collect::<Vec<_>>();
+    let Ok(sizes) = maicenta_graph_connector::fetch_message_sizes(access_token, &wanted).await
+    else {
+        return Ok(());
+    };
+    let sizes = sizes
+        .into_iter()
+        .filter_map(|(id, size)| Some((local_ids.get(&id)?.clone(), size)))
+        .collect::<Vec<_>>();
+    open_profile_store(database_path)?
+        .record_message_sizes(&sizes)
+        .map_err(|error| error.to_string())
 }
 
 fn imap_identities(uid_validity: u32, uids: &[u32]) -> Vec<RemoteMessageIdentity> {
@@ -4024,6 +4145,7 @@ fn cache_remote_message(
         received_at_ms: rendered.date_ms.unwrap_or(now),
         flags: remote.flags,
         has_attachments: rendered.attachment_count > 0 || !remote_attachment_parts.is_empty(),
+        size_bytes: remote.size_bytes,
     };
     let body = MessageBody {
         message_id: message_id.clone(),
@@ -4742,6 +4864,9 @@ fn message_dto(
         bcc_recipients: recipients.bcc,
         editor_delta_json,
         has_attachment: summary.has_attachments,
+        size_bytes: summary
+            .size_bytes
+            .map(|size| u32::try_from(size).unwrap_or(u32::MAX)),
         attachments: attachments
             .into_iter()
             .map(|attachment| {
@@ -5046,6 +5171,7 @@ fn welcome_message(
             received_at_ms,
             flags: vec![],
             has_attachments: false,
+            size_bytes: None,
         },
         MessageBody {
             message_id,
@@ -5716,6 +5842,7 @@ mod tests {
             catalog_complete: true,
             body_requested: true,
             body_complete: true,
+            size_bytes: Some(2_048),
         };
         let sent = RemoteMessage {
             remote_mailbox: "Sent".into(),
@@ -5800,6 +5927,7 @@ aW5jb21pbmcgYnl0ZXM=
             catalog_complete: true,
             body_requested: true,
             body_complete: true,
+            size_bytes: Some(2_048),
         };
         let remote = CachedRemoteInput::from(remote);
         let message_id = remote_message_id(&account, &remote).expect("message id");
@@ -5897,6 +6025,7 @@ aW5jb21pbmcgYnl0ZXM=
             catalog_complete: true,
             body_requested: true,
             body_complete: true,
+            size_bytes: Some(2_048),
         };
         let remote = CachedRemoteInput::from(remote);
         let message_id = remote_message_id(&account, &remote).expect("message id");

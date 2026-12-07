@@ -57,6 +57,10 @@ const MAX_INLINE_PART_BYTES: u64 = 3 * 1024 * 1024;
 const MAX_INLINE_TOTAL_BYTES: u64 = 7 * 1024 * 1024;
 const MAX_ATTACHMENT_LIST: usize = 100;
 const MAX_GRAPH_ID_LENGTH: usize = 1_024;
+/// `PidTagMessageSize`: the size of the complete message in the mailbox.
+const MESSAGE_SIZE_PROPERTY: &str = "Integer 0x0E08";
+const SIZE_PAGE_SIZE: usize = 250;
+const MAX_SIZE_PAGES_PER_PASS: usize = 40;
 
 const MESSAGE_SELECT: &str = "id,parentFolderId,subject,from,toRecipients,ccRecipients,\
 receivedDateTime,sentDateTime,isRead,isDraft,flag,hasAttachments,importance,internetMessageId";
@@ -237,6 +241,82 @@ pub async fn synchronize_mailboxes(
     )
     .await
     .map_err(|_| ConnectorError::Connection("Microsoft Graph synchronization timed out".into()))?
+}
+
+/// Looks up the mailbox sizes of catalogued messages.
+///
+/// `wanted` pairs a folder ID with the IDs of messages whose size is missing.
+/// Each folder is listed newest first until all of its wanted messages are
+/// found; one call reads at most a bounded number of pages, so a large
+/// backlog is filled in over several passes.
+///
+/// # Errors
+///
+/// Returns a categorized authentication, connection, or protocol error.
+pub async fn fetch_message_sizes(
+    access_token: &str,
+    wanted: &[(String, Vec<String>)],
+) -> Result<Vec<(String, u64)>, ConnectorError> {
+    let client = GraphClient::new(access_token)?;
+    tokio::time::timeout(SYNC_OPERATION_TIMEOUT, async {
+        let mut sizes = Vec::new();
+        let mut pages_left = MAX_SIZE_PAGES_PER_PASS;
+        for (folder_id, ids) in wanted {
+            if pages_left == 0 {
+                break;
+            }
+            if ids.is_empty() || validate_graph_id(folder_id, "folder").is_err() {
+                continue;
+            }
+            let mut remaining = ids.iter().map(String::as_str).collect::<HashSet<_>>();
+            let mut url = Some(format!(
+                "{GRAPH_BASE}/me/mailFolders/{}/messages?$top={SIZE_PAGE_SIZE}&$select=id\
+                 &$expand=singleValueExtendedProperties($filter=id eq '{MESSAGE_SIZE_PROPERTY}')",
+                escape_path(folder_id)
+            ));
+            while let Some(next) = url.take() {
+                if pages_left == 0 || remaining.is_empty() {
+                    break;
+                }
+                pages_left -= 1;
+                let page = client.get_json(&next).await?;
+                for item in page
+                    .get("value")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                {
+                    let Some(id) = item.get("id").and_then(Value::as_str) else {
+                        continue;
+                    };
+                    if let (Some(size), true) = (message_size(item), remaining.remove(id)) {
+                        sizes.push((id.to_owned(), size));
+                    }
+                }
+                url = page
+                    .get("@odata.nextLink")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned);
+            }
+        }
+        Ok(sizes)
+    })
+    .await
+    .map_err(|_| ConnectorError::Connection("Microsoft Graph size lookup timed out".into()))?
+}
+
+/// The `PidTagMessageSize` value of a listed message, if Graph returned it.
+fn message_size(item: &Value) -> Option<u64> {
+    item.get("singleValueExtendedProperties")?
+        .as_array()?
+        .iter()
+        .find_map(|property| {
+            let value = property.get("value")?;
+            value
+                .as_str()
+                .and_then(|text| text.trim().parse::<u64>().ok())
+                .or_else(|| value.as_u64())
+        })
 }
 
 /// Downloads the displayable content of one catalogued message.
@@ -832,6 +912,7 @@ async fn synchronize_folder(
                     flag_updates.push(RemoteFlagUpdate {
                         local_key: known.local_key.clone(),
                         flags,
+                        size_bytes: None,
                     });
                     if known.needs_body_refresh {
                         body_candidates
@@ -1619,10 +1700,24 @@ mod tests {
     use serde_json::json;
 
     use super::{
-        build_renderable_mime, encode_header_text, escape_path, message_flags,
+        build_renderable_mime, encode_header_text, escape_path, message_flags, message_size,
         rfc2822_from_iso8601, validate_graph_id, validate_graph_url,
     };
     use maicenta_domain::MessageFlag;
+
+    #[test]
+    fn reads_the_message_size_property() {
+        let listed = json!({
+            "id": "AAMk",
+            "singleValueExtendedProperties": [{ "id": "Integer 0xe08", "value": "52133" }]
+        });
+        assert_eq!(message_size(&listed), Some(52_133));
+        assert_eq!(message_size(&json!({ "id": "AAMk" })), None);
+        let unreadable = json!({
+            "singleValueExtendedProperties": [{ "id": "Integer 0xe08", "value": "big" }]
+        });
+        assert_eq!(message_size(&unreadable), None);
+    }
 
     #[test]
     fn converts_iso8601_to_rfc2822() {
