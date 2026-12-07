@@ -15,6 +15,7 @@ serde_json = "1.0.142"
 tokio = { version = "1.47.1", features = ["time"] }
 
 [dev-dependencies]
+tokio = { version = "1.47.1", features = ["macros", "rt"] }
 maicenta-rendering = { path = "../../core/rendering" }
 
 [lints]

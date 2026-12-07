@@ -2250,9 +2250,14 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       return;
     }
     final remote = folder.accountId != 'personal';
+    final graph = mailAccounts.any(
+      (account) => account.id == folder.accountId && account.bringsCalendars,
+    );
     final confirmed = await confirmDestructive(
       title: l10n.shellEmptyFolderTitle(name),
-      message: remote
+      message: graph
+          ? l10n.shellEmptyFolderGraphMessage
+          : remote
           ? l10n.shellEmptyFolderRemoteMessage(count)
           : l10n.shellEmptyFolderLocalMessage(count),
       confirmLabel: l10n.folderEmpty,

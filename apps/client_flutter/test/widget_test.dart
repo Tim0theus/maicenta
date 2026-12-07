@@ -539,6 +539,57 @@ void main() {
       expect(find.text('Ordner leeren'), findsOne);
     });
 
+    testWidgets('Outlook purge confirmation limits deletion to cached mail', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final source = RecordingMailDataSource(
+        configuredAccounts: const [
+          MailAccountConfig(
+            id: 'outlook',
+            provider: 'microsoft_graph',
+            displayName: 'Outlook',
+            email: 'outlook@example.org',
+            imapHost: '',
+            imapPort: 0,
+            imapSecurity: '',
+            imapUsername: '',
+            smtpHost: '',
+            smtpPort: 0,
+            smtpSecurity: '',
+            smtpUsername: '',
+          ),
+        ],
+        configuredFolders: const [
+          MailFolder(
+            id: 'outlook.trash',
+            accountId: 'outlook',
+            displayName: 'Papierkorb',
+            role: 'trash',
+            unreadCount: 0,
+            totalCount: 20,
+          ),
+        ],
+        configuredFavoriteFolderIds: const [],
+        configuredMessages: [mail('old', 'outlook.trash')],
+      );
+      await tester.pumpWidget(MaicentaApp(mailDataSource: source));
+      await tester.pumpAndSettle();
+      await rightClick(tester, 'outlook.trash');
+      await tester.tap(find.byKey(const Key('folder-context-empty')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('bereits auf diesem Gerät'), findsOne);
+      expect(find.textContaining('noch in diesem Ordner'), findsOne);
+      expect(
+        find.textContaining('20 Nachrichten werden endgültig'),
+        findsNothing,
+      );
+      expect(source.emptiedFolders, isEmpty);
+    });
+
     testWidgets('emptying the trash asks first and removes its mails', (
       tester,
     ) async {

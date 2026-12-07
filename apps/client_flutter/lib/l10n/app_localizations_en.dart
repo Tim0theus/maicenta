@@ -697,6 +697,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get shellEmptyFolderGraphMessage =>
+      'Only messages already stored on this device in this folder are included. With the next sync they will also be permanently deleted from the server if they are still in this folder. This cannot be undone.';
+
+  @override
   String shellFolderAlreadyEmpty(String folder) {
     return '“$folder” is already empty.';
   }
