@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:html/dom.dart' as dom;
 
@@ -208,6 +209,19 @@ class SafeMailWidgetFactory extends WidgetFactory {
     return super.imageProviderFromNetwork(candidate);
   }
 
+  /// Shields images from measuring passes they do not support.
+  ///
+  /// Tables measure their cells before the real layout, including the
+  /// baseline of inline images. Flutter's image box cannot report that and
+  /// throws in debug builds; the table catches the error, but the image keeps
+  /// a "measuring" mark and the next layout, for example after resizing the
+  /// window, fails and breaks the layout of the whole window.
+  @override
+  Widget? buildImage(BuildTree tree, ImageMetadata data) {
+    final built = super.buildImage(tree, data);
+    return built == null ? null : BottomBaseline(child: built);
+  }
+
   /// Lets tables with fixed-width cells size their columns by content.
   ///
   /// The HTML renderer gives a table that must fill the pane equal columns
@@ -263,4 +277,29 @@ bool tableHasFixedWidthCells(dom.Element table) {
           (cell.localName == 'td' || cell.localName == 'th') && isFixed(cell),
     ),
   );
+}
+
+/// Puts the baseline of an image at its bottom edge, in the real layout as
+/// well as while a parent measures.
+///
+/// Images have no baseline, and text placed next to them already uses their
+/// bottom edge. Answering that directly keeps parents from asking the image
+/// itself while measuring, which it cannot answer.
+class BottomBaseline extends SingleChildRenderObjectWidget {
+  const BottomBaseline({super.key, super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderBottomBaseline();
+}
+
+class _RenderBottomBaseline extends RenderProxyBox {
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) => size.height;
+
+  @override
+  double? computeDryBaseline(
+    BoxConstraints constraints,
+    TextBaseline baseline,
+  ) => getDryLayout(constraints).height;
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:html/parser.dart' show parseFragment;
@@ -232,5 +233,55 @@ void darkModeTests() {
     await tester.pump();
     expect(find.byKey(const Key('mail-body-light-surface')), findsNothing);
     expect(find.byIcon(Icons.light_mode_outlined), findsOneWidget);
+  });
+
+  testWidgets('measuring an inline image keeps the layout intact on resize', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    // An embedded (cid) image inline with text, as in signatures.
+    const html =
+        '<p>Text <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==" '
+        'width="64" height="64"> mehr</p>';
+    Future<void> pumpAt(double width) async {
+      tester.view.physicalSize = Size(width, 900);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: HtmlWidget(
+                html,
+                factoryBuilder: () =>
+                    SafeMailWidgetFactory(allowRemoteImages: () => false),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+    }
+
+    await pumpAt(1000);
+    final paragraph = tester
+        .renderObjectList<RenderParagraph>(find.byType(RichText))
+        .firstWhere((paragraph) => paragraph.childCount > 0);
+    // Tables measure the baseline of their cells like this before laying
+    // them out; the image used to throw here and break the next layout.
+    expect(
+      paragraph.getDryBaseline(
+        const BoxConstraints(maxWidth: 300),
+        TextBaseline.alphabetic,
+      ),
+      isNotNull,
+    );
+
+    await pumpAt(600);
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(RawImage)), const Size(64, 64));
   });
 }
