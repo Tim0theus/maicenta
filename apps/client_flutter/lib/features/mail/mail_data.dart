@@ -206,6 +206,7 @@ class MailAccountConfig {
     this.oauthProvider,
     this.aliases = const [],
     this.lastSyncAt,
+    this.calendarAccessMissing = false,
   });
 
   final String id;
@@ -233,6 +234,13 @@ class MailAccountConfig {
   /// Send-as aliases the provider allows for this account, in display order.
   final List<MailSenderAlias> aliases;
   final DateTime? lastSyncAt;
+
+  /// A Microsoft account signed in before MAICENTA asked for calendar,
+  /// contact, and task access. Signing in again grants it.
+  final bool calendarAccessMissing;
+
+  /// Microsoft accounts bring their calendars, contacts, and To Do lists.
+  bool get bringsCalendars => provider == 'microsoft_graph';
 
   /// The primary address followed by every alias.
   List<MailSenderIdentity> get senderIdentities => [
@@ -276,6 +284,7 @@ class MailAccountConfig {
       oauthProvider: oauthProvider,
       aliases: aliases ?? this.aliases,
       lastSyncAt: lastSyncAt,
+      calendarAccessMissing: calendarAccessMissing,
     );
   }
 }
@@ -1624,6 +1633,7 @@ WorkspaceDataSnapshot _workspaceData(rust.WorkspaceSnapshot snapshot) {
                   ),
                 )
                 .toList(growable: false),
+            calendarAccessMissing: account.calendarAccessMissing,
             lastSyncAt: account.lastSyncAtMs == null
                 ? null
                 : DateTime.fromMillisecondsSinceEpoch(

@@ -553,6 +553,119 @@ void main() {
     });
   });
 
+  group('microsoft collections', () {
+    MailAccountConfig microsoftAccount({bool calendarAccessMissing = false}) =>
+        MailAccountConfig(
+          id: 'account.exchange',
+          provider: 'microsoft_graph',
+          displayName: 'Exchange',
+          email: 'timm@example.org',
+          imapHost: '',
+          imapPort: 993,
+          imapSecurity: 'tls',
+          imapUsername: 'timm@example.org',
+          smtpHost: '',
+          smtpPort: 587,
+          smtpSecurity: 'starttls',
+          smtpUsername: 'timm@example.org',
+          authentication: 'oauth2',
+          oauthProvider: 'microsoft_graph',
+          calendarAccessMissing: calendarAccessMissing,
+        );
+
+    void useLargeView(WidgetTester tester) {
+      tester.view.physicalSize = const Size(1600, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+    }
+
+    testWidgets('offers a new sign-in to bring the calendars along', (
+      tester,
+    ) async {
+      useLargeView(tester);
+      final dataSource = RecordingMailDataSource(
+        configuredAccounts: [microsoftAccount(calendarAccessMissing: true)],
+        configuredMessages: const [],
+      );
+      await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('module-Kalender')));
+      await tester.pumpAndSettle();
+
+      final prompt = find.byKey(const Key('calendar-access-account.exchange'));
+      expect(prompt, findsOneWidget);
+      expect(
+        find.textContaining('Exchange: Kalender, Kontakte und Aufgaben'),
+        findsOneWidget,
+      );
+      // No server address to type: the DAV setup is not offered instead.
+      expect(find.byKey(const Key('calendar-add-account')), findsNothing);
+
+      await tester.tap(prompt);
+      await tester.pumpAndSettle();
+      expect(find.byType(AccountSetupDialog), findsOneWidget);
+    });
+
+    testWidgets('synchronizes the calendars of a Microsoft account', (
+      tester,
+    ) async {
+      useLargeView(tester);
+      final dataSource = RecordingMailDataSource(
+        configuredAccounts: [microsoftAccount()],
+        configuredMessages: const [],
+        configuredCollections: const [
+          WorkspaceCollection(
+            id: 'account.exchange.cal',
+            accountId: 'account.exchange',
+            kind: CollectionKind.calendar,
+            name: 'Kalender',
+            color: '#0F6CBD',
+          ),
+          WorkspaceCollection(
+            id: 'account.exchange.todo',
+            accountId: 'account.exchange',
+            kind: CollectionKind.taskList,
+            name: 'Aufgaben',
+          ),
+        ],
+      );
+      await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('title-sync')));
+      await tester.pumpAndSettle();
+      expect(
+        dataSource.davSyncCalls,
+        1,
+        reason: 'no DAV account, but the Microsoft account brings calendars',
+      );
+
+      await tester.tap(find.byKey(const Key('module-Kalender')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('collection-toggle-account.exchange.cal')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('calendar-add-account')), findsNothing);
+      expect(
+        find.byKey(const Key('calendar-access-account.exchange')),
+        findsNothing,
+      );
+
+      // Microsoft calendars hold appointments only; tasks go to To Do.
+      await tester.tap(find.byKey(const Key('module-Aufgaben')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('collection-toggle-account.exchange.todo')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('collection-toggle-account.exchange.cal')),
+        findsNothing,
+      );
+    });
+  });
+
   testWidgets('shows pending IMAP operations in the status bar', (
     tester,
   ) async {

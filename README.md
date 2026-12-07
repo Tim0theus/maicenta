@@ -246,7 +246,8 @@ create their own app registration. The project's IDs live in
 registration is a single multi-tenant Entra ID app ("Accounts in any
 organizational directory and personal Microsoft accounts") with public client
 flows enabled, the redirect URIs listed below, and the delegated permissions
-`Mail.ReadWrite`, `Mail.Send`, `offline_access`, `openid`, `profile`, `email`
+`Mail.ReadWrite`, `Mail.Send`, `Calendars.ReadWrite`, `Contacts.ReadWrite`,
+`Tasks.ReadWrite`, `offline_access`, `openid`, `profile`, `email`
 (Microsoft Graph) plus `IMAP.AccessAsUser.All` and `SMTP.Send` (Office 365
 Exchange Online). The Google registration is a "Desktop app" OAuth client in
 the Google Cloud project `maicenta` with the scopes `openid`, `email`, and
@@ -296,8 +297,17 @@ Current account limitations are important:
   `Mail.ReadWrite` and `Mail.Send` permissions on the same app registration,
   synchronizes with per-folder delta queries, and has no push notifications;
   the regular polling interval applies. On-premises Exchange/EWS, shared
-  mailboxes, delegation, tenant administration, and Exchange calendar/contact
-  sync are not implemented yet.
+  mailboxes, delegation, and tenant administration are not implemented yet.
+- A Microsoft account connected through Graph brings its calendars, contact
+  folders, and Microsoft To Do lists along (delegated `Calendars.ReadWrite`,
+  `Contacts.ReadWrite`, and `Tasks.ReadWrite`); no server address is needed.
+  They synchronize in both directions with every sync pass. Accounts added
+  before this version are offered a one-time new sign-in to grant the
+  access. Single occurrences moved within a series show at their original
+  time, series such as "every second Tuesday" show as monthly and are left
+  unchanged on the server, and Graph's fixed contact slots keep at most three
+  email addresses, two business and two home numbers, and one mobile number.
+  Microsoft accounts connected through IMAP/SMTP do not bring calendars.
 - Incoming synchronization reads every subscribed selectable folder and
   downloads up to 25 recent bounded display bodies per folder on the first
   pass, then up to 25 new or previously incomplete bodies per pass. Compact

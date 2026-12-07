@@ -2521,6 +2521,7 @@ impl SseDecode for crate::api::workspace::MailAccountDto {
         let mut var_aliases =
             <Vec<crate::api::workspace::SenderAliasDto>>::sse_decode(deserializer);
         let mut var_lastSyncAtMs = <Option<i64>>::sse_decode(deserializer);
+        let mut var_calendarAccessMissing = <bool>::sse_decode(deserializer);
         return crate::api::workspace::MailAccountDto {
             id: var_id,
             provider: var_provider,
@@ -2539,6 +2540,7 @@ impl SseDecode for crate::api::workspace::MailAccountDto {
             oauth_provider: var_oauthProvider,
             aliases: var_aliases,
             last_sync_at_ms: var_lastSyncAtMs,
+            calendar_access_missing: var_calendarAccessMissing,
         };
     }
 }
@@ -3684,6 +3686,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace::MailAccountDto {
             self.oauth_provider.into_into_dart().into_dart(),
             self.aliases.into_into_dart().into_dart(),
             self.last_sync_at_ms.into_into_dart().into_dart(),
+            self.calendar_access_missing.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -4514,6 +4517,7 @@ impl SseEncode for crate::api::workspace::MailAccountDto {
         <Option<String>>::sse_encode(self.oauth_provider, serializer);
         <Vec<crate::api::workspace::SenderAliasDto>>::sse_encode(self.aliases, serializer);
         <Option<i64>>::sse_encode(self.last_sync_at_ms, serializer);
+        <bool>::sse_encode(self.calendar_access_missing, serializer);
     }
 }
 

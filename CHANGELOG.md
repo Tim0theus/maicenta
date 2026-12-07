@@ -9,6 +9,12 @@ section of the tagged version into the GitHub Release notes.
 
 ### Added
 
+- Microsoft accounts connected through Microsoft Graph bring their
+  calendars, contact folders, and Microsoft To Do lists along, without a
+  server address. They synchronize in both directions with every sync and
+  belong to the account, so spaces, the calendar toggles, and profile export
+  include them. Accounts added earlier show a button in the calendar, task,
+  and contact panes to sign in once more and grant the access.
 - Spaces (German "Bereiche") such as Work, Apartments, or Private. A space
   groups whole accounts: when it is active, the folders, mails, calendars,
   tasks, and contacts of every other account are hidden. The switcher next
