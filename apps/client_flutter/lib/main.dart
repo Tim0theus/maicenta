@@ -335,6 +335,9 @@ enum MailContextAction {
   move,
 }
 
+/// Entries of the right-click menu of a folder.
+enum FolderContextAction { markAllRead, empty, newFolder, rename, delete }
+
 enum MailSort { received, size, sender, subject }
 
 /// Prefix of the view that lists one account's largest messages.
@@ -2231,6 +2234,103 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     showNotice(context.l10n.shellLocalFolderDeleted, tone: NoticeTone.success);
   }
 
+  /// Permanently deletes every message of [folder] after a confirmation.
+  ///
+  /// Messages whose change still waits for the server stay; on a server
+  /// account the next synchronization removes the messages there as well.
+  Future<void> emptyFolder(MailFolder folder) async {
+    final l10n = context.l10n;
+    final name = mailboxDisplayName(context, folder);
+    final cached = messages
+        .where((message) => message.mailboxId == folder.id)
+        .length;
+    final count = cached > folder.totalCount ? cached : folder.totalCount;
+    if (count == 0) {
+      showNotice(l10n.shellFolderAlreadyEmpty(name));
+      return;
+    }
+    final remote = folder.accountId != 'personal';
+    final confirmed = await confirmDestructive(
+      title: l10n.shellEmptyFolderTitle(name),
+      message: remote
+          ? l10n.shellEmptyFolderRemoteMessage(count)
+          : l10n.shellEmptyFolderLocalMessage(count),
+      confirmLabel: l10n.folderEmpty,
+      confirmKey: const Key('confirm-empty-folder'),
+    );
+    if (!confirmed || !mounted) return;
+    final EmptiedFolder emptied;
+    final List<DemoMessage> kept;
+    try {
+      emptied = await widget.mailDataSource.emptyFolder(folder.id);
+      kept = emptied.kept == 0
+          ? const []
+          : await widget.mailDataSource.loadMailboxMessages(
+              folder.id,
+              offset: 0,
+            );
+    } on Object catch (error) {
+      showPersistenceError(error);
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      messages = [
+        ...messages.where((message) => message.mailboxId != folder.id),
+        ...kept,
+      ];
+      profileSearchResults = profileSearchResults
+          ?.where(
+            (message) =>
+                message.mailboxId != folder.id ||
+                kept.any((keptMessage) => keptMessage.id == message.id),
+          )
+          .toList();
+      final index = folders.indexWhere((entry) => entry.id == folder.id);
+      if (index >= 0) {
+        folders[index] = folders[index].copyWith(
+          totalCount: emptied.kept,
+          unreadCount: kept
+              .where((message) => message.unread && !message.draft)
+              .length,
+        );
+      }
+      selectedMessage = 0;
+    });
+    showNotice(
+      emptied.kept == 0
+          ? l10n.shellFolderEmptied(emptied.removed, name)
+          : l10n.shellFolderEmptiedWithKept(
+              emptied.removed,
+              name,
+              emptied.kept,
+            ),
+      tone: NoticeTone.success,
+    );
+    if (remote && !offlineMode) unawaited(synchronize(automatic: true));
+  }
+
+  Future<void> handleFolderContextAction(
+    MailFolder folder,
+    FolderContextAction action,
+  ) async {
+    switch (action) {
+      case FolderContextAction.markAllRead:
+        selectFolder(folder.id);
+        await markAllRead();
+      case FolderContextAction.empty:
+        await emptyFolder(folder);
+      case FolderContextAction.newFolder:
+        await createFolder();
+      case FolderContextAction.rename:
+        selectFolder(folder.id);
+        await renameFolder();
+      case FolderContextAction.delete:
+        selectFolder(folder.id);
+        await deleteFolder();
+    }
+  }
+
   Future<void> handleNewItem() async {
     switch (module) {
       case WorkspaceModule.mail:
@@ -2591,7 +2691,16 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     await handleComposeResult(result);
   }
 
-  Future<bool> confirmDeletion(String title, String message) async {
+  Future<bool> confirmDeletion(String title, String message) =>
+      confirmDestructive(title: title, message: message);
+
+  /// Asks before an action that cannot be undone; the confirm button is red.
+  Future<bool> confirmDestructive({
+    required String title,
+    required String message,
+    String? confirmLabel,
+    Key confirmKey = const Key('confirm-delete'),
+  }) async {
     final confirmed = await showMaicentaDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -2603,9 +2712,13 @@ class _WorkspaceShellState extends State<WorkspaceShell>
             child: Text(dialogContext.l10n.workspaceCancel),
           ),
           FilledButton(
-            key: const Key('confirm-delete'),
+            key: confirmKey,
+            style: FilledButton.styleFrom(
+              backgroundColor: MaicentaPalette.of(dialogContext).danger,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(dialogContext.l10n.workspaceDelete),
+            child: Text(confirmLabel ?? dialogContext.l10n.workspaceDelete),
           ),
         ],
       ),
@@ -3997,6 +4110,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         onReloadContent: reloadMessageContent,
         onAccountSettings: showAccountSettings,
         onNewFolder: createFolder,
+        onFolderContextAction: (folder, action) =>
+            unawaited(handleFolderContextAction(folder, action)),
         filter: mailFilter,
         onFilterChanged: (value) => setState(() {
           mailFilter = value;
@@ -6917,6 +7032,7 @@ class MailWorkspace extends StatelessWidget {
     required this.onReloadContent,
     required this.onAccountSettings,
     required this.onNewFolder,
+    this.onFolderContextAction,
     required this.filter,
     required this.onFilterChanged,
     this.sort = MailSort.received,
@@ -6974,6 +7090,10 @@ class MailWorkspace extends StatelessWidget {
   final Future<DemoMessage?> Function(DemoMessage message) onReloadContent;
   final VoidCallback onAccountSettings;
   final VoidCallback onNewFolder;
+
+  /// Runs an entry of a folder's right-click menu; `null` disables the menu.
+  final void Function(MailFolder folder, FolderContextAction action)?
+  onFolderContextAction;
   final MailListFilter filter;
   final ValueChanged<MailListFilter> onFilterChanged;
   final MailSort sort;
@@ -7017,6 +7137,7 @@ class MailWorkspace extends StatelessWidget {
                 onFavoriteFolderOrderChanged: onFavoriteFolderOrderChanged,
                 onAccountSettings: onAccountSettings,
                 onNewFolder: onNewFolder,
+                onFolderContextAction: onFolderContextAction,
                 onShowLargestMessages: onShowLargestMessages,
                 module: module,
                 onModuleSelected: onModuleSelected,
@@ -7108,6 +7229,7 @@ class FolderPane extends StatelessWidget {
     required this.onFavoriteFolderOrderChanged,
     required this.onAccountSettings,
     required this.onNewFolder,
+    this.onFolderContextAction,
     this.onShowLargestMessages,
     required this.module,
     required this.onModuleSelected,
@@ -7140,6 +7262,10 @@ class FolderPane extends StatelessWidget {
   final ValueChanged<List<String>> onFavoriteFolderOrderChanged;
   final VoidCallback onAccountSettings;
   final VoidCallback onNewFolder;
+
+  /// Runs an entry of a folder's right-click menu; `null` disables the menu.
+  final void Function(MailFolder folder, FolderContextAction action)?
+  onFolderContextAction;
 
   /// Opens the list of an account's largest emails.
   final ValueChanged<String>? onShowLargestMessages;
@@ -7564,6 +7690,60 @@ class FolderPane extends StatelessWidget {
     );
   }
 
+  Future<void> _showFolderMenu(
+    BuildContext context,
+    MailFolder folder,
+    Offset position,
+  ) async {
+    final l10n = context.l10n;
+    final overlay =
+        Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final ownFolder = folder.accountId == 'personal' && folder.role == 'custom';
+    final emptiable = folder.role == 'trash' || folder.role == 'junk';
+    final action = await showMenu<FolderContextAction>(
+      context: context,
+      position: RelativeRect.fromRect(
+        Rect.fromPoints(position, position),
+        Offset.zero & overlay.size,
+      ),
+      items: [
+        _folderContextItem(
+          action: FolderContextAction.markAllRead,
+          icon: Icons.mark_email_read_outlined,
+          label: l10n.folderMarkAllRead,
+          enabled: folder.unreadCount > 0,
+        ),
+        if (emptiable)
+          _folderContextItem(
+            action: FolderContextAction.empty,
+            icon: Icons.delete_sweep_outlined,
+            label: l10n.folderEmpty,
+            destructive: true,
+          ),
+        const PopupMenuDivider(),
+        _folderContextItem(
+          action: FolderContextAction.newFolder,
+          icon: Icons.create_new_folder_outlined,
+          label: l10n.folderNew,
+        ),
+        if (ownFolder) ...[
+          _folderContextItem(
+            action: FolderContextAction.rename,
+            icon: Icons.drive_file_rename_outline,
+            label: l10n.folderRename,
+          ),
+          _folderContextItem(
+            action: FolderContextAction.delete,
+            icon: Icons.folder_delete_outlined,
+            label: l10n.folderDelete,
+            destructive: true,
+          ),
+        ],
+      ],
+    );
+    if (action != null) onFolderContextAction?.call(folder, action);
+  }
+
   Widget _draggableFolderTile(
     BuildContext context, {
     required MailFolder folder,
@@ -7607,6 +7787,10 @@ class FolderPane extends StatelessWidget {
           count: _folderBadgeCount(folder),
           selected: selectedFolder == folder.id,
           onTap: onSelected,
+          onContextMenu: onFolderContextAction == null
+              ? null
+              : (position) =>
+                    unawaited(_showFolderMenu(context, folder, position)),
         ),
       ),
     );
@@ -7743,6 +7927,7 @@ class FolderTile extends StatelessWidget {
     this.collapsed = false,
     this.onToggleCollapsed,
     this.keyPrefix = 'folder',
+    this.onContextMenu,
   });
 
   final String id;
@@ -7766,11 +7951,17 @@ class FolderTile extends StatelessWidget {
   final ValueChanged<String>? onToggleCollapsed;
   final String keyPrefix;
 
+  /// Opens the folder's right-click menu at the given global position.
+  final ValueChanged<Offset>? onContextMenu;
+
   @override
   Widget build(BuildContext context) {
     return InkWell(
       key: Key('$keyPrefix-$id'),
       onTap: () => onTap(id),
+      onSecondaryTapDown: onContextMenu == null
+          ? null
+          : (details) => onContextMenu!(details.globalPosition),
       child: AnimatedContainer(
         duration: Motion.of(context, Motion.fast),
         curve: Curves.easeOut,
@@ -8532,6 +8723,39 @@ PopupMenuItem<MailContextAction> _mailContextItem({
         ),
         if (trailing != null) Icon(trailing, size: 17, color: color),
       ],
+    ),
+  );
+}
+
+PopupMenuItem<FolderContextAction> _folderContextItem({
+  required FolderContextAction action,
+  required IconData icon,
+  required String label,
+  bool enabled = true,
+  bool destructive = false,
+}) {
+  return PopupMenuItem<FolderContextAction>(
+    key: Key('folder-context-${action.name}'),
+    value: action,
+    enabled: enabled,
+    height: 38,
+    child: Builder(
+      builder: (context) {
+        final color = !enabled
+            ? const Color(0xFF999999)
+            : destructive
+            ? MaicentaPalette.of(context).danger
+            : null;
+        return Row(
+          children: [
+            Icon(icon, size: 18, color: color),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Text(label, style: TextStyle(fontSize: 12, color: color)),
+            ),
+          ],
+        );
+      },
     ),
   );
 }

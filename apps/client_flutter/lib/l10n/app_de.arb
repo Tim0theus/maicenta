@@ -354,6 +354,68 @@
   "ribbonSynchronize": "Synchronisieren",
   "folderShowSubfolders": "Unterordner anzeigen",
   "folderHideSubfolders": "Unterordner ausblenden",
+  "folderMarkAllRead": "Alle als gelesen markieren",
+  "folderEmpty": "Ordner leeren",
+  "folderNew": "Neuer Ordner",
+  "folderRename": "Umbenennen",
+  "folderDelete": "Ordner löschen",
+  "shellEmptyFolderTitle": "„{folder}“ leeren?",
+  "@shellEmptyFolderTitle": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "shellEmptyFolderLocalMessage": "{count, plural, one{1 Nachricht wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.} other{{count} Nachrichten werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.}}",
+  "@shellEmptyFolderLocalMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shellEmptyFolderRemoteMessage": "{count, plural, one{1 Nachricht wird endgültig gelöscht, beim nächsten Abgleich auch auf dem Server. Das lässt sich nicht rückgängig machen.} other{{count} Nachrichten werden endgültig gelöscht, beim nächsten Abgleich auch auf dem Server. Das lässt sich nicht rückgängig machen.}}",
+  "@shellEmptyFolderRemoteMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shellFolderAlreadyEmpty": "„{folder}“ ist bereits leer.",
+  "@shellFolderAlreadyEmpty": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "shellFolderEmptied": "{count, plural, one{1 Nachricht aus „{folder}“ wurde gelöscht.} other{{count} Nachrichten aus „{folder}“ wurden gelöscht.}}",
+  "@shellFolderEmptied": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "shellFolderEmptiedWithKept": "{count, plural, one{1 Nachricht aus „{folder}“ wurde gelöscht; {kept} bleiben, bis ihre Änderungen beim Server angekommen sind.} other{{count} Nachrichten aus „{folder}“ wurden gelöscht; {kept} bleiben, bis ihre Änderungen beim Server angekommen sind.}}",
+  "@shellFolderEmptiedWithKept": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "folder": {
+        "type": "String"
+      },
+      "kept": {
+        "type": "int"
+      }
+    }
+  },
   "messageListCount": "{count} Elemente",
   "@messageListCount": {
     "placeholders": {

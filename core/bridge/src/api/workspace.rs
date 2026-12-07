@@ -34,11 +34,11 @@ use maicenta_graph_connector::{
 };
 use maicenta_mail_connector::{
     ConnectorError, KnownRemoteMessage, MailCredential, OutgoingAttachment, OutgoingMessage,
-    RemoteDraftIdentity, RemoteDraftOperation, RemoteMailboxCheckpoint, RemoteMessage,
-    RemoteMutation, apply_draft_operations, apply_mailbox_mutations, delete_legacy_password,
-    download_attachment_part, download_message_content, load_legacy_password,
-    send_message as send_smtp_message, stable_remote_key, synchronize_mailboxes, test_account,
-    wait_for_mailbox_change,
+    RemoteDraftIdentity, RemoteDraftOperation, RemoteMailboxCheckpoint, RemoteMailboxPurge,
+    RemoteMessage, RemoteMutation, apply_draft_operations, apply_mailbox_mutations,
+    delete_legacy_password, download_attachment_part, download_message_content,
+    load_legacy_password, purge_mailboxes, send_message as send_smtp_message, stable_remote_key,
+    synchronize_mailboxes, test_account, wait_for_mailbox_change,
 };
 use maicenta_rendering::{
     MessageRenderer, RenderPolicy, RenderedMessage, decode_attachment_part,
@@ -1044,6 +1044,36 @@ pub fn load_largest_messages(
         .list_largest_messages(&account_id, mailbox_id.as_ref(), offset, limit)
         .map_err(|error| error.to_string())?;
     message_dtos(&store, summaries)
+}
+
+/// Outcome of emptying a folder.
+pub struct EmptiedMailboxDto {
+    pub removed: u32,
+    /// Messages kept because a change to them still waits for the server.
+    pub kept: u32,
+}
+
+/// Empties a folder: its messages are removed locally at once and, for a
+/// server folder, permanently from the server with the next synchronization.
+/// Messages that reach the folder after this call are not affected.
+///
+/// # Errors
+///
+/// Returns a validation or encrypted-profile storage error.
+pub fn empty_mailbox(
+    database_path: String,
+    mailbox_id: String,
+) -> Result<EmptiedMailboxDto, String> {
+    let mailbox_id = MailboxId::parse(mailbox_id).map_err(|error| error.to_string())?;
+    let now = current_timestamp_ms()?;
+    let emptied = open_profile_store(&database_path)?
+        .empty_mailbox(&mailbox_id, now)
+        .map_err(|error| error.to_string())?;
+    remove_attachment_objects(Path::new(&database_path), &emptied.removed_attachments);
+    Ok(EmptiedMailboxDto {
+        removed: u32::try_from(emptied.removed).unwrap_or(u32::MAX),
+        kept: u32::try_from(emptied.kept).unwrap_or(u32::MAX),
+    })
 }
 
 /// Persists a locally composed message and its body atomically.
@@ -3582,6 +3612,8 @@ async fn synchronize_graph_account(
         }));
     }
 
+    purge_graph_folders(database_path, &account.id, access_token).await?;
+
     let pending_message_ids = open_profile_store(database_path)?
         .pending_mail_mutations(&account.id)
         .map_err(|error| error.to_string())?
@@ -3811,6 +3843,8 @@ async fn synchronize_imap_account(
         }));
     }
 
+    purge_imap_mailboxes(database_path, account, credential).await?;
+
     let pending_message_ids = open_profile_store(database_path)?
         .pending_mail_mutations(&account.id)
         .map_err(|error| error.to_string())?
@@ -4015,6 +4049,82 @@ async fn synchronize_imap_account(
         qresync_mailboxes_synchronized: u32::try_from(qresync_mailboxes_synchronized)
             .unwrap_or(u32::MAX),
     })
+}
+
+/// Purges the folders the user emptied before anything is catalogued again,
+/// so their messages do not come back. A failure stops this account's pass;
+/// the folder stays empty locally and the purge is retried next time.
+async fn purge_imap_mailboxes(
+    database_path: &str,
+    account: &MailAccount,
+    credential: &StoredMailCredential,
+) -> Result<(), String> {
+    let purges = open_profile_store(database_path)?
+        .pending_mailbox_purges(&account.id)
+        .map_err(|error| error.to_string())?;
+    if purges.is_empty() {
+        return Ok(());
+    }
+    let remote = purges
+        .iter()
+        .map(|purge| RemoteMailboxPurge {
+            remote_mailbox: purge.remote_mailbox.clone(),
+            uid_validity: purge.uid_validity,
+            max_uid: purge.max_uid,
+        })
+        .collect::<Vec<_>>();
+    let report = purge_mailboxes(account, credential.connector_credential(), &remote)
+        .await
+        .map_err(|error| error.to_string())?;
+    let mut store = open_profile_store(database_path)?;
+    for remote_mailbox in &report.purged {
+        store
+            .complete_mailbox_purge(&account.id, remote_mailbox)
+            .map_err(|error| error.to_string())?;
+    }
+    match report.failed.first() {
+        Some(failure) => Err(purge_failed(&failure.local_key, &failure.error)),
+        None => Ok(()),
+    }
+}
+
+/// See [`purge_imap_mailboxes`]; a large Graph folder may take several
+/// passes.
+async fn purge_graph_folders(
+    database_path: &str,
+    account_id: &AccountId,
+    access_token: &str,
+) -> Result<(), String> {
+    let purges = open_profile_store(database_path)?
+        .pending_mailbox_purges(account_id)
+        .map_err(|error| error.to_string())?;
+    for purge in purges {
+        let finished = maicenta_graph_connector::purge_folder(
+            access_token,
+            &purge.remote_mailbox,
+            purge.received_before_ms,
+        )
+        .await
+        .map_err(|error| purge_failed(&purge.remote_mailbox, &error.to_string()))?;
+        if !finished {
+            return Err(localized(
+                "Ein geleerter Ordner wird auf dem Server noch gelöscht; der Abgleich setzt danach fort",
+                "An emptied folder is still being deleted on the server; synchronization continues afterwards",
+            )
+            .into());
+        }
+        open_profile_store(database_path)?
+            .complete_mailbox_purge(account_id, &purge.remote_mailbox)
+            .map_err(|error| error.to_string())?;
+    }
+    Ok(())
+}
+
+fn purge_failed(remote_mailbox: &str, error: &str) -> String {
+    localized(
+        format!("Ordner „{remote_mailbox}“ konnte auf dem Server nicht geleert werden: {error}"),
+        format!("Folder “{remote_mailbox}” could not be emptied on the server: {error}"),
+    )
 }
 
 /// Fills in the mailbox sizes of Graph messages that were catalogued without

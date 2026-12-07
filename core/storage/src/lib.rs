@@ -13,10 +13,10 @@ use std::{
 };
 
 use maicenta_application::{
-    ApplicationError, DavConflict, DavItemKind, DavStore, LocalDraftMetadata, LocalDraftStore,
-    MailAccountStore, MailStore, MailSyncStore, PendingDraftAction, PendingDraftOperation,
-    PendingMailMutation, RemoteMailboxSyncState, RemoteMessageIdentity, RemoteMessageMetadata,
-    SecretStore, WorkspaceStore,
+    ApplicationError, DavConflict, DavItemKind, DavStore, EmptiedMailbox, LocalDraftMetadata,
+    LocalDraftStore, MailAccountStore, MailStore, MailSyncStore, PendingDraftAction,
+    PendingDraftOperation, PendingMailMutation, PendingMailboxPurge, RemoteMailboxSyncState,
+    RemoteMessageIdentity, RemoteMessageMetadata, SecretStore, WorkspaceStore,
 };
 use maicenta_domain::{
     AccountId, AttachmentId, CalendarEvent, CollectionId, CollectionKind, Contact, ContactEmail,
@@ -28,7 +28,7 @@ use maicenta_domain::{
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
-const CURRENT_SCHEMA_VERSION: u32 = 23;
+const CURRENT_SCHEMA_VERSION: u32 = 24;
 const SQLITE_HEADER: &[u8; 16] = b"SQLite format 3\0";
 const FAVORITE_MAILBOXES_KEY: &str = "favorite_mailbox_ids";
 const COLLAPSED_MAILBOXES_KEY: &str = "collapsed_mailbox_ids";
@@ -1272,6 +1272,120 @@ impl MailSyncStore for SqliteMailStore {
         }
         refresh_mailbox_counts(&transaction)?;
         transaction.commit().map_err(storage_error)
+    }
+
+    fn empty_mailbox(
+        &mut self,
+        mailbox_id: &MailboxId,
+        now_ms: i64,
+    ) -> Result<EmptiedMailbox, ApplicationError> {
+        let mut connection = self.connection()?;
+        let transaction = connection.transaction().map_err(storage_error)?;
+        let (account_id, remote_name) = transaction
+            .query_row(
+                "SELECT account_id, remote_name FROM mailboxes WHERE id = ?1",
+                [mailbox_id.as_str()],
+                |row| Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?)),
+            )
+            .optional()
+            .map_err(storage_error)?
+            .ok_or(ApplicationError::NotFound)?;
+        let total: i64 = transaction
+            .query_row(
+                "SELECT count(*) FROM messages WHERE mailbox_id = ?1",
+                [mailbox_id.as_str()],
+                |row| row.get(0),
+            )
+            .map_err(storage_error)?;
+        let total = usize::try_from(total).unwrap_or_default();
+        let removable = {
+            let mut statement = transaction
+                .prepare(
+                    "SELECT id FROM messages
+                     WHERE mailbox_id = ?1
+                       AND id NOT IN (SELECT message_id FROM pending_mail_mutations)
+                       AND id NOT IN (SELECT message_id FROM pending_draft_operations)",
+                )
+                .map_err(storage_error)?;
+            let rows = statement
+                .query_map([mailbox_id.as_str()], |row| row.get::<_, String>(0))
+                .map_err(storage_error)?;
+            rows.collect::<Result<Vec<_>, _>>().map_err(storage_error)?
+        };
+        let is_remote = transaction
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM mail_accounts WHERE id = ?1)",
+                [&account_id],
+                |row| row.get::<_, bool>(0),
+            )
+            .map_err(storage_error)?;
+        if let (true, Some(remote_mailbox)) = (is_remote, remote_name) {
+            let (uid_validity, max_uid) =
+                known_mailbox_uids(&transaction, &account_id, &remote_mailbox)?;
+            transaction
+                .execute(
+                    "INSERT INTO pending_mailbox_purges (
+                        account_id, remote_mailbox, uid_validity, max_uid, received_before_ms
+                     )
+                     VALUES (?1, ?2, ?3, ?4, ?5)
+                     ON CONFLICT(account_id, remote_mailbox) DO UPDATE SET
+                        uid_validity = excluded.uid_validity,
+                        max_uid = excluded.max_uid,
+                        received_before_ms = excluded.received_before_ms",
+                    params![account_id, remote_mailbox, uid_validity, max_uid, now_ms],
+                )
+                .map_err(storage_error)?;
+        }
+        let removed_attachments = delete_remote_message_ids(&transaction, &removable)?;
+        refresh_mailbox_counts(&transaction)?;
+        transaction.commit().map_err(storage_error)?;
+        Ok(EmptiedMailbox {
+            removed: removable.len(),
+            kept: total.saturating_sub(removable.len()),
+            removed_attachments,
+        })
+    }
+
+    fn pending_mailbox_purges(
+        &self,
+        account_id: &AccountId,
+    ) -> Result<Vec<PendingMailboxPurge>, ApplicationError> {
+        let connection = self.connection()?;
+        let mut statement = connection
+            .prepare(
+                "SELECT remote_mailbox, uid_validity, max_uid, received_before_ms
+                 FROM pending_mailbox_purges
+                 WHERE account_id = ?1
+                 ORDER BY remote_mailbox",
+            )
+            .map_err(storage_error)?;
+        let rows = statement
+            .query_map([account_id.as_str()], |row| {
+                Ok(PendingMailboxPurge {
+                    account_id: account_id.clone(),
+                    remote_mailbox: row.get(0)?,
+                    uid_validity: row.get(1)?,
+                    max_uid: row.get(2)?,
+                    received_before_ms: row.get(3)?,
+                })
+            })
+            .map_err(storage_error)?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(storage_error)
+    }
+
+    fn complete_mailbox_purge(
+        &mut self,
+        account_id: &AccountId,
+        remote_mailbox: &str,
+    ) -> Result<(), ApplicationError> {
+        self.connection()?
+            .execute(
+                "DELETE FROM pending_mailbox_purges
+                 WHERE account_id = ?1 AND remote_mailbox = ?2",
+                params![account_id.as_str(), remote_mailbox],
+            )
+            .map(|_| ())
+            .map_err(storage_error)
     }
 
     fn record_message_sizes(&mut self, sizes: &[(MessageId, u64)]) -> Result<(), ApplicationError> {
@@ -3759,6 +3873,51 @@ fn raw_attachment(row: &rusqlite::Row<'_>) -> rusqlite::Result<RawAttachment> {
     ))
 }
 
+/// UID validity and the highest UID of an IMAP mailbox known locally: the
+/// last `UIDNEXT` covers messages that were never catalogued, the cached
+/// UIDs those catalogued since. `None` for Graph folders and folders never
+/// synchronized.
+fn known_mailbox_uids(
+    transaction: &rusqlite::Transaction<'_>,
+    account_id: &str,
+    remote_mailbox: &str,
+) -> Result<(Option<u32>, Option<u32>), ApplicationError> {
+    let state = transaction
+        .query_row(
+            "SELECT uid_validity, uid_next FROM remote_mailbox_sync_states
+             WHERE account_id = ?1 AND remote_mailbox = ?2",
+            params![account_id, remote_mailbox],
+            |row| Ok((row.get::<_, u32>(0)?, row.get::<_, Option<u32>>(1)?)),
+        )
+        .optional()
+        .map_err(storage_error)?;
+    let cached = transaction
+        .query_row(
+            "SELECT uid_validity, max(remote_uid) FROM remote_messages
+             WHERE account_id = ?1 AND remote_mailbox = ?2 AND remote_uid IS NOT NULL
+             GROUP BY uid_validity
+             ORDER BY max(remote_uid) DESC
+             LIMIT 1",
+            params![account_id, remote_mailbox],
+            |row| Ok((row.get::<_, u32>(0)?, row.get::<_, u32>(1)?)),
+        )
+        .optional()
+        .map_err(storage_error)?;
+    Ok(match (state, cached) {
+        (Some((validity, Some(uid_next))), cached) => {
+            let cached_max = cached
+                .filter(|(cached_validity, _)| *cached_validity == validity)
+                .map_or(0, |(_, uid)| uid);
+            (
+                Some(validity),
+                Some(uid_next.saturating_sub(1).max(cached_max)),
+            )
+        }
+        (_, Some((validity, uid))) => (Some(validity), Some(uid)),
+        _ => (None, None),
+    })
+}
+
 fn delete_remote_message_ids(
     transaction: &rusqlite::Transaction<'_>,
     message_ids: &[String],
@@ -4048,6 +4207,10 @@ fn migrate(
 
     if version < 23 {
         apply_migration_v23(connection)?;
+    }
+
+    if version < 24 {
+        apply_migration_v24(connection)?;
     }
 
     Ok(())
@@ -5529,6 +5692,30 @@ fn apply_migration_v23(connection: &mut Connection) -> Result<(), ApplicationErr
     transaction.commit().map_err(storage_error)
 }
 
+/// Remembers folders the user emptied until the server removed their
+/// messages too.
+fn apply_migration_v24(connection: &mut Connection) -> Result<(), ApplicationError> {
+    let transaction = connection.transaction().map_err(storage_error)?;
+    transaction
+        .execute_batch(
+            "
+            CREATE TABLE IF NOT EXISTS pending_mailbox_purges (
+                account_id TEXT NOT NULL,
+                remote_mailbox TEXT NOT NULL CHECK (length(remote_mailbox) > 0),
+                uid_validity INTEGER
+                    CHECK (uid_validity BETWEEN 0 AND 4294967295),
+                max_uid INTEGER
+                    CHECK (max_uid BETWEEN 0 AND 4294967295),
+                received_before_ms INTEGER NOT NULL,
+                PRIMARY KEY (account_id, remote_mailbox)
+            ) STRICT;
+            PRAGMA user_version = 24;
+            ",
+        )
+        .map_err(storage_error)?;
+    transaction.commit().map_err(storage_error)
+}
+
 fn rebuild_dav_collections(connection: &mut Connection) -> Result<(), ApplicationError> {
     let transaction = connection.transaction().map_err(storage_error)?;
     transaction
@@ -5959,7 +6146,7 @@ mod tests {
 
     use maicenta_application::{
         ApplicationError, DavStore, LocalDraftMetadata, LocalDraftStore, MailAccountStore,
-        MailStore, MailSyncStore, PendingDraftAction, RemoteMailboxSyncState,
+        MailStore, MailSyncStore, PendingDraftAction, PendingMailboxPurge, RemoteMailboxSyncState,
         RemoteMessageIdentity, RemoteMessageMetadata, SecretStore, WorkspaceStore,
     };
     use maicenta_domain::{
@@ -6839,6 +7026,110 @@ mod tests {
         assert_eq!(
             store.schema_version().expect("schema version"),
             CURRENT_SCHEMA_VERSION
+        );
+    }
+
+    #[test]
+    fn emptying_a_folder_removes_its_mail_and_remembers_the_server_purge() {
+        let mut store = SqliteMailStore::open_in_memory().expect("profile");
+        let account = mail_account();
+        store.save_mail_account(&account).expect("save account");
+        let trash = Mailbox {
+            id: MailboxId::parse("work-account.trash").expect("valid id"),
+            account_id: account.id.clone(),
+            display_name: "Papierkorb".into(),
+            remote_name: Some("Trash".into()),
+            role: MailboxRole::Trash,
+            unread_count: 0,
+            total_count: 2,
+        };
+        store
+            .save_mailboxes(std::slice::from_ref(&trash))
+            .expect("mailbox");
+        store
+            .save_remote_mailbox_sync_state(&RemoteMailboxSyncState {
+                account_id: account.id.clone(),
+                remote_mailbox: "Trash".into(),
+                uid_validity: 42,
+                uid_next: Some(90),
+                highest_modseq: None,
+                delta_cursor: None,
+                catalog_complete: true,
+                last_full_reconcile_at_ms: 0,
+            })
+            .expect("state");
+        for (id, uid) in [("old", 7), ("moving", 8)] {
+            let summary = MessageSummary {
+                id: MessageId::parse(id).expect("valid id"),
+                account_id: account.id.clone(),
+                mailbox_id: trash.id.clone(),
+                ..summary()
+            };
+            let body = MessageBody {
+                message_id: summary.id.clone(),
+                plain_text: Some("Text".into()),
+                sanitized_html: None,
+            };
+            let recipients = MessageRecipients {
+                message_id: summary.id.clone(),
+                to: String::new(),
+                cc: String::new(),
+                bcc: String::new(),
+            };
+            let metadata = RemoteMessageMetadata {
+                account_id: account.id.clone(),
+                remote_mailbox: "Trash".into(),
+                identity: RemoteMessageIdentity::ImapUid {
+                    uid_validity: 42,
+                    uid,
+                },
+                ..remote_metadata(summary.id.clone())
+            };
+            store
+                .save_remote_message(&summary, &body, &recipients, &metadata, &[])
+                .expect("remote message");
+        }
+        // A change that still waits for the server keeps its message.
+        store
+            .update_message_state(
+                &MessageId::parse("moving").expect("valid id"),
+                &trash.id,
+                false,
+                true,
+            )
+            .expect("pending change");
+
+        let emptied = store
+            .empty_mailbox(&trash.id, 1_796_647_505_900)
+            .expect("empty");
+
+        assert_eq!((emptied.removed, emptied.kept), (1, 1));
+        assert_eq!(
+            store
+                .message_summary(&MessageId::parse("old").expect("valid id"))
+                .map(|_| ()),
+            Err(ApplicationError::NotFound)
+        );
+        let purges = store.pending_mailbox_purges(&account.id).expect("purges");
+        assert_eq!(
+            purges,
+            [PendingMailboxPurge {
+                account_id: account.id.clone(),
+                remote_mailbox: "Trash".into(),
+                uid_validity: Some(42),
+                max_uid: Some(89),
+                received_before_ms: 1_796_647_505_900,
+            }]
+        );
+        store
+            .complete_mailbox_purge(&account.id, "Trash")
+            .expect("complete");
+        assert_eq!(store.pending_mailbox_purges(&account.id), Ok(Vec::new()));
+        assert_eq!(
+            store
+                .empty_mailbox(&MailboxId::parse("missing").expect("valid id"), 0)
+                .map(|_| ()),
+            Err(ApplicationError::NotFound)
         );
     }
 

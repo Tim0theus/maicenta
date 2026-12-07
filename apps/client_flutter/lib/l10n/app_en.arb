@@ -262,6 +262,17 @@
   "ribbonSynchronize": "Sync",
   "folderShowSubfolders": "Show subfolders",
   "folderHideSubfolders": "Hide subfolders",
+  "folderMarkAllRead": "Mark all as read",
+  "folderEmpty": "Empty folder",
+  "folderNew": "New folder",
+  "folderRename": "Rename",
+  "folderDelete": "Delete folder",
+  "shellEmptyFolderTitle": "Empty “{folder}”?",
+  "shellEmptyFolderLocalMessage": "{count, plural, one{1 message will be deleted permanently. This cannot be undone.} other{{count} messages will be deleted permanently. This cannot be undone.}}",
+  "shellEmptyFolderRemoteMessage": "{count, plural, one{1 message will be deleted permanently, on the server as well with the next sync. This cannot be undone.} other{{count} messages will be deleted permanently, on the server as well with the next sync. This cannot be undone.}}",
+  "shellFolderAlreadyEmpty": "“{folder}” is already empty.",
+  "shellFolderEmptied": "{count, plural, one{1 message was deleted from “{folder}”.} other{{count} messages were deleted from “{folder}”.}}",
+  "shellFolderEmptiedWithKept": "{count, plural, one{1 message was deleted from “{folder}”; {kept} stay until their changes reach the server.} other{{count} messages were deleted from “{folder}”; {kept} stay until their changes reach the server.}}",
   "messageListCount": "{count, plural, one{{count} item} other{{count} items}}",
   "@messageListCount": {
     "placeholders": {

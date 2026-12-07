@@ -302,6 +302,25 @@ pub struct FailedMutation {
     pub error: String,
 }
 
+/// A mailbox the user emptied: every message up to `max_uid` is removed
+/// from the server. Messages that arrived later have higher UIDs and stay.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RemoteMailboxPurge {
+    pub remote_mailbox: String,
+    /// UID validity and highest UID known when the mailbox was emptied;
+    /// `None` when the mailbox was never synchronized, so nothing of it was
+    /// shown or can be purged.
+    pub uid_validity: Option<u32>,
+    pub max_uid: Option<u32>,
+}
+
+/// Per-mailbox outcome of purging emptied mailboxes.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct PurgeReport {
+    pub purged: Vec<String>,
+    pub failed: Vec<FailedMutation>,
+}
+
 /// Per-message outcome of applying a persistent mutation queue.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MutationReport {
@@ -838,6 +857,123 @@ pub async fn apply_mailbox_mutations(
     )
     .await
     .map_err(|_| ConnectorError::Connection("IMAP mutation synchronization timed out".into()))?
+}
+
+/// Permanently removes the messages of emptied mailboxes from the server.
+///
+/// Each mailbox is purged up to the highest UID known when it was emptied,
+/// with `UID EXPUNGE` where the server supports UIDPLUS. A mailbox whose UID
+/// validity changed is left alone: its old UIDs no longer identify the
+/// messages the user saw.
+///
+/// # Errors
+///
+/// Returns a connection or authentication error when an IMAP session cannot
+/// be established. Per-mailbox failures are returned in
+/// [`PurgeReport::failed`].
+pub async fn purge_mailboxes(
+    account: &MailAccount,
+    credential: MailCredential<'_>,
+    purges: &[RemoteMailboxPurge],
+) -> Result<PurgeReport, ConnectorError> {
+    if purges.is_empty() {
+        return Ok(PurgeReport::default());
+    }
+    tokio::time::timeout(OPERATION_TIMEOUT, async {
+        validate_account(account)?;
+        match account.imap_security {
+            TransportSecurity::Tls => {
+                let mut session = login_imap_tls(account, credential).await?;
+                let result = purge_in_session(&mut session, purges).await;
+                let _ = session.logout().await;
+                result
+            }
+            TransportSecurity::StartTls => {
+                let mut session = login_imap_starttls(account, credential).await?;
+                let result = purge_in_session(&mut session, purges).await;
+                let _ = session.logout().await;
+                result
+            }
+        }
+    })
+    .await
+    .map_err(|_| ConnectorError::Connection("IMAP mailbox purge timed out".into()))?
+}
+
+async fn purge_in_session<T>(
+    session: &mut Session<T>,
+    purges: &[RemoteMailboxPurge],
+) -> Result<PurgeReport, ConnectorError>
+where
+    T: AsyncRead + AsyncWrite + Unpin + Debug + Send,
+{
+    let has_uid_plus = session
+        .capabilities()
+        .await
+        .map_err(|error| ConnectorError::Protocol(error.to_string()))?
+        .has_str("UIDPLUS");
+    let mut report = PurgeReport::default();
+    for purge in purges {
+        match purge_one_mailbox(session, purge, has_uid_plus).await {
+            Ok(()) => report.purged.push(purge.remote_mailbox.clone()),
+            Err(error) => report.failed.push(FailedMutation {
+                local_key: purge.remote_mailbox.clone(),
+                error,
+            }),
+        }
+    }
+    Ok(report)
+}
+
+async fn purge_one_mailbox<T>(
+    session: &mut Session<T>,
+    purge: &RemoteMailboxPurge,
+    has_uid_plus: bool,
+) -> Result<(), String>
+where
+    T: AsyncRead + AsyncWrite + Unpin + Debug + Send,
+{
+    let (Some(uid_validity), Some(max_uid)) = (purge.uid_validity, purge.max_uid) else {
+        return Ok(());
+    };
+    if max_uid == 0 {
+        return Ok(());
+    }
+    let selected = session
+        .select(&purge.remote_mailbox)
+        .await
+        .map_err(|error| error.to_string())?;
+    if selected.uid_validity != Some(uid_validity) {
+        return Ok(());
+    }
+    let range = format!("1:{max_uid}");
+    session
+        .uid_store(&range, "+FLAGS.SILENT (\\Deleted)")
+        .await
+        .map_err(|error| error.to_string())?
+        .try_collect::<Vec<_>>()
+        .await
+        .map_err(|error| error.to_string())?;
+    // Without UIDPLUS a plain EXPUNGE also removes messages another client
+    // marked as deleted in this mailbox, which the user is emptying anyway.
+    if has_uid_plus {
+        session
+            .uid_expunge(&range)
+            .await
+            .map_err(|error| error.to_string())?
+            .try_collect::<Vec<_>>()
+            .await
+            .map_err(|error| error.to_string())?;
+    } else {
+        session
+            .expunge()
+            .await
+            .map_err(|error| error.to_string())?
+            .try_collect::<Vec<_>>()
+            .await
+            .map_err(|error| error.to_string())?;
+    }
+    Ok(())
 }
 
 /// Uploads, replaces, or removes locally editable drafts through IMAP. A

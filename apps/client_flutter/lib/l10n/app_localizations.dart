@@ -1200,6 +1200,72 @@ abstract class AppLocalizations {
   /// **'Unterordner ausblenden'**
   String get folderHideSubfolders;
 
+  /// No description provided for @folderMarkAllRead.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle als gelesen markieren'**
+  String get folderMarkAllRead;
+
+  /// No description provided for @folderEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Ordner leeren'**
+  String get folderEmpty;
+
+  /// No description provided for @folderNew.
+  ///
+  /// In de, this message translates to:
+  /// **'Neuer Ordner'**
+  String get folderNew;
+
+  /// No description provided for @folderRename.
+  ///
+  /// In de, this message translates to:
+  /// **'Umbenennen'**
+  String get folderRename;
+
+  /// No description provided for @folderDelete.
+  ///
+  /// In de, this message translates to:
+  /// **'Ordner löschen'**
+  String get folderDelete;
+
+  /// No description provided for @shellEmptyFolderTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'„{folder}“ leeren?'**
+  String shellEmptyFolderTitle(String folder);
+
+  /// No description provided for @shellEmptyFolderLocalMessage.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, one{1 Nachricht wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.} other{{count} Nachrichten werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.}}'**
+  String shellEmptyFolderLocalMessage(int count);
+
+  /// No description provided for @shellEmptyFolderRemoteMessage.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, one{1 Nachricht wird endgültig gelöscht, beim nächsten Abgleich auch auf dem Server. Das lässt sich nicht rückgängig machen.} other{{count} Nachrichten werden endgültig gelöscht, beim nächsten Abgleich auch auf dem Server. Das lässt sich nicht rückgängig machen.}}'**
+  String shellEmptyFolderRemoteMessage(int count);
+
+  /// No description provided for @shellFolderAlreadyEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'„{folder}“ ist bereits leer.'**
+  String shellFolderAlreadyEmpty(String folder);
+
+  /// No description provided for @shellFolderEmptied.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, one{1 Nachricht aus „{folder}“ wurde gelöscht.} other{{count} Nachrichten aus „{folder}“ wurden gelöscht.}}'**
+  String shellFolderEmptied(int count, String folder);
+
+  /// No description provided for @shellFolderEmptiedWithKept.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, one{1 Nachricht aus „{folder}“ wurde gelöscht; {kept} bleiben, bis ihre Änderungen beim Server angekommen sind.} other{{count} Nachrichten aus „{folder}“ wurden gelöscht; {kept} bleiben, bis ihre Änderungen beim Server angekommen sind.}}'**
+  String shellFolderEmptiedWithKept(int count, String folder, int kept);
+
   /// No description provided for @messageListCount.
   ///
   /// In de, this message translates to:

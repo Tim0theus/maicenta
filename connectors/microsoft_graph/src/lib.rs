@@ -60,6 +60,11 @@ const MAX_GRAPH_ID_LENGTH: usize = 1_024;
 /// `PidTagMessageSize`: the size of the complete message in the mailbox.
 const MESSAGE_SIZE_PROPERTY: &str = "Integer 0x0E08";
 const SIZE_PAGE_SIZE: usize = 250;
+/// Graph accepts at most 20 requests in one `$batch`.
+const PURGE_BATCH_SIZE: usize = 20;
+const PURGE_PAGE_SIZE: usize = 100;
+/// Listing rounds per call; a larger folder is finished on the next pass.
+const MAX_PURGE_ROUNDS: usize = 50;
 const MAX_SIZE_PAGES_PER_PASS: usize = 40;
 
 const MESSAGE_SELECT: &str = "id,parentFolderId,subject,from,toRecipients,ccRecipients,\
@@ -303,6 +308,127 @@ pub async fn fetch_message_sizes(
     })
     .await
     .map_err(|_| ConnectorError::Connection("Microsoft Graph size lookup timed out".into()))?
+}
+
+/// Permanently deletes the messages of an emptied folder that were received
+/// up to `received_before_ms`; later messages stay.
+///
+/// Returns `true` once no such message is left, or `false` when the folder
+/// is large and the next pass has to continue.
+///
+/// # Errors
+///
+/// Returns a categorized authentication, connection, or protocol error, also
+/// when Graph refuses to delete one of the messages.
+pub async fn purge_folder(
+    access_token: &str,
+    folder_id: &str,
+    received_before_ms: i64,
+) -> Result<bool, ConnectorError> {
+    validate_graph_id(folder_id, "folder")?;
+    let client = GraphClient::new(access_token)?;
+    let cutoff = iso8601_from_ms(received_before_ms);
+    tokio::time::timeout(SYNC_OPERATION_TIMEOUT, async {
+        for _ in 0..MAX_PURGE_ROUNDS {
+            let page = client
+                .get_json(&format!(
+                    "{GRAPH_BASE}/me/mailFolders/{}/messages?$top={PURGE_PAGE_SIZE}&$select=id\
+                     &$filter=receivedDateTime le {cutoff}",
+                    escape_path(folder_id)
+                ))
+                .await?;
+            let ids = page
+                .get("value")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|item| item.get("id").and_then(Value::as_str))
+                .filter(|id| validate_graph_id(id, "message").is_ok())
+                .map(str::to_owned)
+                .collect::<Vec<_>>();
+            if ids.is_empty() {
+                return Ok(true);
+            }
+            for chunk in ids.chunks(PURGE_BATCH_SIZE) {
+                let requests = chunk
+                    .iter()
+                    .enumerate()
+                    .map(|(index, id)| {
+                        json!({
+                            "id": index.to_string(),
+                            "method": "POST",
+                            "url": format!("/me/messages/{}/permanentDelete", escape_path(id)),
+                            "headers": { "Prefer": "IdType=\"ImmutableId\"" },
+                        })
+                    })
+                    .collect::<Vec<_>>();
+                let response = client
+                    .post_json(
+                        &format!("{GRAPH_BASE}/$batch"),
+                        &json!({ "requests": requests }),
+                    )
+                    .await?;
+                if let Some(error) = batch_failure(&response) {
+                    return Err(error);
+                }
+            }
+        }
+        Ok(false)
+    })
+    .await
+    .map_err(|_| ConnectorError::Connection("Microsoft Graph folder purge timed out".into()))?
+}
+
+/// The first failed request of a `$batch` response. A message that is
+/// already gone counts as deleted.
+fn batch_failure(response: &Value) -> Option<ConnectorError> {
+    let responses = response.get("responses")?.as_array()?;
+    responses.iter().find_map(|entry| {
+        let status = entry.get("status").and_then(Value::as_u64).unwrap_or(0);
+        if (200..300).contains(&status) || status == 404 {
+            return None;
+        }
+        let detail = entry
+            .pointer("/body/error/message")
+            .and_then(Value::as_str)
+            .map_or_else(
+                || format!("HTTP {status}"),
+                |message| message.chars().take(300).collect(),
+            );
+        Some(match status {
+            401 => ConnectorError::Authentication(detail),
+            429 | 500..=599 => ConnectorError::Connection(detail),
+            _ => ConnectorError::Protocol(detail),
+        })
+    })
+}
+
+/// Formats Unix milliseconds as an ISO 8601 UTC timestamp for `$filter`.
+fn iso8601_from_ms(milliseconds: i64) -> String {
+    let seconds = milliseconds.div_euclid(1_000);
+    let days = seconds.div_euclid(86_400);
+    let second_of_day = seconds.rem_euclid(86_400);
+    // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
+    let shifted = days + 719_468;
+    let era = shifted.div_euclid(146_097);
+    let day_of_era = shifted.rem_euclid(146_097);
+    let year_of_era =
+        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let month_index = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * month_index + 2) / 5 + 1;
+    let month = if month_index < 10 {
+        month_index + 3
+    } else {
+        month_index - 9
+    };
+    let year = year_of_era + era * 400 + i64::from(month <= 2);
+    format!(
+        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",
+        second_of_day / 3_600,
+        second_of_day % 3_600 / 60,
+        second_of_day % 60
+    )
 }
 
 /// The `PidTagMessageSize` value of a listed message, if Graph returned it.
@@ -1700,10 +1826,34 @@ mod tests {
     use serde_json::json;
 
     use super::{
-        build_renderable_mime, encode_header_text, escape_path, message_flags, message_size,
-        rfc2822_from_iso8601, validate_graph_id, validate_graph_url,
+        batch_failure, build_renderable_mime, encode_header_text, escape_path, iso8601_from_ms,
+        message_flags, message_size, rfc2822_from_iso8601, validate_graph_id, validate_graph_url,
     };
     use maicenta_domain::MessageFlag;
+
+    #[test]
+    fn formats_filter_timestamps() {
+        assert_eq!(iso8601_from_ms(0), "1970-01-01T00:00:00Z");
+        assert_eq!(iso8601_from_ms(1_796_647_505_900), "2026-12-07T12:45:05Z");
+        assert_eq!(iso8601_from_ms(951_782_400_000), "2000-02-29T00:00:00Z");
+    }
+
+    #[test]
+    fn reports_the_first_failed_batch_request() {
+        let deleted = json!({ "responses": [
+            { "id": "0", "status": 204 },
+            { "id": "1", "status": 404 }
+        ]});
+        assert!(batch_failure(&deleted).is_none());
+        let throttled = json!({ "responses": [
+            { "id": "0", "status": 204 },
+            { "id": "1", "status": 429, "body": { "error": { "message": "slow down" } } }
+        ]});
+        assert!(matches!(
+            batch_failure(&throttled),
+            Some(super::ConnectorError::Connection(detail)) if detail == "slow down"
+        ));
+    }
 
     #[test]
     fn reads_the_message_size_property() {

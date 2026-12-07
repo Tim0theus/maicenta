@@ -116,6 +116,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DraftSyncDto dco_decode_draft_sync_dto(dynamic raw);
 
   @protected
+  EmptiedMailboxDto dco_decode_emptied_mailbox_dto(dynamic raw);
+
+  @protected
   int dco_decode_i_32(dynamic raw);
 
   @protected
@@ -387,6 +390,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DraftSyncDto sse_decode_draft_sync_dto(SseDeserializer deserializer);
+
+  @protected
+  EmptiedMailboxDto sse_decode_emptied_mailbox_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   int sse_decode_i_32(SseDeserializer deserializer);
@@ -728,6 +736,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_draft_sync_dto(DraftSyncDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_emptied_mailbox_dto(
+    EmptiedMailboxDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_i_32(int self, SseSerializer serializer);

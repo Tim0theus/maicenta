@@ -652,6 +652,81 @@ class AppLocalizationsDe extends AppLocalizations {
   String get folderHideSubfolders => 'Unterordner ausblenden';
 
   @override
+  String get folderMarkAllRead => 'Alle als gelesen markieren';
+
+  @override
+  String get folderEmpty => 'Ordner leeren';
+
+  @override
+  String get folderNew => 'Neuer Ordner';
+
+  @override
+  String get folderRename => 'Umbenennen';
+
+  @override
+  String get folderDelete => 'Ordner löschen';
+
+  @override
+  String shellEmptyFolderTitle(String folder) {
+    return '„$folder“ leeren?';
+  }
+
+  @override
+  String shellEmptyFolderLocalMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Nachrichten werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.',
+      one:
+          '1 Nachricht wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String shellEmptyFolderRemoteMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Nachrichten werden endgültig gelöscht, beim nächsten Abgleich auch auf dem Server. Das lässt sich nicht rückgängig machen.',
+      one:
+          '1 Nachricht wird endgültig gelöscht, beim nächsten Abgleich auch auf dem Server. Das lässt sich nicht rückgängig machen.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String shellFolderAlreadyEmpty(String folder) {
+    return '„$folder“ ist bereits leer.';
+  }
+
+  @override
+  String shellFolderEmptied(int count, String folder) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Nachrichten aus „$folder“ wurden gelöscht.',
+      one: '1 Nachricht aus „$folder“ wurde gelöscht.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String shellFolderEmptiedWithKept(int count, String folder, int kept) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Nachrichten aus „$folder“ wurden gelöscht; $kept bleiben, bis ihre Änderungen beim Server angekommen sind.',
+      one:
+          '1 Nachricht aus „$folder“ wurde gelöscht; $kept bleiben, bis ihre Änderungen beim Server angekommen sind.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String messageListCount(int count) {
     return '$count Elemente';
   }

@@ -462,6 +462,122 @@ void main() {
     });
   });
 
+  group('folder context menu', () {
+    DemoMessage mail(String id, String mailboxId) => DemoMessage(
+      id: id,
+      mailboxId: mailboxId,
+      sender: 'Absender $id',
+      email: 'sender@example.org',
+      subject: 'Betreff $id',
+      preview: '',
+      body: '<p>$id</p>',
+      time: '10:00',
+    );
+
+    RecordingMailDataSource trashSource() => RecordingMailDataSource(
+      configuredFolders: const [
+        MailFolder(
+          id: 'personal.inbox',
+          displayName: 'Posteingang',
+          role: 'inbox',
+          unreadCount: 0,
+          totalCount: 1,
+        ),
+        MailFolder(
+          id: 'personal.trash',
+          displayName: 'Papierkorb',
+          role: 'trash',
+          unreadCount: 1,
+          totalCount: 2,
+        ),
+      ],
+      configuredFavoriteFolderIds: const [],
+      configuredMessages: [
+        mail('keep', 'personal.inbox'),
+        mail('old', 'personal.trash'),
+        mail('older', 'personal.trash'),
+      ],
+    );
+
+    Future<RecordingMailDataSource> pumpWorkspace(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final dataSource = trashSource();
+      await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+      await tester.pumpAndSettle();
+      return dataSource;
+    }
+
+    Finder row(String id) => find.descendant(
+      of: find.byType(MessageTile),
+      matching: find.text('Betreff $id'),
+    );
+
+    Future<void> rightClick(WidgetTester tester, String folderId) async {
+      await tester.tapAt(
+        tester.getCenter(find.byKey(Key('folder-$folderId')).first),
+        buttons: kSecondaryMouseButton,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('only trash and junk offer to empty the folder', (
+      tester,
+    ) async {
+      await pumpWorkspace(tester);
+      await rightClick(tester, 'personal.inbox');
+      expect(find.byKey(const Key('folder-context-markAllRead')), findsOne);
+      expect(find.byKey(const Key('folder-context-newFolder')), findsOne);
+      expect(find.byKey(const Key('folder-context-empty')), findsNothing);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+
+      await rightClick(tester, 'personal.trash');
+      expect(find.byKey(const Key('folder-context-empty')), findsOne);
+      expect(find.text('Ordner leeren'), findsOne);
+    });
+
+    testWidgets('emptying the trash asks first and removes its mails', (
+      tester,
+    ) async {
+      final dataSource = await pumpWorkspace(tester);
+      await tester.tap(find.byKey(const Key('folder-personal.trash')).first);
+      await tester.pumpAndSettle();
+      expect(row('old'), findsOne);
+
+      await rightClick(tester, 'personal.trash');
+      await tester.tap(find.byKey(const Key('folder-context-empty')));
+      await tester.pumpAndSettle();
+      expect(find.text('„Papierkorb“ leeren?'), findsOne);
+      expect(find.textContaining('2 Nachrichten werden endgültig'), findsOne);
+
+      await tester.tap(find.text('Abbrechen'));
+      await tester.pumpAndSettle();
+      expect(dataSource.emptiedFolders, isEmpty);
+      expect(row('old'), findsOne);
+
+      await rightClick(tester, 'personal.trash');
+      await tester.tap(find.byKey(const Key('folder-context-empty')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-empty-folder')));
+      await tester.pumpAndSettle();
+
+      expect(dataSource.emptiedFolders, ['personal.trash']);
+      expect(row('old'), findsNothing);
+      expect(row('older'), findsNothing);
+      expect(
+        find.text('2 Nachrichten aus „Papierkorb“ wurden gelöscht.'),
+        findsOne,
+      );
+
+      await tester.tap(find.byKey(const Key('folder-personal.inbox')).first);
+      await tester.pumpAndSettle();
+      expect(row('keep'), findsOne);
+    });
+  });
+
   group('message sizes', () {
     const account = MailAccountConfig(
       id: 'account.work',
@@ -4828,6 +4944,7 @@ class RecordingMailDataSource implements MailDataSource {
   int loadMessageContentCalls = 0;
   int loadMailboxPageCalls = 0;
   final largestRequests = <(String, String?, int)>[];
+  final emptiedFolders = <String>[];
   final List<DemoMessage> updatedMessages = [];
   final List<List<String>> favoriteFolderSaves = [];
   final List<bool> darkModeSaves = [];
@@ -5082,6 +5199,17 @@ class RecordingMailDataSource implements MailDataSource {
 
   @override
   Future<void> deleteFolder(String folderId, String fallbackFolderId) async {}
+
+  @override
+  Future<EmptiedFolder> emptyFolder(String folderId) async {
+    emptiedFolders.add(folderId);
+    return EmptiedFolder(
+      removed: configuredMessages
+          .where((message) => message.mailboxId == folderId)
+          .length,
+      kept: 0,
+    );
+  }
 
   @override
   Future<void> saveFavoriteFolders(List<String> folderIds) async {
