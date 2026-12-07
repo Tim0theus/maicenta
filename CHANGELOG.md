@@ -9,6 +9,12 @@ section of the tagged version into the GitHub Release notes.
 
 ### Added
 
+- Spaces (German "Bereiche") such as Work, Apartments, or Private. A space
+  groups whole accounts: when it is active, the folders, mails, calendars,
+  tasks, and contacts of every other account are hidden. The switcher next
+  to the module name in the title bar changes the space or goes back to
+  "All"; "Manage spaces" creates, renames, colors, and deletes them. Spaces
+  are part of the profile, so profile export and import carry them along.
 - A Dark Mode / Light Mode button in the View tab of the ribbon switches the
   app's appearance with one click.
 - Google sign-in in the browser for Gmail and Google Workspace accounts. It

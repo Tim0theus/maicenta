@@ -3163,4 +3163,66 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get shortcutKeyInsert => 'Einfg';
+
+  @override
+  String get spacesAll => 'Alle';
+
+  @override
+  String get spacesSwitcherTooltip =>
+      'Bereich wechseln: zeigt nur die Konten dieses Bereichs';
+
+  @override
+  String get spacesManage => 'Bereiche verwalten …';
+
+  @override
+  String get spacesDialogTitle => 'Bereiche';
+
+  @override
+  String get spacesDialogIntro =>
+      'Ein Bereich zeigt nur die Konten, die du ihm zuordnest: ihre Mails, Kalender, Aufgaben und Kontakte. Alle Konten synchronisieren weiter, und alles bleibt in deinem Profil, auch beim Export.';
+
+  @override
+  String get spacesAdd => 'Neuer Bereich';
+
+  @override
+  String get spacesDefaultName => 'Neuer Bereich';
+
+  @override
+  String get spacesName => 'Name';
+
+  @override
+  String get spacesColor => 'Farbe';
+
+  @override
+  String get spacesAccounts => 'Konten in diesem Bereich';
+
+  @override
+  String get spacesDelete => 'Bereich löschen';
+
+  @override
+  String get spacesEmpty =>
+      'Noch keine Bereiche. Lege zum Beispiel „Arbeit“ und „Privat“ an.';
+
+  @override
+  String get spacesNoAccounts => 'Noch keine Konten verbunden.';
+
+  @override
+  String get spacesKindMail => 'E-Mail';
+
+  @override
+  String get spacesKindDav => 'Kalender und Kontakte';
+
+  @override
+  String get spacesKindLocal =>
+      'Lokale Ordner, persönlicher Kalender, Aufgaben und Kontakte';
+
+  @override
+  String get spacesNameRequired => 'Jeder Bereich braucht einen Namen.';
+
+  @override
+  String get spacesSaved => 'Bereiche gespeichert.';
+
+  @override
+  String get spacesEmptyView =>
+      'In diesem Bereich ist kein Konto. Ordne ihm unter „Bereiche verwalten“ Konten zu.';
 }

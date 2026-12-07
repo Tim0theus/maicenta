@@ -46,7 +46,7 @@ pub mod language {
 use maicenta_domain::{
     AccountId, AttachmentId, CalendarEvent, CollectionId, Contact, DavAccount, DavCollection,
     MailAccount, Mailbox, MailboxId, MessageAttachment, MessageBody, MessageFlag, MessageId,
-    MessageRecipients, MessageSummary, RemoteDeletion, TaskItem, WorkspaceItemId,
+    MessageRecipients, MessageSummary, RemoteDeletion, TaskItem, WorkspaceItemId, WorkspaceSpace,
 };
 
 /// Provider-side identity of one message inside its remote mailbox.
@@ -681,6 +681,35 @@ pub trait WorkspaceStore: Send + Sync {
     /// contains duplicates, or cannot be committed.
     fn save_mailbox_order_ids(&mut self, mailbox_ids: &[MailboxId])
     -> Result<(), ApplicationError>;
+
+    /// Loads the user's spaces in their stored order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the preference cannot be read or decoded.
+    fn spaces(&self) -> Result<Vec<WorkspaceSpace>, ApplicationError>;
+
+    /// Replaces the complete ordered list of spaces.
+    ///
+    /// # Errors
+    ///
+    /// Returns a validation or storage error when a space is invalid or the
+    /// list cannot be committed.
+    fn save_spaces(&mut self, spaces: &[WorkspaceSpace]) -> Result<(), ApplicationError>;
+
+    /// Loads the space the workspace shows; `None` shows everything.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the preference cannot be read.
+    fn active_space_id(&self) -> Result<Option<String>, ApplicationError>;
+
+    /// Persists the space the workspace shows; `None` shows everything.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the preference cannot be committed.
+    fn save_active_space_id(&mut self, space_id: Option<&str>) -> Result<(), ApplicationError>;
 
     /// Loads calendar events ordered by their start time.
     ///

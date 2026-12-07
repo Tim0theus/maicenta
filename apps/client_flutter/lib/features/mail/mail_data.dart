@@ -5,6 +5,7 @@ import '../../src/rust/api/workspace.dart' as rust;
 import '../workspace/german_dates.dart';
 import '../workspace/workspace_items.dart';
 import 'oauth_service.dart';
+import '../workspace/spaces.dart';
 
 export '../workspace/workspace_items.dart';
 
@@ -286,6 +287,8 @@ class WorkspaceDataSnapshot {
     this.collapsedFolderIds = const [],
     this.folderOrderIds = const [],
     this.darkModeEnabled = false,
+    this.spaces = const [],
+    this.activeSpaceId,
     required this.messages,
     required this.calendarEvents,
     required this.tasks,
@@ -311,6 +314,12 @@ class WorkspaceDataSnapshot {
   /// User-defined folder order: listed folders precede unlisted siblings.
   final List<String> folderOrderIds;
   final bool darkModeEnabled;
+
+  /// User-defined views; see [WorkspaceSpace].
+  final List<WorkspaceSpace> spaces;
+
+  /// The space the workspace shows; `null` shows every account.
+  final String? activeSpaceId;
   final List<DemoMessage> messages;
   final List<LocalCalendarItem> calendarEvents;
   final List<LocalTaskItem> tasks;
@@ -382,6 +391,8 @@ abstract interface class MailDataSource {
   List<String> get collapsedFolderIds;
   List<String> get folderOrderIds;
   bool get darkModeEnabled;
+  List<WorkspaceSpace> get spaces;
+  String? get activeSpaceId;
   List<DemoMessage> get messages;
   List<LocalCalendarItem> get calendarEvents;
   List<LocalTaskItem> get tasks;
@@ -438,6 +449,8 @@ abstract interface class MailDataSource {
   Future<void> saveCollapsedFolders(List<String> folderIds);
   Future<void> saveFolderOrder(List<String> folderIds);
   Future<void> saveDarkMode(bool enabled);
+  Future<void> saveSpaces(List<WorkspaceSpace> spaces);
+  Future<void> saveActiveSpace(String? spaceId);
   Future<void> saveCalendarEvent(LocalCalendarItem event);
   Future<void> deleteCalendarEvent(String eventId);
   Future<void> saveTask(LocalTaskItem task);
@@ -523,6 +536,12 @@ class DemoMailDataSource implements MailDataSource {
 
   @override
   bool get darkModeEnabled => false;
+
+  @override
+  List<WorkspaceSpace> get spaces => const [];
+
+  @override
+  String? get activeSpaceId => null;
 
   @override
   List<DemoMessage> get messages => demoMessages;
@@ -669,6 +688,12 @@ class DemoMailDataSource implements MailDataSource {
   Future<void> saveDarkMode(bool enabled) async {}
 
   @override
+  Future<void> saveSpaces(List<WorkspaceSpace> spaces) async {}
+
+  @override
+  Future<void> saveActiveSpace(String? spaceId) async {}
+
+  @override
   Future<void> saveCalendarEvent(LocalCalendarItem event) async {}
 
   @override
@@ -810,6 +835,8 @@ class RustMailDataSource implements MailDataSource {
     required this.collapsedFolderIds,
     required this.folderOrderIds,
     required this.darkModeEnabled,
+    required this.spaces,
+    required this.activeSpaceId,
     required this.messages,
     required this.calendarEvents,
     required this.tasks,
@@ -830,6 +857,8 @@ class RustMailDataSource implements MailDataSource {
       collapsedFolderIds: data.collapsedFolderIds,
       folderOrderIds: data.folderOrderIds,
       darkModeEnabled: data.darkModeEnabled,
+      spaces: data.spaces,
+      activeSpaceId: data.activeSpaceId,
       messages: data.messages,
       calendarEvents: data.calendarEvents,
       tasks: data.tasks,
@@ -855,6 +884,12 @@ class RustMailDataSource implements MailDataSource {
 
   @override
   final bool darkModeEnabled;
+
+  @override
+  final List<WorkspaceSpace> spaces;
+
+  @override
+  final String? activeSpaceId;
 
   @override
   final List<DemoMessage> messages;
@@ -1050,6 +1085,27 @@ class RustMailDataSource implements MailDataSource {
       mailboxId: folderId,
       fallbackMailboxId: fallbackFolderId,
     );
+  }
+
+  @override
+  Future<void> saveSpaces(List<WorkspaceSpace> spaces) {
+    return rust.saveSpaces(
+      databasePath: databasePath,
+      spaces: [
+        for (final space in spaces)
+          rust.SpaceDto(
+            id: space.id,
+            name: space.name,
+            color: space.color,
+            accountIds: space.accountIds,
+          ),
+      ],
+    );
+  }
+
+  @override
+  Future<void> saveActiveSpace(String? spaceId) {
+    return rust.saveActiveSpace(databasePath: databasePath, spaceId: spaceId);
   }
 
   @override
@@ -1423,6 +1479,16 @@ WorkspaceDataSnapshot _workspaceData(rust.WorkspaceSnapshot snapshot) {
     collapsedFolderIds: snapshot.collapsedMailboxIds,
     folderOrderIds: snapshot.mailboxOrderIds,
     darkModeEnabled: snapshot.darkModeEnabled,
+    spaces: [
+      for (final space in snapshot.spaces)
+        WorkspaceSpace(
+          id: space.id,
+          name: space.name,
+          color: space.color,
+          accountIds: space.accountIds,
+        ),
+    ],
+    activeSpaceId: snapshot.activeSpaceId,
     messages: snapshot.messages.map(_messageData).toList(growable: false),
     calendarEvents: snapshot.calendarEvents
         .map(
