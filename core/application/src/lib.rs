@@ -162,8 +162,10 @@ pub struct PendingMailboxPurge {
     /// IMAP: UID validity and highest UID known when the folder was emptied.
     pub uid_validity: Option<u32>,
     pub max_uid: Option<u32>,
-    /// Microsoft Graph: messages received up to this time are removed.
-    pub received_before_ms: i64,
+    /// Queue revision: completing an older request must not clear a newer one.
+    pub revision: i64,
+    /// Graph: immutable IDs cached in this folder when the user confirmed.
+    pub graph_message_ids: Vec<String>,
 }
 
 /// Outcome of emptying a folder locally.
@@ -585,6 +587,19 @@ pub trait MailSyncStore: Send + Sync {
         &mut self,
         account_id: &AccountId,
         remote_mailbox: &str,
+        revision: i64,
+    ) -> Result<(), ApplicationError>;
+
+    /// Forgets the Graph IDs that were deleted or no longer in the folder.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error if progress could not be committed.
+    fn complete_graph_purge_messages(
+        &mut self,
+        account_id: &AccountId,
+        remote_mailbox: &str,
+        ids: &[String],
     ) -> Result<(), ApplicationError>;
 
     /// Records the server-reported sizes of cached messages. Unknown

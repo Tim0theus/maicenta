@@ -698,6 +698,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get shellEmptyFolderGraphMessage =>
+      'Erfasst werden nur Nachrichten, die in diesem Ordner bereits auf diesem Gerät gespeichert sind. Beim nächsten Abgleich werden sie auch auf dem Server endgültig gelöscht, sofern sie noch in diesem Ordner liegen. Das lässt sich nicht rückgängig machen.';
+
+  @override
   String shellFolderAlreadyEmpty(String folder) {
     return '„$folder“ ist bereits leer.';
   }

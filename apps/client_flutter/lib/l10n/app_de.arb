@@ -383,6 +383,7 @@
       }
     }
   },
+  "shellEmptyFolderGraphMessage": "Erfasst werden nur Nachrichten, die in diesem Ordner bereits auf diesem Gerät gespeichert sind. Beim nächsten Abgleich werden sie auch auf dem Server endgültig gelöscht, sofern sie noch in diesem Ordner liegen. Das lässt sich nicht rückgängig machen.",
   "shellFolderAlreadyEmpty": "„{folder}“ ist bereits leer.",
   "@shellFolderAlreadyEmpty": {
     "placeholders": {

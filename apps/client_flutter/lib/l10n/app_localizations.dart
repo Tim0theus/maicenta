@@ -1248,6 +1248,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{1 Nachricht wird endgültig gelöscht, beim nächsten Abgleich auch auf dem Server. Das lässt sich nicht rückgängig machen.} other{{count} Nachrichten werden endgültig gelöscht, beim nächsten Abgleich auch auf dem Server. Das lässt sich nicht rückgängig machen.}}'**
   String shellEmptyFolderRemoteMessage(int count);
 
+  /// No description provided for @shellEmptyFolderGraphMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Only messages already stored on this device in this folder are included. With the next sync they will also be permanently deleted from the server if they are still in this folder. This cannot be undone.'**
+  String get shellEmptyFolderGraphMessage;
+
   /// No description provided for @shellFolderAlreadyEmpty.
   ///
   /// In de, this message translates to:

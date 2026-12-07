@@ -4077,10 +4077,12 @@ async fn purge_imap_mailboxes(
         .await
         .map_err(|error| error.to_string())?;
     let mut store = open_profile_store(database_path)?;
-    for remote_mailbox in &report.purged {
-        store
-            .complete_mailbox_purge(&account.id, remote_mailbox)
-            .map_err(|error| error.to_string())?;
+    for purge in &purges {
+        if report.purged.contains(&purge.remote_mailbox) {
+            store
+                .complete_mailbox_purge(&account.id, &purge.remote_mailbox, purge.revision)
+                .map_err(|error| error.to_string())?;
+        }
     }
     match report.failed.first() {
         Some(failure) => Err(purge_failed(&failure.local_key, &failure.error)),
@@ -4088,8 +4090,8 @@ async fn purge_imap_mailboxes(
     }
 }
 
-/// See [`purge_imap_mailboxes`]; a large Graph folder may take several
-/// passes.
+/// Executes only the IDs recorded at confirmation. Progress is kept after
+/// each group so a large folder can finish across synchronization attempts.
 async fn purge_graph_folders(
     database_path: &str,
     account_id: &AccountId,
@@ -4099,22 +4101,16 @@ async fn purge_graph_folders(
         .pending_mailbox_purges(account_id)
         .map_err(|error| error.to_string())?;
     for purge in purges {
-        let finished = maicenta_graph_connector::purge_folder(
-            access_token,
-            &purge.remote_mailbox,
-            purge.received_before_ms,
-        )
-        .await
-        .map_err(|error| purge_failed(&purge.remote_mailbox, &error.to_string()))?;
-        if !finished {
-            return Err(localized(
-                "Ein geleerter Ordner wird auf dem Server noch gelöscht; der Abgleich setzt danach fort",
-                "An emptied folder is still being deleted on the server; synchronization continues afterwards",
-            )
-            .into());
+        for ids in purge.graph_message_ids.chunks(100) {
+            maicenta_graph_connector::purge_folder(access_token, &purge.remote_mailbox, ids)
+                .await
+                .map_err(|error| purge_failed(&purge.remote_mailbox, &error.to_string()))?;
+            open_profile_store(database_path)?
+                .complete_graph_purge_messages(account_id, &purge.remote_mailbox, ids)
+                .map_err(|error| error.to_string())?;
         }
         open_profile_store(database_path)?
-            .complete_mailbox_purge(account_id, &purge.remote_mailbox)
+            .complete_mailbox_purge(account_id, &purge.remote_mailbox, purge.revision)
             .map_err(|error| error.to_string())?;
     }
     Ok(())

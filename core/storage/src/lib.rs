@@ -28,7 +28,7 @@ use maicenta_domain::{
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
-const CURRENT_SCHEMA_VERSION: u32 = 24;
+const CURRENT_SCHEMA_VERSION: u32 = 25;
 const SQLITE_HEADER: &[u8; 16] = b"SQLite format 3\0";
 const FAVORITE_MAILBOXES_KEY: &str = "favorite_mailbox_ids";
 const COLLAPSED_MAILBOXES_KEY: &str = "collapsed_mailbox_ids";
@@ -1312,16 +1312,21 @@ impl MailSyncStore for SqliteMailStore {
                 .map_err(storage_error)?;
             rows.collect::<Result<Vec<_>, _>>().map_err(storage_error)?
         };
-        let is_remote = transaction
+        let provider = transaction
             .query_row(
-                "SELECT EXISTS(SELECT 1 FROM mail_accounts WHERE id = ?1)",
+                "SELECT provider FROM mail_accounts WHERE id = ?1",
                 [&account_id],
-                |row| row.get::<_, bool>(0),
+                |row| row.get::<_, String>(0),
             )
+            .optional()
             .map_err(storage_error)?;
-        if let (true, Some(remote_mailbox)) = (is_remote, remote_name) {
-            let (uid_validity, max_uid) =
-                known_mailbox_uids(&transaction, &account_id, &remote_mailbox)?;
+        if let (Some(provider), Some(remote_mailbox)) = (provider, remote_name) {
+            let graph = provider == "microsoft_graph";
+            let (uid_validity, max_uid) = if graph {
+                (None, None)
+            } else {
+                known_mailbox_uids(&transaction, &account_id, &remote_mailbox)?
+            };
             transaction
                 .execute(
                     "INSERT INTO pending_mailbox_purges (
@@ -1331,10 +1336,28 @@ impl MailSyncStore for SqliteMailStore {
                      ON CONFLICT(account_id, remote_mailbox) DO UPDATE SET
                         uid_validity = excluded.uid_validity,
                         max_uid = excluded.max_uid,
-                        received_before_ms = excluded.received_before_ms",
+                        received_before_ms = max(pending_mailbox_purges.received_before_ms + 1,
+                                                 excluded.received_before_ms)",
                     params![account_id, remote_mailbox, uid_validity, max_uid, now_ms],
                 )
                 .map_err(storage_error)?;
+            if graph {
+                // Capture before the local rows (and their remote identities) are removed.
+                // Do not infer server membership from the time a message was received.
+                transaction
+                    .execute(
+                        "INSERT OR IGNORE INTO pending_graph_purge_messages
+                            (account_id, remote_mailbox, remote_id)
+                         SELECT r.account_id, r.remote_mailbox, r.remote_id
+                         FROM remote_messages r JOIN messages m ON m.id = r.message_id
+                         WHERE r.account_id = ?1 AND r.remote_mailbox = ?2
+                           AND m.mailbox_id = ?3 AND r.remote_id IS NOT NULL
+                           AND m.id NOT IN (SELECT message_id FROM pending_mail_mutations)
+                           AND m.id NOT IN (SELECT message_id FROM pending_draft_operations)",
+                        params![account_id, remote_mailbox, mailbox_id.as_str()],
+                    )
+                    .map_err(storage_error)?;
+            }
         }
         let removed_attachments = delete_remote_message_ids(&transaction, &removable)?;
         refresh_mailbox_counts(&transaction)?;
@@ -1366,26 +1389,68 @@ impl MailSyncStore for SqliteMailStore {
                     remote_mailbox: row.get(0)?,
                     uid_validity: row.get(1)?,
                     max_uid: row.get(2)?,
-                    received_before_ms: row.get(3)?,
+                    revision: row.get(3)?,
+                    graph_message_ids: Vec::new(),
                 })
             })
             .map_err(storage_error)?;
-        rows.collect::<Result<Vec<_>, _>>().map_err(storage_error)
+        let mut purges = rows.collect::<Result<Vec<_>, _>>().map_err(storage_error)?;
+        let mut ids = connection
+            .prepare(
+                "SELECT remote_id FROM pending_graph_purge_messages
+                 WHERE account_id = ?1 AND remote_mailbox = ?2 ORDER BY remote_id",
+            )
+            .map_err(storage_error)?;
+        for purge in &mut purges {
+            purge.graph_message_ids = ids
+                .query_map(params![account_id.as_str(), purge.remote_mailbox], |row| {
+                    row.get(0)
+                })
+                .map_err(storage_error)?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(storage_error)?;
+        }
+        Ok(purges)
     }
 
     fn complete_mailbox_purge(
         &mut self,
         account_id: &AccountId,
         remote_mailbox: &str,
+        revision: i64,
     ) -> Result<(), ApplicationError> {
         self.connection()?
             .execute(
                 "DELETE FROM pending_mailbox_purges
-                 WHERE account_id = ?1 AND remote_mailbox = ?2",
-                params![account_id.as_str(), remote_mailbox],
+                 WHERE account_id = ?1 AND remote_mailbox = ?2 AND received_before_ms = ?3",
+                params![account_id.as_str(), remote_mailbox, revision],
             )
             .map(|_| ())
             .map_err(storage_error)
+    }
+
+    fn complete_graph_purge_messages(
+        &mut self,
+        account_id: &AccountId,
+        remote_mailbox: &str,
+        ids: &[String],
+    ) -> Result<(), ApplicationError> {
+        let mut connection = self.connection()?;
+        let transaction = connection.transaction().map_err(storage_error)?;
+        {
+            let mut statement = transaction
+                .prepare(
+                    "DELETE FROM pending_graph_purge_messages
+                     WHERE account_id = ?1 AND remote_mailbox = ?2 AND remote_id = ?3",
+                )
+                .map_err(storage_error)?;
+            for id in ids {
+                statement
+                    .execute(params![account_id.as_str(), remote_mailbox, id])
+                    .map_err(storage_error)?;
+            }
+        }
+        transaction.commit().map_err(storage_error)
     }
 
     fn record_message_sizes(&mut self, sizes: &[(MessageId, u64)]) -> Result<(), ApplicationError> {
@@ -3240,6 +3305,12 @@ impl MailAccountStore for SqliteMailStore {
                 [account_id.as_str()],
             )
             .map_err(storage_error)?;
+        transaction
+            .execute(
+                "DELETE FROM pending_mailbox_purges WHERE account_id = ?1",
+                [account_id.as_str()],
+            )
+            .map_err(storage_error)?;
         // Calendars, address books, and task lists a Microsoft account brought
         // along, with their records.
         transaction
@@ -4211,6 +4282,10 @@ fn migrate(
 
     if version < 24 {
         apply_migration_v24(connection)?;
+    }
+
+    if version < 25 {
+        apply_migration_v25(connection)?;
     }
 
     Ok(())
@@ -5716,6 +5791,32 @@ fn apply_migration_v24(connection: &mut Connection) -> Result<(), ApplicationErr
     transaction.commit().map_err(storage_error)
 }
 
+/// Stores exactly the cached Graph identities approved by the user.
+fn apply_migration_v25(connection: &mut Connection) -> Result<(), ApplicationError> {
+    let transaction = connection.transaction().map_err(storage_error)?;
+    transaction
+        .execute_batch(
+            "
+            CREATE TABLE IF NOT EXISTS pending_graph_purge_messages (
+                account_id TEXT NOT NULL,
+                remote_mailbox TEXT NOT NULL,
+                remote_id TEXT NOT NULL CHECK (length(remote_id) > 0),
+                PRIMARY KEY (account_id, remote_mailbox, remote_id),
+                FOREIGN KEY (account_id, remote_mailbox)
+                    REFERENCES pending_mailbox_purges (account_id, remote_mailbox) ON DELETE CASCADE
+            ) STRICT;
+
+            -- A timestamp-only Graph job cannot establish which messages were approved.
+            DELETE FROM pending_mailbox_purges WHERE account_id IN (
+                SELECT id FROM mail_accounts WHERE provider = 'microsoft_graph'
+            );
+            PRAGMA user_version = 25;
+            ",
+        )
+        .map_err(storage_error)?;
+    transaction.commit().map_err(storage_error)
+}
+
 fn rebuild_dav_collections(connection: &mut Connection) -> Result<(), ApplicationError> {
     let transaction = connection.transaction().map_err(storage_error)?;
     transaction
@@ -7030,6 +7131,135 @@ mod tests {
     }
 
     #[test]
+    fn graph_purge_keeps_the_confirmed_ids_across_restart_and_new_confirmations() {
+        let path = TemporaryDatabase::new();
+        let mut store = SqliteMailStore::open(&path.path).expect("profile");
+        let account = MailAccount {
+            provider: MailProvider::MicrosoftGraph,
+            ..mail_account()
+        };
+        store.save_mail_account(&account).expect("save account");
+        let trash = Mailbox {
+            id: MailboxId::parse("work-account.graph-trash").expect("valid id"),
+            account_id: account.id.clone(),
+            display_name: "Trash".into(),
+            remote_name: Some("GraphTrash".into()),
+            role: MailboxRole::Trash,
+            unread_count: 0,
+            total_count: 2,
+        };
+        store
+            .save_mailboxes(std::slice::from_ref(&trash))
+            .expect("folder");
+        let save = |store: &mut SqliteMailStore, id: &str, provider_id: &str, folder: &str| {
+            let summary = MessageSummary {
+                id: MessageId::parse(id).expect("valid id"),
+                account_id: account.id.clone(),
+                mailbox_id: trash.id.clone(),
+                ..summary()
+            };
+            let body = MessageBody {
+                message_id: summary.id.clone(),
+                plain_text: Some("Cached mail".into()),
+                sanitized_html: None,
+            };
+            let recipients = MessageRecipients {
+                message_id: summary.id.clone(),
+                to: String::new(),
+                cc: String::new(),
+                bcc: String::new(),
+            };
+            let metadata = RemoteMessageMetadata {
+                account_id: account.id.clone(),
+                remote_mailbox: folder.into(),
+                identity: RemoteMessageIdentity::ProviderId(provider_id.into()),
+                ..remote_metadata(summary.id.clone())
+            };
+            store
+                .save_remote_message(&summary, &body, &recipients, &metadata, &[])
+                .expect("remote message");
+        };
+        save(&mut store, "cached-a", "A", "GraphTrash");
+        save(&mut store, "pending-move", "M", "GraphInbox");
+        store
+            .update_message_state(
+                &MessageId::parse("pending-move").expect("valid id"),
+                &trash.id,
+                false,
+                true,
+            )
+            .expect("pending move");
+
+        let emptied = store
+            .empty_mailbox(&trash.id, 100)
+            .expect("first confirmation");
+        assert_eq!((emptied.removed, emptied.kept), (1, 1));
+        // B can be arbitrarily old, but did not enter the cached folder until later.
+        save(&mut store, "cached-b", "B", "GraphTrash");
+        drop(store);
+        let mut store = SqliteMailStore::open(&path.path).expect("reopen");
+        let first = store
+            .pending_mailbox_purges(&account.id)
+            .expect("first queue")
+            .remove(0);
+        assert_eq!(first.graph_message_ids, ["A"]);
+
+        // An explicit second confirmation adds B, even within the same clock tick.
+        store
+            .empty_mailbox(&trash.id, 100)
+            .expect("second confirmation");
+        store
+            .complete_graph_purge_messages(&account.id, "GraphTrash", &first.graph_message_ids)
+            .expect("record the first request's progress");
+        store
+            .complete_mailbox_purge(&account.id, "GraphTrash", first.revision)
+            .expect("an older sync must not remove the newer queue");
+        let second = store
+            .pending_mailbox_purges(&account.id)
+            .expect("second queue")
+            .remove(0);
+        assert_eq!(second.graph_message_ids, ["B"]);
+        assert!(second.revision > first.revision);
+        store
+            .complete_mailbox_purge(&account.id, "GraphTrash", second.revision)
+            .expect("complete");
+        assert_eq!(store.pending_mailbox_purges(&account.id), Ok(Vec::new()));
+    }
+
+    #[test]
+    fn upgrading_to_schema_25_drops_only_unsafe_graph_purges() {
+        let mut store = SqliteMailStore::open_in_memory().expect("profile");
+        let imap = mail_account();
+        let graph = MailAccount {
+            id: AccountId::parse("graph-account").expect("id"),
+            provider: MailProvider::MicrosoftGraph,
+            ..mail_account()
+        };
+        store.save_mail_account(&imap).expect("imap");
+        store.save_mail_account(&graph).expect("graph");
+        {
+            let mut connection = store.connection().expect("connection");
+            connection
+                .execute_batch(
+                    "DROP TABLE pending_graph_purge_messages;
+                 PRAGMA user_version = 24;
+                 INSERT INTO pending_mailbox_purges VALUES
+                    ('work-account', 'Trash', 42, 89, 100),
+                    ('graph-account', 'GraphTrash', NULL, NULL, 100);",
+                )
+                .expect("legacy queues");
+            super::migrate(&mut connection, None).expect("upgrade to 25");
+        }
+        assert_eq!(store.pending_mailbox_purges(&graph.id), Ok(Vec::new()));
+        let imap_purge = store
+            .pending_mailbox_purges(&imap.id)
+            .expect("imap kept")
+            .remove(0);
+        assert_eq!(imap_purge.max_uid, Some(89));
+        assert_eq!(imap_purge.graph_message_ids, Vec::<String>::new());
+    }
+
+    #[test]
     fn emptying_a_folder_removes_its_mail_and_remembers_the_server_purge() {
         let mut store = SqliteMailStore::open_in_memory().expect("profile");
         let account = mail_account();
@@ -7118,11 +7348,12 @@ mod tests {
                 remote_mailbox: "Trash".into(),
                 uid_validity: Some(42),
                 max_uid: Some(89),
-                received_before_ms: 1_796_647_505_900,
+                revision: 1_796_647_505_900,
+                graph_message_ids: Vec::new(),
             }]
         );
         store
-            .complete_mailbox_purge(&account.id, "Trash")
+            .complete_mailbox_purge(&account.id, "Trash", 1_796_647_505_900)
             .expect("complete");
         assert_eq!(store.pending_mailbox_purges(&account.id), Ok(Vec::new()));
         assert_eq!(
