@@ -318,6 +318,12 @@
   "messageMarkJunk": "Mark as Junk",
   "messageDelete": "Delete",
   "messageMoveToTrash": "Move to Trash",
+  "messageDeleteForGood": "Delete permanently",
+  "shellDeleteForGoodTitle": "Delete permanently?",
+  "shellDeleteForGoodLocalMessage": "“{subject}” will be deleted permanently. This cannot be undone.",
+  "shellDeleteForGoodRemoteMessage": "“{subject}” will be deleted permanently, on the server as well with the next sync. This cannot be undone.",
+  "shellDeletedForGood": "“{subject}” was deleted permanently.",
+  "shellDeleteForGoodKept": "The draft is still waiting to sync with the server and can only be deleted afterwards.",
   "messageQuoteHeader": "--- Original Message ---\nFrom: {sender} <{email}>\nSubject: {subject}",
   "@messageQuoteHeader": {
     "placeholders": {

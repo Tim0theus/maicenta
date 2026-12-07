@@ -461,6 +461,33 @@
   "messageMarkJunk": "Als Spam behandeln",
   "messageDelete": "Löschen",
   "messageMoveToTrash": "In den Papierkorb",
+  "messageDeleteForGood": "Endgültig löschen",
+  "shellDeleteForGoodTitle": "Endgültig löschen?",
+  "shellDeleteForGoodLocalMessage": "„{subject}“ wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.",
+  "@shellDeleteForGoodLocalMessage": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "shellDeleteForGoodRemoteMessage": "„{subject}“ wird endgültig gelöscht, beim nächsten Abgleich auch auf dem Server. Das lässt sich nicht rückgängig machen.",
+  "@shellDeleteForGoodRemoteMessage": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "shellDeletedForGood": "„{subject}“ wurde endgültig gelöscht.",
+  "@shellDeletedForGood": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "shellDeleteForGoodKept": "Der Entwurf wartet noch auf den Abgleich mit dem Server und kann erst danach gelöscht werden.",
   "messageQuoteHeader": "--- Ursprüngliche Nachricht ---\nVon: {sender} <{email}>\nBetreff: {subject}",
   "@messageQuoteHeader": {
     "placeholders": {

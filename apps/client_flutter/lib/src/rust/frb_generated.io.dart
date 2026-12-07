@@ -110,6 +110,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DavSyncDto dco_decode_dav_sync_dto(dynamic raw);
 
   @protected
+  DeletedMessagesDto dco_decode_deleted_messages_dto(dynamic raw);
+
+  @protected
   DiscoveredCollectionDto dco_decode_discovered_collection_dto(dynamic raw);
 
   @protected
@@ -382,6 +385,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DavSyncDto sse_decode_dav_sync_dto(SseDeserializer deserializer);
+
+  @protected
+  DeletedMessagesDto sse_decode_deleted_messages_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   DiscoveredCollectionDto sse_decode_discovered_collection_dto(
@@ -727,6 +735,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_dav_sync_dto(DavSyncDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_deleted_messages_dto(
+    DeletedMessagesDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_discovered_collection_dto(

@@ -1778,7 +1778,11 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       );
       return;
     }
-    if (target.id == message.mailboxId) return;
+    if (target.id == message.mailboxId) {
+      // Deleting from the trash removes the mail for good.
+      if (role == 'trash') await deleteMessageForGood(message);
+      return;
+    }
     final previousIndex = filteredMessages.indexWhere(
       (entry) => entry.id == message.id,
     );
@@ -1797,6 +1801,57 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       movedToRoleNotice(message.subject, role),
       tone: NoticeTone.success,
     );
+  }
+
+  /// Deletes a mail for good after a confirmation; a server mail is removed
+  /// there with the next synchronization.
+  Future<void> deleteMessageForGood(DemoMessage message) async {
+    final l10n = context.l10n;
+    final remote = message.accountId != 'personal';
+    final subject = message.subject.trim().isEmpty
+        ? l10n.messageWindowNoSubject
+        : message.subject.trim();
+    final confirmed = await confirmDestructive(
+      title: l10n.shellDeleteForGoodTitle,
+      message: remote
+          ? l10n.shellDeleteForGoodRemoteMessage(subject)
+          : l10n.shellDeleteForGoodLocalMessage(subject),
+      confirmLabel: l10n.messageDeleteForGood,
+      confirmKey: const Key('confirm-delete-for-good'),
+    );
+    if (!confirmed || !mounted) return;
+    final EmptiedFolder deleted;
+    try {
+      deleted = await widget.mailDataSource.deleteMessagesPermanently([
+        message.id,
+      ]);
+    } on Object catch (error) {
+      showPersistenceError(error);
+      return;
+    }
+    if (!mounted) return;
+    if (deleted.removed == 0) {
+      showNotice(l10n.shellDeleteForGoodKept, tone: NoticeTone.warning);
+      return;
+    }
+    final previousIndex = filteredMessages.indexWhere(
+      (entry) => entry.id == message.id,
+    );
+    final previouslySelectedId = selectedMail?.id;
+    setState(() {
+      final cached = messages.where((entry) => entry.id == message.id);
+      _adjustFolderCounters(cached.isEmpty ? message : cached.first, null);
+      messages = messages.where((entry) => entry.id != message.id).toList();
+      profileSearchResults = profileSearchResults
+          ?.where((entry) => entry.id != message.id)
+          .toList();
+      selectedMessage = selectionAfterListChange(
+        previouslySelectedId,
+        previouslySelectedId == message.id ? previousIndex : selectedMessage,
+      );
+    });
+    showNotice(l10n.shellDeletedForGood(subject), tone: NoticeTone.success);
+    if (remote && !offlineMode) unawaited(synchronize(automatic: true));
   }
 
   /// Selection after a mail changed or left the visible list: the selected
@@ -1889,6 +1944,12 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     final selected = selectedMail;
     if (selected == null) {
       showNotice(context.l10n.shellNoMessageSelected, tone: NoticeTone.warning);
+      return;
+    }
+    if (role == 'trash' &&
+        selected.mailboxId ==
+            folderIdForRole('trash', accountId: selected.accountId)) {
+      await deleteMessageForGood(selected);
       return;
     }
     final changed = await mutateSelected(
@@ -8495,12 +8556,16 @@ class _MessageTileState extends State<MessageTile> {
             icon: Icons.report_gmailerrorred_outlined,
             label: l10n.messageMarkJunk,
           ),
-        if (trash != null && currentRole != 'trash') ...[
+        if (trash != null) ...[
           const PopupMenuDivider(),
           _mailContextItem(
             action: MailContextAction.delete,
-            icon: Icons.delete_outline,
-            label: l10n.messageDelete,
+            icon: currentRole == 'trash'
+                ? Icons.delete_forever_outlined
+                : Icons.delete_outline,
+            label: currentRole == 'trash'
+                ? l10n.messageDeleteForGood
+                : l10n.messageDelete,
             destructive: true,
           ),
         ],
@@ -8546,6 +8611,9 @@ class _MessageTileState extends State<MessageTile> {
   /// Same condition as the context menu's "Löschen".
   bool get canMoveToTrash =>
       folderForRole('trash') != null && currentFolder?.role != 'trash';
+
+  /// A mail in the trash can only be deleted for good.
+  bool get inTrash => currentFolder?.role == 'trash';
 
   @override
   Widget build(BuildContext context) {
@@ -8640,12 +8708,14 @@ class _MessageTileState extends State<MessageTile> {
                           ),
                         ),
                       ),
-                      if (canMoveToTrash)
+                      if (canMoveToTrash || inTrash)
                         Padding(
                           padding: const EdgeInsets.only(left: 4),
                           child: TrashButton(
                             key: Key('message-trash-${widget.message.id}'),
-                            tooltip: context.l10n.messageMoveToTrash,
+                            tooltip: inTrash
+                                ? context.l10n.messageDeleteForGood
+                                : context.l10n.messageMoveToTrash,
                             onTap: () => widget.onContextAction(
                               MailContextAction.delete,
                             ),
