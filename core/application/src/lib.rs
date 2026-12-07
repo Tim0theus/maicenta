@@ -153,6 +153,28 @@ pub struct PendingMailMutation {
     pub flagged: bool,
 }
 
+/// A server folder the user emptied. Its messages are already gone locally;
+/// the next synchronization removes them from the server for good.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PendingMailboxPurge {
+    pub account_id: AccountId,
+    pub remote_mailbox: String,
+    /// IMAP: UID validity and highest UID known when the folder was emptied.
+    pub uid_validity: Option<u32>,
+    pub max_uid: Option<u32>,
+    /// Microsoft Graph: messages received up to this time are removed.
+    pub received_before_ms: i64,
+}
+
+/// Outcome of emptying a folder locally.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct EmptiedMailbox {
+    pub removed: usize,
+    /// Messages kept because a change to them still waits for the server.
+    pub kept: usize,
+    pub removed_attachments: Vec<MessageAttachment>,
+}
+
 /// Remote work retained for a locally editable server draft.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PendingDraftAction {
@@ -527,6 +549,42 @@ pub trait MailSyncStore: Send + Sync {
         recipients: &MessageRecipients,
         metadata: &RemoteMessageMetadata,
         attachments: &[MessageAttachment],
+    ) -> Result<(), ApplicationError>;
+
+    /// Removes every message of a folder locally and, for a server folder,
+    /// remembers to purge it on the server. Messages with a change still
+    /// waiting for the server are kept.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ApplicationError::NotFound`] for an unknown folder, or a
+    /// storage error when the transaction cannot be committed.
+    fn empty_mailbox(
+        &mut self,
+        mailbox_id: &MailboxId,
+        now_ms: i64,
+    ) -> Result<EmptiedMailbox, ApplicationError>;
+
+    /// Lists the emptied folders of an account that still wait for the
+    /// server.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the local data cannot be read.
+    fn pending_mailbox_purges(
+        &self,
+        account_id: &AccountId,
+    ) -> Result<Vec<PendingMailboxPurge>, ApplicationError>;
+
+    /// Forgets an emptied folder once the server removed its messages.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the update cannot be committed.
+    fn complete_mailbox_purge(
+        &mut self,
+        account_id: &AccountId,
+        remote_mailbox: &str,
     ) -> Result<(), ApplicationError>;
 
     /// Records the server-reported sizes of cached messages. Unknown

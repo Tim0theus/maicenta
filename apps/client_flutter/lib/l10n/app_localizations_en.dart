@@ -652,6 +652,80 @@ class AppLocalizationsEn extends AppLocalizations {
   String get folderHideSubfolders => 'Hide subfolders';
 
   @override
+  String get folderMarkAllRead => 'Mark all as read';
+
+  @override
+  String get folderEmpty => 'Empty folder';
+
+  @override
+  String get folderNew => 'New folder';
+
+  @override
+  String get folderRename => 'Rename';
+
+  @override
+  String get folderDelete => 'Delete folder';
+
+  @override
+  String shellEmptyFolderTitle(String folder) {
+    return 'Empty “$folder”?';
+  }
+
+  @override
+  String shellEmptyFolderLocalMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count messages will be deleted permanently. This cannot be undone.',
+      one: '1 message will be deleted permanently. This cannot be undone.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String shellEmptyFolderRemoteMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count messages will be deleted permanently, on the server as well with the next sync. This cannot be undone.',
+      one:
+          '1 message will be deleted permanently, on the server as well with the next sync. This cannot be undone.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String shellFolderAlreadyEmpty(String folder) {
+    return '“$folder” is already empty.';
+  }
+
+  @override
+  String shellFolderEmptied(int count, String folder) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count messages were deleted from “$folder”.',
+      one: '1 message was deleted from “$folder”.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String shellFolderEmptiedWithKept(int count, String folder, int kept) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count messages were deleted from “$folder”; $kept stay until their changes reach the server.',
+      one:
+          '1 message was deleted from “$folder”; $kept stay until their changes reach the server.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String messageListCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

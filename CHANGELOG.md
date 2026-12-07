@@ -9,6 +9,13 @@ section of the tagged version into the GitHub Release notes.
 
 ### Added
 
+- Folders have a context menu on right-click: mark all as read, create a new
+  folder, and rename or delete your own local folders. Trash and Junk also
+  offer "Empty folder", which deletes their mails permanently after a
+  confirmation. On a server account the next sync deletes them there too
+  (IMAP: flag as deleted and expunge; Microsoft Graph: permanent delete),
+  limited to the mails that were in the folder when it was emptied. Mails
+  with a change still waiting for the server stay until it has arrived.
 - The reading pane names the recipients of a mail instead of a bare "to me":
   the account's own address appears as "me (address)", followed by the other
   recipients. A click on the line shows From, To, Cc, and Bcc in full, ready
