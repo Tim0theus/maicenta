@@ -16,6 +16,7 @@ import 'package:maicenta/features/about/about_dialog.dart';
 import 'package:maicenta/features/mail/account_autodiscovery.dart';
 import 'package:maicenta/features/mail/account_setup_detection.dart';
 import 'package:maicenta/features/mail/mail_data.dart';
+import 'package:maicenta/features/mail/trash_button.dart';
 import 'package:maicenta/features/reminders/system_notifications.dart';
 import 'package:maicenta/features/workspace/german_dates.dart';
 import 'package:maicenta/features/workspace/spaces.dart';
@@ -588,6 +589,45 @@ void main() {
         findsNothing,
       );
       expect(source.emptiedFolders, isEmpty);
+    });
+
+    testWidgets('deleting a mail in the trash removes it for good', (
+      tester,
+    ) async {
+      final dataSource = await pumpWorkspace(tester);
+      await tester.tap(find.byKey(const Key('folder-personal.trash')).first);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('message-trash-old')));
+      await tester.pumpAndSettle();
+      expect(find.text('Endgültig löschen?'), findsOne);
+      await tester.tap(find.text('Abbrechen'));
+      await tester.pumpAndSettle();
+      expect(dataSource.permanentlyDeleted, isEmpty);
+      expect(row('old'), findsOne);
+
+      // The context menu offers the same, in red.
+      await tester.tapAt(
+        tester.getCenter(row('old')),
+        buttons: kSecondaryMouseButton,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('mail-context-delete')),
+          matching: find.text('Endgültig löschen'),
+        ),
+        findsOne,
+      );
+      await tester.tap(find.byKey(const Key('mail-context-delete')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-delete-for-good')));
+      await tester.pumpAndSettle();
+
+      expect(dataSource.permanentlyDeleted, ['old']);
+      expect(row('old'), findsNothing);
+      expect(row('older'), findsOne);
+      expect(find.text('„Betreff old“ wurde endgültig gelöscht.'), findsOne);
     });
 
     testWidgets('emptying the trash asks first and removes its mails', (
@@ -1414,7 +1454,9 @@ void main() {
     expect(tooltip('Löschen (Entf)'), findsOneWidget);
   });
 
-  testWidgets('mails in the trash have no trash button', (tester) async {
+  testWidgets('the trash button of a mail in the trash deletes it for good', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -1438,10 +1480,20 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(MessageTile), findsOneWidget);
+    final button = find.byKey(const Key('message-trash-message.trashed'));
     expect(
-      find.byKey(const Key('message-trash-message.trashed')),
-      findsNothing,
+      tester.widget<TrashButton>(button).tooltip,
+      'Endgültig löschen',
+      reason: 'it no longer moves the mail anywhere',
     );
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-delete-for-good')));
+    await tester.pumpAndSettle();
+
+    expect(dataSource.permanentlyDeleted, ['message.trashed']);
+    expect(dataSource.updatedMessages, isEmpty);
+    expect(find.byType(MessageTile), findsNothing);
   });
 
   testWidgets('context menu moves a mail into the junk folder', (tester) async {
@@ -4996,6 +5048,7 @@ class RecordingMailDataSource implements MailDataSource {
   int loadMailboxPageCalls = 0;
   final largestRequests = <(String, String?, int)>[];
   final emptiedFolders = <String>[];
+  final permanentlyDeleted = <String>[];
   final List<DemoMessage> updatedMessages = [];
   final List<List<String>> favoriteFolderSaves = [];
   final List<bool> darkModeSaves = [];
@@ -5250,6 +5303,14 @@ class RecordingMailDataSource implements MailDataSource {
 
   @override
   Future<void> deleteFolder(String folderId, String fallbackFolderId) async {}
+
+  @override
+  Future<EmptiedFolder> deleteMessagesPermanently(
+    List<String> messageIds,
+  ) async {
+    permanentlyDeleted.addAll(messageIds);
+    return EmptiedFolder(removed: messageIds.length, kept: 0);
+  }
 
   @override
   Future<EmptiedFolder> emptyFolder(String folderId) async {

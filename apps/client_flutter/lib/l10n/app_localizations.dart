@@ -1250,8 +1250,8 @@ abstract class AppLocalizations {
 
   /// No description provided for @shellEmptyFolderGraphMessage.
   ///
-  /// In en, this message translates to:
-  /// **'Only messages already stored on this device in this folder are included. With the next sync they will also be permanently deleted from the server if they are still in this folder. This cannot be undone.'**
+  /// In de, this message translates to:
+  /// **'Erfasst werden nur Nachrichten, die in diesem Ordner bereits auf diesem Gerät gespeichert sind. Beim nächsten Abgleich werden sie auch auf dem Server endgültig gelöscht, sofern sie noch in diesem Ordner liegen. Das lässt sich nicht rückgängig machen.'**
   String get shellEmptyFolderGraphMessage;
 
   /// No description provided for @shellFolderAlreadyEmpty.
@@ -1433,6 +1433,42 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'In den Papierkorb'**
   String get messageMoveToTrash;
+
+  /// No description provided for @messageDeleteForGood.
+  ///
+  /// In de, this message translates to:
+  /// **'Endgültig löschen'**
+  String get messageDeleteForGood;
+
+  /// No description provided for @shellDeleteForGoodTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Endgültig löschen?'**
+  String get shellDeleteForGoodTitle;
+
+  /// No description provided for @shellDeleteForGoodLocalMessage.
+  ///
+  /// In de, this message translates to:
+  /// **'„{subject}“ wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.'**
+  String shellDeleteForGoodLocalMessage(String subject);
+
+  /// No description provided for @shellDeleteForGoodRemoteMessage.
+  ///
+  /// In de, this message translates to:
+  /// **'„{subject}“ wird endgültig gelöscht, beim nächsten Abgleich auch auf dem Server. Das lässt sich nicht rückgängig machen.'**
+  String shellDeleteForGoodRemoteMessage(String subject);
+
+  /// No description provided for @shellDeletedForGood.
+  ///
+  /// In de, this message translates to:
+  /// **'„{subject}“ wurde endgültig gelöscht.'**
+  String shellDeletedForGood(String subject);
+
+  /// No description provided for @shellDeleteForGoodKept.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Entwurf wartet noch auf den Abgleich mit dem Server und kann erst danach gelöscht werden.'**
+  String get shellDeleteForGoodKept;
 
   /// No description provided for @messageQuoteHeader.
   ///

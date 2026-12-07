@@ -828,6 +828,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get messageMoveToTrash => 'Move to Trash';
 
   @override
+  String get messageDeleteForGood => 'Delete permanently';
+
+  @override
+  String get shellDeleteForGoodTitle => 'Delete permanently?';
+
+  @override
+  String shellDeleteForGoodLocalMessage(String subject) {
+    return '“$subject” will be deleted permanently. This cannot be undone.';
+  }
+
+  @override
+  String shellDeleteForGoodRemoteMessage(String subject) {
+    return '“$subject” will be deleted permanently, on the server as well with the next sync. This cannot be undone.';
+  }
+
+  @override
+  String shellDeletedForGood(String subject) {
+    return '“$subject” was deleted permanently.';
+  }
+
+  @override
+  String get shellDeleteForGoodKept =>
+      'The draft is still waiting to sync with the server and can only be deleted afterwards.';
+
+  @override
   String messageQuoteHeader(String sender, String email, String subject) {
     return '--- Original Message ---\nFrom: $sender <$email>\nSubject: $subject';
   }

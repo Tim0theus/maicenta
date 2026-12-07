@@ -35,10 +35,11 @@ use maicenta_graph_connector::{
 use maicenta_mail_connector::{
     ConnectorError, KnownRemoteMessage, MailCredential, OutgoingAttachment, OutgoingMessage,
     RemoteDraftIdentity, RemoteDraftOperation, RemoteMailboxCheckpoint, RemoteMailboxPurge,
-    RemoteMessage, RemoteMutation, apply_draft_operations, apply_mailbox_mutations,
-    delete_legacy_password, download_attachment_part, download_message_content,
-    load_legacy_password, purge_mailboxes, send_message as send_smtp_message, stable_remote_key,
-    synchronize_mailboxes, test_account, wait_for_mailbox_change,
+    RemoteMessage, RemoteMessageDeletion, RemoteMutation, apply_draft_operations,
+    apply_mailbox_mutations, delete_legacy_password, delete_messages as delete_imap_messages,
+    download_attachment_part, download_message_content, load_legacy_password, purge_mailboxes,
+    send_message as send_smtp_message, stable_remote_key, synchronize_mailboxes, test_account,
+    wait_for_mailbox_change,
 };
 use maicenta_rendering::{
     MessageRenderer, RenderPolicy, RenderedMessage, decode_attachment_part,
@@ -1073,6 +1074,37 @@ pub fn empty_mailbox(
     Ok(EmptiedMailboxDto {
         removed: u32::try_from(emptied.removed).unwrap_or(u32::MAX),
         kept: u32::try_from(emptied.kept).unwrap_or(u32::MAX),
+    })
+}
+
+/// Outcome of deleting messages for good.
+pub struct DeletedMessagesDto {
+    pub removed: u32,
+    /// Drafts kept because a change to them still waits for the server.
+    pub kept: u32,
+}
+
+/// Deletes messages for good: they are removed locally at once and, for
+/// server messages, from the server with the next synchronization.
+///
+/// # Errors
+///
+/// Returns a validation or encrypted-profile storage error.
+pub fn delete_messages_permanently(
+    database_path: String,
+    message_ids: Vec<String>,
+) -> Result<DeletedMessagesDto, String> {
+    let message_ids = message_ids
+        .into_iter()
+        .map(|id| MessageId::parse(id).map_err(|error| error.to_string()))
+        .collect::<Result<Vec<_>, _>>()?;
+    let deleted = open_profile_store(&database_path)?
+        .delete_messages_permanently(&message_ids)
+        .map_err(|error| error.to_string())?;
+    remove_attachment_objects(Path::new(&database_path), &deleted.removed_attachments);
+    Ok(DeletedMessagesDto {
+        removed: u32::try_from(deleted.removed).unwrap_or(u32::MAX),
+        kept: u32::try_from(deleted.kept).unwrap_or(u32::MAX),
     })
 }
 
@@ -3613,6 +3645,7 @@ async fn synchronize_graph_account(
     }
 
     purge_graph_folders(database_path, &account.id, access_token).await?;
+    delete_graph_messages(database_path, &account.id, access_token).await?;
 
     let pending_message_ids = open_profile_store(database_path)?
         .pending_mail_mutations(&account.id)
@@ -3844,6 +3877,7 @@ async fn synchronize_imap_account(
     }
 
     purge_imap_mailboxes(database_path, account, credential).await?;
+    delete_messages_on_imap_server(database_path, account, credential).await?;
 
     let pending_message_ids = open_profile_store(database_path)?
         .pending_mail_mutations(&account.id)
@@ -4114,6 +4148,109 @@ async fn purge_graph_folders(
             .map_err(|error| error.to_string())?;
     }
     Ok(())
+}
+
+/// Deletes the messages the user removed for good before anything is
+/// catalogued again, so they do not come back. A failure stops this
+/// account's pass; the deletion is retried next time.
+async fn delete_messages_on_imap_server(
+    database_path: &str,
+    account: &MailAccount,
+    credential: &StoredMailCredential,
+) -> Result<(), String> {
+    let pending = open_profile_store(database_path)?
+        .pending_message_deletions(&account.id)
+        .map_err(|error| error.to_string())?;
+    let mut finished = Vec::new();
+    let mut remote = Vec::new();
+    for deletion in pending {
+        match deletion.identity {
+            RemoteMessageIdentity::ImapUid { uid_validity, uid } => {
+                remote.push(RemoteMessageDeletion {
+                    local_key: deletion.message_key,
+                    remote_mailbox: deletion.remote_mailbox,
+                    uid_validity,
+                    uid,
+                });
+            }
+            // Not addressable through IMAP; nothing left to do.
+            RemoteMessageIdentity::ProviderId(_) => finished.push(deletion.message_key),
+        }
+    }
+    let report = if remote.is_empty() {
+        maicenta_mail_connector::DeletionReport::default()
+    } else {
+        delete_imap_messages(account, credential.connector_credential(), &remote)
+            .await
+            .map_err(|error| error.to_string())?
+    };
+    finished.extend(report.deleted);
+    open_profile_store(database_path)?
+        .complete_message_deletions(&account.id, &finished)
+        .map_err(|error| error.to_string())?;
+    match report.failed.first() {
+        Some(failure) => Err(deletion_failed(&failure.error)),
+        None => Ok(()),
+    }
+}
+
+/// See [`delete_messages_on_imap_server`]. Each message is deleted only in
+/// the folder it was last seen in; one that moved elsewhere on the server
+/// counts as gone there.
+async fn delete_graph_messages(
+    database_path: &str,
+    account_id: &AccountId,
+    access_token: &str,
+) -> Result<(), String> {
+    let pending = open_profile_store(database_path)?
+        .pending_message_deletions(account_id)
+        .map_err(|error| error.to_string())?;
+    let mut by_folder: Vec<(String, Vec<String>, Vec<String>)> = Vec::new();
+    let mut not_addressable = Vec::new();
+    for deletion in pending {
+        let RemoteMessageIdentity::ProviderId(id) = deletion.identity else {
+            not_addressable.push(deletion.message_key);
+            continue;
+        };
+        match by_folder
+            .iter_mut()
+            .find(|(folder, _, _)| *folder == deletion.remote_mailbox)
+        {
+            Some((_, ids, keys)) => {
+                ids.push(id);
+                keys.push(deletion.message_key);
+            }
+            None => by_folder.push((
+                deletion.remote_mailbox,
+                vec![id],
+                vec![deletion.message_key],
+            )),
+        }
+    }
+    open_profile_store(database_path)?
+        .complete_message_deletions(account_id, &not_addressable)
+        .map_err(|error| error.to_string())?;
+    for (folder, ids, keys) in by_folder {
+        // Like a folder purge, in portions that fit the request timeout.
+        for (ids, keys) in ids.chunks(100).zip(keys.chunks(100)) {
+            maicenta_graph_connector::purge_folder(access_token, &folder, ids)
+                .await
+                .map_err(|error| deletion_failed(&error.to_string()))?;
+            open_profile_store(database_path)?
+                .complete_message_deletions(account_id, keys)
+                .map_err(|error| error.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+fn deletion_failed(error: &str) -> String {
+    localized(
+        format!(
+            "Endgültig gelöschte Nachrichten konnten auf dem Server nicht entfernt werden: {error}"
+        ),
+        format!("Messages deleted for good could not be removed from the server: {error}"),
+    )
 }
 
 fn purge_failed(remote_mailbox: &str, error: &str) -> String {

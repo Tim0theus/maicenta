@@ -6,7 +6,7 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `attachment_content_type`, `attachment_object_path`, `bounded_line`, `cache_remote_message`, `calendar_event_dto`, `cleanup_import_backups`, `collection_dto`, `compact_preview`, `connector_credential`, `contact_dto`, `contact_label_key`, `copy_local_attachment`, `current_timestamp_ms`, `dav_account_dto`, `dav_account_from_input`, `discovered_collection_dto`, `draft_recipient_list`, `fill_graph_message_sizes`, `graph_calendar_access`, `imap_identities`, `import_backup_path`, `install_staged_profile`, `is_iso_calendar_date`, `is_rejected_sign_in`, `load_account_credential_refreshing`, `load_account_credential`, `load_outgoing_attachments`, `load_snapshot`, `load_stored_outgoing_attachments`, `local_mailbox`, `mail_account_dto`, `mail_account_from_input`, `mail_provider_name`, `mailbox_dto`, `mailbox_role_name`, `message_dto`, `message_dtos`, `migrate_legacy_credentials`, `next_sync_metadata`, `oauth_access_token`, `oauth_refresh_form`, `open_profile_store`, `optional_text`, `parse_contact_label`, `parse_mail_provider`, `parse_task_priority`, `parse_task_status`, `parse_transport_security`, `persist_attachment_objects`, `plain_text_as_html`, `profile_object_root`, `profile_vault`, `purge_failed`, `purge_graph_folders`, `purge_imap_mailboxes`, `reauthentication_required`, `recurrence_dto`, `recurrence_from_dto`, `remote_mailbox_id`, `remote_message_id`, `remove_attachment_objects`, `remove_oauth_secrets`, `replace_cached_vault`, `required_secret`, `rollback_imported_profile`, `seed_local_area`, `sender_aliases_from_input`, `synchronize_account`, `synchronize_graph_account`, `synchronize_graph_collections`, `synchronize_imap_account`, `synchronize_mail_accounts_until`, `synchronize_pending_drafts`, `synchronized_draft_ids`, `task_dto`, `task_priority_key`, `task_status_key`, `transport_security_name`, `validate_combined_outgoing_attachments`, `validate_draft_metadata`, `validate_oauth_provider_for_account`, `validate_oauth_token_endpoint`, `validate_oauth_token_input`, `validate_outgoing_attachment_set`, `validated_display_name`, `validated_server_name`, `validated_text`, `welcome_message`, `with_account_credential`, `write_exported_attachment`
+// These functions are ignored because they are not marked as `pub`: `attachment_content_type`, `attachment_object_path`, `bounded_line`, `cache_remote_message`, `calendar_event_dto`, `cleanup_import_backups`, `collection_dto`, `compact_preview`, `connector_credential`, `contact_dto`, `contact_label_key`, `copy_local_attachment`, `current_timestamp_ms`, `dav_account_dto`, `dav_account_from_input`, `delete_graph_messages`, `delete_messages_on_imap_server`, `deletion_failed`, `discovered_collection_dto`, `draft_recipient_list`, `fill_graph_message_sizes`, `graph_calendar_access`, `imap_identities`, `import_backup_path`, `install_staged_profile`, `is_iso_calendar_date`, `is_rejected_sign_in`, `load_account_credential_refreshing`, `load_account_credential`, `load_outgoing_attachments`, `load_snapshot`, `load_stored_outgoing_attachments`, `local_mailbox`, `mail_account_dto`, `mail_account_from_input`, `mail_provider_name`, `mailbox_dto`, `mailbox_role_name`, `message_dto`, `message_dtos`, `migrate_legacy_credentials`, `next_sync_metadata`, `oauth_access_token`, `oauth_refresh_form`, `open_profile_store`, `optional_text`, `parse_contact_label`, `parse_mail_provider`, `parse_task_priority`, `parse_task_status`, `parse_transport_security`, `persist_attachment_objects`, `plain_text_as_html`, `profile_object_root`, `profile_vault`, `purge_failed`, `purge_graph_folders`, `purge_imap_mailboxes`, `reauthentication_required`, `recurrence_dto`, `recurrence_from_dto`, `remote_mailbox_id`, `remote_message_id`, `remove_attachment_objects`, `remove_oauth_secrets`, `replace_cached_vault`, `required_secret`, `rollback_imported_profile`, `seed_local_area`, `sender_aliases_from_input`, `synchronize_account`, `synchronize_graph_account`, `synchronize_graph_collections`, `synchronize_imap_account`, `synchronize_mail_accounts_until`, `synchronize_pending_drafts`, `synchronized_draft_ids`, `task_dto`, `task_priority_key`, `task_status_key`, `transport_security_name`, `validate_combined_outgoing_attachments`, `validate_draft_metadata`, `validate_oauth_provider_for_account`, `validate_oauth_token_endpoint`, `validate_oauth_token_input`, `validate_outgoing_attachment_set`, `validated_display_name`, `validated_server_name`, `validated_text`, `welcome_message`, `with_account_credential`, `write_exported_attachment`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AccountSyncReport`, `CachedRemoteInput`, `PendingDraftUpload`, `RemoteAttachmentDescriptor`, `StoredMailCredential`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `eq`, `fmt`, `from`, `from`, `from`, `from`
 
@@ -106,6 +106,20 @@ Future<EmptiedMailboxDto> emptyMailbox({
 }) => RustLib.instance.api.crateApiWorkspaceEmptyMailbox(
   databasePath: databasePath,
   mailboxId: mailboxId,
+);
+
+/// Deletes messages for good: they are removed locally at once and, for
+/// server messages, from the server with the next synchronization.
+///
+/// # Errors
+///
+/// Returns a validation or encrypted-profile storage error.
+Future<DeletedMessagesDto> deleteMessagesPermanently({
+  required String databasePath,
+  required List<String> messageIds,
+}) => RustLib.instance.api.crateApiWorkspaceDeleteMessagesPermanently(
+  databasePath: databasePath,
+  messageIds: messageIds,
 );
 
 /// Persists a locally composed message and its body atomically.
@@ -1015,6 +1029,27 @@ class DavSyncDto {
           removed == other.removed &&
           warnings == other.warnings &&
           snapshot == other.snapshot;
+}
+
+/// Outcome of deleting messages for good.
+class DeletedMessagesDto {
+  final int removed;
+
+  /// Drafts kept because a change to them still waits for the server.
+  final int kept;
+
+  const DeletedMessagesDto({required this.removed, required this.kept});
+
+  @override
+  int get hashCode => removed.hashCode ^ kept.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DeletedMessagesDto &&
+          runtimeType == other.runtimeType &&
+          removed == other.removed &&
+          kept == other.kept;
 }
 
 /// One collection found on a server during a connection test.

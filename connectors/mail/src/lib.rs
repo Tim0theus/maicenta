@@ -321,6 +321,22 @@ pub struct PurgeReport {
     pub failed: Vec<FailedMutation>,
 }
 
+/// One message the user deleted for good, addressed where the server has it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RemoteMessageDeletion {
+    pub local_key: String,
+    pub remote_mailbox: String,
+    pub uid_validity: u32,
+    pub uid: u32,
+}
+
+/// Per-message outcome of deleting messages for good.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct DeletionReport {
+    pub deleted: Vec<String>,
+    pub failed: Vec<FailedMutation>,
+}
+
 /// Per-message outcome of applying a persistent mutation queue.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MutationReport {
@@ -946,19 +962,31 @@ where
     if selected.uid_validity != Some(uid_validity) {
         return Ok(());
     }
-    let range = format!("1:{max_uid}");
+    // Without UIDPLUS a plain EXPUNGE also removes messages another client
+    // marked as deleted in this mailbox, which the user is emptying anyway.
+    remove_uids(session, &format!("1:{max_uid}"), has_uid_plus).await
+}
+
+/// Flags the UIDs of the selected mailbox as deleted and expunges them,
+/// with `UID EXPUNGE` where the server supports UIDPLUS.
+async fn remove_uids<T>(
+    session: &mut Session<T>,
+    set: &str,
+    has_uid_plus: bool,
+) -> Result<(), String>
+where
+    T: AsyncRead + AsyncWrite + Unpin + Debug + Send,
+{
     session
-        .uid_store(&range, "+FLAGS.SILENT (\\Deleted)")
+        .uid_store(set, "+FLAGS.SILENT (\\Deleted)")
         .await
         .map_err(|error| error.to_string())?
         .try_collect::<Vec<_>>()
         .await
         .map_err(|error| error.to_string())?;
-    // Without UIDPLUS a plain EXPUNGE also removes messages another client
-    // marked as deleted in this mailbox, which the user is emptying anyway.
     if has_uid_plus {
         session
-            .uid_expunge(&range)
+            .uid_expunge(set)
             .await
             .map_err(|error| error.to_string())?
             .try_collect::<Vec<_>>()
@@ -974,6 +1002,119 @@ where
             .map_err(|error| error.to_string())?;
     }
     Ok(())
+}
+
+/// Permanently removes single messages from the server.
+///
+/// Messages are flagged as deleted and expunged mailbox by mailbox, with
+/// `UID EXPUNGE` where the server supports UIDPLUS. Without it, a plain
+/// EXPUNGE also removes messages another client already marked as deleted
+/// in that mailbox. A message whose mailbox changed its UID validity can no
+/// longer be addressed and counts as done.
+///
+/// # Errors
+///
+/// Returns a connection or authentication error when an IMAP session cannot
+/// be established. Per-mailbox failures are returned in
+/// [`DeletionReport::failed`].
+pub async fn delete_messages(
+    account: &MailAccount,
+    credential: MailCredential<'_>,
+    deletions: &[RemoteMessageDeletion],
+) -> Result<DeletionReport, ConnectorError> {
+    if deletions.is_empty() {
+        return Ok(DeletionReport::default());
+    }
+    tokio::time::timeout(OPERATION_TIMEOUT, async {
+        validate_account(account)?;
+        match account.imap_security {
+            TransportSecurity::Tls => {
+                let mut session = login_imap_tls(account, credential).await?;
+                let result = delete_in_session(&mut session, deletions).await;
+                let _ = session.logout().await;
+                result
+            }
+            TransportSecurity::StartTls => {
+                let mut session = login_imap_starttls(account, credential).await?;
+                let result = delete_in_session(&mut session, deletions).await;
+                let _ = session.logout().await;
+                result
+            }
+        }
+    })
+    .await
+    .map_err(|_| ConnectorError::Connection("IMAP message deletion timed out".into()))?
+}
+
+/// UIDs per STORE/EXPUNGE command, keeping command lines short.
+const DELETION_CHUNK: usize = 200;
+
+async fn delete_in_session<T>(
+    session: &mut Session<T>,
+    deletions: &[RemoteMessageDeletion],
+) -> Result<DeletionReport, ConnectorError>
+where
+    T: AsyncRead + AsyncWrite + Unpin + Debug + Send,
+{
+    let has_uid_plus = session
+        .capabilities()
+        .await
+        .map_err(|error| ConnectorError::Protocol(error.to_string()))?
+        .has_str("UIDPLUS");
+    let mut by_mailbox: Vec<(&str, Vec<&RemoteMessageDeletion>)> = Vec::new();
+    for deletion in deletions {
+        match by_mailbox
+            .iter_mut()
+            .find(|(mailbox, _)| *mailbox == deletion.remote_mailbox)
+        {
+            Some((_, group)) => group.push(deletion),
+            None => by_mailbox.push((&deletion.remote_mailbox, vec![deletion])),
+        }
+    }
+    let mut report = DeletionReport::default();
+    for (mailbox, group) in by_mailbox {
+        let keys = || group.iter().map(|deletion| deletion.local_key.clone());
+        match delete_in_mailbox(session, mailbox, &group, has_uid_plus).await {
+            Ok(()) => report.deleted.extend(keys()),
+            Err(error) => report.failed.extend(keys().map(|local_key| FailedMutation {
+                local_key,
+                error: error.clone(),
+            })),
+        }
+    }
+    Ok(report)
+}
+
+async fn delete_in_mailbox<T>(
+    session: &mut Session<T>,
+    mailbox: &str,
+    deletions: &[&RemoteMessageDeletion],
+    has_uid_plus: bool,
+) -> Result<(), String>
+where
+    T: AsyncRead + AsyncWrite + Unpin + Debug + Send,
+{
+    let selected = session
+        .select(mailbox)
+        .await
+        .map_err(|error| error.to_string())?;
+    let uids = deletions
+        .iter()
+        .filter(|deletion| selected.uid_validity == Some(deletion.uid_validity))
+        .map(|deletion| deletion.uid)
+        .collect::<Vec<_>>();
+    for chunk in uids.chunks(DELETION_CHUNK) {
+        let set = uid_set(chunk);
+        remove_uids(session, &set, has_uid_plus).await?;
+    }
+    Ok(())
+}
+
+fn uid_set(uids: &[u32]) -> String {
+    uids.iter()
+        .map(u32::to_string)
+        .collect::<Vec<_>>()
+        .join(",")
 }
 
 /// Uploads, replaces, or removes locally editable drafts through IMAP. A

@@ -817,6 +817,31 @@ class AppLocalizationsDe extends AppLocalizations {
   String get messageMoveToTrash => 'In den Papierkorb';
 
   @override
+  String get messageDeleteForGood => 'Endgültig löschen';
+
+  @override
+  String get shellDeleteForGoodTitle => 'Endgültig löschen?';
+
+  @override
+  String shellDeleteForGoodLocalMessage(String subject) {
+    return '„$subject“ wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.';
+  }
+
+  @override
+  String shellDeleteForGoodRemoteMessage(String subject) {
+    return '„$subject“ wird endgültig gelöscht, beim nächsten Abgleich auch auf dem Server. Das lässt sich nicht rückgängig machen.';
+  }
+
+  @override
+  String shellDeletedForGood(String subject) {
+    return '„$subject“ wurde endgültig gelöscht.';
+  }
+
+  @override
+  String get shellDeleteForGoodKept =>
+      'Der Entwurf wartet noch auf den Abgleich mit dem Server und kann erst danach gelöscht werden.';
+
+  @override
   String messageQuoteHeader(String sender, String email, String subject) {
     return '--- Ursprüngliche Nachricht ---\nVon: $sender <$email>\nBetreff: $subject';
   }

@@ -168,6 +168,25 @@ pub struct PendingMailboxPurge {
     pub graph_message_ids: Vec<String>,
 }
 
+/// A server message the user deleted for good. It is already gone locally;
+/// the next synchronization removes it from the server.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PendingMessageDeletion {
+    /// Local id the message had, used to forget the deletion once done.
+    pub message_key: String,
+    pub remote_mailbox: String,
+    pub identity: RemoteMessageIdentity,
+}
+
+/// Outcome of deleting messages for good locally.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct DeletedMessages {
+    pub removed: usize,
+    /// Drafts kept because a change to them still waits for the server.
+    pub kept: usize,
+    pub removed_attachments: Vec<MessageAttachment>,
+}
+
 /// Outcome of emptying a folder locally.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct EmptiedMailbox {
@@ -600,6 +619,40 @@ pub trait MailSyncStore: Send + Sync {
         account_id: &AccountId,
         remote_mailbox: &str,
         ids: &[String],
+    ) -> Result<(), ApplicationError>;
+
+    /// Removes messages for good locally and, for server messages,
+    /// remembers to delete them from the server where they currently are.
+    /// Drafts with an unsent change are kept; unknown ids are skipped.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the transaction cannot be committed.
+    fn delete_messages_permanently(
+        &mut self,
+        message_ids: &[MessageId],
+    ) -> Result<DeletedMessages, ApplicationError>;
+
+    /// Lists the messages of an account that still have to be deleted on
+    /// the server.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the local data cannot be read.
+    fn pending_message_deletions(
+        &self,
+        account_id: &AccountId,
+    ) -> Result<Vec<PendingMessageDeletion>, ApplicationError>;
+
+    /// Forgets deletions once the server removed the messages.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the update cannot be committed.
+    fn complete_message_deletions(
+        &mut self,
+        account_id: &AccountId,
+        message_keys: &[String],
     ) -> Result<(), ApplicationError>;
 
     /// Records the server-reported sizes of cached messages. Unknown

@@ -494,6 +494,10 @@ abstract interface class MailDataSource {
   /// Permanently removes every message of a folder; on a server account the
   /// next synchronization deletes them there too.
   Future<EmptiedFolder> emptyFolder(String folderId);
+
+  /// Deletes messages for good; server messages are removed there with the
+  /// next synchronization. `kept` counts drafts still waiting for the server.
+  Future<EmptiedFolder> deleteMessagesPermanently(List<String> messageIds);
   Future<void> saveFavoriteFolders(List<String> folderIds);
   Future<void> saveCollapsedFolders(List<String> folderIds);
   Future<void> saveFolderOrder(List<String> folderIds);
@@ -742,6 +746,11 @@ class DemoMailDataSource implements MailDataSource {
 
   @override
   Future<void> deleteFolder(String folderId, String fallbackFolderId) async {}
+
+  @override
+  Future<EmptiedFolder> deleteMessagesPermanently(
+    List<String> messageIds,
+  ) async => EmptiedFolder(removed: messageIds.length, kept: 0);
 
   @override
   Future<EmptiedFolder> emptyFolder(String folderId) async => EmptiedFolder(
@@ -1187,6 +1196,17 @@ class RustMailDataSource implements MailDataSource {
       mailboxId: folderId,
     );
     return EmptiedFolder(removed: emptied.removed, kept: emptied.kept);
+  }
+
+  @override
+  Future<EmptiedFolder> deleteMessagesPermanently(
+    List<String> messageIds,
+  ) async {
+    final deleted = await rust.deleteMessagesPermanently(
+      databasePath: databasePath,
+      messageIds: messageIds,
+    );
+    return EmptiedFolder(removed: deleted.removed, kept: deleted.kept);
   }
 
   @override
