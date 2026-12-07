@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../../l10n/l10n.dart';
 import '../../src/rust/api/workspace.dart' as rust;
 import '../workspace/german_dates.dart';
@@ -1778,9 +1780,15 @@ rust.MailAccountInput _mailAccountInput(MailAccountConfig account) {
   );
 }
 
-String _formatTimestamp(int milliseconds) {
-  final value = DateTime.fromMillisecondsSinceEpoch(milliseconds).toLocal();
-  final now = DateTime.now();
+/// Time for today, "Yesterday", otherwise the full date including the year
+/// because mail lists span many years.
+String _formatTimestamp(int milliseconds) =>
+    formatMailTimestamp(DateTime.fromMillisecondsSinceEpoch(milliseconds));
+
+@visibleForTesting
+String formatMailTimestamp(DateTime received, {DateTime? now}) {
+  final value = received.toLocal();
+  now ??= DateTime.now();
   final valueDay = DateTime(value.year, value.month, value.day);
   final today = DateTime(now.year, now.month, now.day);
   final difference = today.difference(valueDay).inDays;
@@ -1792,6 +1800,7 @@ String _formatTimestamp(int milliseconds) {
   return appL10n.mailDataShortDate(
     value.day.toString().padLeft(2, '0'),
     value.month.toString().padLeft(2, '0'),
+    '${value.year}',
   );
 }
 

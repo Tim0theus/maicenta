@@ -543,8 +543,8 @@ abstract class AppLocalizations {
   /// No description provided for @mailDataShortDate.
   ///
   /// In de, this message translates to:
-  /// **'{day}.{month}.'**
-  String mailDataShortDate(String day, String month);
+  /// **'{day}.{month}.{year}'**
+  String mailDataShortDate(String day, String month, String year);
 
   /// No description provided for @oauthMailAccessNotGranted.
   ///

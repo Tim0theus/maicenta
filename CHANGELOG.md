@@ -56,6 +56,9 @@ section of the tagged version into the GitHub Release notes.
 
 ### Changed
 
+- Mails older than yesterday show their full date including the year
+  (07.12.2023) in the message list and the reading pane, since a folder can
+  span many years.
 - The account dialog has a separate field for your name, which recipients
   see as the sender. Until now the account name, a label such as "Gmail" or
   "Work", went out as the sender name. The account name is now only shown in

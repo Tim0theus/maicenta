@@ -272,8 +272,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get mailDataYesterday => 'Gestern';
 
   @override
-  String mailDataShortDate(String day, String month) {
-    return '$day.$month.';
+  String mailDataShortDate(String day, String month, String year) {
+    return '$day.$month.$year';
   }
 
   @override

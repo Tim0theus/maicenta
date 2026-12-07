@@ -152,13 +152,16 @@
   "accountSetupPort": "Port",
   "accountSetupSecurity": "Sicherheit",
   "mailDataYesterday": "Gestern",
-  "mailDataShortDate": "{day}.{month}.",
+  "mailDataShortDate": "{day}.{month}.{year}",
   "@mailDataShortDate": {
     "placeholders": {
       "day": {
         "type": "String"
       },
       "month": {
+        "type": "String"
+      },
+      "year": {
         "type": "String"
       }
     }
