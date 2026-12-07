@@ -7256,7 +7256,7 @@ mod tests {
             .expect("imap kept")
             .remove(0);
         assert_eq!(imap_purge.max_uid, Some(89));
-        assert!(imap_purge.graph_message_ids.is_empty());
+        assert_eq!(imap_purge.graph_message_ids, Vec::<String>::new());
     }
 
     #[test]
