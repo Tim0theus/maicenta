@@ -12,9 +12,11 @@ section of the tagged version into the GitHub Release notes.
 - Mails in the trash can be deleted for good: the red trash button on the
   row, Delete in the context menu, the ribbon, or the Delete key ask for a
   confirmation and remove the mail. On a server account the next sync
-  deletes it there too (IMAP: flag as deleted and expunge; Microsoft Graph:
-  permanent delete), wherever the server has it at that moment. This also
-  works from the list of an account's largest mails.
+  deletes it there too, in the last known server folder. Single-message IMAP
+  deletion requires UID-scoped expunge. On servers
+  without it, the removal remains local and the app shows a warning while
+  normal synchronization continues. This also works from the list of an
+  account's largest mails.
 - Folders have a context menu on right-click: mark all as read, create a new
   folder, and rename or delete your own local folders. Trash and Junk also
   offer "Empty folder", which deletes their mails permanently after a

@@ -14,7 +14,7 @@ use async_imap::{
         BodyContentCommon, BodyContentSinglePart, BodyStructure, ContentEncoding,
         Response as ImapResponse, SectionPath,
     },
-    types::{NameAttribute, UnsolicitedResponse},
+    types::{Capability, NameAttribute, UnsolicitedResponse},
 };
 use async_native_tls::TlsConnector;
 use futures::TryStreamExt;
@@ -335,6 +335,8 @@ pub struct RemoteMessageDeletion {
 pub struct DeletionReport {
     pub deleted: Vec<String>,
     pub failed: Vec<FailedMutation>,
+    /// No server changes were made; keep the requests pending.
+    pub scoped_expunge_unavailable: bool,
 }
 
 /// Per-message outcome of applying a persistent mutation queue.
@@ -962,18 +964,24 @@ where
     if selected.uid_validity != Some(uid_validity) {
         return Ok(());
     }
-    // Without UIDPLUS a plain EXPUNGE also removes messages another client
-    // marked as deleted in this mailbox, which the user is emptying anyway.
-    remove_uids(session, &format!("1:{max_uid}"), has_uid_plus).await
+    let set = format!("1:{max_uid}");
+    if has_uid_plus {
+        return remove_uids_scoped(session, &set).await;
+    }
+    // Preserve the existing whole-folder behavior. Single-message deletion
+    // must never use a plain EXPUNGE, which also removes other deleted mail.
+    flag_uids_deleted(session, &set).await?;
+    session
+        .expunge()
+        .await
+        .map_err(|error| error.to_string())?
+        .try_collect::<Vec<_>>()
+        .await
+        .map_err(|error| error.to_string())?;
+    Ok(())
 }
 
-/// Flags the UIDs of the selected mailbox as deleted and expunges them,
-/// with `UID EXPUNGE` where the server supports UIDPLUS.
-async fn remove_uids<T>(
-    session: &mut Session<T>,
-    set: &str,
-    has_uid_plus: bool,
-) -> Result<(), String>
+async fn flag_uids_deleted<T>(session: &mut Session<T>, set: &str) -> Result<(), String>
 where
     T: AsyncRead + AsyncWrite + Unpin + Debug + Send,
 {
@@ -984,34 +992,29 @@ where
         .try_collect::<Vec<_>>()
         .await
         .map_err(|error| error.to_string())?;
-    if has_uid_plus {
-        session
-            .uid_expunge(set)
-            .await
-            .map_err(|error| error.to_string())?
-            .try_collect::<Vec<_>>()
-            .await
-            .map_err(|error| error.to_string())?;
-    } else {
-        session
-            .expunge()
-            .await
-            .map_err(|error| error.to_string())?
-            .try_collect::<Vec<_>>()
-            .await
-            .map_err(|error| error.to_string())?;
-    }
+    Ok(())
+}
+
+async fn remove_uids_scoped<T>(session: &mut Session<T>, set: &str) -> Result<(), String>
+where
+    T: AsyncRead + AsyncWrite + Unpin + Debug + Send,
+{
+    flag_uids_deleted(session, set).await?;
+    session
+        .uid_expunge(set)
+        .await
+        .map_err(|error| error.to_string())?
+        .try_collect::<Vec<_>>()
+        .await
+        .map_err(|error| error.to_string())?;
     Ok(())
 }
 
 /// Permanently removes single messages from the server.
 ///
-/// Messages are flagged as deleted and expunged mailbox by mailbox, with
-/// `UID EXPUNGE` where the server supports UIDPLUS. Without it, a plain
-/// EXPUNGE also removes messages another client already marked as deleted
-/// in that mailbox. A message whose mailbox changed its UID validity can no
-/// longer be addressed and counts as done.
-///
+/// Requires `UID EXPUNGE` (`UIDPLUS` or `IMAP4rev2` alongside `IMAP4rev1`).
+/// Otherwise requests are deferred without changing any message flags.
+/// A message whose mailbox changed its UID validity can no longer be addressed.
 /// # Errors
 ///
 /// Returns a connection or authentication error when an IMAP session cannot
@@ -1056,11 +1059,19 @@ async fn delete_in_session<T>(
 where
     T: AsyncRead + AsyncWrite + Unpin + Debug + Send,
 {
-    let has_uid_plus = session
+    let capabilities = session
         .capabilities()
         .await
-        .map_err(|error| ConnectorError::Protocol(error.to_string()))?
-        .has_str("UIDPLUS");
+        .map_err(|error| ConnectorError::Protocol(error.to_string()))?;
+    if !capabilities.iter().any(|capability| {
+        matches!(capability, Capability::Atom(name)
+            if name.eq_ignore_ascii_case("UIDPLUS") || name.eq_ignore_ascii_case("IMAP4rev2"))
+    }) {
+        return Ok(DeletionReport {
+            scoped_expunge_unavailable: true,
+            ..DeletionReport::default()
+        });
+    }
     let mut by_mailbox: Vec<(&str, Vec<&RemoteMessageDeletion>)> = Vec::new();
     for deletion in deletions {
         match by_mailbox
@@ -1074,7 +1085,7 @@ where
     let mut report = DeletionReport::default();
     for (mailbox, group) in by_mailbox {
         let keys = || group.iter().map(|deletion| deletion.local_key.clone());
-        match delete_in_mailbox(session, mailbox, &group, has_uid_plus).await {
+        match delete_in_mailbox(session, mailbox, &group).await {
             Ok(()) => report.deleted.extend(keys()),
             Err(error) => report.failed.extend(keys().map(|local_key| FailedMutation {
                 local_key,
@@ -1089,7 +1100,6 @@ async fn delete_in_mailbox<T>(
     session: &mut Session<T>,
     mailbox: &str,
     deletions: &[&RemoteMessageDeletion],
-    has_uid_plus: bool,
 ) -> Result<(), String>
 where
     T: AsyncRead + AsyncWrite + Unpin + Debug + Send,
@@ -1105,7 +1115,7 @@ where
         .collect::<Vec<_>>();
     for chunk in uids.chunks(DELETION_CHUNK) {
         let set = uid_set(chunk);
-        remove_uids(session, &set, has_uid_plus).await?;
+        remove_uids_scoped(session, &set).await?;
     }
     Ok(())
 }
@@ -3192,9 +3202,12 @@ fn smtp_transport(
 mod tests {
     use std::collections::HashSet;
 
-    use async_imap::imap_proto::{
-        parser::parse_response,
-        types::{AttributeValue, Response},
+    use async_imap::{
+        Client,
+        imap_proto::{
+            parser::parse_response,
+            types::{AttributeValue, Response},
+        },
     };
     use maicenta_domain::{
         AccountId, MailAccount, MailAddress, MailProvider, MailboxRole, TransportSecurity,
@@ -3203,10 +3216,11 @@ mod tests {
 
     use super::{
         KnownRemoteMessage, MailboxSyncPlan, MoveStrategy, OutgoingAttachment, OutgoingMessage,
-        RemoteMailbox, RemoteMailboxCheckpoint, RenderablePartRole, ValidatedSectionPath,
-        XOAuth2Authenticator, assemble_selective_message, build_draft_message, build_message,
-        draft_message_id, filter_known_vanished_uids, mailbox_role, mailbox_sync_plan,
-        mailbox_sync_priority, ordered_mailboxes_for_sync, plan_incremental_mailbox_work,
+        RemoteMailbox, RemoteMailboxCheckpoint, RemoteMessageDeletion, RenderablePartRole,
+        ValidatedSectionPath, XOAuth2Authenticator, assemble_selective_message,
+        build_draft_message, build_message, delete_in_session, draft_message_id,
+        filter_known_vanished_uids, mailbox_role, mailbox_sync_plan, mailbox_sync_priority,
+        ordered_mailboxes_for_sync, plan_incremental_mailbox_work,
         remote_attachments_from_bodystructure, renderable_parts_from_bodystructure,
         safe_move_strategy, select_incremental_uids, stable_remote_key, validated_section_path,
     };
@@ -3475,6 +3489,101 @@ mod tests {
         assert_eq!(ordered.len(), 21);
         assert_eq!(ordered[0].role, MailboxRole::Inbox);
         assert_eq!(ordered[20].remote_name, "Folder 19");
+    }
+
+    #[test]
+    fn permanent_delete_never_touches_other_mail() {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime")
+            .block_on(async {
+                for (capabilities, can_delete, validity) in [
+                    ("IMAP4rev1", false, 9),
+                    ("IMAP4rev1 UIDPLUS", true, 9),
+                    ("IMAP4rev1 IMAP4REV2", true, 9),
+                    ("IMAP4rev1 UIDPLUS", true, 10),
+                ] {
+                    tokio::time::timeout(
+                        std::time::Duration::from_secs(3),
+                        check_delete_scope(capabilities, can_delete, validity),
+                    )
+                    .await
+                    .expect("synthetic IMAP session timed out");
+                }
+            });
+    }
+
+    async fn check_delete_scope(capabilities: &str, can_delete: bool, validity: u32) {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, duplex};
+
+        let (client, server) = duplex(4096);
+        let fixture = async {
+            let mut server = BufReader::new(server);
+            // UID 8 was already marked Deleted by a different client.
+            let mut messages = [(3, false, true), (8, true, true)];
+            loop {
+                let mut line = String::new();
+                if server.read_line(&mut line).await.expect("read command") == 0 {
+                    break;
+                }
+                let (tag, command) = line.trim_end().split_once(' ').expect("tag and command");
+                let response = if command.starts_with("LOGIN ") {
+                    String::new()
+                } else {
+                    match command {
+                        "CAPABILITY" => format!("* CAPABILITY {capabilities}\r\n"),
+                        "SELECT \"INBOX\"" if can_delete => {
+                            format!("* 2 EXISTS\r\n* OK [UIDVALIDITY {validity}] UIDs valid\r\n")
+                        }
+                        "UID STORE 3 +FLAGS.SILENT (\\Deleted)" if can_delete && validity == 9 => {
+                            messages[0].1 = true;
+                            String::new()
+                        }
+                        "UID EXPUNGE 3" if can_delete && validity == 9 => {
+                            assert!(messages[0].1, "target must first be flagged");
+                            messages[0].2 = false;
+                            "* 1 EXPUNGE\r\n".into()
+                        }
+                        "NOOP" => String::new(),
+                        _ => panic!("unexpected IMAP command: {command}"),
+                    }
+                };
+                server
+                    .write_all(format!("{response}{tag} OK completed\r\n").as_bytes())
+                    .await
+                    .expect("write response");
+            }
+            assert_eq!(messages[1], (8, true, true), "unrelated mail survived");
+            let removed = can_delete && validity == 9;
+            assert_eq!(messages[0], (3, removed, !removed));
+        };
+        let request = async {
+            let mut session = Client::new(client)
+                .login("synthetic", "synthetic")
+                .await
+                .expect("synthetic login");
+            let report = delete_in_session(
+                &mut session,
+                &[RemoteMessageDeletion {
+                    local_key: "queued-v26-message".into(),
+                    remote_mailbox: "INBOX".into(),
+                    uid_validity: 9,
+                    uid: 3,
+                }],
+            )
+            .await
+            .expect("single deletion report");
+            assert_eq!(report.scoped_expunge_unavailable, !can_delete);
+            assert_eq!(report.failed, [] as [super::FailedMutation; 0]);
+            if can_delete {
+                assert_eq!(report.deleted, ["queued-v26-message"]);
+            } else {
+                assert_eq!(report.deleted, [] as [String; 0]);
+            }
+            session.noop().await.expect("session remains usable");
+        };
+        futures::join!(fixture, request);
     }
 
     #[test]
