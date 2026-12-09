@@ -28,6 +28,7 @@ import 'features/mail/mail_data.dart';
 import 'features/mail/mailbox_labels.dart';
 import 'features/mail/message_window.dart';
 import 'features/mail/oauth_service.dart';
+import 'features/mail/quote_text.dart';
 import 'features/mail/reauthentication.dart';
 import 'features/mail/safe_message_html.dart';
 import 'features/mail/sender_aliases_dialog.dart';
@@ -9903,7 +9904,12 @@ String quotedMessage(DemoMessage message) {
     message.email,
     message.subject,
   );
-  return '\n\n$header\n\n${message.preview}\n';
+  final text = quoteText(
+    plainText: message.plainText,
+    html: message.body,
+    preview: message.preview,
+  );
+  return '\n\n$header\n\n$text\n';
 }
 
 Future<String?> showTextPrompt(
