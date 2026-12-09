@@ -37,27 +37,20 @@ Downloads, Issues und Quellcode werden auf GitHub gehostet (GitHub, Inc., 88 Col
 
 Die App verarbeitet deine Daten ausschließlich auf deinem Gerät.
 
-- **Konten:** Die App verbindet sich direkt mit den Anbietern, die du einrichtest (zum Beispiel Microsoft, Google oder dein IMAP/SMTP-Server). Die Anmeldung bei Microsoft und Google nutzt OAuth 2.0; dein Anbieter-Passwort wird nicht an uns übertragen. Zugriffstokens liegen in deinem verschlüsselten lokalen Profil.
+- **Konten:** Die App verbindet sich direkt mit den Anbietern, die du einrichtest (zum Beispiel Microsoft, Google oder dein IMAP/SMTP-Server). Die Anmeldung bei Microsoft nutzt OAuth 2.0, bei Google und anderen IMAP/SMTP-Anbietern ein Passwort oder App-Passwort. Zugangsdaten werden nicht an uns übertragen; Zugriffstokens und Passwörter liegen in deinem verschlüsselten lokalen Profil.
 - **Speicherung:** Mail-Cache, Kalender, Aufgaben, Kontakte und Notizen werden in einem verschlüsselten Profil auf deinem Gerät gespeichert.
 - **Telemetrie:** keine. Die App sendet weder Nutzungsstatistiken noch Absturzberichte oder Kennungen an uns.
 - **Update-Suche:** Höchstens einmal täglich ruft die App die Liste der Releases von GitHub ab (siehe Abschnitt 3). Dabei erhält GitHub deine IP-Adresse und eine allgemeine Programmkennung als User-Agent, aber keine Profil- oder Kontodaten. Installierst du ein Update, lädt die App das Paket ebenfalls von GitHub. Die Suche lässt sich unter Datei → Optionen abschalten und ruht im selbst gewählten Offline-Modus.
 - **Optionale KI-Anbieter:** Wenn du einen externen KI-Anbieter aktivierst, werden Inhalte, die du ausdrücklich an ihn sendest, von diesem Anbieter nach seinen eigenen Bedingungen verarbeitet. Ohne deine Aktion wird nichts gesendet.
 
-## 5. Google-Nutzerdaten
+## 5. Gmail- und Google-Workspace-Konten
 
-Wenn du ein Gmail- oder Google-Workspace-Konto mit „Mit Google anmelden“ verbindest, fragt MAICENTA bei Google diese Berechtigungen an:
+Veröffentlichte Versionen von MAICENTA nutzen keine Google-APIs und keine Anmeldung mit Google (OAuth). Gmail- und Google-Workspace-Konten verbinden sich wie jedes andere Postfach über IMAP und SMTP, angemeldet mit einem App-Passwort, das du in deinem Google-Konto erstellst.
 
-- **`https://mail.google.com/`:** Die IMAP- und SMTP-Server von Gmail erlauben die Anmeldung nur mit dieser Berechtigung. MAICENTA nutzt sie, um deine Nachrichten und Ordner abzurufen und anzuzeigen, den Gelesen- und Nachverfolgungsstatus zu ändern, Nachrichten zwischen Ordnern und in den Papierkorb zu verschieben und die Nachrichten zu senden, die du schreibst.
-- **`openid` und `email`:** um das angemeldete Google-Konto zu erkennen und seine Adresse anzuzeigen.
-
-So geht MAICENTA mit diesen Daten um:
-
-- **Nutzung:** Google-Nutzerdaten werden nur für die E-Mail-Funktionen verwendet, die du in der App nutzt. Sie werden nicht für Werbung, nicht für Nutzerprofile und nicht zum Entwickeln, Verbessern oder Trainieren von KI- oder Machine-Learning-Modellen verwendet.
-- **Speicherung:** Nachrichten, Anhänge und Zugriffstokens liegen ausschließlich auf deinem Gerät in deinem verschlüsselten lokalen Profil. MAICENTA betreibt keinen Server, der Google-Nutzerdaten empfängt; die App spricht direkt mit den Servern von Google.
-- **Weitergabe:** Wir erhalten, verkaufen oder übertragen keine Google-Nutzerdaten, und niemand bei MAICENTA kann sie lesen.
-- **Löschung:** Entfernst du das Konto in MAICENTA (Datei → Kontoeinstellungen), werden seine zwischengespeicherten Nachrichten, Anhänge und Tokens von deinem Gerät gelöscht. Den Zugriff von MAICENTA kannst du jederzeit unter [https://myaccount.google.com/permissions](https://myaccount.google.com/permissions) widerrufen.
-
-Die Nutzung und Weitergabe von Informationen, die MAICENTA über Google-APIs erhält, an andere Apps hält sich an die [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), einschließlich der Anforderungen zur eingeschränkten Nutzung („Limited Use“).
+- **Nutzung:** Nachrichten und Ordner werden nur abgerufen, um sie dir in der App anzuzeigen und die Aktionen auszuführen, die du auslöst (lesen, markieren, verschieben, löschen, senden). Sie werden nicht für Werbung, nicht für Nutzerprofile und nicht zum Trainieren von KI- oder Machine-Learning-Modellen verwendet.
+- **Speicherung und Schutz:** Die Verbindung zu Google ist mit TLS verschlüsselt. Nachrichten, Anhänge und das App-Passwort liegen ausschließlich auf deinem Gerät in deinem verschlüsselten lokalen Profil. MAICENTA betreibt keinen Server, der diese Daten empfängt.
+- **Weitergabe:** Wir erhalten, verkaufen oder übertragen keine dieser Daten. Es entstehen auch keine zusammengefassten oder anonymisierten Auswertungen.
+- **Löschung:** Entfernst du das Konto in MAICENTA (Datei → Kontoeinstellungen), werden seine zwischengespeicherten Nachrichten, Anhänge und Zugangsdaten von deinem Gerät gelöscht. Das App-Passwort kannst du jederzeit unter [https://myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) widerrufen.
 
 ## 6. MAICENTA Sync (geplanter Bezahldienst)
 
@@ -75,4 +68,4 @@ Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Vera
 
 Wir aktualisieren diese Erklärung, wenn sich Website oder App ändern. Die aktuelle Fassung ist immer hier veröffentlicht.
 
-Stand: 4. Dezember 2026
+Stand: 9. Dezember 2026

@@ -91,10 +91,10 @@ export const de: Translations = {
     ],
     providersTitle: 'Funktioniert mit den Konten, die du schon hast',
     providersIntro:
-      'MAICENTA ist als offizieller Client bei Microsoft, Google und Apple registriert. Die Anmeldung läuft über OAuth 2.0, ohne dass dein Passwort gespeichert wird.',
+      'MAICENTA verbindet sich direkt mit deinem Anbieter. Microsoft-Konten melden sich offiziell über OAuth 2.0 an, ohne dass MAICENTA dein Passwort je sieht.',
     providers: [
       { name: 'Microsoft 365 und Outlook.com', text: 'Über Microsoft Graph, auch in Tenants mit deaktiviertem IMAP.' },
-      { name: 'Google Workspace und Gmail', text: 'OAuth-2.0-Anmeldung mit IMAP und SMTP.' },
+      { name: 'Google Workspace und Gmail', text: 'IMAP und SMTP mit einem App-Passwort aus deinem Google-Konto.' },
       { name: 'Jeder IMAP/SMTP-Anbieter', text: 'Autodiscovery für gängige Anbieter, manuelle Einrichtung für alle anderen.' },
     ],
     syncTitle: 'Dein Workspace auf jedem Gerät. Optional.',
@@ -117,7 +117,7 @@ export const de: Translations = {
       'Hilf, einen unabhängigen Open-Source-Workspace zu finanzieren. Patreon-Mitgliedschaften zahlen Entwicklerkonten, Code-Signing und Sync-Server.',
     headline: 'MAICENTA unterstützen',
     intro:
-      'Die App ist kostenlos und bleibt es. Deine Mitgliedschaft zahlt, was Open Source allein nicht kann: die Entwicklerkonten, die die offizielle Anmeldung bei Microsoft, Google und Apple am Laufen halten, Code-Signing, damit Installer keine Warnungen auslösen, und später die Server für den optionalen verschlüsselten Sync.',
+      'Die App ist kostenlos und bleibt es. Deine Mitgliedschaft zahlt, was Open Source allein nicht kann: die Entwicklerkonten, die die offizielle Anmeldung bei Microsoft und Apple am Laufen halten, Code-Signing, damit Installer keine Warnungen auslösen, und später die Server für den optionalen verschlüsselten Sync.',
     ctaPatreon: 'Mitglied werden auf Patreon',
     tiersTitle: 'Mitgliedschaften',
     tiersIntro: 'Alle Mitgliedschaften werden über Patreon abgerechnet und sind dort jederzeit kündbar.',

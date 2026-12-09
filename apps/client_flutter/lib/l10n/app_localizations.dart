@@ -783,8 +783,14 @@ abstract class AppLocalizations {
   /// No description provided for @setupDetectionGoogleAppPasswordNeeded.
   ///
   /// In de, this message translates to:
-  /// **'Google-Konto erkannt. Diese Version meldet sich bei Google noch nicht im Browser an: Bitte in den Google-Kontoeinstellungen ein App-Passwort erstellen und hier als Passwort verwenden.'**
+  /// **'Google-Konto erkannt. Gmail verbindet sich mit einem App-Passwort: Schalte in deinem Google-Konto die Bestätigung in zwei Schritten ein, erstelle ein App-Passwort und gib es unten als Passwort ein.'**
   String get setupDetectionGoogleAppPasswordNeeded;
+
+  /// No description provided for @accountSetupCreateGoogleAppPassword.
+  ///
+  /// In de, this message translates to:
+  /// **'App-Passwort bei Google erstellen'**
+  String get accountSetupCreateGoogleAppPassword;
 
   /// No description provided for @setupDetectionServerSettingsFound.
   ///

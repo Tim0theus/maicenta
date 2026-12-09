@@ -6,7 +6,7 @@ order: 2
 
 ## So funktioniert die Anmeldung
 
-MAICENTA ist als offizieller Client bei Microsoft, Google und Apple registriert. Wo ein Anbieter OAuth 2.0 anbietet, öffnet MAICENTA deinen Browser, du meldest dich direkt beim Anbieter an, und MAICENTA erhält nur ein Zugriffstoken. Dein Passwort wird nie in MAICENTA eingegeben oder gespeichert.
+MAICENTA ist als offizieller Client bei Microsoft und Apple registriert. Wo MAICENTA die Anmeldung mit OAuth 2.0 unterstützt, öffnet MAICENTA deinen Browser, du meldest dich direkt beim Anbieter an, und MAICENTA erhält nur ein Zugriffstoken. Dein Passwort wird nie in MAICENTA eingegeben oder gespeichert.
 
 Alle Tokens und Zugangsdaten liegen in deinem verschlüsselten Profil auf deinem Gerät.
 
@@ -20,7 +20,21 @@ Wenn deine Organisation Drittanbieter-Apps einschränkt, muss ein Administrator 
 
 ## Google Workspace und Gmail
 
-MAICENTA meldet sich über Google mit OAuth 2.0 an und nutzt danach IMAP zum Lesen und SMTP zum Senden. IMAP muss in deinen Gmail-Einstellungen aktiviert sein; Google-Workspace-Administratoren können es auch zentral abschalten.
+MAICENTA verbindet sich mit Gmail über IMAP zum Lesen und SMTP zum Senden und meldet sich dabei mit einem **App-Passwort** an. Das ist ein eigenes, 16-stelliges Passwort nur für MAICENTA; dein Google-Passwort gibst du nie ein.
+
+So richtest du es ein:
+
+1. Schalte in deinem Google-Konto die [Bestätigung in zwei Schritten](https://myaccount.google.com/signinoptions/twosv) ein, falls sie noch aus ist.
+2. Öffne [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords), gib einen Namen wie „MAICENTA“ ein und klicke auf **Erstellen**. Der Einrichtungsassistent in MAICENTA hat dafür auch einen Knopf.
+3. Gib in MAICENTA deine Gmail-Adresse ein und füge das angezeigte App-Passwort als Passwort ein. Die Leerzeichen darin spielen keine Rolle.
+
+Das App-Passwort kannst du jederzeit auf derselben Google-Seite widerrufen; MAICENTA verliert dann sofort den Zugriff.
+
+Gut zu wissen:
+
+- Bei Google-Workspace-Konten kann der Administrator App-Passwörter abschalten. Dann hilft nur eine Freigabe durch ihn.
+- Mit dem „Erweiterten Sicherheitsprogramm“ von Google gibt es keine App-Passwörter.
+- Warum keine Anmeldung mit Google im Browser? Google gibt den dafür nötigen Gmail-Zugriff an öffentliche Apps nur nach einer kostenpflichtigen Sicherheitsprüfung frei, die jedes Jahr erneuert werden muss. Für eine kostenlose App ist das derzeit nicht tragbar.
 
 ## Andere IMAP/SMTP-Anbieter
 

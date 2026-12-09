@@ -435,7 +435,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setupDetectionGoogleAppPasswordNeeded =>
-      'Google account detected. This version can\'t sign in to Google in the browser yet: create an app password in your Google account settings and use it as the password here.';
+      'Google account detected. Gmail connects with an app password: turn on 2-Step Verification in your Google account, create an app password, and enter it below as the password.';
+
+  @override
+  String get accountSetupCreateGoogleAppPassword =>
+      'Create an app password at Google';
 
   @override
   String setupDetectionServerSettingsFound(String domain, String source) {

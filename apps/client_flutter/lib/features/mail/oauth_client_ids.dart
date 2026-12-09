@@ -42,8 +42,10 @@ const String builtInGoogleOAuthClientId =
 /// Google issues a secret for every desktop client and requires it in token
 /// requests even with PKCE, but does not treat it as confidential for
 /// installed apps (RFC 8252, section 8.5). It is still kept out of the
-/// repository: the release workflow passes it with `--dart-define`, and
-/// Google sign-in is offered only in builds that carry it. Local builds pass
+/// repository, and Google sign-in is offered only in builds that carry it.
+/// Release builds do not: the Gmail scope is restricted and needs a paid
+/// annual security assessment for public apps, so released builds connect
+/// Gmail with an app password. Development builds pass
 /// `--dart-define=MAICENTA_GOOGLE_OAUTH_CLIENT_SECRET=<secret>`.
 const String builtInGoogleOAuthClientSecret = String.fromEnvironment(
   'MAICENTA_GOOGLE_OAUTH_CLIENT_SECRET',

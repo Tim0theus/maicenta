@@ -21,7 +21,7 @@ Wähle ein starkes Profilpasswort. Es schützt die Verschlüsselungsschlüssel d
 Öffne **Konten** und gib deine E-Mail-Adresse ein. MAICENTA versucht, die passenden Einstellungen automatisch zu erkennen:
 
 - **Microsoft 365, Outlook.com**: Anmeldung über Microsoft im Browser. MAICENTA nutzt Microsoft Graph und funktioniert deshalb auch in Tenants, in denen IMAP abgeschaltet ist.
-- **Google Workspace, Gmail**: Anmeldung über Google im Browser. Mails werden per IMAP abgerufen und per SMTP mit OAuth 2.0 versendet.
+- **Google Workspace, Gmail**: Anmeldung mit einem App-Passwort, das du in deinem Google-Konto erstellst. Mails werden per IMAP abgerufen und per SMTP versendet.
 - **Andere Anbieter**: MAICENTA sucht bekannte IMAP- und SMTP-Einstellungen. Wird nichts gefunden, gibst du Host, Port und Verschlüsselung manuell ein.
 
 Wenn OAuth verfügbar ist, speichert MAICENTA dein Anbieter-Passwort nie. Tokens liegen ausschließlich in deinem verschlüsselten Profil.

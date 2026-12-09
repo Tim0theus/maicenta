@@ -6,7 +6,7 @@ order: 2
 
 ## How sign-in works
 
-MAICENTA is registered as an official client with Microsoft, Google and Apple. Wherever a provider offers OAuth 2.0, MAICENTA opens your browser, you sign in with the provider directly, and MAICENTA only receives an access token. Your password is never typed into or stored by MAICENTA.
+MAICENTA is registered as an official client with Microsoft and Apple. Wherever MAICENTA supports OAuth 2.0 sign-in, MAICENTA opens your browser, you sign in with the provider directly, and MAICENTA only receives an access token. Your password is never typed into or stored by MAICENTA.
 
 All tokens and credentials are stored inside your encrypted profile on your device.
 
@@ -20,7 +20,21 @@ If your organization restricts third-party apps, an administrator may need to gr
 
 ## Google Workspace and Gmail
 
-MAICENTA signs in through Google with OAuth 2.0 and then uses IMAP for reading and SMTP for sending. IMAP has to be enabled in your Gmail settings; Google Workspace administrators can also disable it centrally.
+MAICENTA connects to Gmail over IMAP for reading and SMTP for sending and signs in with an **app password**: a separate 16-character password just for MAICENTA. You never enter your Google password.
+
+To set it up:
+
+1. Turn on [2-Step Verification](https://myaccount.google.com/signinoptions/twosv) in your Google account if it is still off.
+2. Open [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords), enter a name such as "MAICENTA" and click **Create**. MAICENTA's account dialog has a button for this page too.
+3. Enter your Gmail address in MAICENTA and paste the app password shown as the password. The spaces in it do not matter.
+
+You can revoke the app password on the same Google page at any time; MAICENTA loses access immediately.
+
+Good to know:
+
+- Google Workspace administrators can turn app passwords off. In that case only your administrator can help.
+- Accounts in Google's Advanced Protection Program cannot create app passwords.
+- Why no "Sign in with Google" in the browser? Google grants the Gmail access this needs to public apps only after a paid security assessment that has to be renewed every year. For a free app that is not viable at the moment.
 
 ## Other IMAP/SMTP providers
 

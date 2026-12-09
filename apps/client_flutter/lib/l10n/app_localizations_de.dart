@@ -435,7 +435,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get setupDetectionGoogleAppPasswordNeeded =>
-      'Google-Konto erkannt. Diese Version meldet sich bei Google noch nicht im Browser an: Bitte in den Google-Kontoeinstellungen ein App-Passwort erstellen und hier als Passwort verwenden.';
+      'Google-Konto erkannt. Gmail verbindet sich mit einem App-Passwort: Schalte in deinem Google-Konto die Bestätigung in zwei Schritten ein, erstelle ein App-Passwort und gib es unten als Passwort ein.';
+
+  @override
+  String get accountSetupCreateGoogleAppPassword =>
+      'App-Passwort bei Google erstellen';
 
   @override
   String setupDetectionServerSettingsFound(String domain, String source) {

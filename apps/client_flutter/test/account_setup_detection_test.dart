@@ -149,6 +149,10 @@ void main() {
       expect(detection.recommended.settings?.imapHost, 'imap.gmail.com');
       expect(detection.summary, contains('App-Passwort'));
       expect(
+        detection.appPasswordPage,
+        Uri.parse('https://myaccount.google.com/apppasswords'),
+      );
+      expect(
         detection.suggestions.map((suggestion) => suggestion.method),
         isNot(contains(MailSetupMethod.google)),
       );
