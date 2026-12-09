@@ -652,6 +652,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get folderHideSubfolders => 'Unterordner ausblenden';
 
   @override
+  String get paneResizeTooltip =>
+      'Ziehen, um die Breite zu ändern · Doppelklick: Standardbreite';
+
+  @override
   String get folderMarkAllRead => 'Alle als gelesen markieren';
 
   @override

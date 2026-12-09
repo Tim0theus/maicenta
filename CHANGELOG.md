@@ -9,6 +9,11 @@ section of the tagged version into the GitHub Release notes.
 
 ### Added
 
+- The folder pane and the message list can be resized by dragging the
+  divider next to them; the reading pane takes the rest. The divider turns
+  blue on hover, a double click restores the default widths, and each pane
+  keeps a sensible minimum and maximum so the reading pane never gets too
+  narrow. The widths are kept in the profile across restarts.
 - Mails in the trash can be deleted for good: the red trash button on the
   row, Delete in the context menu, the ribbon, or the Delete key ask for a
   confirmation and remove the mail. On a server account the next sync
