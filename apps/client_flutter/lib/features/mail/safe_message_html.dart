@@ -52,7 +52,13 @@ bool hasDisplayableMessageText(String html, String plainText) {
 /// pixels, and the text runs down the pane letter by letter. Dropping
 /// `min-width` and allowing tables with a `max-width` to shrink to zero lets
 /// them take the available width up to their maximum again.
-String relaxMailTableSizing(String html) => html.replaceAllMapped(
+///
+/// Other elements keep their limits, but a `min-width` above the
+/// `max-width` wins over it as in a browser (see [_minimumOverMaximum]).
+String relaxMailTableSizing(String html) =>
+    _minimumOverMaximum(_relaxTableLimits(html));
+
+String _relaxTableLimits(String html) => html.replaceAllMapped(
   RegExp(r'(<table\b[^>]*\bstyle=")([^"]*)(")', caseSensitive: false),
   (match) {
     final declarations = match[2]!
@@ -66,6 +72,43 @@ String relaxMailTableSizing(String html) => html.replaceAllMapped(
       declarations.add('min-width:0px');
     }
     return '${match[1]}${declarations.join(';')}${match[3]}';
+  },
+);
+
+/// Drops a `max-width` that is smaller than the `min-width` of the same
+/// element.
+///
+/// In CSS the minimum wins, and newsletter builders such as Unlayer rely on
+/// it: their columns say `max-width:320px;min-width:500px` and are 500 px
+/// wide in a browser. The HTML renderer takes the maximum instead and
+/// squeezed such mails into a 320 px strip.
+String _minimumOverMaximum(String html) => html.replaceAllMapped(
+  RegExp(r'(<[a-z][a-z0-9]*\b[^>]*\bstyle=")([^"]*)(")', caseSensitive: false),
+  (match) {
+    final declarations = match[2]!.split(';');
+    double? pixels(String property) {
+      final pattern = _cssProperty(property);
+      for (final declaration in declarations) {
+        if (!pattern.hasMatch(declaration)) continue;
+        final value = declaration.substring(declaration.indexOf(':') + 1);
+        final number = RegExp(
+          r'^\s*(\d+(\.\d+)?)px\s*(!\s*important\s*)?$',
+          caseSensitive: false,
+        ).firstMatch(value);
+        return number == null ? null : double.parse(number[1]!);
+      }
+      return null;
+    }
+
+    final minimum = pixels('min-width');
+    final maximum = pixels('max-width');
+    if (minimum == null || maximum == null || minimum <= maximum) {
+      return match[0]!;
+    }
+    final kept = declarations.where(
+      (declaration) => !_cssProperty('max-width').hasMatch(declaration),
+    );
+    return '${match[1]}${kept.join(';')}${match[3]}';
   },
 );
 

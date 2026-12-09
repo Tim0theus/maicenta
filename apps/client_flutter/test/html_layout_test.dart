@@ -116,6 +116,53 @@ void main() {
     expect(text.width, greaterThan(560));
   });
 
+  testWidgets('a column whose minimum exceeds its maximum takes the minimum', (
+    tester,
+  ) async {
+    // Shape of an Unlayer newsletter: a 500 px column whose cell is styled
+    // `max-width:320px;min-width:500px`. Browsers let the minimum win; the
+    // renderer used to take the maximum and squeezed the mail to 320 px.
+    const newsletter = '''
+<div style="margin:0 auto;min-width:320px;max-width:500px">
+<div style="border-collapse:collapse;display:table;width:100%">
+<div style="max-width:320px;min-width:500px;display:table-cell;vertical-align:top">
+<div style="font-size:14px">Am Freitag spielt die Band im Club, die Tickets gibt es an der Abendkasse und online.</div>
+</div></div></div>
+''';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: SizedBox(
+              width: 1200,
+              child: HtmlWidget(
+                relaxMailTableSizing(newsletter),
+                factoryBuilder: () =>
+                    SafeMailWidgetFactory(allowRemoteImages: () => false),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final text = tester.getRect(
+      find.textContaining('Am Freitag', findRichText: true).first,
+    );
+    expect(text.width, 500);
+  });
+
+  test('a minimum width above the maximum replaces the maximum', () {
+    expect(
+      relaxMailTableSizing(
+        '<div style="max-width:320px;min-width:500px;display:table-cell">',
+      ),
+      '<div style="min-width:500px;display:table-cell">',
+    );
+    const untouched = '<div style="max-width:500px;min-width:320px">';
+    expect(relaxMailTableSizing(untouched), untouched);
+  });
+
   test('recognizes tables whose own cells have pixel widths', () {
     bool fixed(String html) =>
         tableHasFixedWidthCells(parseFragment(html).children.first);

@@ -110,6 +110,9 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- Newsletters built with Unlayer, whose columns set a minimum width above
+  their maximum width, were squeezed into a narrow strip. As in a browser,
+  the minimum width now wins.
 - Resizing the window while a mail with an embedded image was open could
   break the layout of the whole window (striped bar at the bottom, debug
   builds only).
