@@ -5622,7 +5622,26 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
     }
     if (method == MailSetupMethod.imapPassword) {
       final settings = selected?.settings;
+      final appPasswordPage = detection?.appPasswordPage;
       return [
+        if (appPasswordPage != null) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Tooltip(
+              message: appPasswordPage.toString(),
+              child: OutlinedButton.icon(
+                key: const Key('account-app-password-page'),
+                onPressed: () => launchUrl(
+                  appPasswordPage,
+                  mode: LaunchMode.externalApplication,
+                ),
+                icon: const Icon(Icons.open_in_new, size: 16),
+                label: Text(context.l10n.accountSetupCreateGoogleAppPassword),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
         _AccountField(
           key: const Key('account-password'),
           label: context.l10n.accountSetupMailboxPassword,

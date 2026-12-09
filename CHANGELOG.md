@@ -56,11 +56,10 @@ section of the tagged version into the GitHub Release notes.
   are part of the profile, so profile export and import carry them along.
 - A Dark Mode / Light Mode button in the View tab of the ribbon switches the
   app's appearance with one click.
-- Google sign-in in the browser for Gmail and Google Workspace accounts. It
+- Google sign-in in the browser for Gmail and Google Workspace accounts in
+  development builds that carry the project's Google client secret. It
   opens the system browser on every platform and receives Google's answer on
-  a local address, so no password or app password is needed. Official builds
-  offer it once the project's Google client secret is configured; until
-  Google has verified the app, only registered test users can sign in.
+  a local address. Released builds do not offer it (see Changed).
 - A trash button on every mail in the list moves it to the trash with one
   click.
 - An English user interface. File → Options → Language switches between
@@ -77,6 +76,12 @@ section of the tagged version into the GitHub Release notes.
   while it has the focus.
 
 ### Changed
+
+- Released builds connect Gmail and Google Workspace accounts with an app
+  password instead of Google sign-in in the browser. Google approves the
+  Gmail permission that sign-in needs only after a paid security assessment
+  that has to be renewed every year. The account dialog explains the steps
+  and has a button that opens Google's page for creating an app password.
 
 - Mails older than yesterday show their full date including the year
   (07.12.2023) in the message list and the reading pane, since a folder can

@@ -21,7 +21,7 @@ Choose a strong profile password. It protects the encryption keys of your profil
 Open **Accounts** and enter your email address. MAICENTA tries to detect the right settings automatically:
 
 - **Microsoft 365, Outlook.com**: sign in through Microsoft in your browser. MAICENTA uses Microsoft Graph, so it also works in tenants where IMAP is switched off.
-- **Google Workspace, Gmail**: sign in through Google in your browser. Mail is fetched over IMAP and sent over SMTP with OAuth 2.0.
+- **Google Workspace, Gmail**: sign in with an app password that you create in your Google account. Mail is fetched over IMAP and sent over SMTP.
 - **Other providers**: MAICENTA looks up known IMAP and SMTP settings. If nothing is found, enter host, port and encryption manually.
 
 MAICENTA never stores your provider password when OAuth is available. Tokens are kept inside your encrypted profile.

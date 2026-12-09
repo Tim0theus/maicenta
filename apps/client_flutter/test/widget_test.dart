@@ -8,6 +8,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_quill/flutter_quill.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:maicenta/main.dart';
 import 'package:maicenta/features/settings/app_language.dart';
 import 'package:maicenta/l10n/l10n.dart';
@@ -4206,6 +4208,42 @@ void main() {
     expect(testedAccount?.smtpHost, 'mail.example.org');
     expect(testedAccount?.smtpPort, 587);
     expect(find.text('Verbindung erfolgreich geprüft.'), findsOneWidget);
+  });
+
+  testWidgets('a Gmail address leads to Google\'s app password page', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AccountSetupDialog(
+            onDetect: (email) => MailSetupProbe(
+              MockClient((_) async => http.Response('', 404)),
+              discover: (_) async => const [],
+              googleSignInAvailable: false,
+            ).detect(email),
+            onTest: (account, password) async {},
+          ),
+        ),
+      ),
+    );
+    await _enterIdentity(tester, 'Privat', 'user@gmail.com');
+    await tester.tap(find.byKey(const Key('account-continue')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('App-Passwort'), findsWidgets);
+    expect(find.byKey(const Key('account-method-google')), findsNothing);
+    expect(
+      find.byKey(const Key('account-app-password-page')),
+      findsOneWidget,
+      reason: 'the password step links to the page that creates one',
+    );
+    expect(find.byKey(const Key('account-detected-servers')), findsOneWidget);
   });
 
   testWidgets('saves a newly detected account in one step', (tester) async {
