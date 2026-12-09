@@ -115,6 +115,9 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- Very short appointments in the day and week view overflowed their block
+  (striped bar with "bottom overflowed"). Their title now fits the block
+  and is cut off at its edge when the text is taller.
 - Newsletters built with Unlayer, whose columns set a minimum width above
   their maximum width, were squeezed into a narrow strip. As in a browser,
   the minimum width now wins.
