@@ -3901,14 +3901,24 @@ async fn synchronize_imap_account(
     }
 
     purge_imap_mailboxes(database_path, account, credential).await?;
-    delete_messages_on_imap_server(database_path, account, credential).await?;
+    let deferred =
+        delete_messages_on_imap_server(database_path, account, credential, &mut warnings).await?;
 
-    let pending_message_ids = open_profile_store(database_path)?
+    let mut pending_message_ids = open_profile_store(database_path)?
         .pending_mail_mutations(&account.id)
         .map_err(|error| error.to_string())?
         .into_iter()
         .map(|mutation| mutation.message_id)
         .collect::<HashSet<_>>();
+    let mut deferred_uids = HashMap::<&str, HashSet<(u32, u32)>>::new();
+    for deletion in &deferred {
+        pending_message_ids
+            .insert(MessageId::parse(&deletion.local_key).map_err(|error| error.to_string())?);
+        deferred_uids
+            .entry(&deletion.remote_mailbox)
+            .or_default()
+            .insert((deletion.uid_validity, deletion.uid));
+    }
     let now = current_timestamp_ms()?;
     let stored_mailbox_states = open_profile_store(database_path)?
         .remote_mailbox_sync_states(&account.id)
@@ -3931,7 +3941,7 @@ async fn synchronize_imap_account(
         .map_err(|error| error.to_string())?
         .into_iter()
         .collect::<HashSet<_>>();
-    let known_messages = open_profile_store(database_path)?
+    let mut known_messages = open_profile_store(database_path)?
         .remote_messages_for_account(&account.id)
         .map_err(|error| error.to_string())?
         .into_iter()
@@ -3948,6 +3958,17 @@ async fn synchronize_imap_account(
             })
         })
         .collect::<Vec<_>>();
+    // Treat deferred UIDs as known so they do not fill the catalog's fetch
+    // budget over and over. The flag and message loops never cache them.
+    known_messages.extend(deferred.iter().map(|deletion| KnownRemoteMessage {
+        local_key: deletion.local_key.clone(),
+        remote_mailbox: deletion.remote_mailbox.clone(),
+        uid_validity: deletion.uid_validity,
+        uid: deletion.uid,
+        needs_catalog_refresh: false,
+        needs_body_refresh: false,
+        needs_size: false,
+    }));
     // The first pass of a new account fetches only the folder list and the
     // inbox, so its newest mail appears within seconds; the app starts the
     // next pass for the other folders right away.
@@ -4040,6 +4061,12 @@ async fn synchronize_imap_account(
         .record_message_sizes(&reported_sizes)
         .map_err(|error| error.to_string())?;
     for remote in synchronized.messages {
+        if deferred_uids
+            .get(remote.remote_mailbox.as_str())
+            .is_some_and(|uids| uids.contains(&(remote.uid_validity, remote.uid)))
+        {
+            continue;
+        }
         let remote = CachedRemoteInput::from(remote);
         let message_id = remote_message_id(account, &remote)?;
         if pending_message_ids.contains(&message_id) {
@@ -4175,13 +4202,14 @@ async fn purge_graph_folders(
 }
 
 /// Deletes the messages the user removed for good before anything is
-/// catalogued again, so they do not come back. A failure stops this
-/// account's pass; the deletion is retried next time.
+/// catalogued again. Unsupported servers leave requests queued and normal
+/// synchronization continues without re-caching the deferred messages.
 async fn delete_messages_on_imap_server(
     database_path: &str,
     account: &MailAccount,
     credential: &StoredMailCredential,
-) -> Result<(), String> {
+    warnings: &mut Vec<String>,
+) -> Result<Vec<RemoteMessageDeletion>, String> {
     let pending = open_profile_store(database_path)?
         .pending_message_deletions(&account.id)
         .map_err(|error| error.to_string())?;
@@ -4212,10 +4240,17 @@ async fn delete_messages_on_imap_server(
     open_profile_store(database_path)?
         .complete_message_deletions(&account.id, &finished)
         .map_err(|error| error.to_string())?;
-    match report.failed.first() {
-        Some(failure) => Err(deletion_failed(&failure.error)),
-        None => Ok(()),
+    if let Some(failure) = report.failed.first() {
+        return Err(deletion_failed(&failure.error));
     }
+    if report.scoped_expunge_unavailable {
+        warnings.push(localized(
+            "Einzelne E-Mails wurden nur lokal entfernt. Der IMAP-Server unterstützt das gezielte endgültige Löschen nicht; die Aufträge bleiben offen.".into(),
+            "Some messages were removed only locally. The IMAP server does not support targeted permanent deletion; the requests remain pending.".into(),
+        ));
+        return Ok(remote);
+    }
+    Ok(Vec::new())
 }
 
 /// See [`delete_messages_on_imap_server`]. Each message is deleted only in
