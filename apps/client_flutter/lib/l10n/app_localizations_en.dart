@@ -652,6 +652,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get folderHideSubfolders => 'Hide subfolders';
 
   @override
+  String get paneResizeTooltip =>
+      'Drag to change the width · Double-click: default width';
+
+  @override
   String get folderMarkAllRead => 'Mark all as read';
 
   @override

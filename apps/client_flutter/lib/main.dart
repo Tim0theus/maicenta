@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io' show File, Platform;
+import 'dart:math' as math;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
@@ -41,6 +42,7 @@ import 'features/updates/update_dialog.dart';
 import 'features/workspace/german_dates.dart';
 import 'features/workspace/motion.dart';
 import 'features/workspace/notice.dart';
+import 'features/workspace/pane_resize_handle.dart';
 import 'features/workspace/shortcuts.dart';
 import 'features/workspace/space_switcher.dart';
 import 'features/workspace/spaces.dart';
@@ -513,6 +515,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   String? activeSpaceId;
   late List<WorkspaceCollection> collections;
   double readingZoom = 1;
+
+  /// Widths the user dragged the folder pane and the message list to.
+  late MailPaneWidths paneWidths;
   late List<LocalCalendarItem> calendarItems;
   late List<LocalTaskItem> tasks;
   late List<LocalContactItem> contacts;
@@ -542,6 +547,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     collections = widget.mailDataSource.collections.toList();
     offlineMode = mailAccounts.isEmpty && davAccounts.isEmpty;
     pendingMailOperations = widget.mailDataSource.pendingMailOperations;
+    paneWidths = widget.mailDataSource.paneWidths ?? PaneLimits.defaults;
     reminderTimer = Timer.periodic(
       const Duration(seconds: 30),
       (_) => unawaited(checkReminders()),
@@ -2186,6 +2192,19 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       };
     });
     showNotice(context.l10n.shellReadingZoom((readingZoom * 100).round()));
+  }
+
+  Future<void> savePaneWidths() async {
+    try {
+      await widget.mailDataSource.savePaneWidths(paneWidths);
+    } on Object catch (error) {
+      showPersistenceError(error);
+    }
+  }
+
+  void resetPaneWidths() {
+    setState(() => paneWidths = PaneLimits.defaults);
+    unawaited(savePaneWidths());
   }
 
   Future<void> createFolder() async {
@@ -4176,6 +4195,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         onReloadContent: reloadMessageContent,
         onAccountSettings: showAccountSettings,
         onNewFolder: createFolder,
+        paneWidths: paneWidths,
+        onPaneWidthsChanged: (widths) => setState(() => paneWidths = widths),
+        onPaneResizeEnd: () => unawaited(savePaneWidths()),
+        onPaneWidthsReset: resetPaneWidths,
         onFolderContextAction: (folder, action) =>
             unawaited(handleFolderContextAction(folder, action)),
         filter: mailFilter,
@@ -6845,45 +6868,56 @@ class ModuleRail extends StatelessWidget {
           top: BorderSide(color: MaicentaPalette.of(context).border),
         ),
       ),
-      child: Row(
-        children: [
-          ModuleButton(
-            icon: Icons.mail_outline,
-            id: 'E-Mail',
-            label: l10n.mailModule,
-            selected: selected == WorkspaceModule.mail,
-            onTap: () => onSelected(WorkspaceModule.mail),
-          ),
-          ModuleButton(
-            icon: Icons.calendar_month_outlined,
-            id: 'Kalender',
-            label: l10n.mailModuleCalendar,
-            selected: selected == WorkspaceModule.calendar,
-            onTap: () => onSelected(WorkspaceModule.calendar),
-          ),
-          ModuleButton(
-            icon: Icons.check_box_outlined,
-            id: 'Aufgaben',
-            label: l10n.mailModuleTasks,
-            selected: selected == WorkspaceModule.tasks,
-            onTap: () => onSelected(WorkspaceModule.tasks),
-          ),
-          ModuleButton(
-            icon: Icons.people_outline,
-            id: 'Kontakte',
-            label: l10n.mailModuleContacts,
-            selected: selected == WorkspaceModule.contacts,
-            onTap: () => onSelected(WorkspaceModule.contacts),
-          ),
-          const Spacer(),
-          ModuleButton(
-            icon: Icons.apps_outlined,
-            id: 'Weitere Apps',
-            label: l10n.mailModuleMoreApps,
-            onTap: onMoreApps,
-          ),
-          const SizedBox(width: 3),
-        ],
+      // The buttons narrow down with a narrow folder pane.
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final buttonWidth = math.min(43.0, (constraints.maxWidth - 3) / 5);
+          return Row(
+            children: [
+              ModuleButton(
+                icon: Icons.mail_outline,
+                id: 'E-Mail',
+                label: l10n.mailModule,
+                selected: selected == WorkspaceModule.mail,
+                onTap: () => onSelected(WorkspaceModule.mail),
+                width: buttonWidth,
+              ),
+              ModuleButton(
+                icon: Icons.calendar_month_outlined,
+                id: 'Kalender',
+                label: l10n.mailModuleCalendar,
+                selected: selected == WorkspaceModule.calendar,
+                onTap: () => onSelected(WorkspaceModule.calendar),
+                width: buttonWidth,
+              ),
+              ModuleButton(
+                icon: Icons.check_box_outlined,
+                id: 'Aufgaben',
+                label: l10n.mailModuleTasks,
+                selected: selected == WorkspaceModule.tasks,
+                onTap: () => onSelected(WorkspaceModule.tasks),
+                width: buttonWidth,
+              ),
+              ModuleButton(
+                icon: Icons.people_outline,
+                id: 'Kontakte',
+                label: l10n.mailModuleContacts,
+                selected: selected == WorkspaceModule.contacts,
+                onTap: () => onSelected(WorkspaceModule.contacts),
+                width: buttonWidth,
+              ),
+              const Spacer(),
+              ModuleButton(
+                icon: Icons.apps_outlined,
+                id: 'Weitere Apps',
+                label: l10n.mailModuleMoreApps,
+                onTap: onMoreApps,
+                width: buttonWidth,
+              ),
+              const SizedBox(width: 3),
+            ],
+          );
+        },
       ),
     );
   }
@@ -6897,10 +6931,14 @@ class ModuleButton extends StatelessWidget {
     this.id,
     this.selected = false,
     this.onTap,
+    this.width = 43,
   });
 
   final IconData icon;
   final String label;
+
+  /// Narrower in a narrow folder pane.
+  final double width;
 
   /// Names the widget key independently of the shown language; defaults to
   /// [label].
@@ -6915,28 +6953,33 @@ class ModuleButton extends StatelessWidget {
       child: InkWell(
         key: Key('module-${id ?? label}'),
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: Motion.of(context, Motion.fast),
-          curve: Curves.easeOut,
-          width: 43,
+        // Only the colors animate; the width follows the pane at once.
+        child: SizedBox(
+          width: width,
           height: 41,
-          decoration: BoxDecoration(
-            color: selected
-                ? MaicentaPalette.of(context).window
-                : Colors.transparent,
-            border: Border(
-              bottom: BorderSide(
-                color: selected ? MaicentaApp.primaryBlue : Colors.transparent,
-                width: 2,
+          child: AnimatedContainer(
+            duration: Motion.of(context, Motion.fast),
+            curve: Curves.easeOut,
+            decoration: BoxDecoration(
+              color: selected
+                  ? MaicentaPalette.of(context).window
+                  : Colors.transparent,
+              border: Border(
+                bottom: BorderSide(
+                  color: selected
+                      ? MaicentaApp.primaryBlue
+                      : Colors.transparent,
+                  width: 2,
+                ),
               ),
             ),
-          ),
-          child: Icon(
-            icon,
-            size: 19,
-            color: selected
-                ? Theme.of(context).colorScheme.primary
-                : MaicentaPalette.of(context).mutedText,
+            child: Icon(
+              icon,
+              size: 19,
+              color: selected
+                  ? Theme.of(context).colorScheme.primary
+                  : MaicentaPalette.of(context).mutedText,
+            ),
           ),
         ),
       ),
@@ -7099,6 +7142,10 @@ class MailWorkspace extends StatelessWidget {
     required this.onAccountSettings,
     required this.onNewFolder,
     this.onFolderContextAction,
+    this.paneWidths = PaneLimits.defaults,
+    this.onPaneWidthsChanged,
+    this.onPaneResizeEnd,
+    this.onPaneWidthsReset,
     required this.filter,
     required this.onFilterChanged,
     this.sort = MailSort.received,
@@ -7160,6 +7207,15 @@ class MailWorkspace extends StatelessWidget {
   /// Runs an entry of a folder's right-click menu; `null` disables the menu.
   final void Function(MailFolder folder, FolderContextAction action)?
   onFolderContextAction;
+
+  /// Widths the user dragged the folder pane and message list to.
+  final MailPaneWidths paneWidths;
+
+  /// Receives the new widths while a divider is dragged; `null` keeps the
+  /// panes at a fixed width.
+  final ValueChanged<MailPaneWidths>? onPaneWidthsChanged;
+  final VoidCallback? onPaneResizeEnd;
+  final VoidCallback? onPaneWidthsReset;
   final MailListFilter filter;
   final ValueChanged<MailListFilter> onFilterChanged;
   final MailSort sort;
@@ -7184,6 +7240,42 @@ class MailWorkspace extends StatelessWidget {
         final selected = messages.isEmpty
             ? null
             : messages[selectedMessage.clamp(0, messages.length - 1)];
+
+        final fitted = fitPaneWidths(
+          paneWidths,
+          available: constraints.maxWidth,
+          folderPane: folderPaneShown,
+          readingPane: showReadingPane,
+        );
+        Widget divider({required bool folder}) {
+          final onChanged = onPaneWidthsChanged;
+          if (onChanged == null) return const VerticalDivider(width: 1);
+          return PaneResizeHandle(
+            key: Key(folder ? 'folder-pane-resize' : 'message-list-resize'),
+            size: folder ? fitted.folderPane : fitted.messageList,
+            onResize: (size) {
+              final next = fitPaneWidths(
+                MailPaneWidths(
+                  folderPane: folder ? size : fitted.folderPane,
+                  messageList: folder ? fitted.messageList : size,
+                ),
+                available: constraints.maxWidth,
+                folderPane: folderPaneShown,
+                readingPane: showReadingPane,
+              );
+              onChanged(
+                MailPaneWidths(
+                  folderPane: folderPaneShown
+                      ? next.folderPane
+                      : paneWidths.folderPane,
+                  messageList: next.messageList,
+                ),
+              );
+            },
+            onDragEnd: onPaneResizeEnd,
+            onReset: onPaneWidthsReset,
+          );
+        }
 
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -7210,14 +7302,16 @@ class MailWorkspace extends StatelessWidget {
                 onMoreApps: onMoreApps,
                 flaggedMessageCount: flaggedMessageCount,
                 showLocalArea: showLocalArea,
+                width: fitted.folderPane,
               ),
-            if (folderPaneShown) const VerticalDivider(width: 1),
+            if (folderPaneShown) divider(folder: true),
             SizedBox(
               width: showReadingPane
-                  ? compact
-                        ? constraints.maxWidth * 0.44
-                        : 355
-                  : constraints.maxWidth - (folderPaneShown ? 245 : 0),
+                  ? fitted.messageList
+                  : constraints.maxWidth -
+                        (folderPaneShown
+                            ? fitted.folderPane + PaneResizeHandle.width
+                            : 0),
               child: MessageList(
                 firstSyncRunning: firstSyncRunning,
                 messages: messages,
@@ -7246,7 +7340,7 @@ class MailWorkspace extends StatelessWidget {
                 view: messageListView,
               ),
             ),
-            if (showReadingPane) const VerticalDivider(width: 1),
+            if (showReadingPane) divider(folder: false),
             if (showReadingPane)
               Expanded(
                 child: ReadingPane(
@@ -7302,8 +7396,11 @@ class FolderPane extends StatelessWidget {
     required this.onMoreApps,
     this.flaggedMessageCount = 0,
     this.showLocalArea = true,
+    this.width = 244,
   });
 
+  /// Width the user dragged the pane to.
+  final double width;
   final List<MailFolder> folders;
   final List<MailAccountConfig> accounts;
   final List<String> favoriteFolderIds;
@@ -7375,7 +7472,7 @@ class FolderPane extends StatelessWidget {
 
     return Container(
       key: const Key('classic-folder-pane'),
-      width: 244,
+      width: width,
       color: MaicentaPalette.of(context).pane,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -8254,6 +8351,11 @@ class MessageList extends StatelessWidget {
                 key: const Key('mail-filter'),
                 tooltip: l10n.messageFilterMenu,
                 padding: EdgeInsets.zero,
+                // Compact, so a narrow list keeps room for the sort label.
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(30, 30),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
                 icon: const Icon(Icons.keyboard_arrow_down, size: 17),
                 initialValue: filter,
                 onSelected: onFilterChanged,

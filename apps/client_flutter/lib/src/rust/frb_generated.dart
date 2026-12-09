@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1426610481;
+  int get rustContentHash => -367908897;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -266,6 +266,12 @@ abstract class RustLibApi extends BaseApi {
     required String databasePath,
     required MailAccountInput input,
     required OAuthTokenInput tokens,
+  });
+
+  Future<void> crateApiWorkspaceSavePaneWidths({
+    required String databasePath,
+    required int folderPane,
+    required int messageList,
   });
 
   Future<void> crateApiWorkspaceSaveSpaces({
@@ -1682,6 +1688,43 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<void> crateApiWorkspaceSavePaneWidths({
+    required String databasePath,
+    required int folderPane,
+    required int messageList,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(databasePath, serializer);
+          sse_encode_u_32(folderPane, serializer);
+          sse_encode_u_32(messageList, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 40,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiWorkspaceSavePaneWidthsConstMeta,
+        argValues: [databasePath, folderPane, messageList],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiWorkspaceSavePaneWidthsConstMeta =>
+      const TaskConstMeta(
+        debugName: "save_pane_widths",
+        argNames: ["databasePath", "folderPane", "messageList"],
+      );
+
+  @override
   Future<void> crateApiWorkspaceSaveSpaces({
     required String databasePath,
     required List<SpaceDto> spaces,
@@ -1695,7 +1738,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 40,
+            funcId: 41,
             port: port_,
           );
         },
@@ -1734,7 +1777,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 41,
+            funcId: 42,
             port: port_,
           );
         },
@@ -1769,7 +1812,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 42,
+            funcId: 43,
             port: port_,
           );
         },
@@ -1797,7 +1840,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(languageCode, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 43)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 44)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -1828,7 +1871,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 44,
+            funcId: 45,
             port: port_,
           );
         },
@@ -1863,7 +1906,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 45,
+            funcId: 46,
             port: port_,
           );
         },
@@ -1896,7 +1939,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 46,
+            funcId: 47,
             port: port_,
           );
         },
@@ -1932,7 +1975,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 47,
+            funcId: 48,
             port: port_,
           );
         },
@@ -1967,7 +2010,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 48,
+            funcId: 49,
             port: port_,
           );
         },
@@ -2002,7 +2045,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 49,
+            funcId: 50,
             port: port_,
           );
         },
@@ -2043,7 +2086,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 50,
+            funcId: 51,
             port: port_,
           );
         },
@@ -2086,7 +2129,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 51,
+            funcId: 52,
             port: port_,
           );
         },
@@ -2970,30 +3013,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   WorkspaceSnapshot dco_decode_workspace_snapshot(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 21)
-      throw Exception('unexpected arr length: expect 21 but see ${arr.length}');
+    if (arr.length != 23)
+      throw Exception('unexpected arr length: expect 23 but see ${arr.length}');
     return WorkspaceSnapshot(
       mailboxes: dco_decode_list_mailbox_dto(arr[0]),
       favoriteMailboxIds: dco_decode_list_String(arr[1]),
       collapsedMailboxIds: dco_decode_list_String(arr[2]),
       mailboxOrderIds: dco_decode_list_String(arr[3]),
       darkModeEnabled: dco_decode_bool(arr[4]),
-      spaces: dco_decode_list_space_dto(arr[5]),
-      activeSpaceId: dco_decode_opt_String(arr[6]),
-      messages: dco_decode_list_message_dto(arr[7]),
-      calendarEvents: dco_decode_list_calendar_event_dto(arr[8]),
-      tasks: dco_decode_list_task_dto(arr[9]),
-      contacts: dco_decode_list_contact_dto(arr[10]),
-      mailAccounts: dco_decode_list_mail_account_dto(arr[11]),
-      davAccounts: dco_decode_list_dav_account_dto(arr[12]),
-      collections: dco_decode_list_collection_dto(arr[13]),
-      syncWarnings: dco_decode_list_String(arr[14]),
-      catalogMessagesRemaining: dco_decode_u_32(arr[15]),
-      mailboxesRemaining: dco_decode_u_32(arr[16]),
-      deltaMailboxesSynchronized: dco_decode_u_32(arr[17]),
-      fullMailboxesReconciled: dco_decode_u_32(arr[18]),
-      qresyncMailboxesSynchronized: dco_decode_u_32(arr[19]),
-      pendingMailOperations: dco_decode_u_32(arr[20]),
+      folderPaneWidth: dco_decode_opt_box_autoadd_u_32(arr[5]),
+      messageListWidth: dco_decode_opt_box_autoadd_u_32(arr[6]),
+      spaces: dco_decode_list_space_dto(arr[7]),
+      activeSpaceId: dco_decode_opt_String(arr[8]),
+      messages: dco_decode_list_message_dto(arr[9]),
+      calendarEvents: dco_decode_list_calendar_event_dto(arr[10]),
+      tasks: dco_decode_list_task_dto(arr[11]),
+      contacts: dco_decode_list_contact_dto(arr[12]),
+      mailAccounts: dco_decode_list_mail_account_dto(arr[13]),
+      davAccounts: dco_decode_list_dav_account_dto(arr[14]),
+      collections: dco_decode_list_collection_dto(arr[15]),
+      syncWarnings: dco_decode_list_String(arr[16]),
+      catalogMessagesRemaining: dco_decode_u_32(arr[17]),
+      mailboxesRemaining: dco_decode_u_32(arr[18]),
+      deltaMailboxesSynchronized: dco_decode_u_32(arr[19]),
+      fullMailboxesReconciled: dco_decode_u_32(arr[20]),
+      qresyncMailboxesSynchronized: dco_decode_u_32(arr[21]),
+      pendingMailOperations: dco_decode_u_32(arr[22]),
     );
   }
 
@@ -4194,6 +4239,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_collapsedMailboxIds = sse_decode_list_String(deserializer);
     var var_mailboxOrderIds = sse_decode_list_String(deserializer);
     var var_darkModeEnabled = sse_decode_bool(deserializer);
+    var var_folderPaneWidth = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_messageListWidth = sse_decode_opt_box_autoadd_u_32(deserializer);
     var var_spaces = sse_decode_list_space_dto(deserializer);
     var var_activeSpaceId = sse_decode_opt_String(deserializer);
     var var_messages = sse_decode_list_message_dto(deserializer);
@@ -4216,6 +4263,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       collapsedMailboxIds: var_collapsedMailboxIds,
       mailboxOrderIds: var_mailboxOrderIds,
       darkModeEnabled: var_darkModeEnabled,
+      folderPaneWidth: var_folderPaneWidth,
+      messageListWidth: var_messageListWidth,
       spaces: var_spaces,
       activeSpaceId: var_activeSpaceId,
       messages: var_messages,
@@ -5193,6 +5242,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_list_String(self.collapsedMailboxIds, serializer);
     sse_encode_list_String(self.mailboxOrderIds, serializer);
     sse_encode_bool(self.darkModeEnabled, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.folderPaneWidth, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.messageListWidth, serializer);
     sse_encode_list_space_dto(self.spaces, serializer);
     sse_encode_opt_String(self.activeSpaceId, serializer);
     sse_encode_list_message_dto(self.messages, serializer);

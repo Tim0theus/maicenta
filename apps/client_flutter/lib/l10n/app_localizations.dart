@@ -1200,6 +1200,12 @@ abstract class AppLocalizations {
   /// **'Unterordner ausblenden'**
   String get folderHideSubfolders;
 
+  /// No description provided for @paneResizeTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Ziehen, um die Breite zu ändern · Doppelklick: Standardbreite'**
+  String get paneResizeTooltip;
+
   /// No description provided for @folderMarkAllRead.
   ///
   /// In de, this message translates to:

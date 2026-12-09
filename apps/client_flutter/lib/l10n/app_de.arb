@@ -354,6 +354,7 @@
   "ribbonSynchronize": "Synchronisieren",
   "folderShowSubfolders": "Unterordner anzeigen",
   "folderHideSubfolders": "Unterordner ausblenden",
+  "paneResizeTooltip": "Ziehen, um die Breite zu ändern · Doppelklick: Standardbreite",
   "folderMarkAllRead": "Alle als gelesen markieren",
   "folderEmpty": "Ordner leeren",
   "folderNew": "Neuer Ordner",

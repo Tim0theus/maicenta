@@ -14,7 +14,7 @@ use std::{
 
 use maicenta_application::{
     ApplicationError, DavConflict, DavItemKind, DavStore, DeletedMessages, EmptiedMailbox,
-    LocalDraftMetadata, LocalDraftStore, MailAccountStore, MailStore, MailSyncStore,
+    LocalDraftMetadata, LocalDraftStore, MailAccountStore, MailStore, MailSyncStore, PaneWidths,
     PendingDraftAction, PendingDraftOperation, PendingMailMutation, PendingMailboxPurge,
     PendingMessageDeletion, RemoteMailboxSyncState, RemoteMessageIdentity, RemoteMessageMetadata,
     SecretStore, WorkspaceStore,
@@ -35,6 +35,7 @@ const FAVORITE_MAILBOXES_KEY: &str = "favorite_mailbox_ids";
 const COLLAPSED_MAILBOXES_KEY: &str = "collapsed_mailbox_ids";
 const MAILBOX_ORDER_KEY: &str = "mailbox_order_ids";
 const DARK_MODE_KEY: &str = "dark_mode_enabled";
+const PANE_WIDTHS_KEY: &str = "pane_widths";
 const SPACES_KEY: &str = "spaces";
 const ACTIVE_SPACE_KEY: &str = "active_space_id";
 
@@ -1990,6 +1991,35 @@ impl WorkspaceStore for SqliteMailStore {
                  VALUES (?1, ?2)
                  ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                 params![DARK_MODE_KEY, if enabled { "1" } else { "0" }],
+            )
+            .map_err(storage_error)?;
+        Ok(())
+    }
+
+    fn pane_widths(&self) -> Result<Option<PaneWidths>, ApplicationError> {
+        // Stored as "folder,list"; anything unreadable falls back to the
+        // default layout instead of failing the workspace.
+        Ok(self
+            .workspace_preference(PANE_WIDTHS_KEY)?
+            .and_then(|value| {
+                let (folder, list) = value.split_once(',')?;
+                Some(PaneWidths {
+                    folder_pane: folder.trim().parse().ok()?,
+                    message_list: list.trim().parse().ok()?,
+                })
+            }))
+    }
+
+    fn save_pane_widths(&mut self, widths: PaneWidths) -> Result<(), ApplicationError> {
+        self.connection()?
+            .execute(
+                "INSERT INTO workspace_preferences (key, value)
+                 VALUES (?1, ?2)
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                params![
+                    PANE_WIDTHS_KEY,
+                    format!("{},{}", widths.folder_pane, widths.message_list)
+                ],
             )
             .map_err(storage_error)?;
         Ok(())
@@ -6411,9 +6441,9 @@ mod tests {
 
     use maicenta_application::{
         ApplicationError, DavStore, LocalDraftMetadata, LocalDraftStore, MailAccountStore,
-        MailStore, MailSyncStore, PendingDraftAction, PendingMailboxPurge, PendingMessageDeletion,
-        RemoteMailboxSyncState, RemoteMessageIdentity, RemoteMessageMetadata, SecretStore,
-        WorkspaceStore,
+        MailStore, MailSyncStore, PaneWidths, PendingDraftAction, PendingMailboxPurge,
+        PendingMessageDeletion, RemoteMailboxSyncState, RemoteMessageIdentity,
+        RemoteMessageMetadata, SecretStore, WorkspaceStore,
     };
     use maicenta_domain::{
         AccountId, AttachmentId, CalendarEvent, CollectionId, CollectionKind, Contact,
@@ -7565,6 +7595,27 @@ mod tests {
         store
             .save_remote_message(&summary, &body, &recipients, &metadata, &[])
             .expect("remote message");
+    }
+
+    #[test]
+    fn remembers_the_dragged_pane_widths() {
+        let mut store = SqliteMailStore::open_in_memory().expect("profile");
+        assert_eq!(store.pane_widths(), Ok(None));
+        let widths = PaneWidths {
+            folder_pane: 300,
+            message_list: 520,
+        };
+        store.save_pane_widths(widths).expect("save");
+        assert_eq!(store.pane_widths(), Ok(Some(widths)));
+        store
+            .connection()
+            .expect("connection")
+            .execute(
+                "UPDATE workspace_preferences SET value = 'kaputt' WHERE key = ?1",
+                [super::PANE_WIDTHS_KEY],
+            )
+            .expect("corrupt");
+        assert_eq!(store.pane_widths(), Ok(None), "unreadable keeps defaults");
     }
 
     #[test]

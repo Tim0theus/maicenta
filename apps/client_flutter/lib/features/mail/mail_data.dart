@@ -306,6 +306,14 @@ class MailAccountConfig {
   }
 }
 
+/// Widths the user dragged the folder pane and the message list to.
+class MailPaneWidths {
+  const MailPaneWidths({required this.folderPane, required this.messageList});
+
+  final double folderPane;
+  final double messageList;
+}
+
 class WorkspaceDataSnapshot {
   const WorkspaceDataSnapshot({
     required this.folders,
@@ -313,6 +321,7 @@ class WorkspaceDataSnapshot {
     this.collapsedFolderIds = const [],
     this.folderOrderIds = const [],
     this.darkModeEnabled = false,
+    this.paneWidths,
     this.spaces = const [],
     this.activeSpaceId,
     required this.messages,
@@ -340,6 +349,9 @@ class WorkspaceDataSnapshot {
   /// User-defined folder order: listed folders precede unlisted siblings.
   final List<String> folderOrderIds;
   final bool darkModeEnabled;
+
+  /// `null` keeps the default layout.
+  final MailPaneWidths? paneWidths;
 
   /// User-defined views; see [WorkspaceSpace].
   final List<WorkspaceSpace> spaces;
@@ -427,6 +439,9 @@ abstract interface class MailDataSource {
   List<String> get collapsedFolderIds;
   List<String> get folderOrderIds;
   bool get darkModeEnabled;
+
+  /// Pane widths saved by the user; `null` keeps the default layout.
+  MailPaneWidths? get paneWidths;
   List<WorkspaceSpace> get spaces;
   String? get activeSpaceId;
   List<DemoMessage> get messages;
@@ -502,6 +517,7 @@ abstract interface class MailDataSource {
   Future<void> saveCollapsedFolders(List<String> folderIds);
   Future<void> saveFolderOrder(List<String> folderIds);
   Future<void> saveDarkMode(bool enabled);
+  Future<void> savePaneWidths(MailPaneWidths widths);
   Future<void> saveSpaces(List<WorkspaceSpace> spaces);
   Future<void> saveActiveSpace(String? spaceId);
   Future<void> saveCalendarEvent(LocalCalendarItem event);
@@ -589,6 +605,9 @@ class DemoMailDataSource implements MailDataSource {
 
   @override
   bool get darkModeEnabled => false;
+
+  @override
+  MailPaneWidths? get paneWidths => null;
 
   @override
   List<WorkspaceSpace> get spaces => const [];
@@ -773,6 +792,9 @@ class DemoMailDataSource implements MailDataSource {
   Future<void> saveDarkMode(bool enabled) async {}
 
   @override
+  Future<void> savePaneWidths(MailPaneWidths widths) async {}
+
+  @override
   Future<void> saveSpaces(List<WorkspaceSpace> spaces) async {}
 
   @override
@@ -920,6 +942,7 @@ class RustMailDataSource implements MailDataSource {
     required this.collapsedFolderIds,
     required this.folderOrderIds,
     required this.darkModeEnabled,
+    required this.paneWidths,
     required this.spaces,
     required this.activeSpaceId,
     required this.messages,
@@ -942,6 +965,7 @@ class RustMailDataSource implements MailDataSource {
       collapsedFolderIds: data.collapsedFolderIds,
       folderOrderIds: data.folderOrderIds,
       darkModeEnabled: data.darkModeEnabled,
+      paneWidths: data.paneWidths,
       spaces: data.spaces,
       activeSpaceId: data.activeSpaceId,
       messages: data.messages,
@@ -969,6 +993,9 @@ class RustMailDataSource implements MailDataSource {
 
   @override
   final bool darkModeEnabled;
+
+  @override
+  final MailPaneWidths? paneWidths;
 
   @override
   final List<WorkspaceSpace> spaces;
@@ -1257,6 +1284,15 @@ class RustMailDataSource implements MailDataSource {
   @override
   Future<void> saveDarkMode(bool enabled) {
     return rust.saveDarkMode(databasePath: databasePath, enabled: enabled);
+  }
+
+  @override
+  Future<void> savePaneWidths(MailPaneWidths widths) {
+    return rust.savePaneWidths(
+      databasePath: databasePath,
+      folderPane: widths.folderPane.round(),
+      messageList: widths.messageList.round(),
+    );
   }
 
   @override
@@ -1601,6 +1637,13 @@ WorkspaceDataSnapshot _workspaceData(rust.WorkspaceSnapshot snapshot) {
     collapsedFolderIds: snapshot.collapsedMailboxIds,
     folderOrderIds: snapshot.mailboxOrderIds,
     darkModeEnabled: snapshot.darkModeEnabled,
+    paneWidths: switch ((snapshot.folderPaneWidth, snapshot.messageListWidth)) {
+      (final folder?, final list?) => MailPaneWidths(
+        folderPane: folder.toDouble(),
+        messageList: list.toDouble(),
+      ),
+      _ => null,
+    },
     spaces: [
       for (final space in snapshot.spaces)
         WorkspaceSpace(
