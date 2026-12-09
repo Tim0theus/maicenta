@@ -2191,6 +2191,58 @@ void main() {
     expect(find.text('Kundentermin'), findsNothing);
   });
 
+  testWidgets('short appointments fit their block in the day view', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    final now = DateTime.now();
+    DateTime at(int hour, int minute) =>
+        DateTime(now.year, now.month, now.day, hour, minute);
+    final dataSource = RecordingMailDataSource(
+      configuredCalendarEvents: [
+        for (final (index, minutes) in [5, 15, 25, 40].indexed)
+          LocalCalendarItem(
+            id: 'local.event.short$minutes',
+            title: 'Besichtigung mit Herrn Lewandowski',
+            location: 'Hamburg',
+            startsAt: at(9 + 2 * index, 0),
+            endsAt: at(9 + 2 * index, minutes),
+          ),
+      ],
+    );
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    await tester.tap(find.byKey(const Key('module-Kalender')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('calendar-view-day')));
+    // Real fonts, enlarged system text, or emoji in a title need more room
+    // than the test font, so the text is enlarged here.
+    tester.platformDispatcher.textScaleFactorTestValue = 1.4;
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    for (final minutes in [5, 15, 25, 40]) {
+      expect(
+        find.descendant(
+          of: find.byKey(Key('calendar-event-local.event.short$minutes')),
+          matching: find.textContaining('Lewandowski'),
+        ),
+        findsOneWidget,
+        reason: 'a $minutes-minute appointment still shows its title',
+      );
+    }
+
+    for (final view in ['week', 'month']) {
+      await tester.tap(find.byKey(Key('calendar-view-$view')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'the $view view fits');
+    }
+  });
+
   testWidgets('filters messages using global search', (tester) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1;

@@ -861,54 +861,66 @@ class _TimedEventBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = MaicentaPalette.of(context);
+    final location = occurrence.event.location;
     return InkWell(
       key: Key('calendar-event-${occurrence.id}'),
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-        decoration: BoxDecoration(
-          color: Color.alphaBlend(
-            color.withValues(alpha: 0.18),
-            palette.selectedStrong,
-          ),
-          border: Border(left: BorderSide(color: color, width: 4)),
-          borderRadius: BorderRadius.circular(2),
-        ),
-        clipBehavior: Clip.hardEdge,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // Short blocks only have room for the title on one line.
-            final showTime = constraints.maxHeight >= 34;
-            final titleLines = constraints.maxHeight >= 50 ? 2 : 1;
-            final location = occurrence.event.location;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  occurrence.event.recurring
-                      ? '↻ ${occurrence.title}'
-                      : occurrence.title,
-                  maxLines: titleLines,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                if (showTime)
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Blocks of short appointments are barely one line high; they give
+          // up most of their padding to keep the title readable.
+          final vertical = constraints.maxHeight < 30 ? 1.0 : 3.0;
+          final room = constraints.maxHeight - 2 * vertical;
+          // Short blocks only have room for the title on one line.
+          final showTime = room >= 34;
+          final titleLines = room >= 50 ? 2 : 1;
+          return Container(
+            padding: EdgeInsets.symmetric(horizontal: 6, vertical: vertical),
+            decoration: BoxDecoration(
+              color: Color.alphaBlend(
+                color.withValues(alpha: 0.18),
+                palette.selectedStrong,
+              ),
+              border: Border(left: BorderSide(color: color, width: 4)),
+              borderRadius: BorderRadius.circular(2),
+            ),
+            clipBehavior: Clip.hardEdge,
+            // A line taller than the block, from a larger system font or
+            // emoji in the title, is cut off at the block's edge instead of
+            // overflowing it.
+            child: OverflowBox(
+              alignment: Alignment.topLeft,
+              minHeight: 0,
+              maxHeight: double.infinity,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   Text(
-                    location == null
-                        ? occurrence.time
-                        : '${occurrence.time} · $location',
-                    maxLines: 1,
+                    occurrence.event.recurring
+                        ? '↻ ${occurrence.title}'
+                        : occurrence.title,
+                    maxLines: titleLines,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 10),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-              ],
-            );
-          },
-        ),
+                  if (showTime)
+                    Text(
+                      location == null
+                          ? occurrence.time
+                          : '${occurrence.time} · $location',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 10),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
