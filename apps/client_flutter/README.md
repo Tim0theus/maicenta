@@ -153,7 +153,9 @@ flutter run -d macos \
 ```
 
 Without that define, Google browser sign-in is hidden and Gmail accounts use
-IMAP with an app password. Forks can also replace the project's built-in
+IMAP with an app password. Release builds never pass it: the Gmail scope is
+restricted, and Google approves it for public apps only after a paid annual
+security assessment. Forks can also replace the project's built-in
 public client IDs from `lib/features/mail/oauth_client_ids.dart` with
 `--dart-define=MAICENTA_MICROSOFT_OAUTH_CLIENT_ID=<id>` and
 `--dart-define=MAICENTA_GOOGLE_OAUTH_CLIENT_ID=<id>`.

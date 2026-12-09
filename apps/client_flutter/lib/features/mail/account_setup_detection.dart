@@ -114,9 +114,20 @@ class MailSetupDetection {
     required this.emailAddress,
     required this.suggestions,
     required this.summary,
+    this.appPasswordPage,
   });
 
+  /// Google's page for creating app passwords. Gmail accepts an app password
+  /// instead of the account password for IMAP and SMTP.
+  static final googleAppPasswordPage = Uri.parse(
+    'https://myaccount.google.com/apppasswords',
+  );
+
   final String emailAddress;
+
+  /// Page where the provider creates app passwords, for accounts that sign
+  /// in with one.
+  final Uri? appPasswordPage;
 
   /// Recommended suggestion first, unsupported hints last.
   final List<MailSetupSuggestion> suggestions;
@@ -153,6 +164,10 @@ class MailSetupDetection {
       emailAddress: emailAddress,
       suggestions: suggestions,
       summary: appL10n.setupDetectionStoredSetup(method.title),
+      appPasswordPage:
+          storedSettings.imapHost.trim().toLowerCase() == 'imap.gmail.com'
+          ? googleAppPasswordPage
+          : null,
     );
   }
 }
@@ -343,6 +358,9 @@ class MailSetupProbe {
       emailAddress: email,
       suggestions: suggestions,
       summary: summary,
+      appPasswordPage: isGoogle
+          ? MailSetupDetection.googleAppPasswordPage
+          : null,
     );
   }
 

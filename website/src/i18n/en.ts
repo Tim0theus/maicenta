@@ -88,10 +88,10 @@ export const en = {
     ],
     providersTitle: 'Works with the accounts you already have',
     providersIntro:
-      'MAICENTA is a registered client with Microsoft, Google and Apple so sign-in works the official way, with OAuth 2.0 and without storing your password.',
+      'MAICENTA connects directly to your provider. Microsoft accounts sign in the official way with OAuth 2.0, without MAICENTA ever seeing your password.',
     providers: [
       { name: 'Microsoft 365 and Outlook.com', text: 'Via Microsoft Graph, including tenants where IMAP is disabled.' },
-      { name: 'Google Workspace and Gmail', text: 'OAuth 2.0 sign-in with IMAP and SMTP.' },
+      { name: 'Google Workspace and Gmail', text: 'IMAP and SMTP with an app password from your Google account.' },
       { name: 'Any IMAP/SMTP provider', text: 'Autodiscovery for common providers, manual setup for everything else.' },
     ],
     syncTitle: 'Your workspace on every device. Optional.',
@@ -114,7 +114,7 @@ export const en = {
       'Help fund an independent, open-source workspace. Patreon memberships pay for developer accounts, code signing and sync servers.',
     headline: 'Support MAICENTA',
     intro:
-      'The app is free and stays free. Your membership pays for what open source alone cannot: the developer accounts that keep the official sign-in with Microsoft, Google and Apple working, code signing so installers do not trigger warnings, and later the servers for optional encrypted sync.',
+      'The app is free and stays free. Your membership pays for what open source alone cannot: the developer accounts that keep the official sign-in with Microsoft and Apple working, code signing so installers do not trigger warnings, and later the servers for optional encrypted sync.',
     ctaPatreon: 'Become a member on Patreon',
     tiersTitle: 'Memberships',
     tiersIntro: 'All memberships are billed by Patreon and can be cancelled there at any time.',
