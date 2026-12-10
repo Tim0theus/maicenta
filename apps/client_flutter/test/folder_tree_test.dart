@@ -34,6 +34,28 @@ void main() {
     expect(customFolderPath('Archive.2024').segments, ['Archive.2024']);
   });
 
+  test('places Gmail views of other folders by their path', () {
+    final tree = buildFolderTree([
+      _folder('inbox', 'INBOX', role: 'inbox'),
+      _folder('gmail', '[Gmail]'),
+      _folder('all', '[Gmail]/All Mail', role: 'aggregate'),
+      _folder('starred', '[Gmail]/Starred', role: 'aggregate'),
+    ]);
+
+    expect(tree.map((entry) => entry.folder.id).toList(), [
+      'inbox',
+      'gmail',
+      'all',
+      'starred',
+    ]);
+    expect(tree.map((entry) => entry.leafName).toList(), [
+      'INBOX',
+      '[Gmail]',
+      'All Mail',
+      'Starred',
+    ]);
+  });
+
   test('nests inbox children after the inbox and indents by depth', () {
     final tree = buildFolderTree([
       _folder('inbox', 'Posteingang', role: 'inbox'),

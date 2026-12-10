@@ -67,6 +67,10 @@ pub enum MailboxRole {
     Archive,
     Trash,
     Junk,
+    /// A server view of mail stored in other folders, such as Gmail's All
+    /// Mail, Starred and Important. Its mails also appear elsewhere, so it
+    /// does not count towards combined unread totals.
+    Aggregate,
     Custom,
 }
 

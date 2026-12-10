@@ -118,7 +118,7 @@ folders can be dragged into Favorites, reordered there, or dragged back onto
 their account heading to remove the shortcut. The exact favorite order is
 stored in the encrypted profile. Favorites also always offer "All Inboxes"
 (the inboxes of every account the active space shows), "Unread Mail"
-(without trash and junk) and "For Follow Up". A mail opened in an unread
+(without trash, junk and Gmail's All Mail, Starred and Important views) and "For Follow Up". A mail opened in an unread
 view stays listed as read until another mail or folder is chosen. Files
 dropped from Finder, Explorer, or a Linux file manager onto the compose window become attachments and follow the
 same ten-file/18-MiB validation as the native file picker.

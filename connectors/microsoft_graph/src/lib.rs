@@ -1187,6 +1187,7 @@ async fn discover_folders(client: &GraphClient) -> Result<Vec<GraphMailbox>, Con
                 MailboxRole::Trash => 4,
                 MailboxRole::Junk => 5,
                 MailboxRole::Custom => 6,
+                MailboxRole::Aggregate => 7,
             },
             folder.display_name.to_lowercase(),
         )

@@ -699,10 +699,11 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     restartIdleWatcher();
   }
 
-  /// Folders whose mails the unread view leaves out: deleted mail and junk.
+  /// Folders whose mails the unread view leaves out: deleted mail, junk,
+  /// and server views like Gmail's All Mail that repeat other folders.
   Set<String> get setAsideMailboxIds => {
     for (final folder in folders)
-      if (folder.role == 'trash' || folder.role == 'junk') folder.id,
+      if (!countsAsUnreadMail(folder)) folder.id,
   };
 
   /// Whether an unread view lists [message]; the mail opened last stays
@@ -7615,15 +7616,7 @@ class FolderPane extends StatelessWidget {
                         id: 'virtual.unread',
                         label: localizations.unreadEmails,
                         icon: Icons.mark_email_unread_outlined,
-                        count: unreadCountOf(
-                          folders.where(
-                            (folder) => !const {
-                              'drafts',
-                              'trash',
-                              'junk',
-                            }.contains(folder.role),
-                          ),
-                        ),
+                        count: unreadCountOf(folders.where(countsAsUnreadMail)),
                         selected: selectedFolder == 'virtual.unread',
                         onTap: onSelected,
                       ),
@@ -7870,7 +7863,7 @@ class FolderPane extends StatelessWidget {
             context,
             folder: entry.folder,
             depth: entry.depth,
-            tooltip: entry.folder.role == 'custom' ? entry.path : null,
+            tooltip: hasFolderPath(entry.folder) ? entry.path : null,
             expandable: parents.contains(entry.folder.id),
             collapsed: collapsedFolderIds.contains(entry.folder.id),
           ),
@@ -10041,6 +10034,12 @@ String folderDisplayName(
   }
   return localizations.mailboxInbox;
 }
+
+/// Whether unread mail in [folder] waits to be read. Drafts, deleted mail
+/// and junk do not; server views like Gmail's All Mail repeat mail that
+/// other folders already count.
+bool countsAsUnreadMail(MailFolder folder) =>
+    !const {'drafts', 'trash', 'junk', 'aggregate'}.contains(folder.role);
 
 /// Unread mails in [folders], for the badge of a view that combines them.
 int unreadCountOf(Iterable<MailFolder> folders) =>

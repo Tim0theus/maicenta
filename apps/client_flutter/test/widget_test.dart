@@ -378,6 +378,7 @@ void main() {
         folder('work', 'inbox', 2),
         folder('work', 'trash', 1),
         folder('work', 'junk', 1),
+        folder('work', 'aggregate', 1),
         folder('work', 'archive', 0),
         folder('home', 'inbox', 1),
       ],
@@ -387,6 +388,7 @@ void main() {
         mail('second', 'work.inbox'),
         mail('deleted', 'work.trash'),
         mail('spam', 'work.junk'),
+        mail('copy', 'work.aggregate'),
         mail('filed', 'work.archive', unread: false),
         mail('home', 'home.inbox'),
       ],
@@ -400,13 +402,15 @@ void main() {
       await tester.pumpWidget(MaicentaApp(mailDataSource: source));
       await tester.pumpAndSettle();
 
-      // Deleted mail and junk are not waiting to be read.
+      // Deleted mail, junk and Gmail's copies in All Mail are not waiting
+      // to be read.
       expect(badgeIn('folder-virtual.unread', '3'), findsOneWidget);
       await tester.tap(find.byKey(const Key('folder-virtual.unread')));
       await tester.pumpAndSettle();
       expect(find.byType(MessageTile), findsNWidgets(3));
       expect(listed('deleted'), findsNothing);
       expect(listed('spam'), findsNothing);
+      expect(listed('copy'), findsNothing);
 
       await tester.tap(listed('second'));
       await tester.pumpAndSettle();

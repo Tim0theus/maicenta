@@ -121,7 +121,9 @@ section of the tagged version into the GitHub Release notes.
   vanishes from the list the moment it is marked read; it stays, shown as
   read, until another mail or folder is chosen.
 - "Unread Mail" leaves out deleted mail and junk, in the list and in its
-  badge.
+  badge. Gmail's All Mail, Starred and Important no longer count their
+  copies of mail from other folders a second time: IMAP folders marked as
+  such views (`\All`, `\Flagged`, `\Important`) get their own role.
 - A synchronization no longer sends "Unread Mail", "For Follow Up" or "All
   Inboxes" back to a single inbox.
 - Microsoft 365 calendars filled up with copies named "… (DAV-Konfliktkopie)",
