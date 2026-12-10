@@ -12,6 +12,7 @@
       }
     }
   },
+  "allInboxes": "Alle Posteingänge",
   "unreadEmails": "Ungelesene E-Mails",
   "followUp": "Zur Nachverfolgung",
   "accountMenu": "Kontomenü",

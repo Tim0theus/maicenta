@@ -9,6 +9,8 @@ section of the tagged version into the GitHub Release notes.
 
 ### Added
 
+- "All Inboxes" in Favorites lists the inbox mail of every account the
+  active space shows in one view, with their unread count as its badge.
 - The folder pane and the message list can be resized by dragging the
   divider next to them; the reading pane takes the rest. The divider turns
   blue on hover, a double click restores the default widths, and each pane
@@ -115,6 +117,13 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- A mail opened in "Unread Mail" or under the Unread filter no longer
+  vanishes from the list the moment it is marked read; it stays, shown as
+  read, until another mail or folder is chosen.
+- "Unread Mail" leaves out deleted mail and junk, in the list and in its
+  badge.
+- A synchronization no longer sends "Unread Mail", "For Follow Up" or "All
+  Inboxes" back to a single inbox.
 - Microsoft 365 calendars filled up with copies named "… (DAV-Konfliktkopie)",
   mostly of recurring appointments. Closing a reminder marked the event for
   upload, although Microsoft keeps no record of reminders closed in

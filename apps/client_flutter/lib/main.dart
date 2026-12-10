@@ -346,6 +346,9 @@ enum MailSort { received, size, sender, subject }
 /// Prefix of the view that lists one account's largest messages.
 const largestMessagesFolderPrefix = 'virtual.largest.';
 
+/// The view that lists the inboxes of every account the space shows.
+const allInboxesFolderId = 'virtual.inboxes';
+
 enum ProfileTransferAction { export, import }
 
 class RibbonCommands {
@@ -436,6 +439,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     with WidgetsBindingObserver {
   WorkspaceModule module = WorkspaceModule.mail;
   int selectedMessage = 0;
+
+  /// The mail the user opened last. Opening marks it read, but unread views
+  /// keep showing it until another mail or folder is chosen.
+  String? openedMessageId;
   late String selectedFolder;
   late List<DemoMessage> messages;
   late List<MailFolder> folders;
@@ -686,10 +693,22 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     setState(() {
       selectedFolder = folderId;
       selectedMessage = 0;
+      openedMessageId = null;
     });
     unawaited(loadLargestMessages());
     restartIdleWatcher();
   }
+
+  /// Folders whose mails the unread view leaves out: deleted mail and junk.
+  Set<String> get setAsideMailboxIds => {
+    for (final folder in folders)
+      if (folder.role == 'trash' || folder.role == 'junk') folder.id,
+  };
+
+  /// Whether an unread view lists [message]; the mail opened last stays
+  /// until the user moves on, so reading it does not pull it away.
+  bool showsAsUnread(DemoMessage message) =>
+      message.unread && !message.draft || message.id == openedMessageId;
 
   List<DemoMessage> get filteredMessages {
     final normalized = query.trim().toLowerCase();
@@ -722,8 +741,18 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     } else if (selectedFolder == 'virtual.flagged') {
       candidates = messages.where((message) => message.flagged);
     } else if (selectedFolder == 'virtual.unread') {
+      final setAside = setAsideMailboxIds;
       candidates = messages.where(
-        (message) => message.unread && !message.draft,
+        (message) =>
+            showsAsUnread(message) && !setAside.contains(message.mailboxId),
+      );
+    } else if (selectedFolder == allInboxesFolderId) {
+      final inboxes = {
+        for (final folder in folders)
+          if (folder.role == 'inbox') folder.id,
+      };
+      candidates = messages.where(
+        (message) => inboxes.contains(message.mailboxId),
       );
     } else {
       candidates = messages.where(
@@ -738,9 +767,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     }
     candidates = switch (mailFilter) {
       MailListFilter.all => candidates,
-      MailListFilter.unread => candidates.where(
-        (message) => message.unread && !message.draft,
-      ),
+      MailListFilter.unread => candidates.where(showsAsUnread),
       MailListFilter.flagged => candidates.where((message) => message.flagged),
     };
     final result = candidates.toList();
@@ -804,10 +831,20 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   }
 
   Future<void> selectMessage(int index) async {
-    setState(() => selectedMessage = index);
     final visible = filteredMessages;
-    if (index < 0 || index >= visible.length) return;
+    if (index < 0 || index >= visible.length) {
+      setState(() => selectedMessage = index);
+      return;
+    }
     var message = visible[index];
+    setState(() {
+      // The mail opened before may leave an unread view now, which moves
+      // the chosen one up a row.
+      openedMessageId = message.id;
+      selectedMessage = filteredMessages.indexWhere(
+        (entry) => entry.id == message.id,
+      );
+    });
     if (message.unread &&
         !message.draft &&
         markingMessagesRead.add(message.id)) {
@@ -3440,7 +3477,11 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       final keepsLargestView =
           largestAccount != null &&
           mailAccounts.any((account) => account.id == largestAccount);
+      final keepsVirtualView =
+          selectedFolder.startsWith('virtual.') &&
+          !selectedFolder.startsWith(largestMessagesFolderPrefix);
       if (!keepsLargestView &&
+          !keepsVirtualView &&
           !folders.any((folder) => folder.id == selectedFolder)) {
         selectedFolder = folderIdForRole('inbox');
       }
@@ -7547,6 +7588,16 @@ class FolderPane extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      FolderTile(
+                        id: allInboxesFolderId,
+                        label: localizations.allInboxes,
+                        icon: Icons.all_inbox_outlined,
+                        count: unreadCountOf(
+                          folders.where((folder) => folder.role == 'inbox'),
+                        ),
+                        selected: selectedFolder == allInboxesFolderId,
+                        onTap: onSelected,
+                      ),
                       for (final folder in favoriteFolders)
                         _favoriteFolderTile(
                           context,
@@ -7564,13 +7615,14 @@ class FolderPane extends StatelessWidget {
                         id: 'virtual.unread',
                         label: localizations.unreadEmails,
                         icon: Icons.mark_email_unread_outlined,
-                        count: folders.fold<int>(
-                          0,
-                          (count, folder) =>
-                              count +
-                              (folder.role == 'drafts'
-                                  ? 0
-                                  : folder.unreadCount),
+                        count: unreadCountOf(
+                          folders.where(
+                            (folder) => !const {
+                              'drafts',
+                              'trash',
+                              'junk',
+                            }.contains(folder.role),
+                          ),
                         ),
                         selected: selectedFolder == 'virtual.unread',
                         onTap: onSelected,
@@ -9983,11 +10035,16 @@ String folderDisplayName(
   }
   if (selectedId == 'virtual.flagged') return localizations.virtualFlagged;
   if (selectedId == 'virtual.unread') return localizations.virtualUnread;
+  if (selectedId == allInboxesFolderId) return localizations.allInboxes;
   for (final folder in folders) {
     if (folder.id == selectedId) return mailboxDisplayName(context, folder);
   }
   return localizations.mailboxInbox;
 }
+
+/// Unread mails in [folders], for the badge of a view that combines them.
+int unreadCountOf(Iterable<MailFolder> folders) =>
+    folders.fold(0, (count, folder) => count + folder.unreadCount);
 
 IconData folderIcon(String role) {
   return switch (role) {

@@ -128,6 +128,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{1 Mailkonto verbunden} other{{count} Mailkonten verbunden}}'**
   String mailAccountsConnected(int count);
 
+  /// No description provided for @allInboxes.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle Posteingänge'**
+  String get allInboxes;
+
   /// No description provided for @unreadEmails.
   ///
   /// In de, this message translates to:
