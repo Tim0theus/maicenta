@@ -115,6 +115,11 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- Synchronizing large mailboxes took many minutes. Every flag change the
+  server reported, and every newly fetched mail, recounted all folders of
+  all accounts. A full flag pass over tens of thousands of mails did this
+  once per mail. Now only the folders a change affects are recounted, and
+  flags that did not change are not written at all.
 - Weekly series that began in summer time appeared one day early in winter,
   for example a Thursday course on Wednesday, and daily series moved by an
   hour across the clock change. The calendar now counts calendar days
