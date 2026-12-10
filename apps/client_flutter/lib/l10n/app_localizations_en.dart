@@ -809,6 +809,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get messageForward => 'Forward';
 
   @override
+  String get messageAnsweredMark => 'Replied';
+
+  @override
+  String get messageForwardedMark => 'Forwarded';
+
+  @override
+  String conversationTitle(int count) {
+    return 'Conversation ($count)';
+  }
+
+  @override
+  String get conversationShow =>
+      'Show earlier and later messages of this conversation';
+
+  @override
+  String get conversationHide => 'Hide conversation';
+
+  @override
+  String get conversationCurrent => 'This message';
+
+  @override
+  String get conversationOpen => 'Open in its own window';
+
+  @override
   String get messageMarkRead => 'Mark as Read';
 
   @override

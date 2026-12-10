@@ -798,6 +798,30 @@ class AppLocalizationsDe extends AppLocalizations {
   String get messageForward => 'Weiterleiten';
 
   @override
+  String get messageAnsweredMark => 'Beantwortet';
+
+  @override
+  String get messageForwardedMark => 'Weitergeleitet';
+
+  @override
+  String conversationTitle(int count) {
+    return 'Konversation ($count)';
+  }
+
+  @override
+  String get conversationShow =>
+      'Frühere und spätere Nachrichten dieser Konversation anzeigen';
+
+  @override
+  String get conversationHide => 'Konversation ausblenden';
+
+  @override
+  String get conversationCurrent => 'Diese Nachricht';
+
+  @override
+  String get conversationOpen => 'In eigenem Fenster öffnen';
+
+  @override
   String get messageMarkRead => 'Als gelesen markieren';
 
   @override

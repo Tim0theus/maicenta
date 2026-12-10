@@ -7,6 +7,7 @@ mod collections;
 mod identifiers;
 mod mail;
 mod mail_rules;
+mod mail_threading;
 mod modules;
 mod spaces;
 mod workspace;
@@ -22,6 +23,7 @@ pub use mail::{
 pub use mail_rules::{
     MailRule, RuleAction, RuleCondition, RuleField, RuleMail, TextMatch, address_of, validate_rules,
 };
+pub use mail_threading::{MAX_REFERENCES, MessageThreading, ReplyMarks, parse_threading_headers};
 pub use modules::{ModuleState, WorkspaceModule};
 pub use spaces::{WorkspaceSpace, validate_spaces};
 pub use workspace::{

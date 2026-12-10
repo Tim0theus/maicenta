@@ -6,9 +6,9 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `apply_mail_rules`, `attachment_content_type`, `attachment_object_path`, `bounded_line`, `cache_remote_message`, `calendar_event_dto`, `cleanup_import_backups`, `collection_dto`, `compact_preview`, `connector_credential`, `contact_dto`, `contact_label_key`, `copy_local_attachment`, `current_timestamp_ms`, `dav_account_dto`, `dav_account_from_input`, `delete_graph_messages`, `delete_messages_on_imap_server`, `deletion_failed`, `discovered_collection_dto`, `draft_recipient_list`, `fill_graph_message_sizes`, `graph_calendar_access`, `imap_identities`, `import_backup_path`, `install_staged_profile`, `is_iso_calendar_date`, `is_rejected_sign_in`, `keeps_reminders_locally`, `load_account_credential_refreshing`, `load_account_credential`, `load_outgoing_attachments`, `load_snapshot`, `load_stored_outgoing_attachments`, `local_mailbox`, `mail_account_dto`, `mail_account_from_input`, `mail_provider_name`, `mailbox_dto`, `mailbox_role_name`, `message_dto`, `message_dtos`, `migrate_legacy_credentials`, `next_sync_metadata`, `oauth_access_token`, `oauth_refresh_form`, `open_profile_store`, `optional_text`, `parse_contact_label`, `parse_mail_provider`, `parse_task_priority`, `parse_task_status`, `parse_transport_security`, `persist_attachment_objects`, `plain_text_as_html`, `profile_object_root`, `profile_vault`, `purge_failed`, `purge_graph_folders`, `purge_imap_mailboxes`, `reauthentication_required`, `recurrence_dto`, `recurrence_from_dto`, `remote_mailbox_id`, `remote_message_id`, `remove_attachment_objects`, `remove_oauth_secrets`, `replace_cached_vault`, `required_secret`, `rollback_imported_profile`, `seed_local_area`, `send_outgoing_message`, `sender_aliases_from_input`, `synchronize_account`, `synchronize_graph_account`, `synchronize_graph_collections`, `synchronize_imap_account`, `synchronize_mail_accounts_until`, `synchronize_pending_drafts`, `synchronized_draft_ids`, `task_dto`, `task_priority_key`, `task_status_key`, `transport_security_name`, `validate_combined_outgoing_attachments`, `validate_draft_metadata`, `validate_oauth_provider_for_account`, `validate_oauth_token_endpoint`, `validate_oauth_token_input`, `validate_outgoing_attachment_set`, `validated_display_name`, `validated_server_name`, `validated_text`, `welcome_message`, `with_account_credential`, `write_exported_attachment`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AccountSyncReport`, `CachedRemoteInput`, `PendingDraftUpload`, `RemoteAttachmentDescriptor`, `StoredMailCredential`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `eq`, `fmt`, `from`, `from`, `from`, `from`
+// These functions are ignored because they are not marked as `pub`: `apply_mail_rules`, `attachment_content_type`, `attachment_object_path`, `bounded_line`, `cache_remote_message`, `calendar_event_dto`, `cleanup_import_backups`, `collection_dto`, `compact_preview`, `connector_credential`, `contact_dto`, `contact_label_key`, `copy_local_attachment`, `current_timestamp_ms`, `dav_account_dto`, `dav_account_from_input`, `delete_graph_messages`, `delete_messages_on_imap_server`, `deletion_failed`, `discovered_collection_dto`, `draft_recipient_list`, `fill_graph_message_sizes`, `graph_calendar_access`, `imap_identities`, `import_backup_path`, `install_staged_profile`, `is_iso_calendar_date`, `is_rejected_sign_in`, `keeps_reminders_locally`, `load_account_credential_refreshing`, `load_account_credential`, `load_outgoing_attachments`, `load_snapshot`, `load_stored_outgoing_attachments`, `local_mailbox`, `mail_account_dto`, `mail_account_from_input`, `mail_provider_name`, `mailbox_dto`, `mailbox_role_name`, `message_dto`, `message_dtos`, `migrate_legacy_credentials`, `next_sync_metadata`, `oauth_access_token`, `oauth_refresh_form`, `open_profile_store`, `optional_text`, `parse_contact_label`, `parse_mail_provider`, `parse_task_priority`, `parse_task_status`, `parse_transport_security`, `persist_attachment_objects`, `plain_text_as_html`, `profile_object_root`, `profile_vault`, `purge_failed`, `purge_graph_folders`, `purge_imap_mailboxes`, `reauthentication_required`, `recurrence_dto`, `recurrence_from_dto`, `remote_mailbox_id`, `remote_message_id`, `remove_attachment_objects`, `remove_oauth_secrets`, `replace_cached_vault`, `required_secret`, `rollback_imported_profile`, `seed_local_area`, `send_outgoing_message`, `sender_aliases_from_input`, `sent_mailbox_name`, `synchronize_account`, `synchronize_graph_account`, `synchronize_graph_collections`, `synchronize_imap_account`, `synchronize_mail_accounts_until`, `synchronize_pending_drafts`, `synchronized_draft_ids`, `task_dto`, `task_priority_key`, `task_status_key`, `transport_security_name`, `validate_combined_outgoing_attachments`, `validate_draft_metadata`, `validate_oauth_provider_for_account`, `validate_oauth_token_endpoint`, `validate_oauth_token_input`, `validate_outgoing_attachment_set`, `validated_display_name`, `validated_server_name`, `validated_text`, `welcome_message`, `with_account_credential`, `write_exported_attachment`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AccountSyncReport`, `CachedRemoteInput`, `PendingDraftUpload`, `RemoteAttachmentDescriptor`, `SentMessage`, `StoredMailCredential`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `clone`, `eq`, `fmt`, `from`, `from`, `from`, `from`
 
 /// Opens the local profile database and returns its mail workspace snapshot.
 ///
@@ -47,6 +47,22 @@ Future<List<MessageDto>> searchProfileMessages({
   query: query,
   includeContent: includeContent,
   limit: limit,
+);
+
+/// Loads every cached message of the conversation `message_id` belongs to,
+/// across folders and accounts, oldest first and including the message
+/// itself.
+///
+/// # Errors
+///
+/// Returns an error when the profile cannot be opened or the message id is
+/// invalid.
+Future<List<MessageDto>> loadConversation({
+  required String databasePath,
+  required String messageId,
+}) => RustLib.instance.api.crateApiWorkspaceLoadConversation(
+  databasePath: databasePath,
+  messageId: messageId,
 );
 
 /// Loads one bounded page from an already encrypted local mailbox catalogue.
@@ -689,13 +705,34 @@ Future<WorkspaceSnapshot> synchronizeMailAccounts({
 /// # Errors
 ///
 /// Returns an account lookup, credential, address, connection, or SMTP error.
-Future<String> sendAccountMessage({
+Future<SentMessageDto> sendAccountMessage({
   required String databasePath,
   required OutgoingMessageInput input,
 }) => RustLib.instance.api.crateApiWorkspaceSendAccountMessage(
   databasePath: databasePath,
   input: input,
 );
+
+/// The cached message a reply or forward answers.
+class AnsweredMessageInput {
+  final String messageId;
+
+  /// `true` for a forward, `false` for a reply.
+  final bool forward;
+
+  const AnsweredMessageInput({required this.messageId, required this.forward});
+
+  @override
+  int get hashCode => messageId.hashCode ^ forward.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AnsweredMessageInput &&
+          runtimeType == other.runtimeType &&
+          messageId == other.messageId &&
+          forward == other.forward;
+}
 
 /// One calendar event. `all_day` events carry local midnight boundaries;
 /// `reminder_minutes_before` is `None` without a reminder. Occurrences
@@ -1288,6 +1325,9 @@ class LocalMessageInput {
   final bool draft;
   final bool hasAttachment;
 
+  /// For the local copy of a sent message: what it went out with.
+  final SentMessageDto? sentAs;
+
   const LocalMessageInput({
     required this.id,
     required this.accountId,
@@ -1309,6 +1349,7 @@ class LocalMessageInput {
     required this.flagged,
     required this.draft,
     required this.hasAttachment,
+    this.sentAs,
   });
 
   @override
@@ -1332,7 +1373,8 @@ class LocalMessageInput {
       unread.hashCode ^
       flagged.hashCode ^
       draft.hashCode ^
-      hasAttachment.hashCode;
+      hasAttachment.hashCode ^
+      sentAs.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1358,7 +1400,8 @@ class LocalMessageInput {
           unread == other.unread &&
           flagged == other.flagged &&
           draft == other.draft &&
-          hasAttachment == other.hasAttachment;
+          hasAttachment == other.hasAttachment &&
+          sentAs == other.sentAs;
 }
 
 /// User-supplied task; fields as in [`TaskDto`].
@@ -1711,6 +1754,12 @@ class MessageDto {
   final PlatformInt64 receivedAtMs;
   final bool unread;
   final bool flagged;
+
+  /// The user replied to this message.
+  final bool answered;
+
+  /// The user forwarded this message.
+  final bool forwarded;
   final bool draft;
   final bool editableDraft;
   final bool draftSynchronized;
@@ -1740,6 +1789,8 @@ class MessageDto {
     required this.receivedAtMs,
     required this.unread,
     required this.flagged,
+    required this.answered,
+    required this.forwarded,
     required this.draft,
     required this.editableDraft,
     required this.draftSynchronized,
@@ -1769,6 +1820,8 @@ class MessageDto {
       receivedAtMs.hashCode ^
       unread.hashCode ^
       flagged.hashCode ^
+      answered.hashCode ^
+      forwarded.hashCode ^
       draft.hashCode ^
       editableDraft.hashCode ^
       draftSynchronized.hashCode ^
@@ -1800,6 +1853,8 @@ class MessageDto {
           receivedAtMs == other.receivedAtMs &&
           unread == other.unread &&
           flagged == other.flagged &&
+          answered == other.answered &&
+          forwarded == other.forwarded &&
           draft == other.draft &&
           editableDraft == other.editableDraft &&
           draftSynchronized == other.draftSynchronized &&
@@ -1885,6 +1940,9 @@ class OutgoingMessageInput {
   final List<String> storedAttachmentIds;
   final bool highImportance;
 
+  /// The message this one replies to or forwards, if any.
+  final AnsweredMessageInput? answers;
+
   const OutgoingMessageInput({
     required this.accountId,
     this.fromAddress,
@@ -1897,6 +1955,7 @@ class OutgoingMessageInput {
     required this.attachmentPaths,
     required this.storedAttachmentIds,
     required this.highImportance,
+    this.answers,
   });
 
   @override
@@ -1911,7 +1970,8 @@ class OutgoingMessageInput {
       htmlText.hashCode ^
       attachmentPaths.hashCode ^
       storedAttachmentIds.hashCode ^
-      highImportance.hashCode;
+      highImportance.hashCode ^
+      answers.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1928,7 +1988,8 @@ class OutgoingMessageInput {
           htmlText == other.htmlText &&
           attachmentPaths == other.attachmentPaths &&
           storedAttachmentIds == other.storedAttachmentIds &&
-          highImportance == other.highImportance;
+          highImportance == other.highImportance &&
+          answers == other.answers;
 }
 
 /// Repetition pattern of an event. `frequency` is one of `daily`, `weekly`,
@@ -1987,6 +2048,41 @@ class SenderAliasDto {
           runtimeType == other.runtimeType &&
           address == other.address &&
           displayName == other.displayName;
+}
+
+/// What a sent message went out with, so its local copy can be matched to
+/// the server's copy and placed in its conversation.
+class SentMessageDto {
+  final String internetMessageId;
+  final String? inReplyTo;
+  final List<String> references;
+
+  /// A note for the user, such as a sent copy that could not be filed.
+  final String? notice;
+
+  const SentMessageDto({
+    required this.internetMessageId,
+    this.inReplyTo,
+    required this.references,
+    this.notice,
+  });
+
+  @override
+  int get hashCode =>
+      internetMessageId.hashCode ^
+      inReplyTo.hashCode ^
+      references.hashCode ^
+      notice.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SentMessageDto &&
+          runtimeType == other.runtimeType &&
+          internetMessageId == other.internetMessageId &&
+          inReplyTo == other.inReplyTo &&
+          references == other.references &&
+          notice == other.notice;
 }
 
 /// Complete initial state required by the mail workspace.

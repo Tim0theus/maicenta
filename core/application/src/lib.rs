@@ -46,8 +46,8 @@ pub mod language {
 use maicenta_domain::{
     AccountId, AttachmentId, CalendarEvent, CollectionId, Contact, DavAccount, DavCollection,
     MailAccount, MailRule, Mailbox, MailboxId, MessageAttachment, MessageBody, MessageFlag,
-    MessageId, MessageRecipients, MessageSummary, RemoteDeletion, TaskItem, WorkspaceItemId,
-    WorkspaceSpace,
+    MessageId, MessageRecipients, MessageSummary, MessageThreading, RemoteDeletion, ReplyMarks,
+    TaskItem, WorkspaceItemId, WorkspaceSpace,
 };
 
 /// Provider-side identity of one message inside its remote mailbox.
@@ -152,6 +152,15 @@ pub struct PendingMailMutation {
     pub identity: RemoteMessageIdentity,
     pub seen: bool,
     pub flagged: bool,
+    /// Reply and forward marks to add on the server.
+    pub marks: ReplyMarks,
+}
+
+/// How the user answered a message.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ReplyKind {
+    Reply,
+    Forward,
 }
 
 /// A server folder the user emptied. Its messages are already gone locally;
@@ -1284,6 +1293,69 @@ pub trait MailRuleStore: Send + Sync {
         mailbox_id: &MailboxId,
         limit: u32,
     ) -> Result<Vec<MessageId>, ApplicationError>;
+}
+
+/// Threading headers of cached messages and the conversations they form.
+pub trait MessageThreadStore: Send + Sync {
+    /// Replaces the threading data of a cached message.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ApplicationError::NotFound`] for an unknown message, or a
+    /// storage error when the data cannot be committed.
+    fn save_message_threading(
+        &mut self,
+        message_id: &MessageId,
+        threading: &MessageThreading,
+    ) -> Result<(), ApplicationError>;
+
+    /// Threading data of a cached message, if any was recorded.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the data cannot be read.
+    fn message_threading(
+        &self,
+        message_id: &MessageId,
+    ) -> Result<Option<MessageThreading>, ApplicationError>;
+
+    /// Messages of `account_id` that exist only on this device (such as the
+    /// copy of a sent message) and carry `internet_message_id`. Drafts are
+    /// never listed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the messages cannot be listed.
+    fn local_copies_of(
+        &self,
+        account_id: &AccountId,
+        internet_message_id: &str,
+    ) -> Result<Vec<MessageId>, ApplicationError>;
+
+    /// Every cached message of the conversation `message_id` belongs to,
+    /// oldest first and including `message_id`, at most `limit` messages.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the conversation cannot be read.
+    fn conversation_message_ids(
+        &self,
+        message_id: &MessageId,
+        limit: u32,
+    ) -> Result<Vec<MessageId>, ApplicationError>;
+
+    /// Marks a message as answered or forwarded and remembers to tell the
+    /// server. Returns the number of changes waiting for the server.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ApplicationError::NotFound`] for an unknown message, or a
+    /// storage error when the change cannot be committed.
+    fn mark_replied(
+        &mut self,
+        message_id: &MessageId,
+        kind: ReplyKind,
+    ) -> Result<u32, ApplicationError>;
 }
 
 /// Secret lookup boundary implemented inside the encrypted profile vault.

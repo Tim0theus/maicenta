@@ -31,10 +31,15 @@ use lettre::{
         response::Response,
     },
 };
-use maicenta_domain::{MailAccount, MailAddress, MailboxRole, MessageFlag, TransportSecurity};
+use maicenta_domain::{
+    MailAccount, MailAddress, MailboxRole, MessageFlag, ReplyMarks, TransportSecurity,
+};
 use tokio::{io::AsyncRead, io::AsyncWrite, net::TcpStream};
 
 const KEYRING_SERVICE: &str = "org.maicenta.desktop.mail";
+/// Keyword most clients (Thunderbird, Apple Mail, Dovecot sieve) use for a
+/// forwarded message.
+const FORWARDED_KEYWORD: &str = "$Forwarded";
 const NETWORK_TIMEOUT: Duration = Duration::from_secs(30);
 const OPERATION_TIMEOUT: Duration = Duration::from_secs(120);
 const SYNC_OPERATION_TIMEOUT: Duration = Duration::from_secs(10 * 60);
@@ -286,6 +291,8 @@ pub struct RemoteMutation {
     pub remote_uid: u32,
     pub seen: bool,
     pub flagged: bool,
+    /// Adds `\Answered` and the `$Forwarded` keyword.
+    pub marks: ReplyMarks,
 }
 
 /// One successfully applied mutation.
@@ -401,6 +408,24 @@ pub struct OutgoingMessage {
     pub sanitized_html: String,
     pub attachments: Vec<OutgoingAttachment>,
     pub high_importance: bool,
+    /// `Message-ID` of the message this one answers.
+    pub in_reply_to: Option<String>,
+    /// `Message-ID`s of the earlier messages of the conversation, oldest
+    /// first.
+    pub references: Vec<String>,
+}
+
+/// Whether `value` looks like one `<local@domain>` message identifier that
+/// can be written into a header unchanged.
+#[must_use]
+pub fn is_message_id(value: &str) -> bool {
+    value.len() <= 998
+        && value.starts_with('<')
+        && value.ends_with('>')
+        && value.contains('@')
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_graphic() && !matches!(byte, b'"' | b'\\'))
 }
 
 /// Loads an account password from the legacy per-account keychain layout.
@@ -1242,6 +1267,9 @@ async fn synchronize_mailboxes_inner(
 /// Sends one standards-oriented HTML message with a plain-text alternative and
 /// optional attachments through the configured SMTP submission server.
 ///
+/// `message_id` becomes the `Message-ID` header, so the copy filed in the
+/// sent folder and the delivered message can be matched later.
+///
 /// # Errors
 ///
 /// Returns an error when addresses are invalid or the SMTP server rejects the
@@ -1250,9 +1278,10 @@ pub async fn send_message(
     account: &MailAccount,
     credential: MailCredential<'_>,
     outgoing: &OutgoingMessage,
+    message_id: &str,
 ) -> Result<Response, ConnectorError> {
     validate_account(account)?;
-    let message = build_message(account, outgoing)?;
+    let message = build_content_message(account, outgoing, Some(message_id), true, false)?;
 
     tokio::time::timeout(
         OPERATION_TIMEOUT,
@@ -1263,11 +1292,111 @@ pub async fn send_message(
     .map_err(|error| ConnectorError::Protocol(error.to_string()))
 }
 
-fn build_message(
+/// Whether the provider files a copy of every SMTP submission in the sent
+/// folder by itself. Appending another copy would show the message twice.
+#[must_use]
+pub fn server_files_sent_copies(account: &MailAccount) -> bool {
+    let host = account.imap_host.trim().to_ascii_lowercase();
+    [
+        "imap.gmail.com",
+        "imap.googlemail.com",
+        "outlook.office365.com",
+        "imap-mail.outlook.com",
+    ]
+    .contains(&host.as_str())
+}
+
+/// Files the copy of a sent message in `sent_mailbox` with IMAP APPEND,
+/// marked as read. A copy with the same `Message-ID` that the server already
+/// filed is kept and nothing is added.
+///
+/// # Errors
+///
+/// Returns an error when the IMAP session fails or the server refuses the
+/// message.
+pub async fn append_sent_copy(
     account: &MailAccount,
+    credential: MailCredential<'_>,
     outgoing: &OutgoingMessage,
-) -> Result<Message, ConnectorError> {
-    build_content_message(account, outgoing, None, true)
+    message_id: &str,
+    sent_mailbox: &str,
+) -> Result<(), ConnectorError> {
+    validate_account(account)?;
+    if sent_mailbox.is_empty() {
+        return Err(ConnectorError::InvalidConfiguration(
+            "the sent folder has no server name".into(),
+        ));
+    }
+    // Bcc stays in the filed copy, as every mail client shows it there.
+    let message = build_content_message(account, outgoing, Some(message_id), true, true)?;
+    let bytes = message.formatted();
+    tokio::time::timeout(OPERATION_TIMEOUT, async {
+        match account.imap_security {
+            TransportSecurity::Tls => {
+                let mut session = login_imap_tls(account, credential).await?;
+                let result =
+                    append_unless_present(&mut session, sent_mailbox, message_id, bytes).await;
+                let _ = session.logout().await;
+                result
+            }
+            TransportSecurity::StartTls => {
+                let mut session = login_imap_starttls(account, credential).await?;
+                let result =
+                    append_unless_present(&mut session, sent_mailbox, message_id, bytes).await;
+                let _ = session.logout().await;
+                result
+            }
+        }
+    })
+    .await
+    .map_err(|_| ConnectorError::Connection("filing the sent copy timed out".into()))?
+}
+
+async fn append_unless_present<T>(
+    session: &mut Session<T>,
+    mailbox: &str,
+    message_id: &str,
+    message: Vec<u8>,
+) -> Result<(), ConnectorError>
+where
+    T: AsyncRead + AsyncWrite + Unpin + Debug + Send,
+{
+    if find_draft_by_message_id(session, mailbox, message_id)
+        .await
+        .map_err(ConnectorError::Protocol)?
+        .is_some()
+    {
+        return Ok(());
+    }
+    session
+        .append(mailbox, Some(r"(\Seen)"), None, message)
+        .await
+        .map_err(|error| ConnectorError::Protocol(error.to_string()))
+}
+
+/// Creates a globally unique `Message-ID` in the sender's domain.
+#[must_use]
+pub fn new_message_id(sender_address: &str) -> String {
+    use std::hash::{BuildHasher, Hasher};
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let domain = sender_address
+        .rsplit_once('@')
+        .map(|(_, domain)| domain.trim())
+        .filter(|domain| {
+            !domain.is_empty()
+                && domain
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'))
+        })
+        .unwrap_or("maicenta.local");
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_nanos());
+    let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
+    hasher.write_u128(nanos);
+    hasher.write_u64(COUNTER.fetch_add(1, Ordering::Relaxed));
+    format!("<{:016x}.{nanos:x}@{domain}>", hasher.finish())
 }
 
 /// Serializes one outgoing message to RFC 5322 bytes without submitting it.
@@ -1275,7 +1404,8 @@ fn build_message(
 /// API-based connectors reuse the exact MIME structure produced for SMTP and
 /// IMAP so drafts and sent messages look identical regardless of transport.
 /// A draft may omit recipients; a message intended for delivery must name at
-/// least one `To` recipient.
+/// least one `To` recipient. Bcc recipients stay in the bytes, so the
+/// receiving API can deliver to them.
 ///
 /// # Errors
 ///
@@ -1287,8 +1417,16 @@ pub fn render_outgoing_message(
     message_id: Option<&str>,
     require_to_recipient: bool,
 ) -> Result<Vec<u8>, ConnectorError> {
-    build_content_message(account, outgoing, message_id, require_to_recipient)
+    build_content_message(account, outgoing, message_id, require_to_recipient, true)
         .map(|message| message.formatted())
+}
+
+#[cfg(test)]
+fn build_message(
+    account: &MailAccount,
+    outgoing: &OutgoingMessage,
+) -> Result<Message, ConnectorError> {
+    build_content_message(account, outgoing, None, true, false)
 }
 
 fn build_draft_message(
@@ -1296,7 +1434,7 @@ fn build_draft_message(
     outgoing: &OutgoingMessage,
     message_id: &str,
 ) -> Result<Message, ConnectorError> {
-    build_content_message(account, outgoing, Some(message_id), false)
+    build_content_message(account, outgoing, Some(message_id), false, true)
 }
 
 fn build_content_message(
@@ -1304,6 +1442,7 @@ fn build_content_message(
     outgoing: &OutgoingMessage,
     message_id: Option<&str>,
     require_to_recipient: bool,
+    keep_bcc: bool,
 ) -> Result<Message, ConnectorError> {
     if require_to_recipient && outgoing.to.is_empty() {
         return Err(ConnectorError::InvalidConfiguration(
@@ -1325,7 +1464,26 @@ fn build_content_message(
     let from = LettreMailbox::new(sender.display_name().map(str::to_owned), from_address);
     let mut builder = Message::builder().from(from).subject(&outgoing.subject);
     if let Some(message_id) = message_id {
-        builder = builder.message_id(Some(message_id.to_owned())).keep_bcc();
+        builder = builder.message_id(Some(message_id.to_owned()));
+    }
+    if keep_bcc {
+        builder = builder.keep_bcc();
+    }
+    if let Some(in_reply_to) = outgoing
+        .in_reply_to
+        .as_deref()
+        .filter(|id| is_message_id(id))
+    {
+        builder = builder.in_reply_to(in_reply_to.to_owned());
+    }
+    let references = outgoing
+        .references
+        .iter()
+        .filter(|id| is_message_id(id))
+        .map(String::as_str)
+        .collect::<Vec<_>>();
+    if !references.is_empty() {
+        builder = builder.references(references.join(" "));
     }
     for recipient in parse_mailboxes(&outgoing.to)? {
         builder = builder.to(recipient);
@@ -1857,6 +2015,14 @@ where
 
     set_flag(session, &uid, "\\Seen", mutation.seen).await?;
     set_flag(session, &uid, "\\Flagged", mutation.flagged).await?;
+    if mutation.marks.answered {
+        set_flag(session, &uid, "\\Answered", true).await?;
+    }
+    if mutation.marks.forwarded {
+        // A server without custom keywords refuses `$Forwarded`. The mark
+        // then stays local instead of blocking the other changes forever.
+        let _ = set_flag(session, &uid, FORWARDED_KEYWORD, true).await;
+    }
 
     if let Some(target_mailbox) = &mutation.target_mailbox {
         match move_strategy {
@@ -2610,6 +2776,11 @@ fn message_flags(message: &async_imap::types::Fetch) -> Vec<MessageFlag> {
             async_imap::types::Flag::Flagged => Some(MessageFlag::Flagged),
             async_imap::types::Flag::Draft => Some(MessageFlag::Draft),
             async_imap::types::Flag::Deleted => Some(MessageFlag::Deleted),
+            async_imap::types::Flag::Custom(keyword)
+                if keyword.eq_ignore_ascii_case(FORWARDED_KEYWORD) =>
+            {
+                Some(MessageFlag::Forwarded)
+            }
             _ => None,
         })
         .collect()
@@ -3224,11 +3395,12 @@ mod tests {
         KnownRemoteMessage, MailboxSyncPlan, MoveStrategy, OutgoingAttachment, OutgoingMessage,
         RemoteMailbox, RemoteMailboxCheckpoint, RemoteMessageDeletion, RenderablePartRole,
         ValidatedSectionPath, XOAuth2Authenticator, assemble_selective_message,
-        build_draft_message, build_message, delete_in_session, draft_message_id,
-        filter_known_vanished_uids, mailbox_role, mailbox_sync_plan, mailbox_sync_priority,
-        ordered_mailboxes_for_sync, plan_incremental_mailbox_work,
-        remote_attachments_from_bodystructure, renderable_parts_from_bodystructure,
-        safe_move_strategy, select_incremental_uids, stable_remote_key, validated_section_path,
+        build_content_message, build_draft_message, build_message, delete_in_session,
+        draft_message_id, filter_known_vanished_uids, is_message_id, mailbox_role,
+        mailbox_sync_plan, mailbox_sync_priority, new_message_id, ordered_mailboxes_for_sync,
+        plan_incremental_mailbox_work, remote_attachments_from_bodystructure,
+        renderable_parts_from_bodystructure, safe_move_strategy, select_incremental_uids,
+        stable_remote_key, validated_section_path,
     };
 
     fn mail_account() -> MailAccount {
@@ -3640,6 +3812,8 @@ mod tests {
                     body: b"attachment body".to_vec(),
                 }],
                 high_importance: true,
+                in_reply_to: None,
+                references: Vec::new(),
             },
         )
         .expect("build message");
@@ -3653,6 +3827,51 @@ mod tests {
         assert!(formatted.contains("Importance: high"));
         assert!(formatted.contains("X-Priority: 1"));
         assert!(!formatted.contains("Bcc:"));
+    }
+
+    #[test]
+    fn replies_carry_threading_headers_and_the_filed_copy_keeps_bcc() {
+        let outgoing = OutgoingMessage {
+            from_address: None,
+            to: vec!["anna@example.org".into()],
+            cc: Vec::new(),
+            bcc: vec!["hidden@example.org".into()],
+            subject: "Re: Plan".into(),
+            plain_text: "Ja".into(),
+            sanitized_html: "<p>Ja</p>".into(),
+            attachments: Vec::new(),
+            high_importance: false,
+            in_reply_to: Some("<b@example.org>".into()),
+            references: vec![
+                "<a@example.org>".into(),
+                "not an id".into(),
+                "<b@example.org>".into(),
+            ],
+        };
+        let message_id = new_message_id("support@example.org");
+        assert!(is_message_id(&message_id));
+        assert!(message_id.ends_with("@example.org>"));
+        assert_ne!(message_id, new_message_id("support@example.org"));
+
+        let delivered = String::from_utf8(
+            build_content_message(&mail_account(), &outgoing, Some(&message_id), true, false)
+                .expect("delivered message")
+                .formatted(),
+        )
+        .expect("UTF-8");
+        assert!(delivered.contains(&format!("Message-ID: {message_id}")));
+        assert!(delivered.contains("In-Reply-To: <b@example.org>"));
+        assert!(delivered.contains("References: <a@example.org> <b@example.org>"));
+        assert!(!delivered.contains("Bcc:"));
+
+        let filed = String::from_utf8(
+            build_content_message(&mail_account(), &outgoing, Some(&message_id), true, true)
+                .expect("filed copy")
+                .formatted(),
+        )
+        .expect("UTF-8");
+        assert!(filed.contains(&format!("Message-ID: {message_id}")));
+        assert!(filed.contains("Bcc: hidden@example.org"));
     }
 
     #[test]
@@ -3672,6 +3891,8 @@ mod tests {
                 sanitized_html: "<p>Noch ohne Empfänger</p>".into(),
                 attachments: Vec::new(),
                 high_importance: false,
+                in_reply_to: None,
+                references: Vec::new(),
             },
             &message_id,
         )
@@ -3699,6 +3920,8 @@ mod tests {
                 sanitized_html: "<p>Hallo</p>".into(),
                 attachments: Vec::new(),
                 high_importance: false,
+                in_reply_to: None,
+                references: Vec::new(),
             },
         )
         .expect("alias message");
@@ -3730,6 +3953,8 @@ mod tests {
                 sanitized_html: "<p>x</p>".into(),
                 attachments: Vec::new(),
                 high_importance: false,
+                in_reply_to: None,
+                references: Vec::new(),
             },
         )
         .expect_err("foreign sender");
@@ -3754,6 +3979,8 @@ mod tests {
                 sanitized_html: "<p>Entwurfstext</p>".into(),
                 attachments: Vec::new(),
                 high_importance: false,
+                in_reply_to: None,
+                references: Vec::new(),
             },
             &draft_message_id("local.private.draft"),
         )

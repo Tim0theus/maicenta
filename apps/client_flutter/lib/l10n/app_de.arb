@@ -454,6 +454,20 @@
   "messageReply": "Antworten",
   "messageReplyAll": "Allen antworten",
   "messageForward": "Weiterleiten",
+  "messageAnsweredMark": "Beantwortet",
+  "messageForwardedMark": "Weitergeleitet",
+  "conversationTitle": "Konversation ({count})",
+  "@conversationTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "conversationShow": "Frühere und spätere Nachrichten dieser Konversation anzeigen",
+  "conversationHide": "Konversation ausblenden",
+  "conversationCurrent": "Diese Nachricht",
+  "conversationOpen": "In eigenem Fenster öffnen",
   "messageMarkRead": "Als gelesen markieren",
   "messageMarkUnread": "Als ungelesen markieren",
   "messageClearFlag": "Nachverfolgung löschen",
