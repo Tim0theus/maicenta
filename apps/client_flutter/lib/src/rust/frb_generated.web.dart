@@ -6,6 +6,7 @@
 // Static analysis wrongly picks the IO variant, thus ignore this
 // ignore_for_file: argument_type_not_assignable
 
+import 'api/mail_rules.dart';
 import 'api/updates.dart';
 import 'api/workspace.dart';
 import 'dart:async';
@@ -162,6 +163,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<MailAccountDto> dco_decode_list_mail_account_dto(dynamic raw);
 
   @protected
+  List<MailRuleActionDto> dco_decode_list_mail_rule_action_dto(dynamic raw);
+
+  @protected
+  List<MailRuleConditionDto> dco_decode_list_mail_rule_condition_dto(
+    dynamic raw,
+  );
+
+  @protected
+  List<MailRuleDto> dco_decode_list_mail_rule_dto(dynamic raw);
+
+  @protected
   List<MailboxDto> dco_decode_list_mailbox_dto(dynamic raw);
 
   @protected
@@ -201,6 +213,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MailAccountInput dco_decode_mail_account_input(dynamic raw);
+
+  @protected
+  MailRuleActionDto dco_decode_mail_rule_action_dto(dynamic raw);
+
+  @protected
+  MailRuleConditionDto dco_decode_mail_rule_condition_dto(dynamic raw);
+
+  @protected
+  MailRuleDto dco_decode_mail_rule_dto(dynamic raw);
+
+  @protected
+  MailRuleRunDto dco_decode_mail_rule_run_dto(dynamic raw);
 
   @protected
   MailboxDto dco_decode_mailbox_dto(dynamic raw);
@@ -459,6 +483,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<MailRuleActionDto> sse_decode_list_mail_rule_action_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<MailRuleConditionDto> sse_decode_list_mail_rule_condition_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<MailRuleDto> sse_decode_list_mail_rule_dto(SseDeserializer deserializer);
+
+  @protected
   List<MailboxDto> sse_decode_list_mailbox_dto(SseDeserializer deserializer);
 
   @protected
@@ -506,6 +543,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MailAccountInput sse_decode_mail_account_input(SseDeserializer deserializer);
+
+  @protected
+  MailRuleActionDto sse_decode_mail_rule_action_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  MailRuleConditionDto sse_decode_mail_rule_condition_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  MailRuleDto sse_decode_mail_rule_dto(SseDeserializer deserializer);
+
+  @protected
+  MailRuleRunDto sse_decode_mail_rule_run_dto(SseDeserializer deserializer);
 
   @protected
   MailboxDto sse_decode_mailbox_dto(SseDeserializer deserializer);
@@ -823,6 +876,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_mail_rule_action_dto(
+    List<MailRuleActionDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_mail_rule_condition_dto(
+    List<MailRuleConditionDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_mail_rule_dto(
+    List<MailRuleDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_mailbox_dto(
     List<MailboxDto> self,
     SseSerializer serializer,
@@ -891,6 +962,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_mail_account_input(
     MailAccountInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_mail_rule_action_dto(
+    MailRuleActionDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_mail_rule_condition_dto(
+    MailRuleConditionDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_mail_rule_dto(MailRuleDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_mail_rule_run_dto(
+    MailRuleRunDto self,
     SseSerializer serializer,
   );
 

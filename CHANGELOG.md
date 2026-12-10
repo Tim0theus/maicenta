@@ -11,6 +11,28 @@ section of the tagged version into the GitHub Release notes.
 
 - "All Inboxes" in Favorites lists the inbox mail of every account the
   active space shows in one view, with their unread count as its badge.
+- Mail rules, like a desktop mail client's rules wizard. Start → Rules, or
+  "Create rule…" on a mail, opens the rules. A rule watches one account or
+  all of them.
+  - Conditions, which must all match: text in the sender, recipients,
+    subject, message text, or subject or message text. Each compares as
+    "contains", "contains the word" or "is exactly", and several values
+    count as alternatives. Further conditions: has an attachment, sent to
+    me, sent only to me, larger than a size.
+  - Exceptions use the same building blocks; if any of them matches, the
+    rule is skipped.
+  - Actions: move to a folder, delete into the trash, forward to addresses
+    (with the attachments stored locally), mark as read, flag for
+    follow-up. "Stop processing more rules" ends the chain for a mail.
+  - When rules run: on new inbox mail received after a rule was created,
+    right after each synchronization, and each mail only once. Moves are
+    handed to the server in the same synchronization. "Save and run now…"
+    runs a rule over every mail of a chosen folder, after showing how many
+    mails it matches.
+  - A rule never forwards mail sent from the account itself, so forwarding
+    to your own address cannot loop.
+  - Rules are kept in the encrypted profile and are removed together with
+    their account.
 - The folder pane and the message list can be resized by dragging the
   divider next to them; the reading pane takes the rest. The divider turns
   blue on hover, a double click restores the default widths, and each pane

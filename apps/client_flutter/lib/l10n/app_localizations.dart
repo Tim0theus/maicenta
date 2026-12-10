@@ -5590,6 +5590,402 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Einmal neu anmelden, damit MAICENTA Kalender, Kontakte und Aufgaben dieses Microsoft-Kontos abgleichen darf.'**
   String get calendarAccessTooltip;
+
+  /// No description provided for @rulesTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Regeln'**
+  String get rulesTitle;
+
+  /// No description provided for @rulesIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Regeln laufen für neue Mails im Posteingang, sobald MAICENTA synchronisiert. Ältere Mails erreichst du mit „Jetzt ausführen“.'**
+  String get rulesIntro;
+
+  /// No description provided for @rulesAdd.
+  ///
+  /// In de, this message translates to:
+  /// **'Neue Regel'**
+  String get rulesAdd;
+
+  /// No description provided for @rulesEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Regeln.\nLege links eine neue Regel an.'**
+  String get rulesEmpty;
+
+  /// No description provided for @rulesDefaultName.
+  ///
+  /// In de, this message translates to:
+  /// **'Neue Regel'**
+  String get rulesDefaultName;
+
+  /// No description provided for @rulesName.
+  ///
+  /// In de, this message translates to:
+  /// **'Name'**
+  String get rulesName;
+
+  /// No description provided for @rulesAccount.
+  ///
+  /// In de, this message translates to:
+  /// **'Konto'**
+  String get rulesAccount;
+
+  /// No description provided for @rulesAllAccounts.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle Konten'**
+  String get rulesAllAccounts;
+
+  /// No description provided for @rulesEnabled.
+  ///
+  /// In de, this message translates to:
+  /// **'Regel aktiv'**
+  String get rulesEnabled;
+
+  /// No description provided for @rulesConditions.
+  ///
+  /// In de, this message translates to:
+  /// **'Wenn alle diese Bedingungen zutreffen'**
+  String get rulesConditions;
+
+  /// No description provided for @rulesNoConditions.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Bedingung gilt die Regel für jede neue Mail.'**
+  String get rulesNoConditions;
+
+  /// No description provided for @rulesExceptions.
+  ///
+  /// In de, this message translates to:
+  /// **'Außer wenn eine dieser Ausnahmen zutrifft'**
+  String get rulesExceptions;
+
+  /// No description provided for @rulesNoExceptions.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Ausnahmen.'**
+  String get rulesNoExceptions;
+
+  /// No description provided for @rulesActions.
+  ///
+  /// In de, this message translates to:
+  /// **'Dann'**
+  String get rulesActions;
+
+  /// No description provided for @rulesNoActions.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Aktion.'**
+  String get rulesNoActions;
+
+  /// No description provided for @rulesAddCondition.
+  ///
+  /// In de, this message translates to:
+  /// **'Bedingung hinzufügen'**
+  String get rulesAddCondition;
+
+  /// No description provided for @rulesAddException.
+  ///
+  /// In de, this message translates to:
+  /// **'Ausnahme hinzufügen'**
+  String get rulesAddException;
+
+  /// No description provided for @rulesAddAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Aktion hinzufügen'**
+  String get rulesAddAction;
+
+  /// No description provided for @rulesStopProcessing.
+  ///
+  /// In de, this message translates to:
+  /// **'Danach keine weiteren Regeln anwenden'**
+  String get rulesStopProcessing;
+
+  /// No description provided for @rulesRemove.
+  ///
+  /// In de, this message translates to:
+  /// **'Entfernen'**
+  String get rulesRemove;
+
+  /// No description provided for @rulesDelete.
+  ///
+  /// In de, this message translates to:
+  /// **'Regel löschen'**
+  String get rulesDelete;
+
+  /// No description provided for @rulesMoveUp.
+  ///
+  /// In de, this message translates to:
+  /// **'Früher ausführen'**
+  String get rulesMoveUp;
+
+  /// No description provided for @rulesMoveDown.
+  ///
+  /// In de, this message translates to:
+  /// **'Später ausführen'**
+  String get rulesMoveDown;
+
+  /// No description provided for @rulesRunNow.
+  ///
+  /// In de, this message translates to:
+  /// **'Speichern und jetzt ausführen…'**
+  String get rulesRunNow;
+
+  /// No description provided for @rulesValuesHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Wert eingeben, Enter fügt hinzu'**
+  String get rulesValuesHint;
+
+  /// No description provided for @rulesAddressesHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Adresse eingeben, Enter fügt hinzu'**
+  String get rulesAddressesHint;
+
+  /// No description provided for @rulesFieldSender.
+  ///
+  /// In de, this message translates to:
+  /// **'Absender'**
+  String get rulesFieldSender;
+
+  /// No description provided for @rulesFieldRecipients.
+  ///
+  /// In de, this message translates to:
+  /// **'Empfänger (An/Cc)'**
+  String get rulesFieldRecipients;
+
+  /// No description provided for @rulesFieldSubject.
+  ///
+  /// In de, this message translates to:
+  /// **'Betreff'**
+  String get rulesFieldSubject;
+
+  /// No description provided for @rulesFieldBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Nachrichtentext'**
+  String get rulesFieldBody;
+
+  /// No description provided for @rulesFieldSubjectOrBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Betreff oder Nachrichtentext'**
+  String get rulesFieldSubjectOrBody;
+
+  /// No description provided for @rulesMatchContains.
+  ///
+  /// In de, this message translates to:
+  /// **'enthält'**
+  String get rulesMatchContains;
+
+  /// No description provided for @rulesMatchWord.
+  ///
+  /// In de, this message translates to:
+  /// **'enthält das Wort'**
+  String get rulesMatchWord;
+
+  /// No description provided for @rulesMatchEquals.
+  ///
+  /// In de, this message translates to:
+  /// **'ist genau'**
+  String get rulesMatchEquals;
+
+  /// No description provided for @rulesConditionAttachment.
+  ///
+  /// In de, this message translates to:
+  /// **'Hat eine Anlage'**
+  String get rulesConditionAttachment;
+
+  /// No description provided for @rulesConditionToMe.
+  ///
+  /// In de, this message translates to:
+  /// **'An mich gesendet (An/Cc)'**
+  String get rulesConditionToMe;
+
+  /// No description provided for @rulesConditionOnlyToMe.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur an mich gesendet'**
+  String get rulesConditionOnlyToMe;
+
+  /// No description provided for @rulesConditionLargerThan.
+  ///
+  /// In de, this message translates to:
+  /// **'Größer als'**
+  String get rulesConditionLargerThan;
+
+  /// No description provided for @rulesKilobytes.
+  ///
+  /// In de, this message translates to:
+  /// **'KB'**
+  String get rulesKilobytes;
+
+  /// No description provided for @rulesActionMove.
+  ///
+  /// In de, this message translates to:
+  /// **'In Ordner verschieben'**
+  String get rulesActionMove;
+
+  /// No description provided for @rulesActionDelete.
+  ///
+  /// In de, this message translates to:
+  /// **'Löschen (in den Papierkorb)'**
+  String get rulesActionDelete;
+
+  /// No description provided for @rulesActionForward.
+  ///
+  /// In de, this message translates to:
+  /// **'Weiterleiten an'**
+  String get rulesActionForward;
+
+  /// No description provided for @rulesActionMarkRead.
+  ///
+  /// In de, this message translates to:
+  /// **'Als gelesen markieren'**
+  String get rulesActionMarkRead;
+
+  /// No description provided for @rulesActionFlag.
+  ///
+  /// In de, this message translates to:
+  /// **'Zur Nachverfolgung markieren'**
+  String get rulesActionFlag;
+
+  /// No description provided for @rulesChooseFolder.
+  ///
+  /// In de, this message translates to:
+  /// **'Ordner wählen'**
+  String get rulesChooseFolder;
+
+  /// No description provided for @rulesMoveNeedsAccount.
+  ///
+  /// In de, this message translates to:
+  /// **'Verschieben braucht eine Regel für ein bestimmtes Konto.'**
+  String get rulesMoveNeedsAccount;
+
+  /// No description provided for @rulesProblemName.
+  ///
+  /// In de, this message translates to:
+  /// **'Gib der Regel einen Namen.'**
+  String get rulesProblemName;
+
+  /// No description provided for @rulesProblemNoAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Füge mindestens eine Aktion hinzu.'**
+  String get rulesProblemNoAction;
+
+  /// No description provided for @rulesProblemEmptyValue.
+  ///
+  /// In de, this message translates to:
+  /// **'Jede Textbedingung braucht mindestens einen Wert.'**
+  String get rulesProblemEmptyValue;
+
+  /// No description provided for @rulesProblemSize.
+  ///
+  /// In de, this message translates to:
+  /// **'Gib eine Größe über 0 KB an.'**
+  String get rulesProblemSize;
+
+  /// No description provided for @rulesProblemMoveNeedsAccount.
+  ///
+  /// In de, this message translates to:
+  /// **'Verschieben geht nur in einer Regel für ein bestimmtes Konto.'**
+  String get rulesProblemMoveNeedsAccount;
+
+  /// No description provided for @rulesProblemMoveTarget.
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle den Zielordner.'**
+  String get rulesProblemMoveTarget;
+
+  /// No description provided for @rulesProblemForwardAddress.
+  ///
+  /// In de, this message translates to:
+  /// **'Gib gültige Adressen zum Weiterleiten an.'**
+  String get rulesProblemForwardAddress;
+
+  /// No description provided for @rulesRunTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Regel „{name}“ ausführen'**
+  String rulesRunTitle(String name);
+
+  /// No description provided for @rulesRunIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Regel läuft über alle Mails des Ordners, auch ältere. Änderungen gehen mit dem nächsten Abgleich an den Server.'**
+  String get rulesRunIntro;
+
+  /// No description provided for @rulesRunFolder.
+  ///
+  /// In de, this message translates to:
+  /// **'Ordner'**
+  String get rulesRunFolder;
+
+  /// No description provided for @rulesRunCounting.
+  ///
+  /// In de, this message translates to:
+  /// **'Zähle passende Mails…'**
+  String get rulesRunCounting;
+
+  /// No description provided for @rulesRunMatches.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =0{Keine Mail in diesem Ordner passt.} one{1 Mail passt.} other{{count} Mails passen.}}'**
+  String rulesRunMatches(int count);
+
+  /// No description provided for @rulesRunForwardWarning.
+  ///
+  /// In de, this message translates to:
+  /// **'Passende Mails werden auch weitergeleitet.'**
+  String get rulesRunForwardWarning;
+
+  /// No description provided for @rulesRunApply.
+  ///
+  /// In de, this message translates to:
+  /// **'Anwenden'**
+  String get rulesRunApply;
+
+  /// No description provided for @rulesRunDone.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, one{Regel auf 1 Mail angewendet} other{Regel auf {count} Mails angewendet}}'**
+  String rulesRunDone(int count);
+
+  /// No description provided for @rulesRunFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Regel konnte nicht ausgeführt werden: {error}'**
+  String rulesRunFailed(String error);
+
+  /// No description provided for @rulesFromSender.
+  ///
+  /// In de, this message translates to:
+  /// **'Mails von {sender}'**
+  String rulesFromSender(String sender);
+
+  /// No description provided for @ribbonRules.
+  ///
+  /// In de, this message translates to:
+  /// **'Regeln'**
+  String get ribbonRules;
+
+  /// No description provided for @ribbonGroupMove.
+  ///
+  /// In de, this message translates to:
+  /// **'Verschieben'**
+  String get ribbonGroupMove;
+
+  /// No description provided for @messageCreateRule.
+  ///
+  /// In de, this message translates to:
+  /// **'Regel erstellen…'**
+  String get messageCreateRule;
 }
 
 class _AppLocalizationsDelegate

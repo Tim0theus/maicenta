@@ -2174,5 +2174,106 @@
       }
     }
   },
-  "calendarAccessTooltip": "Einmal neu anmelden, damit MAICENTA Kalender, Kontakte und Aufgaben dieses Microsoft-Kontos abgleichen darf."
+  "calendarAccessTooltip": "Einmal neu anmelden, damit MAICENTA Kalender, Kontakte und Aufgaben dieses Microsoft-Kontos abgleichen darf.",
+  "rulesTitle": "Regeln",
+  "rulesIntro": "Regeln laufen für neue Mails im Posteingang, sobald MAICENTA synchronisiert. Ältere Mails erreichst du mit „Jetzt ausführen“.",
+  "rulesAdd": "Neue Regel",
+  "rulesEmpty": "Noch keine Regeln.\nLege links eine neue Regel an.",
+  "rulesDefaultName": "Neue Regel",
+  "rulesName": "Name",
+  "rulesAccount": "Konto",
+  "rulesAllAccounts": "Alle Konten",
+  "rulesEnabled": "Regel aktiv",
+  "rulesConditions": "Wenn alle diese Bedingungen zutreffen",
+  "rulesNoConditions": "Ohne Bedingung gilt die Regel für jede neue Mail.",
+  "rulesExceptions": "Außer wenn eine dieser Ausnahmen zutrifft",
+  "rulesNoExceptions": "Keine Ausnahmen.",
+  "rulesActions": "Dann",
+  "rulesNoActions": "Noch keine Aktion.",
+  "rulesAddCondition": "Bedingung hinzufügen",
+  "rulesAddException": "Ausnahme hinzufügen",
+  "rulesAddAction": "Aktion hinzufügen",
+  "rulesStopProcessing": "Danach keine weiteren Regeln anwenden",
+  "rulesRemove": "Entfernen",
+  "rulesDelete": "Regel löschen",
+  "rulesMoveUp": "Früher ausführen",
+  "rulesMoveDown": "Später ausführen",
+  "rulesRunNow": "Speichern und jetzt ausführen…",
+  "rulesValuesHint": "Wert eingeben, Enter fügt hinzu",
+  "rulesAddressesHint": "Adresse eingeben, Enter fügt hinzu",
+  "rulesFieldSender": "Absender",
+  "rulesFieldRecipients": "Empfänger (An/Cc)",
+  "rulesFieldSubject": "Betreff",
+  "rulesFieldBody": "Nachrichtentext",
+  "rulesFieldSubjectOrBody": "Betreff oder Nachrichtentext",
+  "rulesMatchContains": "enthält",
+  "rulesMatchWord": "enthält das Wort",
+  "rulesMatchEquals": "ist genau",
+  "rulesConditionAttachment": "Hat eine Anlage",
+  "rulesConditionToMe": "An mich gesendet (An/Cc)",
+  "rulesConditionOnlyToMe": "Nur an mich gesendet",
+  "rulesConditionLargerThan": "Größer als",
+  "rulesKilobytes": "KB",
+  "rulesActionMove": "In Ordner verschieben",
+  "rulesActionDelete": "Löschen (in den Papierkorb)",
+  "rulesActionForward": "Weiterleiten an",
+  "rulesActionMarkRead": "Als gelesen markieren",
+  "rulesActionFlag": "Zur Nachverfolgung markieren",
+  "rulesChooseFolder": "Ordner wählen",
+  "rulesMoveNeedsAccount": "Verschieben braucht eine Regel für ein bestimmtes Konto.",
+  "rulesProblemName": "Gib der Regel einen Namen.",
+  "rulesProblemNoAction": "Füge mindestens eine Aktion hinzu.",
+  "rulesProblemEmptyValue": "Jede Textbedingung braucht mindestens einen Wert.",
+  "rulesProblemSize": "Gib eine Größe über 0 KB an.",
+  "rulesProblemMoveNeedsAccount": "Verschieben geht nur in einer Regel für ein bestimmtes Konto.",
+  "rulesProblemMoveTarget": "Wähle den Zielordner.",
+  "rulesProblemForwardAddress": "Gib gültige Adressen zum Weiterleiten an.",
+  "rulesRunTitle": "Regel „{name}“ ausführen",
+  "@rulesRunTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rulesRunIntro": "Die Regel läuft über alle Mails des Ordners, auch ältere. Änderungen gehen mit dem nächsten Abgleich an den Server.",
+  "rulesRunFolder": "Ordner",
+  "rulesRunCounting": "Zähle passende Mails…",
+  "rulesRunMatches": "{count, plural, =0{Keine Mail in diesem Ordner passt.} one{1 Mail passt.} other{{count} Mails passen.}}",
+  "@rulesRunMatches": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rulesRunForwardWarning": "Passende Mails werden auch weitergeleitet.",
+  "rulesRunApply": "Anwenden",
+  "rulesRunDone": "{count, plural, one{Regel auf 1 Mail angewendet} other{Regel auf {count} Mails angewendet}}",
+  "@rulesRunDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rulesRunFailed": "Regel konnte nicht ausgeführt werden: {error}",
+  "@rulesRunFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "rulesFromSender": "Mails von {sender}",
+  "@rulesFromSender": {
+    "placeholders": {
+      "sender": {
+        "type": "String"
+      }
+    }
+  },
+  "ribbonRules": "Regeln",
+  "ribbonGroupMove": "Verschieben",
+  "messageCreateRule": "Regel erstellen…"
 }

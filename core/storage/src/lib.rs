@@ -1,6 +1,7 @@
 //! SQLite-backed local persistence for MAICENTA.
 
 mod dav_conflicts;
+mod mail_rules;
 
 use std::{
     collections::{BTreeSet, HashMap, HashSet},
@@ -29,7 +30,7 @@ use maicenta_domain::{
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
-const CURRENT_SCHEMA_VERSION: u32 = 26;
+const CURRENT_SCHEMA_VERSION: u32 = 27;
 const SQLITE_HEADER: &[u8; 16] = b"SQLite format 3\0";
 const FAVORITE_MAILBOXES_KEY: &str = "favorite_mailbox_ids";
 const COLLAPSED_MAILBOXES_KEY: &str = "collapsed_mailbox_ids";
@@ -4519,6 +4520,14 @@ fn migrate(
         apply_migration_v26(connection)?;
     }
 
+    if version < 27 {
+        let transaction = connection.transaction().map_err(storage_error)?;
+        transaction
+            .execute_batch(mail_rules::MIGRATION_V27)
+            .map_err(storage_error)?;
+        transaction.commit().map_err(storage_error)?;
+    }
+
     Ok(())
 }
 
@@ -8517,6 +8526,114 @@ mod tests {
                 .expect("load mailboxes")
                 .iter()
                 .all(|mailbox| mailbox.id != archive.id)
+        );
+    }
+
+    #[test]
+    fn stores_mail_rules_and_the_mail_they_handled() {
+        use maicenta_application::MailRuleStore;
+        use maicenta_domain::{MailRule, RuleAction, RuleCondition, RuleField, TextMatch};
+
+        let mut store = SqliteMailStore::open_in_memory().expect("open database");
+        let account = mail_account();
+        store.save_mail_account(&account).expect("save account");
+        let rules = vec![
+            MailRule {
+                id: "rule.invoices".into(),
+                name: "Rechnungen".into(),
+                enabled: true,
+                account_id: Some(account.id.as_str().to_owned()),
+                conditions: vec![
+                    RuleCondition::Text {
+                        field: RuleField::Subject,
+                        matching: TextMatch::Word,
+                        values: vec!["Rechnung".into(), "Beleg".into()],
+                    },
+                    RuleCondition::HasAttachment,
+                ],
+                exceptions: vec![RuleCondition::LargerThanKb(5_000)],
+                actions: vec![
+                    RuleAction::MoveTo("work.invoices".into()),
+                    RuleAction::MarkRead,
+                ],
+                stop_processing: true,
+                created_at_ms: 1_785_000_000_000,
+            },
+            MailRule {
+                id: "rule.newsletter".into(),
+                name: "Newsletter".into(),
+                enabled: false,
+                account_id: None,
+                conditions: vec![RuleCondition::Text {
+                    field: RuleField::Sender,
+                    matching: TextMatch::Contains,
+                    values: vec!["newsletter@".into()],
+                }],
+                exceptions: vec![RuleCondition::SentOnlyToMe],
+                actions: vec![
+                    RuleAction::ForwardTo(vec!["archiv@example.org".into()]),
+                    RuleAction::Delete,
+                ],
+                stop_processing: false,
+                created_at_ms: 1_785_000_000_001,
+            },
+        ];
+        store.save_mail_rules(&rules).expect("save rules");
+        assert_eq!(store.mail_rules().expect("load rules"), rules);
+
+        let reordered = vec![rules[1].clone(), rules[0].clone()];
+        store.save_mail_rules(&reordered).expect("reorder rules");
+        assert_eq!(store.mail_rules().expect("load rules"), reordered);
+
+        let mut invalid = rules[0].clone();
+        invalid.actions.clear();
+        assert!(store.save_mail_rules(&[invalid]).is_err());
+        assert_eq!(store.mail_rules().expect("unchanged"), reordered);
+
+        let inbox = mailbox();
+        let archive = archive_mailbox();
+        store
+            .save_mailboxes(&[inbox.clone(), archive.clone()])
+            .expect("save mailboxes");
+        let mut old = summary();
+        old.id = MessageId::parse("message-old").expect("id");
+        old.received_at_ms = 1_000;
+        let mut filed = summary();
+        filed.id = MessageId::parse("message-filed").expect("id");
+        filed.mailbox_id = archive.id.clone();
+        let fresh = summary();
+        for message in [&old, &filed, &fresh] {
+            let body = MessageBody {
+                message_id: message.id.clone(),
+                plain_text: Some("Text".into()),
+                sanitized_html: None,
+            };
+            store.save_message(message, &body).expect("save message");
+        }
+        let unhandled = |store: &SqliteMailStore| {
+            store
+                .unhandled_inbox_messages(&inbox.account_id, 2_000, 10)
+                .expect("list unhandled")
+        };
+        assert_eq!(unhandled(&store), vec![fresh.id.clone()]);
+        assert_eq!(
+            store
+                .mailbox_message_ids(&inbox.id, 10)
+                .expect("list mailbox"),
+            vec![fresh.id.clone(), old.id.clone()]
+        );
+        store
+            .mark_handled_by_rules(&[fresh.id.clone(), MessageId::parse("gone").expect("id")])
+            .expect("mark handled");
+        assert_eq!(unhandled(&store), Vec::<MessageId>::new());
+
+        store
+            .delete_mail_account(&account.id)
+            .expect("delete account");
+        assert_eq!(
+            store.mail_rules().expect("load rules"),
+            vec![rules[1].clone()],
+            "rules of a removed account go with it"
         );
     }
 

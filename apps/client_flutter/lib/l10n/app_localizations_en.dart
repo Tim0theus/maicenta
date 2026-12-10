@@ -3454,4 +3454,231 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get calendarAccessTooltip =>
       'Sign in once more so MAICENTA may synchronize the calendars, contacts, and tasks of this Microsoft account.';
+
+  @override
+  String get rulesTitle => 'Rules';
+
+  @override
+  String get rulesIntro =>
+      'Rules run on new mail in the inbox whenever MAICENTA synchronizes. Use “Run now” for older mail.';
+
+  @override
+  String get rulesAdd => 'New rule';
+
+  @override
+  String get rulesEmpty => 'No rules yet.\nCreate a new rule on the left.';
+
+  @override
+  String get rulesDefaultName => 'New rule';
+
+  @override
+  String get rulesName => 'Name';
+
+  @override
+  String get rulesAccount => 'Account';
+
+  @override
+  String get rulesAllAccounts => 'All accounts';
+
+  @override
+  String get rulesEnabled => 'Rule enabled';
+
+  @override
+  String get rulesConditions => 'When all of these conditions match';
+
+  @override
+  String get rulesNoConditions =>
+      'Without a condition the rule applies to every new mail.';
+
+  @override
+  String get rulesExceptions => 'Except when any of these match';
+
+  @override
+  String get rulesNoExceptions => 'No exceptions.';
+
+  @override
+  String get rulesActions => 'Then';
+
+  @override
+  String get rulesNoActions => 'No action yet.';
+
+  @override
+  String get rulesAddCondition => 'Add condition';
+
+  @override
+  String get rulesAddException => 'Add exception';
+
+  @override
+  String get rulesAddAction => 'Add action';
+
+  @override
+  String get rulesStopProcessing => 'Stop processing more rules';
+
+  @override
+  String get rulesRemove => 'Remove';
+
+  @override
+  String get rulesDelete => 'Delete rule';
+
+  @override
+  String get rulesMoveUp => 'Run earlier';
+
+  @override
+  String get rulesMoveDown => 'Run later';
+
+  @override
+  String get rulesRunNow => 'Save and run now…';
+
+  @override
+  String get rulesValuesHint => 'Type a value, Enter adds it';
+
+  @override
+  String get rulesAddressesHint => 'Type an address, Enter adds it';
+
+  @override
+  String get rulesFieldSender => 'Sender';
+
+  @override
+  String get rulesFieldRecipients => 'Recipients (To/Cc)';
+
+  @override
+  String get rulesFieldSubject => 'Subject';
+
+  @override
+  String get rulesFieldBody => 'Message text';
+
+  @override
+  String get rulesFieldSubjectOrBody => 'Subject or message text';
+
+  @override
+  String get rulesMatchContains => 'contains';
+
+  @override
+  String get rulesMatchWord => 'contains the word';
+
+  @override
+  String get rulesMatchEquals => 'is exactly';
+
+  @override
+  String get rulesConditionAttachment => 'Has an attachment';
+
+  @override
+  String get rulesConditionToMe => 'Sent to me (To/Cc)';
+
+  @override
+  String get rulesConditionOnlyToMe => 'Sent only to me';
+
+  @override
+  String get rulesConditionLargerThan => 'Larger than';
+
+  @override
+  String get rulesKilobytes => 'KB';
+
+  @override
+  String get rulesActionMove => 'Move to folder';
+
+  @override
+  String get rulesActionDelete => 'Delete (move to trash)';
+
+  @override
+  String get rulesActionForward => 'Forward to';
+
+  @override
+  String get rulesActionMarkRead => 'Mark as read';
+
+  @override
+  String get rulesActionFlag => 'Flag for follow-up';
+
+  @override
+  String get rulesChooseFolder => 'Choose folder';
+
+  @override
+  String get rulesMoveNeedsAccount => 'Moving needs a rule for one account.';
+
+  @override
+  String get rulesProblemName => 'Give the rule a name.';
+
+  @override
+  String get rulesProblemNoAction => 'Add at least one action.';
+
+  @override
+  String get rulesProblemEmptyValue =>
+      'Every text condition needs at least one value.';
+
+  @override
+  String get rulesProblemSize => 'Enter a size above 0 KB.';
+
+  @override
+  String get rulesProblemMoveNeedsAccount =>
+      'Moving only works in a rule for one account.';
+
+  @override
+  String get rulesProblemMoveTarget => 'Choose the target folder.';
+
+  @override
+  String get rulesProblemForwardAddress =>
+      'Enter valid addresses to forward to.';
+
+  @override
+  String rulesRunTitle(String name) {
+    return 'Run rule “$name”';
+  }
+
+  @override
+  String get rulesRunIntro =>
+      'The rule runs over every mail in the folder, older ones too. Changes reach the server with the next sync.';
+
+  @override
+  String get rulesRunFolder => 'Folder';
+
+  @override
+  String get rulesRunCounting => 'Counting matching mail…';
+
+  @override
+  String rulesRunMatches(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count mails match.',
+      one: '1 mail matches.',
+      zero: 'No mail in this folder matches.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get rulesRunForwardWarning => 'Matching mail is forwarded as well.';
+
+  @override
+  String get rulesRunApply => 'Apply';
+
+  @override
+  String rulesRunDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Rule applied to $count mails',
+      one: 'Rule applied to 1 mail',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String rulesRunFailed(String error) {
+    return 'The rule could not run: $error';
+  }
+
+  @override
+  String rulesFromSender(String sender) {
+    return 'Mail from $sender';
+  }
+
+  @override
+  String get ribbonRules => 'Rules';
+
+  @override
+  String get ribbonGroupMove => 'Move';
+
+  @override
+  String get messageCreateRule => 'Create rule…';
 }

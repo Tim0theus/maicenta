@@ -6,6 +6,7 @@
 mod collections;
 mod identifiers;
 mod mail;
+mod mail_rules;
 mod modules;
 mod spaces;
 mod workspace;
@@ -17,6 +18,9 @@ pub use identifiers::{
 pub use mail::{
     MailAddress, Mailbox, MailboxRole, MessageAttachment, MessageBody, MessageFlag,
     MessageRecipients, MessageSummary,
+};
+pub use mail_rules::{
+    MailRule, RuleAction, RuleCondition, RuleField, RuleMail, TextMatch, address_of, validate_rules,
 };
 pub use modules::{ModuleState, WorkspaceModule};
 pub use spaces::{WorkspaceSpace, validate_spaces};
