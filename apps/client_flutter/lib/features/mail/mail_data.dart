@@ -3,13 +3,16 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../../l10n/l10n.dart';
+import '../../src/rust/api/mail_rules.dart' as rust_rules;
 import '../../src/rust/api/workspace.dart' as rust;
+import 'mail_rules.dart';
 import '../workspace/german_dates.dart';
 import '../workspace/workspace_items.dart';
 import 'oauth_service.dart';
 import '../workspace/spaces.dart';
 
 export '../workspace/workspace_items.dart';
+export 'mail_rules.dart';
 
 class MailFolder {
   const MailFolder({
@@ -520,6 +523,20 @@ abstract interface class MailDataSource {
   Future<void> savePaneWidths(MailPaneWidths widths);
   Future<void> saveSpaces(List<WorkspaceSpace> spaces);
   Future<void> saveActiveSpace(String? spaceId);
+
+  /// The mail rules in the order they run.
+  Future<List<MailRule>> loadMailRules();
+
+  /// Replaces the complete ordered rule list.
+  Future<void> saveMailRules(List<MailRule> rules);
+
+  /// Runs the rules [ruleIds] over every mail in [mailboxId]; a [dryRun]
+  /// only counts the mails they apply to.
+  Future<MailRuleRunResult> runMailRulesNow(
+    String mailboxId,
+    List<String> ruleIds, {
+    required bool dryRun,
+  });
   Future<void> saveCalendarEvent(LocalCalendarItem event);
   Future<void> deleteCalendarEvent(String eventId);
   Future<void> saveTask(LocalTaskItem task);
@@ -796,6 +813,25 @@ class DemoMailDataSource implements MailDataSource {
 
   @override
   Future<void> saveSpaces(List<WorkspaceSpace> spaces) async {}
+
+  /// Rules kept for the lifetime of the demo source; the constructor is
+  /// const, so they cannot live in a field.
+  static final _mailRules = Expando<List<MailRule>>();
+
+  @override
+  Future<List<MailRule>> loadMailRules() async => [...?_mailRules[this]];
+
+  @override
+  Future<void> saveMailRules(List<MailRule> rules) async {
+    _mailRules[this] = [...rules];
+  }
+
+  @override
+  Future<MailRuleRunResult> runMailRulesNow(
+    String mailboxId,
+    List<String> ruleIds, {
+    required bool dryRun,
+  }) async => const MailRuleRunResult();
 
   @override
   Future<void> saveActiveSpace(String? spaceId) async {}
@@ -1255,6 +1291,40 @@ class RustMailDataSource implements MailDataSource {
   @override
   Future<void> saveActiveSpace(String? spaceId) {
     return rust.saveActiveSpace(databasePath: databasePath, spaceId: spaceId);
+  }
+
+  @override
+  Future<List<MailRule>> loadMailRules() async {
+    final rules = await rust_rules.loadMailRules(databasePath: databasePath);
+    return [for (final rule in rules) _ruleFromDto(rule)];
+  }
+
+  @override
+  Future<void> saveMailRules(List<MailRule> rules) {
+    return rust_rules.saveMailRules(
+      databasePath: databasePath,
+      rules: [for (final rule in rules) _ruleToDto(rule)],
+    );
+  }
+
+  @override
+  Future<MailRuleRunResult> runMailRulesNow(
+    String mailboxId,
+    List<String> ruleIds, {
+    required bool dryRun,
+  }) async {
+    final run = await rust_rules.runMailRulesNow(
+      databasePath: databasePath,
+      mailboxId: mailboxId,
+      ruleIds: ruleIds,
+      dryRun: dryRun,
+    );
+    return MailRuleRunResult(
+      matched: run.matched,
+      changed: run.changed,
+      forwarded: run.forwarded,
+      warnings: run.warnings,
+    );
   }
 
   @override
@@ -2112,3 +2182,80 @@ DateTime _localTime(int milliseconds) =>
 
 DateTime? _optionalLocalTime(int? milliseconds) =>
     milliseconds == null ? null : _localTime(milliseconds);
+
+MailRule _ruleFromDto(rust_rules.MailRuleDto dto) {
+  RuleCondition condition(rust_rules.MailRuleConditionDto dto) {
+    final kind = RuleConditionKind.fromWire(dto.kind);
+    return RuleCondition(
+      kind: kind,
+      field: kind == RuleConditionKind.text
+          ? RuleField.fromWire(dto.field)
+          : RuleField.subject,
+      matching: kind == RuleConditionKind.text
+          ? TextMatch.fromWire(dto.matching)
+          : TextMatch.contains,
+      values: dto.values,
+      kilobytes: kind == RuleConditionKind.largerThan ? dto.kilobytes : 1024,
+    );
+  }
+
+  return MailRule(
+    id: dto.id,
+    name: dto.name,
+    enabled: dto.enabled,
+    accountId: dto.accountId,
+    conditions: [for (final entry in dto.conditions) condition(entry)],
+    exceptions: [for (final entry in dto.exceptions) condition(entry)],
+    actions: [
+      for (final action in dto.actions)
+        RuleAction(
+          kind: RuleActionKind.fromWire(action.kind),
+          mailboxId: action.mailboxId,
+          addresses: action.addresses,
+        ),
+    ],
+    stopProcessing: dto.stopProcessing,
+    createdAtMs: dto.createdAtMs,
+  );
+}
+
+rust_rules.MailRuleDto _ruleToDto(MailRule rule) {
+  rust_rules.MailRuleConditionDto condition(RuleCondition condition) {
+    final text = condition.kind == RuleConditionKind.text;
+    return rust_rules.MailRuleConditionDto(
+      kind: condition.kind.wire,
+      field: text ? condition.field.wire : '',
+      matching: text ? condition.matching.wire : '',
+      values: text
+          ? [
+              for (final value in condition.values)
+                if (value.trim().isNotEmpty) value.trim(),
+            ]
+          : const [],
+      kilobytes: condition.kind == RuleConditionKind.largerThan
+          ? condition.kilobytes
+          : 0,
+    );
+  }
+
+  return rust_rules.MailRuleDto(
+    id: rule.id,
+    name: rule.name.trim(),
+    enabled: rule.enabled,
+    accountId: rule.accountId,
+    conditions: [for (final entry in rule.conditions) condition(entry)],
+    exceptions: [for (final entry in rule.exceptions) condition(entry)],
+    actions: [
+      for (final action in rule.actions)
+        rust_rules.MailRuleActionDto(
+          kind: action.kind.wire,
+          mailboxId: action.kind == RuleActionKind.move ? action.mailboxId : '',
+          addresses: action.kind == RuleActionKind.forward
+              ? [for (final address in action.addresses) address.trim()]
+              : const [],
+        ),
+    ],
+    stopProcessing: rule.stopProcessing,
+    createdAtMs: rule.createdAtMs,
+  );
+}

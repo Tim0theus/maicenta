@@ -3,6 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
+import 'api/mail_rules.dart';
 import 'api/updates.dart';
 import 'api/workspace.dart';
 import 'dart:async';
@@ -67,7 +68,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -367908897;
+  int get rustContentHash => -1966079154;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -167,6 +168,10 @@ abstract class RustLibApi extends BaseApi {
     required int limit,
   });
 
+  Future<List<MailRuleDto>> crateApiMailRulesLoadMailRules({
+    required String databasePath,
+  });
+
   Future<List<MessageDto>> crateApiWorkspaceLoadMailboxMessages({
     required String databasePath,
     required String mailboxId,
@@ -178,6 +183,8 @@ abstract class RustLibApi extends BaseApi {
     required String databasePath,
     required String messageId,
   });
+
+  Future<MailRuleRunDto> crateApiMailRulesMailRuleRunDtoDefault();
 
   Future<WorkspaceSnapshot> crateApiWorkspaceOpenWorkspace({
     required String databasePath,
@@ -192,6 +199,13 @@ abstract class RustLibApi extends BaseApi {
   void crateApiWorkspaceRequestSynchronizationStop();
 
   void crateApiWorkspaceResetSynchronizationStop();
+
+  Future<MailRuleRunDto> crateApiMailRulesRunMailRulesNow({
+    required String databasePath,
+    required String mailboxId,
+    required List<String> ruleIds,
+    required bool dryRun,
+  });
 
   Future<void> crateApiWorkspaceSaveActiveSpace({
     required String databasePath,
@@ -255,6 +269,11 @@ abstract class RustLibApi extends BaseApi {
     required String databasePath,
     required String accountId,
     required List<SenderAliasDto> aliases,
+  });
+
+  Future<void> crateApiMailRulesSaveMailRules({
+    required String databasePath,
+    required List<MailRuleDto> rules,
   });
 
   Future<void> crateApiWorkspaceSaveMailboxOrder({
@@ -994,6 +1013,39 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<List<MailRuleDto>> crateApiMailRulesLoadMailRules({
+    required String databasePath,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(databasePath, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 20,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_mail_rule_dto,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiMailRulesLoadMailRulesConstMeta,
+        argValues: [databasePath],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiMailRulesLoadMailRulesConstMeta =>
+      const TaskConstMeta(
+        debugName: "load_mail_rules",
+        argNames: ["databasePath"],
+      );
+
+  @override
   Future<List<MessageDto>> crateApiWorkspaceLoadMailboxMessages({
     required String databasePath,
     required String mailboxId,
@@ -1011,7 +1063,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 20,
+            funcId: 21,
             port: port_,
           );
         },
@@ -1046,7 +1098,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 21,
+            funcId: 22,
             port: port_,
           );
         },
@@ -1068,6 +1120,33 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<MailRuleRunDto> crateApiMailRulesMailRuleRunDtoDefault() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 23,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_mail_rule_run_dto,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiMailRulesMailRuleRunDtoDefaultConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiMailRulesMailRuleRunDtoDefaultConstMeta =>
+      const TaskConstMeta(debugName: "mail_rule_run_dto_default", argNames: []);
+
+  @override
   Future<WorkspaceSnapshot> crateApiWorkspaceOpenWorkspace({
     required String databasePath,
   }) {
@@ -1079,7 +1158,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 22,
+            funcId: 24,
             port: port_,
           );
         },
@@ -1116,7 +1195,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 23,
+            funcId: 25,
             port: port_,
           );
         },
@@ -1143,7 +1222,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 24)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 26)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -1168,7 +1247,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 25)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 27)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -1188,6 +1267,45 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<MailRuleRunDto> crateApiMailRulesRunMailRulesNow({
+    required String databasePath,
+    required String mailboxId,
+    required List<String> ruleIds,
+    required bool dryRun,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(databasePath, serializer);
+          sse_encode_String(mailboxId, serializer);
+          sse_encode_list_String(ruleIds, serializer);
+          sse_encode_bool(dryRun, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 28,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_mail_rule_run_dto,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiMailRulesRunMailRulesNowConstMeta,
+        argValues: [databasePath, mailboxId, ruleIds, dryRun],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiMailRulesRunMailRulesNowConstMeta =>
+      const TaskConstMeta(
+        debugName: "run_mail_rules_now",
+        argNames: ["databasePath", "mailboxId", "ruleIds", "dryRun"],
+      );
+
+  @override
   Future<void> crateApiWorkspaceSaveActiveSpace({
     required String databasePath,
     String? spaceId,
@@ -1201,7 +1319,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 26,
+            funcId: 29,
             port: port_,
           );
         },
@@ -1236,7 +1354,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 27,
+            funcId: 30,
             port: port_,
           );
         },
@@ -1273,7 +1391,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 28,
+            funcId: 31,
             port: port_,
           );
         },
@@ -1308,7 +1426,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 29,
+            funcId: 32,
             port: port_,
           );
         },
@@ -1345,7 +1463,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 30,
+            funcId: 33,
             port: port_,
           );
         },
@@ -1380,7 +1498,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 31,
+            funcId: 34,
             port: port_,
           );
         },
@@ -1415,7 +1533,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 32,
+            funcId: 35,
             port: port_,
           );
         },
@@ -1450,7 +1568,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 33,
+            funcId: 36,
             port: port_,
           );
         },
@@ -1485,7 +1603,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 34,
+            funcId: 37,
             port: port_,
           );
         },
@@ -1520,7 +1638,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 35,
+            funcId: 38,
             port: port_,
           );
         },
@@ -1557,7 +1675,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 36,
+            funcId: 39,
             port: port_,
           );
         },
@@ -1594,7 +1712,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 37,
+            funcId: 40,
             port: port_,
           );
         },
@@ -1616,6 +1734,41 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<void> crateApiMailRulesSaveMailRules({
+    required String databasePath,
+    required List<MailRuleDto> rules,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(databasePath, serializer);
+          sse_encode_list_mail_rule_dto(rules, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 41,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiMailRulesSaveMailRulesConstMeta,
+        argValues: [databasePath, rules],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiMailRulesSaveMailRulesConstMeta =>
+      const TaskConstMeta(
+        debugName: "save_mail_rules",
+        argNames: ["databasePath", "rules"],
+      );
+
+  @override
   Future<void> crateApiWorkspaceSaveMailboxOrder({
     required String databasePath,
     required List<String> mailboxIds,
@@ -1629,7 +1782,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 38,
+            funcId: 42,
             port: port_,
           );
         },
@@ -1666,7 +1819,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 39,
+            funcId: 43,
             port: port_,
           );
         },
@@ -1703,7 +1856,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 40,
+            funcId: 44,
             port: port_,
           );
         },
@@ -1738,7 +1891,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 41,
+            funcId: 45,
             port: port_,
           );
         },
@@ -1777,7 +1930,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 42,
+            funcId: 46,
             port: port_,
           );
         },
@@ -1812,7 +1965,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 43,
+            funcId: 47,
             port: port_,
           );
         },
@@ -1840,7 +1993,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(languageCode, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 44)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 48)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -1871,7 +2024,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 45,
+            funcId: 49,
             port: port_,
           );
         },
@@ -1906,7 +2059,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 46,
+            funcId: 50,
             port: port_,
           );
         },
@@ -1939,7 +2092,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 47,
+            funcId: 51,
             port: port_,
           );
         },
@@ -1975,7 +2128,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 48,
+            funcId: 52,
             port: port_,
           );
         },
@@ -2010,7 +2163,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 49,
+            funcId: 53,
             port: port_,
           );
         },
@@ -2045,7 +2198,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 50,
+            funcId: 54,
             port: port_,
           );
         },
@@ -2086,7 +2239,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 51,
+            funcId: 55,
             port: port_,
           );
         },
@@ -2129,7 +2282,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 52,
+            funcId: 56,
             port: port_,
           );
         },
@@ -2547,6 +2700,28 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<MailRuleActionDto> dco_decode_list_mail_rule_action_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_mail_rule_action_dto).toList();
+  }
+
+  @protected
+  List<MailRuleConditionDto> dco_decode_list_mail_rule_condition_dto(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>)
+        .map(dco_decode_mail_rule_condition_dto)
+        .toList();
+  }
+
+  @protected
+  List<MailRuleDto> dco_decode_list_mail_rule_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_mail_rule_dto).toList();
+  }
+
+  @protected
   List<MailboxDto> dco_decode_list_mailbox_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_mailbox_dto).toList();
@@ -2735,6 +2910,67 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       smtpUsername: dco_decode_String(arr[11]),
       senderName: dco_decode_opt_String(arr[12]),
       aliases: dco_decode_list_sender_alias_dto(arr[13]),
+    );
+  }
+
+  @protected
+  MailRuleActionDto dco_decode_mail_rule_action_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return MailRuleActionDto(
+      kind: dco_decode_String(arr[0]),
+      mailboxId: dco_decode_String(arr[1]),
+      addresses: dco_decode_list_String(arr[2]),
+    );
+  }
+
+  @protected
+  MailRuleConditionDto dco_decode_mail_rule_condition_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return MailRuleConditionDto(
+      kind: dco_decode_String(arr[0]),
+      field: dco_decode_String(arr[1]),
+      matching: dco_decode_String(arr[2]),
+      values: dco_decode_list_String(arr[3]),
+      kilobytes: dco_decode_u_32(arr[4]),
+    );
+  }
+
+  @protected
+  MailRuleDto dco_decode_mail_rule_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 9)
+      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    return MailRuleDto(
+      id: dco_decode_String(arr[0]),
+      name: dco_decode_String(arr[1]),
+      enabled: dco_decode_bool(arr[2]),
+      accountId: dco_decode_opt_String(arr[3]),
+      conditions: dco_decode_list_mail_rule_condition_dto(arr[4]),
+      exceptions: dco_decode_list_mail_rule_condition_dto(arr[5]),
+      actions: dco_decode_list_mail_rule_action_dto(arr[6]),
+      stopProcessing: dco_decode_bool(arr[7]),
+      createdAtMs: dco_decode_i_64(arr[8]),
+    );
+  }
+
+  @protected
+  MailRuleRunDto dco_decode_mail_rule_run_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return MailRuleRunDto(
+      matched: dco_decode_u_32(arr[0]),
+      changed: dco_decode_u_32(arr[1]),
+      forwarded: dco_decode_u_32(arr[2]),
+      warnings: dco_decode_list_String(arr[3]),
     );
   }
 
@@ -3559,6 +3795,48 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<MailRuleActionDto> sse_decode_list_mail_rule_action_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <MailRuleActionDto>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_mail_rule_action_dto(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<MailRuleConditionDto> sse_decode_list_mail_rule_condition_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <MailRuleConditionDto>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_mail_rule_condition_dto(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<MailRuleDto> sse_decode_list_mail_rule_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <MailRuleDto>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_mail_rule_dto(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<MailboxDto> sse_decode_list_mailbox_dto(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -3864,6 +4142,80 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       smtpUsername: var_smtpUsername,
       senderName: var_senderName,
       aliases: var_aliases,
+    );
+  }
+
+  @protected
+  MailRuleActionDto sse_decode_mail_rule_action_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_kind = sse_decode_String(deserializer);
+    var var_mailboxId = sse_decode_String(deserializer);
+    var var_addresses = sse_decode_list_String(deserializer);
+    return MailRuleActionDto(
+      kind: var_kind,
+      mailboxId: var_mailboxId,
+      addresses: var_addresses,
+    );
+  }
+
+  @protected
+  MailRuleConditionDto sse_decode_mail_rule_condition_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_kind = sse_decode_String(deserializer);
+    var var_field = sse_decode_String(deserializer);
+    var var_matching = sse_decode_String(deserializer);
+    var var_values = sse_decode_list_String(deserializer);
+    var var_kilobytes = sse_decode_u_32(deserializer);
+    return MailRuleConditionDto(
+      kind: var_kind,
+      field: var_field,
+      matching: var_matching,
+      values: var_values,
+      kilobytes: var_kilobytes,
+    );
+  }
+
+  @protected
+  MailRuleDto sse_decode_mail_rule_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_enabled = sse_decode_bool(deserializer);
+    var var_accountId = sse_decode_opt_String(deserializer);
+    var var_conditions = sse_decode_list_mail_rule_condition_dto(deserializer);
+    var var_exceptions = sse_decode_list_mail_rule_condition_dto(deserializer);
+    var var_actions = sse_decode_list_mail_rule_action_dto(deserializer);
+    var var_stopProcessing = sse_decode_bool(deserializer);
+    var var_createdAtMs = sse_decode_i_64(deserializer);
+    return MailRuleDto(
+      id: var_id,
+      name: var_name,
+      enabled: var_enabled,
+      accountId: var_accountId,
+      conditions: var_conditions,
+      exceptions: var_exceptions,
+      actions: var_actions,
+      stopProcessing: var_stopProcessing,
+      createdAtMs: var_createdAtMs,
+    );
+  }
+
+  @protected
+  MailRuleRunDto sse_decode_mail_rule_run_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_matched = sse_decode_u_32(deserializer);
+    var var_changed = sse_decode_u_32(deserializer);
+    var var_forwarded = sse_decode_u_32(deserializer);
+    var var_warnings = sse_decode_list_String(deserializer);
+    return MailRuleRunDto(
+      matched: var_matched,
+      changed: var_changed,
+      forwarded: var_forwarded,
+      warnings: var_warnings,
     );
   }
 
@@ -4744,6 +5096,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_mail_rule_action_dto(
+    List<MailRuleActionDto> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_mail_rule_action_dto(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_mail_rule_condition_dto(
+    List<MailRuleConditionDto> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_mail_rule_condition_dto(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_mail_rule_dto(
+    List<MailRuleDto> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_mail_rule_dto(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_mailbox_dto(
     List<MailboxDto> self,
     SseSerializer serializer,
@@ -4957,6 +5345,56 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.smtpUsername, serializer);
     sse_encode_opt_String(self.senderName, serializer);
     sse_encode_list_sender_alias_dto(self.aliases, serializer);
+  }
+
+  @protected
+  void sse_encode_mail_rule_action_dto(
+    MailRuleActionDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.kind, serializer);
+    sse_encode_String(self.mailboxId, serializer);
+    sse_encode_list_String(self.addresses, serializer);
+  }
+
+  @protected
+  void sse_encode_mail_rule_condition_dto(
+    MailRuleConditionDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.kind, serializer);
+    sse_encode_String(self.field, serializer);
+    sse_encode_String(self.matching, serializer);
+    sse_encode_list_String(self.values, serializer);
+    sse_encode_u_32(self.kilobytes, serializer);
+  }
+
+  @protected
+  void sse_encode_mail_rule_dto(MailRuleDto self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_bool(self.enabled, serializer);
+    sse_encode_opt_String(self.accountId, serializer);
+    sse_encode_list_mail_rule_condition_dto(self.conditions, serializer);
+    sse_encode_list_mail_rule_condition_dto(self.exceptions, serializer);
+    sse_encode_list_mail_rule_action_dto(self.actions, serializer);
+    sse_encode_bool(self.stopProcessing, serializer);
+    sse_encode_i_64(self.createdAtMs, serializer);
+  }
+
+  @protected
+  void sse_encode_mail_rule_run_dto(
+    MailRuleRunDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.matched, serializer);
+    sse_encode_u_32(self.changed, serializer);
+    sse_encode_u_32(self.forwarded, serializer);
+    sse_encode_list_String(self.warnings, serializer);
   }
 
   @protected

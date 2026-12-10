@@ -457,6 +457,225 @@ void main() {
     });
   });
 
+  group('mail rules', () {
+    void useLargeView(WidgetTester tester) {
+      tester.view.physicalSize = const Size(1600, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+    }
+
+    const account = MailAccountConfig(
+      id: 'account.work',
+      displayName: 'Arbeit',
+      email: 'me@work.example',
+      imapHost: 'imap.example.org',
+      imapPort: 993,
+      imapSecurity: 'tls',
+      imapUsername: 'me@work.example',
+      smtpHost: 'smtp.example.org',
+      smtpPort: 587,
+      smtpSecurity: 'starttls',
+      smtpUsername: 'me@work.example',
+    );
+    const folders = [
+      MailFolder(
+        id: 'work.inbox',
+        accountId: 'account.work',
+        displayName: 'INBOX',
+        role: 'inbox',
+        unreadCount: 1,
+        totalCount: 1,
+      ),
+      MailFolder(
+        id: 'work.invoices',
+        accountId: 'account.work',
+        displayName: 'Rechnungen',
+        role: 'custom',
+        unreadCount: 0,
+        totalCount: 0,
+      ),
+    ];
+    const invoice = DemoMessage(
+      id: 'mail.invoice',
+      accountId: 'account.work',
+      mailboxId: 'work.inbox',
+      sender: 'Stadtwerke',
+      email: 'billing@stadtwerke.example',
+      subject: 'Ihre Rechnung',
+      preview: 'Vorschau',
+      body: '<p>Rechnung</p>',
+      plainText: 'Rechnung',
+      time: '10:00',
+      unread: true,
+    );
+
+    RecordingMailDataSource dataSource() => RecordingMailDataSource(
+      configuredAccounts: const [account],
+      configuredFolders: folders,
+      configuredFavoriteFolderIds: const ['work.inbox'],
+      configuredMessages: const [invoice],
+    );
+
+    Future<void> typeValue(WidgetTester tester, Key key, String value) async {
+      await tester.enterText(find.byKey(key), value);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('creates a rule with conditions, an exception and actions', (
+      tester,
+    ) async {
+      useLargeView(tester);
+      final source = dataSource();
+      await tester.pumpWidget(MaicentaApp(mailDataSource: source));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('ribbon-action-Regeln')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Noch keine Regeln.\nLege links eine neue Regel an.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('rules-add')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('rule-name')), 'Rechnungen');
+
+      // Saving without an action names the problem.
+      await tester.tap(find.byKey(const Key('rules-save')));
+      await tester.pumpAndSettle();
+      expect(find.text('Füge mindestens eine Aktion hinzu.'), findsOneWidget);
+      expect(source.storedRules, isEmpty);
+
+      await tester.tap(find.byKey(const Key('rule-add-condition')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('rule-add-condition-subject')));
+      await tester.pumpAndSettle();
+      await typeValue(tester, const Key('rule-condition-0-values'), 'Rechnung');
+      await tester.tap(find.byKey(const Key('rule-condition-0-match')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('enthält das Wort').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('rule-add-condition')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('rule-add-condition-attachment')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('rule-add-exception')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('rule-add-condition-subject')));
+      await tester.pumpAndSettle();
+      // Typed text counts even before Enter.
+      await tester.enterText(
+        find.byKey(const Key('rule-exception-0-values')),
+        'Mahnung',
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('rule-add-action')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('rule-add-action-move')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('rule-action-move-folder')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const Key('rule-action-move-folder-work.invoices')).last,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('rule-add-action')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('rule-add-action-mark_read')));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('rule-stop-processing')),
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const Key('rule-editor')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.tap(find.byKey(const Key('rule-stop-processing')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('rules-save')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('rules-save')), findsNothing);
+      final rule = source.storedRules.single;
+      expect(rule.name, 'Rechnungen');
+      expect(rule.accountId, 'account.work', reason: 'the only account');
+      expect(rule.conditions, const [
+        RuleCondition.text(
+          RuleField.subject,
+          matching: TextMatch.word,
+          values: ['Rechnung'],
+        ),
+        RuleCondition(kind: RuleConditionKind.attachment),
+      ]);
+      expect(rule.exceptions, const [
+        RuleCondition.text(RuleField.subject, values: ['Mahnung']),
+      ]);
+      expect(rule.actions, const [
+        RuleAction(kind: RuleActionKind.move, mailboxId: 'work.invoices'),
+        RuleAction(kind: RuleActionKind.markRead),
+      ]);
+      expect(rule.stopProcessing, isTrue);
+      expect(rule.enabled, isTrue);
+    });
+
+    testWidgets('creates a rule from a mail and runs it now', (tester) async {
+      useLargeView(tester);
+      final source = dataSource()
+        ..ruleRunResult = const MailRuleRunResult(matched: 1, changed: 1);
+      await tester.pumpWidget(MaicentaApp(mailDataSource: source));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('folder-work.inbox')).first);
+      await tester.pumpAndSettle();
+
+      await tester.tapAt(
+        tester.getCenter(find.byType(MessageTile).first),
+        buttons: kSecondaryMouseButton,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('mail-context-createRule')));
+      await tester.pumpAndSettle();
+      expect(find.text('Mails von Stadtwerke'), findsWidgets);
+      expect(find.text('billing@stadtwerke.example'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('rule-add-action')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('rule-add-action-forward')));
+      await tester.pumpAndSettle();
+      await typeValue(
+        tester,
+        const Key('rule-action-forward-addresses'),
+        'archiv@example.org',
+      );
+      await tester.tap(find.byKey(const Key('rule-run-now')));
+      await tester.pumpAndSettle();
+
+      final rule = source.storedRules.single;
+      expect(rule.conditions.single.values, ['billing@stadtwerke.example']);
+      expect(rule.conditions.single.matching, TextMatch.equals);
+      expect(rule.actions.single.addresses, ['archiv@example.org']);
+      expect(source.ruleRuns.single.$1, 'work.inbox');
+      expect(source.ruleRuns.single.$2, [rule.id]);
+      expect(source.ruleRuns.single.$3, isTrue, reason: 'counts first');
+      expect(find.text('1 Mail passt.'), findsOneWidget);
+      expect(
+        find.text('Passende Mails werden auch weitergeleitet.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('rule-run-apply')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(source.ruleRuns.last.$3, isFalse);
+      expect(find.text('Regel auf 1 Mail angewendet'), findsOneWidget);
+    });
+  });
+
   group('reading pane recipients', () {
     const account = MailAccountConfig(
       id: 'account.web',
@@ -5692,6 +5911,28 @@ class RecordingMailDataSource implements MailDataSource {
   @override
   Future<void> saveSpaces(List<WorkspaceSpace> spaces) async {
     spaceSaves.add(List<WorkspaceSpace>.of(spaces));
+  }
+
+  List<MailRule> storedRules = [];
+  final ruleRuns = <(String, List<String>, bool)>[];
+  MailRuleRunResult ruleRunResult = const MailRuleRunResult();
+
+  @override
+  Future<List<MailRule>> loadMailRules() async => [...storedRules];
+
+  @override
+  Future<void> saveMailRules(List<MailRule> rules) async {
+    storedRules = [...rules];
+  }
+
+  @override
+  Future<MailRuleRunResult> runMailRulesNow(
+    String mailboxId,
+    List<String> ruleIds, {
+    required bool dryRun,
+  }) async {
+    ruleRuns.add((mailboxId, ruleIds, dryRun));
+    return ruleRunResult;
   }
 
   @override

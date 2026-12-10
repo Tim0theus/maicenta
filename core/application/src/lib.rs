@@ -45,8 +45,9 @@ pub mod language {
 
 use maicenta_domain::{
     AccountId, AttachmentId, CalendarEvent, CollectionId, Contact, DavAccount, DavCollection,
-    MailAccount, Mailbox, MailboxId, MessageAttachment, MessageBody, MessageFlag, MessageId,
-    MessageRecipients, MessageSummary, RemoteDeletion, TaskItem, WorkspaceItemId, WorkspaceSpace,
+    MailAccount, MailRule, Mailbox, MailboxId, MessageAttachment, MessageBody, MessageFlag,
+    MessageId, MessageRecipients, MessageSummary, RemoteDeletion, TaskItem, WorkspaceItemId,
+    WorkspaceSpace,
 };
 
 /// Provider-side identity of one message inside its remote mailbox.
@@ -1233,6 +1234,56 @@ pub trait MailConnector: Send + Sync {
         message_id: &MessageId,
         flags: &[MessageFlag],
     ) -> impl Future<Output = Result<(), ApplicationError>> + Send;
+}
+
+/// Persistence of mail rules and of the arriving mail they have handled.
+pub trait MailRuleStore: Send + Sync {
+    /// Loads the rules in the order they run.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when a rule cannot be read or decoded.
+    fn mail_rules(&self) -> Result<Vec<MailRule>, ApplicationError>;
+
+    /// Replaces the complete ordered rule list.
+    ///
+    /// # Errors
+    ///
+    /// Returns a validation or storage error when a rule is invalid, names an
+    /// unknown account, or the list cannot be committed.
+    fn save_mail_rules(&mut self, rules: &[MailRule]) -> Result<(), ApplicationError>;
+
+    /// Inbox mail of `account_id` received at or after `since_ms` that no
+    /// rule pass has handled yet, oldest first, at most `limit` messages.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the messages cannot be listed.
+    fn unhandled_inbox_messages(
+        &self,
+        account_id: &AccountId,
+        since_ms: i64,
+        limit: u32,
+    ) -> Result<Vec<MessageId>, ApplicationError>;
+
+    /// Records that rules have looked at these messages, so they do not run
+    /// again when the mail returns to the inbox or rules change.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the record cannot be committed.
+    fn mark_handled_by_rules(&mut self, message_ids: &[MessageId]) -> Result<(), ApplicationError>;
+
+    /// Every message in `mailbox_id`, newest first, at most `limit`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the messages cannot be listed.
+    fn mailbox_message_ids(
+        &self,
+        mailbox_id: &MailboxId,
+        limit: u32,
+    ) -> Result<Vec<MessageId>, ApplicationError>;
 }
 
 /// Secret lookup boundary implemented inside the encrypted profile vault.

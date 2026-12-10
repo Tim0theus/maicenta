@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -367908897;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1966079154;
 
 // Section: executor
 
@@ -748,6 +748,39 @@ fn wire__crate__api__workspace__load_largest_messages_impl(
         },
     )
 }
+fn wire__crate__api__mail_rules__load_mail_rules_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "load_mail_rules",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_database_path = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::mail_rules::load_mail_rules(api_database_path)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__workspace__load_mailbox_messages_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -826,6 +859,38 @@ fn wire__crate__api__workspace__load_remote_message_content_impl(
                     })()
                     .await,
                 )
+            }
+        },
+    )
+}
+fn wire__crate__api__mail_rules__mail_rule_run_dto_default_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "mail_rule_run_dto_default",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::mail_rules::MailRuleRunDto::default())?;
+                    std::result::Result::Ok(output_ok)
+                })())
             }
         },
     )
@@ -961,6 +1026,51 @@ fn wire__crate__api__workspace__reset_synchronization_stop_impl(
                 })?;
                 std::result::Result::Ok(output_ok)
             })())
+        },
+    )
+}
+fn wire__crate__api__mail_rules__run_mail_rules_now_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "run_mail_rules_now",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_database_path = <String>::sse_decode(&mut deserializer);
+            let api_mailbox_id = <String>::sse_decode(&mut deserializer);
+            let api_rule_ids = <Vec<String>>::sse_decode(&mut deserializer);
+            let api_dry_run = <bool>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, String>(
+                    (move || async move {
+                        let output_ok = crate::api::mail_rules::run_mail_rules_now(
+                            api_database_path,
+                            api_mailbox_id,
+                            api_rule_ids,
+                            api_dry_run,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
         },
     )
 }
@@ -1409,6 +1519,42 @@ fn wire__crate__api__workspace__save_mail_account_aliases_impl(
                         api_account_id,
                         api_aliases,
                     )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__mail_rules__save_mail_rules_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "save_mail_rules",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_database_path = <String>::sse_decode(&mut deserializer);
+            let api_rules =
+                <Vec<crate::api::mail_rules::MailRuleDto>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok =
+                        crate::api::mail_rules::save_mail_rules(api_database_path, api_rules)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -2442,6 +2588,48 @@ impl SseDecode for Vec<crate::api::workspace::MailAccountDto> {
     }
 }
 
+impl SseDecode for Vec<crate::api::mail_rules::MailRuleActionDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::mail_rules::MailRuleActionDto>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::mail_rules::MailRuleConditionDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::mail_rules::MailRuleConditionDto>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::mail_rules::MailRuleDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::mail_rules::MailRuleDto>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::workspace::MailboxDto> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2756,6 +2944,83 @@ impl SseDecode for crate::api::workspace::MailAccountInput {
             smtp_username: var_smtpUsername,
             sender_name: var_senderName,
             aliases: var_aliases,
+        };
+    }
+}
+
+impl SseDecode for crate::api::mail_rules::MailRuleActionDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_kind = <String>::sse_decode(deserializer);
+        let mut var_mailboxId = <String>::sse_decode(deserializer);
+        let mut var_addresses = <Vec<String>>::sse_decode(deserializer);
+        return crate::api::mail_rules::MailRuleActionDto {
+            kind: var_kind,
+            mailbox_id: var_mailboxId,
+            addresses: var_addresses,
+        };
+    }
+}
+
+impl SseDecode for crate::api::mail_rules::MailRuleConditionDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_kind = <String>::sse_decode(deserializer);
+        let mut var_field = <String>::sse_decode(deserializer);
+        let mut var_matching = <String>::sse_decode(deserializer);
+        let mut var_values = <Vec<String>>::sse_decode(deserializer);
+        let mut var_kilobytes = <u32>::sse_decode(deserializer);
+        return crate::api::mail_rules::MailRuleConditionDto {
+            kind: var_kind,
+            field: var_field,
+            matching: var_matching,
+            values: var_values,
+            kilobytes: var_kilobytes,
+        };
+    }
+}
+
+impl SseDecode for crate::api::mail_rules::MailRuleDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_enabled = <bool>::sse_decode(deserializer);
+        let mut var_accountId = <Option<String>>::sse_decode(deserializer);
+        let mut var_conditions =
+            <Vec<crate::api::mail_rules::MailRuleConditionDto>>::sse_decode(deserializer);
+        let mut var_exceptions =
+            <Vec<crate::api::mail_rules::MailRuleConditionDto>>::sse_decode(deserializer);
+        let mut var_actions =
+            <Vec<crate::api::mail_rules::MailRuleActionDto>>::sse_decode(deserializer);
+        let mut var_stopProcessing = <bool>::sse_decode(deserializer);
+        let mut var_createdAtMs = <i64>::sse_decode(deserializer);
+        return crate::api::mail_rules::MailRuleDto {
+            id: var_id,
+            name: var_name,
+            enabled: var_enabled,
+            account_id: var_accountId,
+            conditions: var_conditions,
+            exceptions: var_exceptions,
+            actions: var_actions,
+            stop_processing: var_stopProcessing,
+            created_at_ms: var_createdAtMs,
+        };
+    }
+}
+
+impl SseDecode for crate::api::mail_rules::MailRuleRunDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_matched = <u32>::sse_decode(deserializer);
+        let mut var_changed = <u32>::sse_decode(deserializer);
+        let mut var_forwarded = <u32>::sse_decode(deserializer);
+        let mut var_warnings = <Vec<String>>::sse_decode(deserializer);
+        return crate::api::mail_rules::MailRuleRunDto {
+            matched: var_matched,
+            changed: var_changed,
+            forwarded: var_forwarded,
+            warnings: var_warnings,
         };
     }
 }
@@ -3274,136 +3539,147 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        20 => wire__crate__api__workspace__load_mailbox_messages_impl(
+        20 => wire__crate__api__mail_rules__load_mail_rules_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__workspace__load_mailbox_messages_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        21 => wire__crate__api__workspace__load_remote_message_content_impl(
+        22 => wire__crate__api__workspace__load_remote_message_content_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        22 => wire__crate__api__workspace__open_workspace_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__workspace__rename_local_mailbox_impl(
+        23 => wire__crate__api__mail_rules__mail_rule_run_dto_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        26 => {
+        24 => wire__crate__api__workspace__open_workspace_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__workspace__rename_local_mailbox_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        28 => {
+            wire__crate__api__mail_rules__run_mail_rules_now_impl(port, ptr, rust_vec_len, data_len)
+        }
+        29 => {
             wire__crate__api__workspace__save_active_space_impl(port, ptr, rust_vec_len, data_len)
         }
-        27 => wire__crate__api__workspace__save_collapsed_mailboxes_impl(
+        30 => wire__crate__api__workspace__save_collapsed_mailboxes_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        28 => wire__crate__api__workspace__save_collection_enabled_impl(
+        31 => wire__crate__api__workspace__save_collection_enabled_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        29 => wire__crate__api__workspace__save_dark_mode_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__workspace__save_dav_account_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__workspace__save_favorite_mailboxes_impl(
+        32 => wire__crate__api__workspace__save_dark_mode_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__workspace__save_dav_account_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__workspace__save_favorite_mailboxes_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        32 => wire__crate__api__workspace__save_local_calendar_event_impl(
+        35 => wire__crate__api__workspace__save_local_calendar_event_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        33 => {
+        36 => {
             wire__crate__api__workspace__save_local_contact_impl(port, ptr, rust_vec_len, data_len)
         }
-        34 => {
+        37 => {
             wire__crate__api__workspace__save_local_message_impl(port, ptr, rust_vec_len, data_len)
         }
-        35 => wire__crate__api__workspace__save_local_task_impl(port, ptr, rust_vec_len, data_len),
-        36 => {
+        38 => wire__crate__api__workspace__save_local_task_impl(port, ptr, rust_vec_len, data_len),
+        39 => {
             wire__crate__api__workspace__save_mail_account_impl(port, ptr, rust_vec_len, data_len)
         }
-        37 => wire__crate__api__workspace__save_mail_account_aliases_impl(
+        40 => wire__crate__api__workspace__save_mail_account_aliases_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        38 => {
+        41 => wire__crate__api__mail_rules__save_mail_rules_impl(port, ptr, rust_vec_len, data_len),
+        42 => {
             wire__crate__api__workspace__save_mailbox_order_impl(port, ptr, rust_vec_len, data_len)
         }
-        39 => wire__crate__api__workspace__save_oauth_mail_account_impl(
+        43 => wire__crate__api__workspace__save_oauth_mail_account_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        40 => wire__crate__api__workspace__save_pane_widths_impl(port, ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__workspace__save_spaces_impl(port, ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__workspace__search_profile_messages_impl(
+        44 => wire__crate__api__workspace__save_pane_widths_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__workspace__save_spaces_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__workspace__search_profile_messages_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        43 => wire__crate__api__workspace__send_account_message_impl(
+        47 => wire__crate__api__workspace__send_account_message_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        45 => wire__crate__api__workspace__synchronize_dav_accounts_impl(
+        49 => wire__crate__api__workspace__synchronize_dav_accounts_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        46 => wire__crate__api__workspace__synchronize_mail_account_drafts_impl(
+        50 => wire__crate__api__workspace__synchronize_mail_account_drafts_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        47 => wire__crate__api__workspace__synchronize_mail_accounts_impl(
+        51 => wire__crate__api__workspace__synchronize_mail_accounts_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        48 => wire__crate__api__workspace__test_dav_account_connection_impl(
+        52 => wire__crate__api__workspace__test_dav_account_connection_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        49 => wire__crate__api__workspace__test_mail_account_connection_impl(
+        53 => wire__crate__api__workspace__test_mail_account_connection_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        50 => wire__crate__api__workspace__test_oauth_mail_account_connection_impl(
+        54 => wire__crate__api__workspace__test_oauth_mail_account_connection_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        51 => wire__crate__api__workspace__update_local_message_impl(
+        55 => wire__crate__api__workspace__update_local_message_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        52 => wire__crate__api__workspace__wait_for_mailbox_idle_change_impl(
+        56 => wire__crate__api__workspace__wait_for_mailbox_idle_change_impl(
             port,
             ptr,
             rust_vec_len,
@@ -3422,17 +3698,17 @@ fn pde_ffi_dispatcher_sync_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         1 => wire__crate__api__updates__app_updates_supported_impl(ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__workspace__request_synchronization_stop_impl(
+        26 => wire__crate__api__workspace__request_synchronization_stop_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        25 => wire__crate__api__workspace__reset_synchronization_stop_impl(
+        27 => wire__crate__api__workspace__reset_synchronization_stop_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        44 => wire__crate__api__workspace__set_ui_language_impl(ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__workspace__set_ui_language_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3972,6 +4248,103 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::workspace::MailAccountInput>
     for crate::api::workspace::MailAccountInput
 {
     fn into_into_dart(self) -> crate::api::workspace::MailAccountInput {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::mail_rules::MailRuleActionDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.kind.into_into_dart().into_dart(),
+            self.mailbox_id.into_into_dart().into_dart(),
+            self.addresses.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::mail_rules::MailRuleActionDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::mail_rules::MailRuleActionDto>
+    for crate::api::mail_rules::MailRuleActionDto
+{
+    fn into_into_dart(self) -> crate::api::mail_rules::MailRuleActionDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::mail_rules::MailRuleConditionDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.kind.into_into_dart().into_dart(),
+            self.field.into_into_dart().into_dart(),
+            self.matching.into_into_dart().into_dart(),
+            self.values.into_into_dart().into_dart(),
+            self.kilobytes.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::mail_rules::MailRuleConditionDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::mail_rules::MailRuleConditionDto>
+    for crate::api::mail_rules::MailRuleConditionDto
+{
+    fn into_into_dart(self) -> crate::api::mail_rules::MailRuleConditionDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::mail_rules::MailRuleDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.name.into_into_dart().into_dart(),
+            self.enabled.into_into_dart().into_dart(),
+            self.account_id.into_into_dart().into_dart(),
+            self.conditions.into_into_dart().into_dart(),
+            self.exceptions.into_into_dart().into_dart(),
+            self.actions.into_into_dart().into_dart(),
+            self.stop_processing.into_into_dart().into_dart(),
+            self.created_at_ms.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::mail_rules::MailRuleDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::mail_rules::MailRuleDto>
+    for crate::api::mail_rules::MailRuleDto
+{
+    fn into_into_dart(self) -> crate::api::mail_rules::MailRuleDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::mail_rules::MailRuleRunDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.matched.into_into_dart().into_dart(),
+            self.changed.into_into_dart().into_dart(),
+            self.forwarded.into_into_dart().into_dart(),
+            self.warnings.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::mail_rules::MailRuleRunDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::mail_rules::MailRuleRunDto>
+    for crate::api::mail_rules::MailRuleRunDto
+{
+    fn into_into_dart(self) -> crate::api::mail_rules::MailRuleRunDto {
         self
     }
 }
@@ -4608,6 +4981,36 @@ impl SseEncode for Vec<crate::api::workspace::MailAccountDto> {
     }
 }
 
+impl SseEncode for Vec<crate::api::mail_rules::MailRuleActionDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::mail_rules::MailRuleActionDto>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::mail_rules::MailRuleConditionDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::mail_rules::MailRuleConditionDto>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::mail_rules::MailRuleDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::mail_rules::MailRuleDto>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::workspace::MailboxDto> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -4797,6 +5200,57 @@ impl SseEncode for crate::api::workspace::MailAccountInput {
         <String>::sse_encode(self.smtp_username, serializer);
         <Option<String>>::sse_encode(self.sender_name, serializer);
         <Vec<crate::api::workspace::SenderAliasDto>>::sse_encode(self.aliases, serializer);
+    }
+}
+
+impl SseEncode for crate::api::mail_rules::MailRuleActionDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.kind, serializer);
+        <String>::sse_encode(self.mailbox_id, serializer);
+        <Vec<String>>::sse_encode(self.addresses, serializer);
+    }
+}
+
+impl SseEncode for crate::api::mail_rules::MailRuleConditionDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.kind, serializer);
+        <String>::sse_encode(self.field, serializer);
+        <String>::sse_encode(self.matching, serializer);
+        <Vec<String>>::sse_encode(self.values, serializer);
+        <u32>::sse_encode(self.kilobytes, serializer);
+    }
+}
+
+impl SseEncode for crate::api::mail_rules::MailRuleDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <bool>::sse_encode(self.enabled, serializer);
+        <Option<String>>::sse_encode(self.account_id, serializer);
+        <Vec<crate::api::mail_rules::MailRuleConditionDto>>::sse_encode(
+            self.conditions,
+            serializer,
+        );
+        <Vec<crate::api::mail_rules::MailRuleConditionDto>>::sse_encode(
+            self.exceptions,
+            serializer,
+        );
+        <Vec<crate::api::mail_rules::MailRuleActionDto>>::sse_encode(self.actions, serializer);
+        <bool>::sse_encode(self.stop_processing, serializer);
+        <i64>::sse_encode(self.created_at_ms, serializer);
+    }
+}
+
+impl SseEncode for crate::api::mail_rules::MailRuleRunDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.matched, serializer);
+        <u32>::sse_encode(self.changed, serializer);
+        <u32>::sse_encode(self.forwarded, serializer);
+        <Vec<String>>::sse_encode(self.warnings, serializer);
     }
 }
 

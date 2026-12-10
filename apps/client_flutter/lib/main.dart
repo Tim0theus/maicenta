@@ -24,6 +24,7 @@ import 'features/dav/dav_account_dialog.dart';
 import 'features/mail/account_autodiscovery.dart';
 import 'features/mail/account_setup_detection.dart';
 import 'features/mail/folder_tree.dart';
+import 'features/mail/mail_rules_dialog.dart';
 import 'features/mail/mail_data.dart';
 import 'features/mail/mailbox_labels.dart';
 import 'features/mail/message_window.dart';
@@ -336,6 +337,7 @@ enum MailContextAction {
   spam,
   notSpam,
   move,
+  createRule,
 }
 
 /// Entries of the right-click menu of a folder.
@@ -377,7 +379,11 @@ class RibbonCommands {
     required this.options,
     this.toggleDarkMode,
     this.darkMode = false,
+    this.mailRules,
   });
+
+  /// Opens the mail rules; `null` hides the button.
+  final VoidCallback? mailRules;
 
   final VoidCallback newItem;
   final VoidCallback editDraft;
@@ -1798,7 +1804,116 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         return;
       case MailContextAction.move:
         return;
+      case MailContextAction.createRule:
+        await manageMailRules(initialRule: ruleFromMessage(message));
+        return;
     }
+  }
+
+  /// A new rule for mail from the sender of [message], ready for an action.
+  MailRule ruleFromMessage(DemoMessage message) => MailRule(
+    id: 'rule.${DateTime.now().microsecondsSinceEpoch}',
+    name: context.l10n.rulesFromSender(
+      message.sender.trim().isEmpty ? message.email : message.sender.trim(),
+    ),
+    accountId: message.accountId,
+    conditions: [
+      RuleCondition.text(
+        RuleField.sender,
+        matching: TextMatch.equals,
+        values: [message.email],
+      ),
+    ],
+  );
+
+  List<RuleAccountOption> get ruleAccountOptions => [
+    for (final account in mailAccounts)
+      RuleAccountOption(id: account.id, label: account.displayName),
+  ];
+
+  /// Folders of every mail account in folder-tree order. [qualified]
+  /// prefixes each with its account, for a choice across accounts.
+  List<RuleFolderOption> ruleFolderOptions({bool qualified = false}) => [
+    for (final account in mailAccounts)
+      for (final entry in buildFolderTree(
+        folders
+            .where((folder) => folder.accountId == account.id)
+            .toList(growable: false),
+        orderIds: folderOrderIds,
+      ))
+        RuleFolderOption(
+          id: entry.folder.id,
+          accountId: account.id,
+          role: entry.folder.role,
+          depth: entry.depth,
+          label: [
+            if (qualified) account.displayName,
+            entry.folder.role == 'custom'
+                ? entry.leafName
+                : mailboxDisplayName(context, entry.folder),
+          ].join(' · '),
+        ),
+  ];
+
+  /// Opens the rules; [initialRule] is added and selected.
+  Future<void> manageMailRules({MailRule? initialRule}) async {
+    final List<MailRule> rules;
+    try {
+      rules = await widget.mailDataSource.loadMailRules();
+    } on Object catch (error) {
+      showPersistenceError(error);
+      return;
+    }
+    if (!mounted) return;
+    final result = await showMailRulesDialog(
+      context,
+      rules: rules,
+      accounts: ruleAccountOptions,
+      folders: ruleFolderOptions(),
+      initialRule: initialRule,
+    );
+    if (result == null || !mounted) return;
+    try {
+      await widget.mailDataSource.saveMailRules(result.rules);
+    } on Object catch (error) {
+      showPersistenceError(error);
+      return;
+    }
+    final runRule = result.rules
+        .where((rule) => rule.id == result.runRuleId)
+        .firstOrNull;
+    if (runRule != null && mounted) await runMailRuleNow(runRule);
+  }
+
+  /// Runs [rule] over a folder the user picks, the selected one if it can.
+  Future<void> runMailRuleNow(MailRule rule) async {
+    final l10n = context.l10n;
+    final options = [
+      for (final option in ruleFolderOptions(qualified: rule.accountId == null))
+        if (rule.accountId == null || option.accountId == rule.accountId)
+          option,
+    ];
+    final initial =
+        options.where((option) => option.id == selectedFolder).firstOrNull ??
+        options.where((option) => option.role == 'inbox').firstOrNull;
+    final result = await showRunRuleDialog(
+      context,
+      rule: rule,
+      folders: options,
+      initialFolderId: initial?.id,
+      run: (folderId, dryRun) => widget.mailDataSource.runMailRulesNow(
+        folderId,
+        [rule.id],
+        dryRun: dryRun,
+      ),
+    );
+    if (result == null || !mounted) return;
+    showNotice(l10n.rulesRunDone(result.matched), tone: NoticeTone.success);
+    for (final warning in result.warnings) {
+      showNotice(warning, tone: NoticeTone.warning);
+    }
+    // Shows the moved mail and hands the changes to the server.
+    if (result.changed > 0 && !offlineMode) await synchronize();
   }
 
   /// Notice after a message moved to the folder with [role].
@@ -4127,6 +4242,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
               delete: () => moveSelectedTo('trash'),
               toggleFlag: toggleSelectedFlag,
               synchronize: synchronize,
+              mailRules: () => unawaited(manageMailRules()),
               toggleOffline: toggleOffline,
               showProgress: () => showInformation(
                 l10n.workspaceSyncStatusTitle,
@@ -6645,6 +6761,18 @@ class _RibbonState extends State<Ribbon> {
             ),
           ],
         ),
+        if (widget.commands.mailRules case final mailRules?)
+          _RibbonGroup(
+            label: l10n.ribbonGroupMove,
+            children: [
+              RibbonAction(
+                icon: Icons.rule,
+                id: 'Regeln',
+                label: l10n.ribbonRules,
+                onTap: mailRules,
+              ),
+            ],
+          ),
         if (!widget.selectedIsDraft)
           _RibbonGroup(
             label: l10n.ribbonGroupTags,
@@ -8709,6 +8837,12 @@ class _MessageTileState extends State<MessageTile> {
             icon: Icons.drive_file_move_outlined,
             label: l10n.messageMove,
             trailing: Icons.chevron_right,
+          ),
+        if (!widget.message.draft && widget.message.accountId != 'personal')
+          _mailContextItem(
+            action: MailContextAction.createRule,
+            icon: Icons.rule,
+            label: l10n.messageCreateRule,
           ),
         if (!widget.message.draft && currentRole == 'junk')
           _mailContextItem(

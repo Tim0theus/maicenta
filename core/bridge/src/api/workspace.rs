@@ -131,7 +131,9 @@ fn replace_cached_vault(database_path: &Path, vault: ProfileVault) -> Result<(),
     Ok(())
 }
 
-fn open_profile_store(database_path: impl AsRef<Path>) -> Result<SqliteMailStore, String> {
+pub(crate) fn open_profile_store(
+    database_path: impl AsRef<Path>,
+) -> Result<SqliteMailStore, String> {
     let database_path = database_path.as_ref();
     let vault = profile_vault(database_path)?;
     SqliteMailStore::open_encrypted(database_path, vault.key().as_bytes())
@@ -3129,6 +3131,12 @@ async fn synchronize_mail_accounts_until(
                         .into_iter()
                         .map(|warning| format!("{}: {warning}", account.display_name)),
                 );
+                sync_warnings.extend(
+                    apply_mail_rules(database_path, &account, stop)
+                        .await
+                        .into_iter()
+                        .map(|warning| format!("{}: {warning}", account.display_name)),
+                );
             }
             Err(error) => sync_warnings.push(format!("{}: {error}", account.display_name)),
         }
@@ -3142,6 +3150,33 @@ async fn synchronize_mail_accounts_until(
     snapshot.full_mailboxes_reconciled = full_mailboxes_reconciled;
     snapshot.qresync_mailboxes_synchronized = qresync_mailboxes_synchronized;
     Ok(snapshot)
+}
+
+/// Runs the account's rules over newly arrived inbox mail. When they moved
+/// or marked mail, a second pass hands those changes to the server right
+/// away instead of with the next synchronization.
+async fn apply_mail_rules(
+    database_path: &str,
+    account: &MailAccount,
+    stop: &AtomicBool,
+) -> Vec<String> {
+    let run = match super::mail_rules::run_rules_on_new_mail(database_path, account).await {
+        Ok(run) => run,
+        Err(error) => {
+            return vec![localized(
+                format!("Regeln: {error}"),
+                format!("Rules: {error}"),
+            )];
+        }
+    };
+    let mut warnings = run.warnings;
+    if run.changed > 0 && !stop.load(Ordering::SeqCst) {
+        match synchronize_account(database_path, account, stop).await {
+            Ok(report) => warnings.extend(report.warnings),
+            Err(error) => warnings.push(error),
+        }
+    }
+    warnings
 }
 
 /// Sends a multipart HTML message with a plain-text alternative and validated
@@ -3183,10 +3218,23 @@ pub async fn send_account_message(
         attachments,
         high_importance: input.high_importance,
     };
+    send_outgoing_message(&database_path, &account, &outgoing).await
+}
+
+/// Hands `outgoing` to the account's SMTP server or Microsoft Graph and
+/// returns the server's answer.
+///
+/// # Errors
+///
+/// Returns a credential, connection, or delivery error.
+pub(crate) async fn send_outgoing_message(
+    database_path: &Path,
+    account: &MailAccount,
+    outgoing: &OutgoingMessage,
+) -> Result<String, String> {
     // A rejected sign-in happens before the message is handed over, so the
     // retry with a fresh token cannot send it twice.
-    let (account, outgoing) = (&account, &outgoing);
-    with_account_credential(&database_path, &account.id, |credential| async move {
+    with_account_credential(database_path, &account.id, |credential| async move {
         match account.provider {
             MailProvider::ImapSmtp => {
                 send_smtp_message(account, credential.connector_credential(), outgoing)
@@ -3258,7 +3306,7 @@ fn load_outgoing_attachments(paths: &[String]) -> Result<Vec<OutgoingAttachment>
     Ok(attachments)
 }
 
-fn load_stored_outgoing_attachments(
+pub(crate) fn load_stored_outgoing_attachments(
     store: &SqliteMailStore,
     database_path: &Path,
     attachment_ids: &[String],
@@ -3309,7 +3357,9 @@ fn load_stored_outgoing_attachments(
         .collect()
 }
 
-fn validate_outgoing_attachment_set(attachments: &[OutgoingAttachment]) -> Result<(), String> {
+pub(crate) fn validate_outgoing_attachment_set(
+    attachments: &[OutgoingAttachment],
+) -> Result<(), String> {
     if attachments.len() > MAX_OUTGOING_ATTACHMENTS {
         return Err(format!(
             "at most {MAX_OUTGOING_ATTACHMENTS} attachments are supported"
@@ -4927,7 +4977,7 @@ fn compact_preview(value: &str, maximum: usize) -> String {
     }
 }
 
-fn current_timestamp_ms() -> Result<i64, String> {
+pub(crate) fn current_timestamp_ms() -> Result<i64, String> {
     let milliseconds = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_err(|error| error.to_string())?

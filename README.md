@@ -111,6 +111,18 @@ tabbed ribbon groups, Favorites before account folder trees, compact message
 rows, a persistent reading pane, module navigation at the bottom of the folder
 pane, and a classic connection/status bar.
 
+Mail rules work like a desktop client's rules wizard (Start → Rules, or
+"Create rule…" on a mail). A rule combines conditions that must all match
+(text in sender, recipients, subject or message text as "contains",
+"contains the word" or "is exactly"; attachment; sent to me; sent only to
+me; size), exceptions that skip it, and actions: move, delete, forward,
+mark as read, flag, and stop processing more rules. Rules run in the Rust
+core on new inbox mail after every synchronization, each mail once, and
+only on mail received after the rule was created. "Save and run now…"
+applies a rule to every mail of a chosen folder after a dry-run count.
+They run while MAICENTA synchronizes; they are not uploaded as server-side
+rules.
+
 Desktop drag and drop is part of that workflow. A message can be dragged onto
 another folder of the same account; the local encrypted state changes
 immediately and an IMAP move is queued for the next synchronization. Real
