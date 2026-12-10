@@ -5566,6 +5566,7 @@ const fn mailbox_role_name(role: MailboxRole) -> &'static str {
         MailboxRole::Archive => "archive",
         MailboxRole::Trash => "trash",
         MailboxRole::Junk => "junk",
+        MailboxRole::Aggregate => "aggregate",
         MailboxRole::Custom => "custom",
     }
 }

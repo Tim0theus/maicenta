@@ -32,6 +32,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get allInboxes => 'All Inboxes';
+
+  @override
   String get unreadEmails => 'Unread Mail';
 
   @override

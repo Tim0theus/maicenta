@@ -6269,6 +6269,7 @@ const fn mailbox_role_to_str(role: MailboxRole) -> &'static str {
         MailboxRole::Archive => "archive",
         MailboxRole::Trash => "trash",
         MailboxRole::Junk => "junk",
+        MailboxRole::Aggregate => "aggregate",
         MailboxRole::Custom => "custom",
     }
 }
@@ -6281,6 +6282,7 @@ fn mailbox_role_from_str(value: &str) -> Result<MailboxRole, ApplicationError> {
         "archive" => Ok(MailboxRole::Archive),
         "trash" => Ok(MailboxRole::Trash),
         "junk" => Ok(MailboxRole::Junk),
+        "aggregate" => Ok(MailboxRole::Aggregate),
         "custom" => Ok(MailboxRole::Custom),
         other => Err(ApplicationError::Storage(format!(
             "unknown mailbox role: {other}"

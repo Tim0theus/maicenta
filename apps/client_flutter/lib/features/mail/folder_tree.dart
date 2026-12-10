@@ -95,6 +95,11 @@ class _FolderNode {
   final List<_FolderNode> children = [];
 }
 
+/// Whether [folder] sits in the tree by its server path: the user's own
+/// folders and server views such as Gmail's All Mail.
+bool hasFolderPath(MailFolder folder) =>
+    folder.role == 'custom' || folder.role == 'aggregate';
+
 /// Orders one account's folders as a tree: standard folders first in their
 /// given order, custom folders below the inbox directly after it, remaining
 /// custom folders afterwards, each sorted by path and nested under the
@@ -111,7 +116,7 @@ List<FolderTreeEntry> buildFolderTree(
   _FolderNode? inboxNode;
   var nextIndex = 0;
   for (final folder in accountFolders) {
-    if (folder.role == 'custom') continue;
+    if (hasFolderPath(folder)) continue;
     final node = _FolderNode(
       folder: folder,
       leafName: folder.displayName,
@@ -125,7 +130,7 @@ List<FolderTreeEntry> buildFolderTree(
   final inboxChildren = <(MailFolder, CustomFolderPath)>[];
   final others = <(MailFolder, CustomFolderPath)>[];
   for (final folder in accountFolders) {
-    if (folder.role != 'custom') continue;
+    if (!hasFolderPath(folder)) continue;
     final path = customFolderPath(
       folder.displayName,
       inboxName: inboxNode?.folder.displayName,

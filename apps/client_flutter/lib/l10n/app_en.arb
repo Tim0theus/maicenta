@@ -12,6 +12,7 @@
       }
     }
   },
+  "allInboxes": "All Inboxes",
   "unreadEmails": "Unread Mail",
   "followUp": "For Follow Up",
   "accountMenu": "Account menu",

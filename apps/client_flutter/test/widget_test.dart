@@ -321,6 +321,142 @@ void main() {
     expect(tooltipFor('second.inbox').message, contains('second@example.org'));
   });
 
+  group('combined mail views', () {
+    void useLargeView(WidgetTester tester) {
+      tester.view.physicalSize = const Size(1600, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+    }
+
+    MailAccountConfig account(String name) => MailAccountConfig(
+      id: 'account.$name',
+      displayName: name,
+      email: '$name@example.org',
+      imapHost: 'imap.example.org',
+      imapPort: 993,
+      imapSecurity: 'tls',
+      imapUsername: '$name@example.org',
+      smtpHost: 'smtp.example.org',
+      smtpPort: 587,
+      smtpSecurity: 'starttls',
+      smtpUsername: '$name@example.org',
+    );
+    MailFolder folder(String accountName, String role, int unread) =>
+        MailFolder(
+          id: '$accountName.$role',
+          accountId: 'account.$accountName',
+          displayName: role,
+          role: role,
+          unreadCount: unread,
+          totalCount: unread,
+        );
+    DemoMessage mail(String id, String mailboxId, {bool unread = true}) =>
+        DemoMessage(
+          id: id,
+          accountId: 'account.${mailboxId.split('.').first}',
+          mailboxId: mailboxId,
+          sender: 'Anna',
+          email: 'anna@example.org',
+          subject: 'Betreff $id',
+          preview: 'Vorschau',
+          body: '<p>Nachricht</p>',
+          plainText: 'Nachricht',
+          time: '10:00',
+          unread: unread,
+        );
+    Finder listed(String id) => find.descendant(
+      of: find.byType(MessageTile),
+      matching: find.text('Betreff $id'),
+    );
+    Finder badgeIn(String key, String count) =>
+        find.descendant(of: find.byKey(Key(key)), matching: find.text(count));
+
+    RecordingMailDataSource dataSource() => RecordingMailDataSource(
+      configuredAccounts: [account('work'), account('home')],
+      configuredFolders: [
+        folder('work', 'inbox', 2),
+        folder('work', 'trash', 1),
+        folder('work', 'junk', 1),
+        folder('work', 'aggregate', 1),
+        folder('work', 'archive', 0),
+        folder('home', 'inbox', 1),
+      ],
+      configuredFavoriteFolderIds: const ['work.inbox'],
+      configuredMessages: [
+        mail('first', 'work.inbox'),
+        mail('second', 'work.inbox'),
+        mail('deleted', 'work.trash'),
+        mail('spam', 'work.junk'),
+        mail('copy', 'work.aggregate'),
+        mail('filed', 'work.archive', unread: false),
+        mail('home', 'home.inbox'),
+      ],
+    );
+
+    testWidgets('keeps an opened mail in the unread view until moving on', (
+      tester,
+    ) async {
+      useLargeView(tester);
+      final source = dataSource();
+      await tester.pumpWidget(MaicentaApp(mailDataSource: source));
+      await tester.pumpAndSettle();
+
+      // Deleted mail, junk and Gmail's copies in All Mail are not waiting
+      // to be read.
+      expect(badgeIn('folder-virtual.unread', '3'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('folder-virtual.unread')));
+      await tester.pumpAndSettle();
+      expect(find.byType(MessageTile), findsNWidgets(3));
+      expect(listed('deleted'), findsNothing);
+      expect(listed('spam'), findsNothing);
+      expect(listed('copy'), findsNothing);
+
+      await tester.tap(listed('second'));
+      await tester.pumpAndSettle();
+      expect(source.updatedMessages.single.id, 'second');
+      expect(source.updatedMessages.single.unread, isFalse);
+      expect(listed('second'), findsOneWidget, reason: 'it is being read');
+
+      await tester.tap(listed('home'));
+      await tester.pumpAndSettle();
+      expect(listed('second'), findsNothing);
+      expect(listed('home'), findsOneWidget);
+      final selected = tester.widget<MessageTile>(
+        find.ancestor(of: listed('home'), matching: find.byType(MessageTile)),
+      );
+      expect(selected.selected, isTrue);
+
+      await tester.tap(find.byKey(const Key('folder-work.inbox')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('folder-virtual.unread')));
+      await tester.pumpAndSettle();
+      expect(find.byType(MessageTile), findsOneWidget);
+      expect(listed('first'), findsOneWidget);
+    });
+
+    testWidgets('lists the inboxes of every account in one view', (
+      tester,
+    ) async {
+      useLargeView(tester);
+      await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource()));
+      await tester.pumpAndSettle();
+
+      expect(badgeIn('folder-virtual.inboxes', '3'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('folder-virtual.inboxes')));
+      await tester.pumpAndSettle();
+      expect(find.byType(MessageTile), findsNWidgets(3));
+      expect(listed('home'), findsOneWidget);
+      expect(listed('filed'), findsNothing);
+      expect(find.text('Alle Posteingänge'), findsNWidgets(2));
+
+      // A synchronization does not send the view back to one inbox.
+      await tester.tap(find.byKey(const Key('title-sync')));
+      await tester.pumpAndSettle();
+      expect(find.byType(MessageTile), findsNWidgets(3));
+    });
+  });
+
   group('reading pane recipients', () {
     const account = MailAccountConfig(
       id: 'account.web',

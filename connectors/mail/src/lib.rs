@@ -3143,6 +3143,7 @@ const fn mailbox_sync_priority(role: MailboxRole) -> u8 {
         MailboxRole::Trash => 4,
         MailboxRole::Junk => 5,
         MailboxRole::Custom => 6,
+        MailboxRole::Aggregate => 7,
     }
 }
 
@@ -3154,6 +3155,11 @@ fn mailbox_role(name: &str, attributes: &[NameAttribute<'_>]) -> MailboxRole {
             NameAttribute::Archive => return MailboxRole::Archive,
             NameAttribute::Trash => return MailboxRole::Trash,
             NameAttribute::Junk => return MailboxRole::Junk,
+            NameAttribute::All | NameAttribute::Flagged => return MailboxRole::Aggregate,
+            // Gmail's Important label (RFC 8457).
+            NameAttribute::Extension(name) if name.eq_ignore_ascii_case("\\Important") => {
+                return MailboxRole::Aggregate;
+            }
             _ => {}
         }
     }
@@ -3206,7 +3212,7 @@ mod tests {
         Client,
         imap_proto::{
             parser::parse_response,
-            types::{AttributeValue, Response},
+            types::{AttributeValue, NameAttribute, Response},
         },
     };
     use maicenta_domain::{
@@ -3469,6 +3475,26 @@ mod tests {
         assert_eq!(mailbox_role(r"INBOX\Trash", &[]), MailboxRole::Trash);
         assert_eq!(mailbox_role("INBOX.spambucket", &[]), MailboxRole::Junk);
         assert_eq!(mailbox_role("INBOX.Templates", &[]), MailboxRole::Custom);
+    }
+
+    #[test]
+    fn recognizes_gmail_views_of_other_folders() {
+        assert_eq!(
+            mailbox_role("[Gmail]/All Mail", &[NameAttribute::All]),
+            MailboxRole::Aggregate
+        );
+        assert_eq!(
+            mailbox_role("[Gmail]/Starred", &[NameAttribute::Flagged]),
+            MailboxRole::Aggregate
+        );
+        assert_eq!(
+            mailbox_role(
+                "[Gmail]/Important",
+                &[NameAttribute::Extension("\\Important".into())]
+            ),
+            MailboxRole::Aggregate
+        );
+        assert_eq!(mailbox_role("[Gmail]/Important", &[]), MailboxRole::Custom);
     }
 
     #[test]
