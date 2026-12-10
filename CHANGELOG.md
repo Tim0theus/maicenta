@@ -33,6 +33,23 @@ section of the tagged version into the GitHub Release notes.
     to your own address cannot loop.
   - Rules are kept in the encrypted profile and are removed together with
     their account.
+- Sent mail lands in the server's "Sent" folder. On IMAP accounts whose
+  server does not file SMTP submissions itself (all but Gmail and
+  Microsoft), MAICENTA appends a read copy there with IMAP `APPEND`, also
+  for mail forwarded by a rule. Every message now goes out with its own
+  Message-ID; once the server's copy arrives in the next sync, it replaces
+  the copy kept on this device, so the message is never listed twice. If
+  the copy cannot be filed, the message is still sent and a notice says so.
+- A small blue arrow marks mail you replied to or forwarded, in the message
+  list and in conversations. The mark reaches the server (`\Answered` and
+  `$Forwarded` on IMAP; on Microsoft accounts the reply or forward icon
+  Outlook shows), and marks set by other mail clients are shown too.
+- Conversations: the reading pane offers "Conversation (n)" when a mail has
+  earlier or later messages, across folders and accounts, including your own
+  replies in "Sent". Each one opens in its own window. Replies now carry
+  `In-Reply-To` and `References`, so other mail clients thread them as well.
+  The headers of mail cached before this version are fetched in the
+  background, at most a few hundred per folder and sync.
 - The folder pane and the message list can be resized by dragging the
   divider next to them; the reading pane takes the rest. The divider turns
   blue on hover, a double click restores the default widths, and each pane
@@ -139,6 +156,7 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- Messages sent through a Microsoft account reach their Bcc recipients.
 - A mail opened in "Unread Mail" or under the Unread filter no longer
   vanishes from the list the moment it is marked read; it stays, shown as
   read, until another mail or folder is chosen.

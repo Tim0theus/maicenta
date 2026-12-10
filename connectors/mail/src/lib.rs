@@ -47,6 +47,8 @@ const MAX_CATALOG_MESSAGES_PER_MAILBOX: usize = 250;
 const MAX_FLAG_REFRESH_PER_MAILBOX: usize = 500;
 /// Cached messages whose size is looked up per mailbox and pass.
 const MAX_SIZE_BACKFILL_PER_MAILBOX: usize = 2_000;
+/// Cached messages per folder and pass whose threading headers are fetched.
+const MAX_THREADING_BACKFILL_PER_MAILBOX: usize = 500;
 const MAX_SELECTIVE_ATTACHMENT_BYTES: usize = 128 * 1024 * 1024;
 const MAX_SYNC_HEADER_BYTES: usize = 256 * 1024;
 const MAX_SYNC_TEXT_PARTS: usize = 4;
@@ -184,8 +186,25 @@ pub struct KnownRemoteMessage {
     pub uid: u32,
     pub needs_catalog_refresh: bool,
     pub needs_body_refresh: bool,
+    /// Details cached copies from older versions still lack.
+    pub missing: MissingDetails,
+}
+
+/// Details of a cached message that a sync pass fills in later.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct MissingDetails {
     /// The message was cached before its `RFC822.SIZE` was recorded.
-    pub needs_size: bool,
+    pub size: bool,
+    /// The message was cached before its threading headers were recorded.
+    pub threading: bool,
+}
+
+/// The `Message-ID`, `In-Reply-To` and `References` header lines of a
+/// message cached before they were recorded.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RemoteThreadingHeader {
+    pub local_key: String,
+    pub header: Vec<u8>,
 }
 
 /// Persisted mailbox state used to select a cheap incremental IMAP path.
@@ -266,6 +285,7 @@ pub struct ImapSyncResult {
     pub messages: Vec<RemoteMessage>,
     pub flag_updates: Vec<RemoteFlagUpdate>,
     pub mailbox_states: Vec<RemoteMailboxState>,
+    pub threading_headers: Vec<RemoteThreadingHeader>,
 }
 
 #[derive(Debug)]
@@ -273,6 +293,7 @@ struct MailboxFetchResult {
     messages: Vec<RemoteMessage>,
     flag_updates: Vec<RemoteFlagUpdate>,
     state: RemoteMailboxState,
+    threading_headers: Vec<RemoteThreadingHeader>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -1745,6 +1766,7 @@ where
     let mut messages = Vec::new();
     let mut flag_updates = Vec::new();
     let mut mailbox_states = Vec::new();
+    let mut threading_headers = Vec::new();
     for mailbox in selected_mailboxes {
         if stop.load(Ordering::Relaxed) || mailbox_states.len() >= mailbox_limit {
             break;
@@ -1763,6 +1785,7 @@ where
         .await?;
         messages.extend(fetched.messages);
         flag_updates.extend(fetched.flag_updates);
+        threading_headers.extend(fetched.threading_headers);
         mailbox_states.push(fetched.state);
     }
 
@@ -1771,6 +1794,7 @@ where
         messages,
         flag_updates,
         mailbox_states,
+        threading_headers,
     })
 }
 
@@ -2531,7 +2555,7 @@ async fn backfill_message_sizes<T>(
         .collect::<HashSet<_>>();
     let missing = known_messages_for_mailbox(mailbox_name, uid_validity, known_messages)
         .into_iter()
-        .filter(|known| known.needs_size && !reported.contains(known.local_key.as_str()))
+        .filter(|known| known.missing.size && !reported.contains(known.local_key.as_str()))
         .take(MAX_SIZE_BACKFILL_PER_MAILBOX)
         .collect::<Vec<_>>();
     if missing.is_empty() {
@@ -2540,6 +2564,58 @@ async fn backfill_message_sizes<T>(
     if let Ok(fetched) = fetch_known_flag_updates(session, &missing).await {
         updates.extend(fetched);
     }
+}
+
+/// Fetches the threading header lines of messages cached before they were
+/// recorded, newest UIDs first. Best effort: what fails is retried next pass.
+async fn backfill_threading_headers<T>(
+    session: &mut Session<T>,
+    mailbox_name: &str,
+    uid_validity: u32,
+    known_messages: &[KnownRemoteMessage],
+) -> Vec<RemoteThreadingHeader>
+where
+    T: AsyncRead + AsyncWrite + Unpin + Debug + Send,
+{
+    let mut missing = known_messages_for_mailbox(mailbox_name, uid_validity, known_messages)
+        .into_iter()
+        .filter(|known| known.missing.threading)
+        .collect::<Vec<_>>();
+    missing.sort_unstable_by_key(|known| std::cmp::Reverse(known.uid));
+    missing.truncate(MAX_THREADING_BACKFILL_PER_MAILBOX);
+    let mut headers = Vec::new();
+    for chunk in missing.chunks(100) {
+        let sequence = chunk
+            .iter()
+            .map(|known| known.uid.to_string())
+            .collect::<Vec<_>>()
+            .join(",");
+        let Ok(stream) = session
+            .uid_fetch(
+                sequence,
+                "(UID BODY.PEEK[HEADER.FIELDS (MESSAGE-ID IN-REPLY-TO REFERENCES)])",
+            )
+            .await
+        else {
+            break;
+        };
+        let Ok(fetched) = stream.try_collect::<Vec<_>>().await else {
+            break;
+        };
+        for message in fetched {
+            let Some(known) = message
+                .uid
+                .and_then(|uid| chunk.iter().find(|known| known.uid == uid))
+            else {
+                continue;
+            };
+            headers.push(RemoteThreadingHeader {
+                local_key: known.local_key.clone(),
+                header: message.header().unwrap_or_default().to_vec(),
+            });
+        }
+    }
+    headers
 }
 
 async fn fetch_mailbox_messages<T>(
@@ -2596,52 +2672,41 @@ where
         },
     )
     .await?;
+    let threading_headers =
+        backfill_threading_headers(session, &mailbox.remote_name, uid_validity, known_messages)
+            .await;
     let body_uids = work.body_uids;
     let body_uid_set = body_uids.iter().copied().collect::<HashSet<_>>();
     let mut selected_uids = work.catalog_uids;
     selected_uids.extend(body_uids);
     selected_uids.sort_unstable();
     selected_uids.dedup();
-    if selected_uids.is_empty() {
-        return Ok(MailboxFetchResult {
-            messages: Vec::new(),
-            flag_updates: flag_sync.updates,
-            state: RemoteMailboxState {
-                remote_mailbox: mailbox.remote_name.clone(),
-                uid_validity,
-                uid_next: selected.uid_next,
-                highest_modseq: flag_sync.highest_modseq,
-                active_uids,
-                full_reconcile,
-                vanished_uids: flag_sync.vanished_uids,
-                qresync_used: flag_sync.qresync_used,
-                catalog_remaining: work.catalog_remaining,
-            },
-        });
-    }
-    let pending = fetch_pending_message_metadata(session, &selected_uids).await?;
-
-    let mut messages = Vec::with_capacity(pending.len());
-    for pending_message in pending {
-        if body_uid_set.contains(&pending_message.uid) {
-            messages.push(
-                fetch_selective_message_parts(session, mailbox, uid_validity, pending_message)
-                    .await,
-            );
-        } else {
-            messages.push(catalog_message(mailbox, uid_validity, pending_message));
+    let mut messages = Vec::new();
+    if !selected_uids.is_empty() {
+        let pending = fetch_pending_message_metadata(session, &selected_uids).await?;
+        messages.reserve(pending.len());
+        for pending_message in pending {
+            if body_uid_set.contains(&pending_message.uid) {
+                messages.push(
+                    fetch_selective_message_parts(session, mailbox, uid_validity, pending_message)
+                        .await,
+                );
+            } else {
+                messages.push(catalog_message(mailbox, uid_validity, pending_message));
+            }
         }
+        work.catalog_remaining = work.catalog_remaining.saturating_add(
+            messages
+                .iter()
+                .filter(|message| !message.catalog_complete)
+                .count(),
+        );
     }
-    work.catalog_remaining = work.catalog_remaining.saturating_add(
-        messages
-            .iter()
-            .filter(|message| !message.catalog_complete)
-            .count(),
-    );
 
     Ok(MailboxFetchResult {
         messages,
         flag_updates: flag_sync.updates,
+        threading_headers,
         state: RemoteMailboxState {
             remote_mailbox: mailbox.remote_name.clone(),
             uid_validity,
@@ -3392,9 +3457,9 @@ mod tests {
     use maicenta_rendering::{MessageRenderer, RenderPolicy};
 
     use super::{
-        KnownRemoteMessage, MailboxSyncPlan, MoveStrategy, OutgoingAttachment, OutgoingMessage,
-        RemoteMailbox, RemoteMailboxCheckpoint, RemoteMessageDeletion, RenderablePartRole,
-        ValidatedSectionPath, XOAuth2Authenticator, assemble_selective_message,
+        KnownRemoteMessage, MailboxSyncPlan, MissingDetails, MoveStrategy, OutgoingAttachment,
+        OutgoingMessage, RemoteMailbox, RemoteMailboxCheckpoint, RemoteMessageDeletion,
+        RenderablePartRole, ValidatedSectionPath, XOAuth2Authenticator, assemble_selective_message,
         build_content_message, build_draft_message, build_message, delete_in_session,
         draft_message_id, filter_known_vanished_uids, is_message_id, mailbox_role,
         mailbox_sync_plan, mailbox_sync_priority, new_message_id, ordered_mailboxes_for_sync,
@@ -3512,7 +3577,7 @@ mod tests {
             uid: 6,
             needs_catalog_refresh: true,
             needs_body_refresh: false,
-            needs_size: false,
+            missing: MissingDetails::default(),
         }];
         let work = plan_incremental_mailbox_work("INBOX", 42, &[1, 2, 3, 4, 5, 6], &known, 2);
         assert_eq!(work.catalog_uids, [1, 2, 3, 4, 5, 6]);
@@ -3530,7 +3595,7 @@ mod tests {
                 uid,
                 needs_catalog_refresh: true,
                 needs_body_refresh: false,
-                needs_size: false,
+                missing: MissingDetails::default(),
             })
             .collect::<Vec<_>>();
         let uids = (1..=252).collect::<Vec<_>>();

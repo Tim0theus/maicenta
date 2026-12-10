@@ -186,7 +186,12 @@ Configured online accounts also upload saved drafts immediately with IMAP
 in the encrypted persistent queue and retry during synchronization. Stable
 draft Message-IDs make retries idempotent; replacing or removing a known server
 draft uses its exact UID and UIDVALIDITY and never falls back to a global
-`EXPUNGE`.
+`EXPUNGE`. Sent mail is filed in the server's sent folder with IMAP `APPEND`
+unless the provider does that itself (Gmail, Microsoft); the copy kept on the
+device is replaced by the server's copy, matched by Message-ID. Replies and
+forwards set `\Answered` and `$Forwarded` on the original, and the reading
+pane lists the conversation a mail belongs to, built from `Message-ID`,
+`In-Reply-To`, `References` and Microsoft Graph's `conversationId`.
 
 Use **Datei → Importieren/Exportieren** to create a `.maicenta-profile`
 backup. A full backup includes account credentials and therefore requires an

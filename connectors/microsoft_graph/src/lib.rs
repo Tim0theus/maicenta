@@ -31,7 +31,7 @@ use maicenta_domain::{MailAccount, MailboxRole, MessageFlag, ReplyMarks};
 pub use maicenta_mail_connector::ConnectorError;
 use maicenta_mail_connector::{
     AppliedMutation, FailedMutation, MutationReport, OutgoingMessage, RemoteFlagUpdate,
-    render_outgoing_message,
+    RemoteThreadingHeader, render_outgoing_message,
 };
 use serde_json::{Value, json};
 
@@ -74,6 +74,8 @@ const ICON_FORWARDED: i64 = 262;
 const SIZE_PAGE_SIZE: usize = 250;
 /// Graph accepts at most 20 requests in one `$batch`.
 const PURGE_BATCH_SIZE: usize = 20;
+/// Cached messages per pass whose threading data is fetched.
+const MAX_THREADING_BACKFILL_PER_PASS: usize = 200;
 const MAX_SIZE_PAGES_PER_PASS: usize = 40;
 
 const MESSAGE_SELECT: &str = "id,parentFolderId,subject,from,toRecipients,ccRecipients,\
@@ -138,6 +140,8 @@ pub struct KnownGraphMessage {
     pub id: String,
     pub needs_catalog_refresh: bool,
     pub needs_body_refresh: bool,
+    /// Cached before `internetMessageId` and `conversationId` were recorded.
+    pub needs_threading: bool,
 }
 
 /// Persisted per-folder delta state.
@@ -168,6 +172,8 @@ pub struct GraphSyncResult {
     pub messages: Vec<GraphMessage>,
     pub flag_updates: Vec<RemoteFlagUpdate>,
     pub mailbox_states: Vec<GraphMailboxState>,
+    /// Threading header lines of messages cached before they were recorded.
+    pub threading_headers: Vec<RemoteThreadingHeader>,
 }
 
 /// One compacted local change to apply to a Graph message.
@@ -898,6 +904,7 @@ async fn synchronize_inner(
         messages: Vec::new(),
         flag_updates: Vec::new(),
         mailbox_states: Vec::new(),
+        threading_headers: Vec::new(),
     };
     for mailbox in &mailboxes {
         let checkpoint = checkpoints_by_folder
@@ -940,7 +947,94 @@ async fn synchronize_inner(
         result.flag_updates.extend(folder_result.flag_updates);
         result.mailbox_states.push(folder_result.state);
     }
+    if !initial_pass {
+        result.threading_headers = backfill_threading(client, known_messages).await;
+    }
     Ok(result)
+}
+
+/// Fetches `internetMessageId` and `conversationId` of messages cached
+/// before they were recorded, as header lines for the threading parser.
+/// Best effort: what fails is retried next pass.
+async fn backfill_threading(
+    client: &GraphClient,
+    known_messages: &[KnownGraphMessage],
+) -> Vec<RemoteThreadingHeader> {
+    let missing = known_messages
+        .iter()
+        .filter(|known| known.needs_threading && validate_graph_id(&known.id, "message").is_ok())
+        .take(MAX_THREADING_BACKFILL_PER_PASS)
+        .collect::<Vec<_>>();
+    let mut headers = Vec::new();
+    for chunk in missing.chunks(PURGE_BATCH_SIZE) {
+        let requests = chunk
+            .iter()
+            .enumerate()
+            .map(|(index, known)| {
+                json!({
+                    "id": index.to_string(),
+                    "method": "GET",
+                    "url": format!(
+                        "/me/messages/{}?$select=id,internetMessageId,conversationId",
+                        escape_path(&known.id)
+                    ),
+                    "headers": { "Prefer": "IdType=\"ImmutableId\"" },
+                })
+            })
+            .collect::<Vec<_>>();
+        let Ok(response) = client
+            .post_json(
+                &format!("{GRAPH_BASE}/$batch"),
+                &json!({ "requests": requests }),
+            )
+            .await
+        else {
+            break;
+        };
+        for entry in response["responses"].as_array().into_iter().flatten() {
+            let Some(known) = entry["id"]
+                .as_str()
+                .and_then(|id| id.parse::<usize>().ok())
+                .and_then(|index| chunk.get(index))
+            else {
+                continue;
+            };
+            if entry["status"].as_u64() == Some(200) {
+                headers.push(RemoteThreadingHeader {
+                    local_key: known.local_key.clone(),
+                    header: threading_header_lines(&entry["body"]),
+                });
+            }
+        }
+    }
+    headers
+}
+
+/// `Message-ID` and the conversation header of a Graph message, as the
+/// synthetic message carries them.
+fn threading_header_lines(item: &Value) -> Vec<u8> {
+    let mut out = String::new();
+    let header_safe = |value: &&str, limit: usize| {
+        !value.is_empty()
+            && value.len() <= limit
+            && value.bytes().all(|byte| byte.is_ascii_graphic())
+    };
+    if let Some(message_id) = item
+        .get("internetMessageId")
+        .and_then(Value::as_str)
+        .filter(|value| header_safe(value, 998))
+    {
+        let _ = write!(out, "Message-ID: {message_id}\r\n");
+    }
+    if let Some(conversation) = item
+        .get("conversationId")
+        .and_then(Value::as_str)
+        .filter(|value| header_safe(value, 512))
+    {
+        let _ = write!(out, "{CONVERSATION_HEADER}: {conversation}\r\n");
+    }
+    out.push_str("\r\n");
+    out.into_bytes()
 }
 
 struct FolderSyncResult {
@@ -1555,28 +1649,9 @@ fn build_renderable_mime(
     if let Some(date) = received_at(item).as_deref().and_then(rfc2822_from_iso8601) {
         let _ = write!(out, "Date: {date}\r\n");
     }
-    if let Some(message_id) = item
-        .get("internetMessageId")
-        .and_then(Value::as_str)
-        .filter(|value| {
-            !value.is_empty()
-                && value.len() <= 998
-                && value.bytes().all(|byte| byte.is_ascii_graphic())
-        })
-    {
-        let _ = write!(out, "Message-ID: {message_id}\r\n");
-    }
-    if let Some(conversation) = item
-        .get("conversationId")
-        .and_then(Value::as_str)
-        .filter(|value| {
-            !value.is_empty()
-                && value.len() <= 512
-                && value.bytes().all(|byte| byte.is_ascii_graphic())
-        })
-    {
-        let _ = write!(out, "{CONVERSATION_HEADER}: {conversation}\r\n");
-    }
+    let threading = threading_header_lines(item);
+    // Drop the blank line that ends the header lines on their own.
+    out.push_str(&String::from_utf8_lossy(&threading[..threading.len() - 2]));
     if item
         .get("importance")
         .and_then(Value::as_str)
@@ -1862,8 +1937,8 @@ mod tests {
 
     use super::{
         batch_failure, build_renderable_mime, encode_header_text, escape_path, message_flags,
-        message_size, purge_confirmed_messages, rfc2822_from_iso8601, validate_graph_id,
-        validate_graph_url,
+        message_size, purge_confirmed_messages, rfc2822_from_iso8601, threading_header_lines,
+        validate_graph_id, validate_graph_url,
     };
     use maicenta_domain::MessageFlag;
 
@@ -1996,6 +2071,19 @@ mod tests {
             "singleValueExtendedProperties": [{ "id": "Integer 0x1081", "value": "104" }],
         });
         assert_eq!(message_flags(&forwarded), vec![MessageFlag::Forwarded]);
+    }
+
+    #[test]
+    fn writes_threading_lines_only_for_safe_values() {
+        let item = json!({
+            "internetMessageId": "<abc@example.org>",
+            "conversationId": "AAQk\r\nInjected: yes",
+        });
+        assert_eq!(
+            threading_header_lines(&item),
+            b"Message-ID: <abc@example.org>\r\n\r\n".to_vec()
+        );
+        assert_eq!(threading_header_lines(&json!({})), b"\r\n".to_vec());
     }
 
     #[test]

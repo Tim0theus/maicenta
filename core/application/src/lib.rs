@@ -1319,6 +1319,17 @@ pub trait MessageThreadStore: Send + Sync {
         message_id: &MessageId,
     ) -> Result<Option<MessageThreading>, ApplicationError>;
 
+    /// Server messages of `account_id` cached before their threading
+    /// headers were recorded, newest first.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the messages cannot be listed.
+    fn messages_without_threading(
+        &self,
+        account_id: &AccountId,
+    ) -> Result<Vec<MessageId>, ApplicationError>;
+
     /// Messages of `account_id` that exist only on this device (such as the
     /// copy of a sent message) and carry `internet_message_id`. Drafts are
     /// never listed.

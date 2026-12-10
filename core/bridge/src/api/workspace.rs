@@ -34,13 +34,14 @@ use maicenta_graph_connector::{
     KnownGraphMessage,
 };
 use maicenta_mail_connector::{
-    ConnectorError, KnownRemoteMessage, MailCredential, OutgoingAttachment, OutgoingMessage,
-    RemoteDraftIdentity, RemoteDraftOperation, RemoteMailboxCheckpoint, RemoteMailboxPurge,
-    RemoteMessage, RemoteMessageDeletion, RemoteMutation, append_sent_copy, apply_draft_operations,
-    apply_mailbox_mutations, delete_legacy_password, delete_messages as delete_imap_messages,
-    download_attachment_part, download_message_content, load_legacy_password, new_message_id,
-    purge_mailboxes, send_message as send_smtp_message, server_files_sent_copies,
-    stable_remote_key, synchronize_mailboxes, test_account, wait_for_mailbox_change,
+    ConnectorError, KnownRemoteMessage, MailCredential, MissingDetails, OutgoingAttachment,
+    OutgoingMessage, RemoteDraftIdentity, RemoteDraftOperation, RemoteMailboxCheckpoint,
+    RemoteMailboxPurge, RemoteMessage, RemoteMessageDeletion, RemoteMutation,
+    RemoteThreadingHeader, append_sent_copy, apply_draft_operations, apply_mailbox_mutations,
+    delete_legacy_password, delete_messages as delete_imap_messages, download_attachment_part,
+    download_message_content, load_legacy_password, new_message_id, purge_mailboxes,
+    send_message as send_smtp_message, server_files_sent_copies, stable_remote_key,
+    synchronize_mailboxes, test_account, wait_for_mailbox_change,
 };
 use maicenta_rendering::{
     MessageRenderer, RenderPolicy, RenderedMessage, decode_attachment_part,
@@ -3978,6 +3979,11 @@ async fn synchronize_graph_account(
             catalog_complete: state.catalog_complete,
         })
         .collect::<Vec<_>>();
+    let without_threading = open_profile_store(database_path)?
+        .messages_without_threading(&account.id)
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .collect::<HashSet<_>>();
     let known_messages = open_profile_store(database_path)?
         .remote_messages_for_account(&account.id)
         .map_err(|error| error.to_string())?
@@ -3993,6 +3999,7 @@ async fn synchronize_graph_account(
                 // fill recent bodies progressively instead of only retrying
                 // incomplete downloads.
                 needs_body_refresh: !metadata.body_complete,
+                needs_threading: without_threading.contains(&metadata.message_id),
             })
         })
         .collect::<Vec<_>>();
@@ -4073,6 +4080,7 @@ async fn synchronize_graph_account(
     store
         .record_message_sizes(&reported_sizes)
         .map_err(|error| error.to_string())?;
+    record_threading_headers(&mut store, account, synchronized.threading_headers)?;
     for remote in synchronized.messages {
         let remote = CachedRemoteInput::from(remote);
         let message_id = remote_message_id(account, &remote)?;
@@ -4232,6 +4240,11 @@ async fn synchronize_imap_account(
         .map_err(|error| error.to_string())?
         .into_iter()
         .collect::<HashSet<_>>();
+    let without_threading = open_profile_store(database_path)?
+        .messages_without_threading(&account.id)
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .collect::<HashSet<_>>();
     let mut known_messages = open_profile_store(database_path)?
         .remote_messages_for_account(&account.id)
         .map_err(|error| error.to_string())?
@@ -4245,7 +4258,10 @@ async fn synchronize_imap_account(
                 uid,
                 needs_catalog_refresh: !metadata.catalog_complete,
                 needs_body_refresh: metadata.body_requested && !metadata.body_complete,
-                needs_size: without_size.contains(&metadata.message_id),
+                missing: MissingDetails {
+                    size: without_size.contains(&metadata.message_id),
+                    threading: without_threading.contains(&metadata.message_id),
+                },
             })
         })
         .collect::<Vec<_>>();
@@ -4258,7 +4274,7 @@ async fn synchronize_imap_account(
         uid: deletion.uid,
         needs_catalog_refresh: false,
         needs_body_refresh: false,
-        needs_size: false,
+        missing: MissingDetails::default(),
     }));
     // The first pass of a new account fetches only the folder list and the
     // inbox, so its newest mail appears within seconds; the app starts the
@@ -4351,6 +4367,7 @@ async fn synchronize_imap_account(
     store
         .record_message_sizes(&reported_sizes)
         .map_err(|error| error.to_string())?;
+    record_threading_headers(&mut store, account, synchronized.threading_headers)?;
     for remote in synchronized.messages {
         if deferred_uids
             .get(remote.remote_mailbox.as_str())
@@ -4665,6 +4682,26 @@ async fn fill_graph_message_sizes(
     open_profile_store(database_path)?
         .record_message_sizes(&sizes)
         .map_err(|error| error.to_string())
+}
+
+/// Stores the threading headers fetched for messages cached before they
+/// were recorded. A message removed meanwhile is skipped.
+fn record_threading_headers(
+    store: &mut SqliteMailStore,
+    account: &MailAccount,
+    headers: Vec<RemoteThreadingHeader>,
+) -> Result<(), String> {
+    let conversation_header = (account.provider == MailProvider::MicrosoftGraph)
+        .then_some(maicenta_graph_connector::CONVERSATION_HEADER);
+    for fetched in headers {
+        let message_id = MessageId::parse(fetched.local_key).map_err(|error| error.to_string())?;
+        let threading = parse_threading_headers(&fetched.header, conversation_header);
+        match store.save_message_threading(&message_id, &threading) {
+            Ok(()) | Err(maicenta_application::ApplicationError::NotFound) => {}
+            Err(error) => return Err(error.to_string()),
+        }
+    }
+    Ok(())
 }
 
 fn imap_identities(uid_validity: u32, uids: &[u32]) -> Vec<RemoteMessageIdentity> {

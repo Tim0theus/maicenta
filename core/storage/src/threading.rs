@@ -104,6 +104,29 @@ impl MessageThreadStore for SqliteMailStore {
         read_threading(&connection, message_id.as_str())
     }
 
+    fn messages_without_threading(
+        &self,
+        account_id: &AccountId,
+    ) -> Result<Vec<MessageId>, ApplicationError> {
+        let connection = self.connection()?;
+        let mut statement = connection
+            .prepare(
+                "SELECT m.id FROM messages m
+                 JOIN remote_messages r ON r.message_id = m.id
+                 WHERE m.account_id = ?1
+                   AND NOT EXISTS (
+                       SELECT 1 FROM message_threading t WHERE t.message_id = m.id
+                   )
+                 ORDER BY m.received_at_ms DESC",
+            )
+            .map_err(storage_error)?;
+        statement
+            .query_map([account_id.as_str()], |row| row.get::<_, String>(0))
+            .map_err(storage_error)?
+            .map(|id| MessageId::parse(id.map_err(storage_error)?).map_err(invalid_data))
+            .collect()
+    }
+
     fn local_copies_of(
         &self,
         account_id: &AccountId,
@@ -270,15 +293,8 @@ pub(super) fn write_threading(
             [message_id.as_str()],
         )
         .map_err(storage_error)?;
-    if threading.is_empty() {
-        connection
-            .execute(
-                "DELETE FROM message_threading WHERE message_id = ?1",
-                [message_id.as_str()],
-            )
-            .map_err(storage_error)?;
-        return Ok(());
-    }
+    // An empty row records that the message has no threading headers, so
+    // they are not fetched again.
     connection
         .execute(
             "INSERT INTO message_threading (
@@ -517,6 +533,29 @@ mod tests {
                 .save_message_threading(&summary.id, thread)
                 .expect("threading");
         }
+        assert_eq!(
+            store
+                .messages_without_threading(&account())
+                .expect("all recorded"),
+            Vec::<MessageId>::new()
+        );
+        let bare = summary("bare", "inbox", 4_000);
+        save_remote(&mut store, &bare, 9);
+        assert_eq!(
+            store
+                .messages_without_threading(&account())
+                .expect("missing"),
+            vec![bare.id.clone()]
+        );
+        store
+            .save_message_threading(&bare.id, &MessageThreading::default())
+            .expect("checked without headers");
+        assert_eq!(
+            store
+                .messages_without_threading(&account())
+                .expect("checked"),
+            Vec::<MessageId>::new()
+        );
         let reply = MessageId::parse("reply").expect("id");
         let ids = store
             .conversation_message_ids(&reply, 50)
