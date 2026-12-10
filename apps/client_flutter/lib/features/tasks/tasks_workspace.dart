@@ -41,7 +41,7 @@ enum TaskListFilter {
         return !task.done &&
             due != null &&
             !due.isBefore(today) &&
-            !due.isAfter(today.add(const Duration(days: 7)));
+            !due.isAfter(addDays(today, 7));
     }
   }
 }
@@ -74,9 +74,7 @@ enum _TaskGroup {
     if (difference < 0) return _TaskGroup.overdue;
     if (difference == 0) return _TaskGroup.today;
     if (difference == 1) return _TaskGroup.tomorrow;
-    if (dateOnly(
-      due,
-    ).isBefore(startOfWeek(today).add(const Duration(days: 7)))) {
+    if (dateOnly(due).isBefore(addDays(startOfWeek(today), 7))) {
       return _TaskGroup.thisWeek;
     }
     return _TaskGroup.later;

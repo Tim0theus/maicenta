@@ -141,9 +141,10 @@ impl SqliteMailStore {
     /// A copy is redundant when its original has been refreshed from the
     /// server (it has an entity tag again and no pending change) and every
     /// field the user can edit matches: the title apart from the copy's
-    /// suffix, and all dates, texts, reminders, and recurrence. Whether a
-    /// reminder was closed is local state and not compared. Deleting the
-    /// copy also removes its conflict notice.
+    /// suffix, and all dates, texts, and recurrence. Reminders are not
+    /// compared: Outlook switches a reminder off when it is closed there,
+    /// which alone is no reason to keep a second entry. Deleting the copy
+    /// also removes its conflict notice.
     pub(super) fn discard_redundant_conflicts(&mut self) -> Result<usize, ApplicationError> {
         let mut connection = self.connection()?;
         let transaction = connection.transaction().map_err(storage_error)?;
@@ -152,10 +153,10 @@ impl SqliteMailStore {
             let table = kind.table();
             let compared = match kind {
                 DavItemKind::Event => {
-                    "starts_at_ms, ends_at_ms, all_day, location, description, reminder_minutes_before, recurrence_frequency, recurrence_interval, recurrence_weekdays, recurrence_until_ms, recurrence_count, exception_dates"
+                    "starts_at_ms, ends_at_ms, all_day, location, description, recurrence_frequency, recurrence_interval, recurrence_weekdays, recurrence_until_ms, recurrence_count, exception_dates"
                 }
                 DavItemKind::Task => {
-                    "description, starts_at_ms, due_at_ms, status, priority, reminder_at_ms, completed_at_ms"
+                    "description, starts_at_ms, due_at_ms, status, priority, completed_at_ms"
                 }
                 DavItemKind::Contact => unreachable!("contacts are not compared"),
             };
@@ -247,13 +248,13 @@ mod tests {
         let (table, columns, values) = match kind {
             DavItemKind::Event => (
                 "calendar_events",
-                "title, starts_at_ms, ends_at_ms",
-                "'Local edit', 10, 20",
+                "title, starts_at_ms, ends_at_ms, reminder_minutes_before",
+                "'Local edit', 10, 20, 15",
             ),
             DavItemKind::Task => (
                 "tasks",
-                "title, description",
-                "'Local edit', 'Synthetic note'",
+                "title, description, reminder_at_ms",
+                "'Local edit', 'Synthetic note', 5",
             ),
             DavItemKind::Contact => (
                 "contacts",
@@ -440,6 +441,14 @@ mod tests {
             // (server change applied to the original, copy expected to stay)
             for (server_change, kept) in [
                 ("etag = 'new'", false),
+                // Closing a reminder in Outlook switches it off.
+                (
+                    match kind {
+                        DavItemKind::Event => "etag = 'new', reminder_minutes_before = NULL",
+                        _ => "etag = 'new', reminder_at_ms = NULL",
+                    },
+                    false,
+                ),
                 ("etag = NULL", true),
                 ("etag = 'new', title = 'Renamed on server'", true),
                 ("etag = 'new', dirty = 1", true),
