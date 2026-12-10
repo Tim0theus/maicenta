@@ -348,7 +348,10 @@ Current account limitations are important:
   it, manually transfer any wanted changes to the synchronized record, then
   delete the recovery copy. Its reminders and recurrence are preserved too.
   The conflict warning remains until that copy is deleted, including across
-  failed syncs and restarts. Copies are never uploaded automatically and
+  failed syncs and restarts. A copy whose content matches the server version
+  its original receives on the next pull holds nothing new and is deleted
+  automatically. Closing a reminder of a Microsoft 365 event or task is
+  local state and is not uploaded, since Graph keeps no record of it. Copies are never uploaded automatically and
   survive removal of the original remote collection or account.
 - Safe inline `cid:` PNG, JPEG, and GIF resources are resolved fully offline;
   sender-provided data URLs remain blocked. Display-part synchronization is

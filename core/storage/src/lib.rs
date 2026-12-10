@@ -2797,6 +2797,10 @@ impl DavStore for SqliteMailStore {
         self.conflicts(account_id)
     }
 
+    fn discard_redundant_dav_conflicts(&mut self) -> Result<usize, ApplicationError> {
+        self.discard_redundant_conflicts()
+    }
+
     fn list_dav_accounts(&self) -> Result<Vec<DavAccount>, ApplicationError> {
         let connection = self.connection()?;
         let mut statement = connection
