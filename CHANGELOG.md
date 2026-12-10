@@ -115,6 +115,11 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- Synchronizing large mailboxes took many minutes. Every flag change the
+  server reported, and every newly fetched mail, recounted all folders of
+  all accounts. A full flag pass over tens of thousands of mails did this
+  once per mail. Now only the folders a change affects are recounted, and
+  flags that did not change are not written at all.
 - Microsoft 365 calendars filled up with copies named "… (DAV-Konfliktkopie)",
   mostly of recurring appointments. Closing a reminder marked the event for
   upload, although Microsoft keeps no record of reminders closed in
