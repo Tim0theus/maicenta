@@ -1041,6 +1041,17 @@ pub trait DavStore: Send + Sync {
         account_id: Option<&AccountId>,
     ) -> Result<Vec<DavConflict>, ApplicationError>;
 
+    /// Deletes recovery copies of events and tasks whose content matches the
+    /// server version their original now holds, so nothing of the local
+    /// version would be lost. Copies whose original still waits for the
+    /// server version, or differs from it, stay. Returns how many were
+    /// deleted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error if the copies cannot be compared or deleted.
+    fn discard_redundant_dav_conflicts(&mut self) -> Result<usize, ApplicationError>;
+
     /// Lists configured DAV accounts ordered by display name.
     ///
     /// # Errors

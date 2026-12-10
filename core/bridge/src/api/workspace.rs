@@ -2098,10 +2098,13 @@ pub fn save_local_calendar_event(
     let mut store = open_profile_store(database_path)?;
     let existing = store
         .find_calendar_event(&id)
-        .map_err(|error| error.to_string())?
-        .map(|event| event.sync);
-    let sync = next_sync_metadata(&mut store, existing, input.collection_id)?;
-    let event = CalendarEvent {
+        .map_err(|error| error.to_string())?;
+    let sync = next_sync_metadata(
+        &mut store,
+        existing.as_ref().map(|event| event.sync.clone()),
+        input.collection_id,
+    )?;
+    let mut event = CalendarEvent {
         id,
         title: validated_text(input.title, "calendar title", 200)?,
         starts_at_ms: input.starts_at_ms,
@@ -2115,9 +2118,52 @@ pub fn save_local_calendar_event(
         exception_dates: input.exception_dates,
         sync,
     };
+    if let Some(previous) = &existing {
+        let reminder_only = CalendarEvent {
+            reminder_dismissed_through_ms: previous.reminder_dismissed_through_ms,
+            sync: previous.sync.clone(),
+            ..event.clone()
+        } == *previous
+            && event.sync.collection_id == previous.sync.collection_id;
+        if reminder_only && keeps_reminders_locally(&store, previous.sync.collection_id.as_ref())? {
+            event.sync.dirty = previous.sync.dirty;
+        }
+    }
     store
         .save_calendar_event(&event)
         .map_err(|error| error.to_string())
+}
+
+/// Whether closing a reminder in `collection` is local state only.
+///
+/// Microsoft Graph keeps no record of reminders closed in MAICENTA, so such
+/// a change has nothing to upload. Marking the record for upload anyway
+/// sent the unchanged event back to Exchange, which often changes recurring
+/// series on its own; the upload then failed its precondition and left a
+/// "DAV conflict copy" behind for every closed reminder.
+fn keeps_reminders_locally(
+    store: &SqliteMailStore,
+    collection: Option<&CollectionId>,
+) -> Result<bool, String> {
+    let Some(collection) = collection else {
+        return Ok(false);
+    };
+    let Some(account_id) = store
+        .list_dav_collections()
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .find(|candidate| &candidate.id == collection)
+        .map(|candidate| candidate.account_id)
+    else {
+        return Ok(false);
+    };
+    Ok(store
+        .list_mail_accounts()
+        .map_err(|error| error.to_string())?
+        .iter()
+        .any(|account| {
+            account.id == account_id && account.provider == MailProvider::MicrosoftGraph
+        }))
 }
 
 fn recurrence_from_dto(dto: RecurrenceDto) -> Result<Recurrence, String> {
@@ -2248,12 +2294,13 @@ pub fn save_local_task(database_path: String, input: LocalTaskInput) -> Result<(
     }
     let id = WorkspaceItemId::parse(input.id).map_err(|error| error.to_string())?;
     let mut store = open_profile_store(database_path)?;
-    let existing = store
-        .find_task(&id)
-        .map_err(|error| error.to_string())?
-        .map(|task| task.sync);
-    let sync = next_sync_metadata(&mut store, existing, input.collection_id)?;
-    let task = TaskItem {
+    let existing = store.find_task(&id).map_err(|error| error.to_string())?;
+    let sync = next_sync_metadata(
+        &mut store,
+        existing.as_ref().map(|task| task.sync.clone()),
+        input.collection_id,
+    )?;
+    let mut task = TaskItem {
         id,
         title: validated_text(input.title, "task title", 200)?,
         description: optional_text(input.description, "description", MAX_NOTES_LENGTH)?,
@@ -2266,6 +2313,17 @@ pub fn save_local_task(database_path: String, input: LocalTaskInput) -> Result<(
         completed_at_ms: input.completed_at_ms,
         sync,
     };
+    if let Some(previous) = &existing {
+        let reminder_only = TaskItem {
+            reminder_dismissed: previous.reminder_dismissed,
+            sync: previous.sync.clone(),
+            ..task.clone()
+        } == *previous
+            && task.sync.collection_id == previous.sync.collection_id;
+        if reminder_only && keeps_reminders_locally(&store, previous.sync.collection_id.as_ref())? {
+            task.sync.dirty = previous.sync.dirty;
+        }
+    }
     store.save_task(&task).map_err(|error| error.to_string())
 }
 
@@ -6663,6 +6721,130 @@ aW5jb21pbmcgYnl0ZXM=
             let _ = fs::remove_dir_all(path.with_extension("objects"));
         }
         let _ = fs::remove_file(archive);
+    }
+
+    #[test]
+    fn closing_a_reminder_of_a_microsoft_event_needs_no_upload() {
+        use super::PROVIDER_MICROSOFT_GRAPH;
+        use maicenta_application::{DavStore, WorkspaceStore};
+        use maicenta_domain::{
+            CalendarEvent, CollectionId, CollectionKind, DavAccount, DavCollection, SyncMetadata,
+            WorkspaceItemId,
+        };
+
+        let path = temporary_database_path();
+        let database_path = path.to_string_lossy().into_owned();
+        let mut store = open_profile_store(&path).unwrap();
+        let microsoft = mail_account_from_input(MailAccountInput {
+            id: "work".into(),
+            provider: PROVIDER_MICROSOFT_GRAPH.into(),
+            display_name: "Work".into(),
+            email: "user@example.org".into(),
+            imap_host: "outlook.office365.com".into(),
+            imap_port: 993,
+            imap_security: "tls".into(),
+            imap_username: "user@example.org".into(),
+            smtp_host: "smtp.office365.com".into(),
+            smtp_port: 587,
+            smtp_security: "starttls".into(),
+            smtp_username: "user@example.org".into(),
+            sender_name: None,
+            aliases: Vec::new(),
+        })
+        .unwrap();
+        store.save_mail_account(&microsoft).unwrap();
+        store
+            .save_dav_account(&DavAccount {
+                id: AccountId::parse("caldav").unwrap(),
+                display_name: "CalDAV".into(),
+                server_url: "https://example.invalid".into(),
+                username: "synthetic".into(),
+                last_sync_at_ms: None,
+            })
+            .unwrap();
+        for (id, account) in [("work.calendar", "work"), ("caldav.calendar", "caldav")] {
+            store
+                .save_dav_collection(&DavCollection {
+                    id: CollectionId::parse(id).unwrap(),
+                    account_id: AccountId::parse(account).unwrap(),
+                    kind: CollectionKind::Calendar,
+                    href: format!("/{id}/"),
+                    display_name: id.into(),
+                    color: None,
+                    ctag: None,
+                    enabled: true,
+                    position: 0,
+                })
+                .unwrap();
+            store
+                .save_calendar_event(&CalendarEvent {
+                    id: WorkspaceItemId::parse(format!("{id}.event")).unwrap(),
+                    title: "Daily".into(),
+                    starts_at_ms: 1_000_000,
+                    ends_at_ms: 2_000_000,
+                    all_day: false,
+                    location: None,
+                    description: None,
+                    reminder_minutes_before: Some(15),
+                    reminder_dismissed_through_ms: None,
+                    recurrence: None,
+                    exception_dates: Vec::new(),
+                    sync: SyncMetadata {
+                        collection_id: Some(CollectionId::parse(id).unwrap()),
+                        uid: Some("event".into()),
+                        remote_href: Some("event".into()),
+                        etag: Some("server".into()),
+                        dirty: false,
+                    },
+                })
+                .unwrap();
+        }
+        drop(store);
+        let save = |collection: &str, title: &str| {
+            super::save_local_calendar_event(
+                database_path.clone(),
+                LocalCalendarEventInput {
+                    id: format!("{collection}.event"),
+                    title: title.into(),
+                    starts_at_ms: 1_000_000,
+                    ends_at_ms: 2_000_000,
+                    all_day: false,
+                    location: None,
+                    description: None,
+                    reminder_minutes_before: Some(15),
+                    reminder_dismissed_through_ms: Some(1_000_000),
+                    recurrence: None,
+                    exception_dates: Vec::new(),
+                    collection_id: Some(collection.into()),
+                },
+            )
+            .unwrap();
+            let event = open_profile_store(&path)
+                .unwrap()
+                .find_calendar_event(
+                    &WorkspaceItemId::parse(format!("{collection}.event")).unwrap(),
+                )
+                .unwrap()
+                .unwrap();
+            assert_eq!(event.reminder_dismissed_through_ms, Some(1_000_000));
+            event.sync.dirty
+        };
+
+        assert!(
+            !save("work.calendar", "Daily"),
+            "Graph keeps no closed reminders, so there is nothing to upload"
+        );
+        assert!(
+            save("work.calendar", "Daily standup"),
+            "a real edit is uploaded"
+        );
+        assert!(
+            save("caldav.calendar", "Daily"),
+            "CalDAV stores the closed reminder on the server"
+        );
+        for suffix in ["", "-shm", "-wal"] {
+            let _ = fs::remove_file(format!("{}{suffix}", path.display()));
+        }
     }
 
     #[test]

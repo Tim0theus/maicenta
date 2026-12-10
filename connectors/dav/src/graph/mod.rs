@@ -321,6 +321,7 @@ pub async fn synchronize_account<S: WorkspaceStore + DavStore>(
                 .push(format!("{}: {error}", collection.display_name)),
         }
     }
+    store.discard_redundant_dav_conflicts()?;
     report
         .warnings
         .extend(conflict_warnings(store, Some(account_id))?);

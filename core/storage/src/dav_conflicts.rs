@@ -136,6 +136,55 @@ impl SqliteMailStore {
         transaction.commit().map_err(storage_error)
     }
 
+    /// Deletes recovery copies that hold nothing the server version lacks.
+    ///
+    /// A copy is redundant when its original has been refreshed from the
+    /// server (it has an entity tag again and no pending change) and every
+    /// field the user can edit matches: the title apart from the copy's
+    /// suffix, and all dates, texts, reminders, and recurrence. Whether a
+    /// reminder was closed is local state and not compared. Deleting the
+    /// copy also removes its conflict notice.
+    pub(super) fn discard_redundant_conflicts(&mut self) -> Result<usize, ApplicationError> {
+        let mut connection = self.connection()?;
+        let transaction = connection.transaction().map_err(storage_error)?;
+        let mut removed = 0;
+        for kind in [DavItemKind::Event, DavItemKind::Task] {
+            let table = kind.table();
+            let compared = match kind {
+                DavItemKind::Event => {
+                    "starts_at_ms, ends_at_ms, all_day, location, description, reminder_minutes_before, recurrence_frequency, recurrence_interval, recurrence_weekdays, recurrence_until_ms, recurrence_count, exception_dates"
+                }
+                DavItemKind::Task => {
+                    "description, starts_at_ms, due_at_ms, status, priority, reminder_at_ms, completed_at_ms"
+                }
+                DavItemKind::Contact => unreachable!("contacts are not compared"),
+            };
+            let same = compared
+                .split(", ")
+                .map(|column| format!("copy.{column} IS original.{column}"))
+                .collect::<Vec<_>>()
+                .join(" AND ");
+            removed += transaction
+                .execute(
+                    &format!(
+                        "DELETE FROM {table} WHERE id IN (
+                           SELECT copy.id FROM dav_conflicts conflict
+                           JOIN {table} copy ON copy.id = conflict.recovery_id
+                           JOIN {table} original ON original.id = conflict.original_id
+                           WHERE conflict.item_kind = ?1
+                             AND original.etag IS NOT NULL AND original.dirty = 0
+                             AND copy.title IN (original.title || ?2, original.title || ?3)
+                             AND {same}
+                         )"
+                    ),
+                    params![table, " (DAV-Konfliktkopie)", " (DAV conflict copy)"],
+                )
+                .map_err(storage_error)?;
+        }
+        transaction.commit().map_err(storage_error)?;
+        Ok(removed)
+    }
+
     pub(super) fn conflicts(
         &self,
         account_id: Option<&AccountId>,
@@ -383,5 +432,74 @@ mod tests {
                 .exists([])
                 .unwrap()
         );
+    }
+
+    #[test]
+    fn discards_copies_that_match_the_server_version() {
+        for kind in [DavItemKind::Event, DavItemKind::Task] {
+            // (server change applied to the original, copy expected to stay)
+            for (server_change, kept) in [
+                ("etag = 'new'", false),
+                ("etag = NULL", true),
+                ("etag = 'new', title = 'Renamed on server'", true),
+                ("etag = 'new', dirty = 1", true),
+                (
+                    match kind {
+                        DavItemKind::Event => "etag = 'new', ends_at_ms = 30",
+                        _ => "etag = 'new', description = 'Changed on server'",
+                    },
+                    true,
+                ),
+            ] {
+                let mut store = SqliteMailStore::open_in_memory().unwrap();
+                let collection = seed(&mut store, kind);
+                let table = kind.table();
+                store
+                    .preserve_dav_conflict(
+                        &collection,
+                        &WorkspaceItemId::parse("item").unwrap(),
+                        kind,
+                        "/collection/item",
+                        "item",
+                    )
+                    .unwrap();
+                // The next pull replaces the original with the server version;
+                // a closed reminder is local state and does not count.
+                let dismissed = match kind {
+                    DavItemKind::Event => "reminder_dismissed_through_ms = 5",
+                    _ => "reminder_dismissed = 1",
+                };
+                store
+                    .connection()
+                    .unwrap()
+                    .execute_batch(&format!(
+                        "UPDATE {table} SET {server_change}, {dismissed} WHERE id = 'item';"
+                    ))
+                    .unwrap();
+
+                let removed = store.discard_redundant_dav_conflicts().unwrap();
+
+                let copies: i64 = store
+                    .connection()
+                    .unwrap()
+                    .query_row(
+                        &format!("SELECT COUNT(*) FROM {table} WHERE id LIKE 'dav-conflict.%'"),
+                        [],
+                        |row| row.get(0),
+                    )
+                    .unwrap();
+                assert_eq!(
+                    removed,
+                    usize::from(!kept),
+                    "{kind:?} after {server_change}"
+                );
+                assert_eq!(copies, i64::from(kept), "{kind:?} after {server_change}");
+                assert_eq!(
+                    store.list_dav_conflicts(None).unwrap().len(),
+                    usize::from(kept),
+                    "the notice goes with the copy"
+                );
+            }
+        }
     }
 }

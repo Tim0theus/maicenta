@@ -115,6 +115,14 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- Microsoft 365 calendars filled up with copies named "… (DAV-Konfliktkopie)",
+  mostly of recurring appointments. Closing a reminder marked the event for
+  upload, although Microsoft keeps no record of reminders closed in
+  MAICENTA. Exchange often changes recurring series on its own, so the
+  upload failed and left a conflict copy behind. Closing a reminder no
+  longer uploads anything to Microsoft, and copies whose content matches the
+  server version are deleted at the next synchronization, together with
+  their warning.
 - Replying to or forwarding a mail quoted only the shortened preview from
   the message list, ending in "…", and would have sent it that way. The
   quote now holds the mail's full text: its plain-text part, or the
