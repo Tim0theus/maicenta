@@ -2658,7 +2658,8 @@ pub async fn synchronize_dav_accounts(database_path: String) -> Result<DavSyncDt
     // collections/accounts. Do not hide them behind a successful network pass.
 
     for warning in dav_sync::conflict_warnings(&store, None).map_err(|error| error.to_string())? {
-        if !warnings.contains(&warning) {
+        // Microsoft notices arrive prefixed with the account name.
+        if !warnings.iter().any(|known| known.ends_with(&warning)) {
             warnings.push(warning);
         }
     }

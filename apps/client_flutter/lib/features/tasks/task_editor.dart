@@ -108,8 +108,7 @@ class _TaskEditorState extends State<_TaskEditor> {
       reminderEnabled = enabled;
       if (enabled && reminderDate.text.trim().isEmpty) {
         final due = parseGermanDate(dueDate.text);
-        final seed =
-            due ?? dateOnly(DateTime.now()).add(const Duration(days: 1));
+        final seed = due ?? addDays(dateOnly(DateTime.now()), 1);
         reminderDate.text = formatDate(seed);
         reminderTime.text = '09:00';
       }

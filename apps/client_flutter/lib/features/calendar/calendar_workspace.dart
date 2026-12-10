@@ -31,14 +31,14 @@ List<DateTime> visibleDays(CalendarView view, DateTime focused) {
       return [day];
     case CalendarView.workWeek:
       final monday = startOfWeek(day);
-      return List.generate(5, (index) => monday.add(Duration(days: index)));
+      return List.generate(5, (index) => addDays(monday, index));
     case CalendarView.week:
       final monday = startOfWeek(day);
-      return List.generate(7, (index) => monday.add(Duration(days: index)));
+      return List.generate(7, (index) => addDays(monday, index));
     case CalendarView.month:
       final first = DateTime(day.year, day.month);
       final start = startOfWeek(first);
-      return List.generate(42, (index) => start.add(Duration(days: index)));
+      return List.generate(42, (index) => addDays(start, index));
   }
 }
 
@@ -46,10 +46,10 @@ List<DateTime> visibleDays(CalendarView view, DateTime focused) {
 DateTime shiftFocus(CalendarView view, DateTime focused, int direction) {
   switch (view) {
     case CalendarView.day:
-      return focused.add(Duration(days: direction));
+      return addDays(focused, direction);
     case CalendarView.workWeek:
     case CalendarView.week:
-      return focused.add(Duration(days: 7 * direction));
+      return addDays(focused, 7 * direction);
     case CalendarView.month:
       final target = DateTime(focused.year, focused.month + direction);
       final lastDay = DateTime(target.year, target.month + 1, 0).day;
@@ -133,11 +133,7 @@ class MiniCalendar extends StatelessWidget {
     final l10n = context.l10n;
     final now = dateOnly(today ?? DateTime.now());
     final days = visibleDays(CalendarView.month, focused);
-    final occurrences = expandEvents(
-      events,
-      days.first,
-      days.last.add(const Duration(days: 1)),
-    );
+    final occurrences = expandEvents(events, days.first, addDays(days.last, 1));
     final busyDays = <DateTime>{
       for (final occurrence in occurrences)
         for (final day in days)
@@ -336,11 +332,8 @@ class _CalendarWorkspaceState extends State<CalendarWorkspace> {
     super.dispose();
   }
 
-  List<EventOccurrence> visibleOccurrences(List<DateTime> days) => expandEvents(
-    widget.events,
-    days.first,
-    days.last.add(const Duration(days: 1)),
-  );
+  List<EventOccurrence> visibleOccurrences(List<DateTime> days) =>
+      expandEvents(widget.events, days.first, addDays(days.last, 1));
 
   @override
   Widget build(BuildContext context) {
@@ -497,7 +490,7 @@ List<_PlacedEvent> _placeTimedEvents(
   DateTime day,
 ) {
   final dayStart = dateOnly(day);
-  final dayEnd = dayStart.add(const Duration(days: 1));
+  final dayEnd = addDays(dayStart, 1);
   final clipped =
       [
         for (final occurrence in occurrences)

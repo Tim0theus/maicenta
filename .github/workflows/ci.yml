@@ -51,4 +51,7 @@ jobs:
       - name: Analyze
         run: flutter analyze
       - name: Run tests
+        # A zone with daylight saving changes, so calendar tests cover them.
+        env:
+          TZ: Europe/Berlin
         run: flutter test
