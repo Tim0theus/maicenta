@@ -115,6 +115,14 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- Weekly series that began in summer time appeared one day early in winter,
+  for example a Thursday course on Wednesday, and daily series moved by an
+  hour across the clock change. The calendar now counts calendar days
+  instead of 24-hour steps, which also fixes a doubled 25 October on the
+  October month page, a week view that would not move past the week of a
+  clock change, and all-day events ending on the day of a clock change.
+- Microsoft calendar conflicts are listed once, not twice. Recovery copies
+  with different reminder settings are kept so local edits remain recoverable.
 - Microsoft 365 calendars filled up with copies named "… (DAV-Konfliktkopie)",
   mostly of recurring appointments. Closing a reminder marked the event for
   upload, although Microsoft keeps no record of reminders closed in

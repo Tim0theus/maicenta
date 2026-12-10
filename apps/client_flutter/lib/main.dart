@@ -4448,7 +4448,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         final todayCount = expandEvents(
           events,
           today,
-          today.add(const Duration(days: 1)),
+          addDays(today, 1),
         ).length;
         return context.l10n.workspaceCalendarSummary(events.length, todayCount);
       case WorkspaceModule.tasks:

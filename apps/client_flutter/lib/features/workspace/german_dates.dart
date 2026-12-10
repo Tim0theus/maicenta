@@ -72,9 +72,23 @@ String _two(int value) => value.toString().padLeft(2, '0');
 DateTime dateOnly(DateTime value) =>
     DateTime(value.year, value.month, value.day);
 
+/// The same wall-clock time `days` calendar days later (earlier when
+/// negative). Unlike adding a `Duration`, this keeps the time of day when
+/// a daylight saving change lies in between.
+DateTime addDays(DateTime value, int days) => DateTime(
+  value.year,
+  value.month,
+  value.day + days,
+  value.hour,
+  value.minute,
+  value.second,
+  value.millisecond,
+  value.microsecond,
+);
+
 /// Monday of the week that contains `value`, at midnight.
 DateTime startOfWeek(DateTime value) =>
-    dateOnly(value).subtract(Duration(days: value.weekday - 1));
+    addDays(dateOnly(value), 1 - value.weekday);
 
 bool isSameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;

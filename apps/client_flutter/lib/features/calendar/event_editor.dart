@@ -147,9 +147,7 @@ class _EventEditorState extends State<_EventEditor> {
     if (event != null) {
       allDay = event.allDay;
       start = event.startsAt;
-      end = allDay
-          ? event.endsAt.subtract(const Duration(days: 1))
-          : event.endsAt;
+      end = allDay ? addDays(event.endsAt, -1) : event.endsAt;
       reminderMinutes = event.reminderMinutesBefore;
       collectionId = event.collectionId;
     } else {
@@ -212,7 +210,7 @@ class _EventEditorState extends State<_EventEditor> {
     final endDay = parseGermanDate(endDate.text);
     if (startDay == null || endDay == null) return null;
     if (allDay) {
-      return (startDay, endDay.add(const Duration(days: 1)));
+      return (startDay, addDays(endDay, 1));
     }
     final startClock = parseClock(startTime.text);
     final endClock = parseClock(endTime.text);
