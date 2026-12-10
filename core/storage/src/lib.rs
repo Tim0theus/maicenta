@@ -3,7 +3,7 @@
 mod dav_conflicts;
 
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeSet, HashMap, HashSet},
     fs::{self, File},
     io::Read,
     ops::{Deref, DerefMut},
@@ -1201,6 +1201,9 @@ impl MailSyncStore for SqliteMailStore {
 
         let mut connection = self.connection()?;
         let transaction = connection.transaction().map_err(storage_error)?;
+        // A message the server moved leaves its old mailbox.
+        let mut affected = vec![summary.mailbox_id.as_str().to_owned()];
+        affected.extend(message_mailbox(&transaction, &summary.id)?);
         if metadata.body_requested {
             save_summary(&transaction, summary)?;
             save_message_body(&transaction, body)?;
@@ -1272,7 +1275,7 @@ impl MailSyncStore for SqliteMailStore {
         for attachment in attachments {
             save_attachment(&transaction, attachment)?;
         }
-        refresh_mailbox_counts(&transaction)?;
+        refresh_counts_of(&transaction, affected)?;
         transaction.commit().map_err(storage_error)
     }
 
@@ -1630,22 +1633,32 @@ impl MailSyncStore for SqliteMailStore {
     ) -> Result<(), ApplicationError> {
         let mut connection = self.connection()?;
         let transaction = connection.transaction().map_err(storage_error)?;
-        let updated = transaction
-            .execute(
-                "UPDATE messages
-                 SET flags = ?1
-                 WHERE id = ?2
+        let (mailbox_id, stored): (String, u32) = transaction
+            .query_row(
+                "SELECT mailbox_id, flags FROM messages
+                 WHERE id = ?1
                    AND EXISTS (
                        SELECT 1 FROM remote_messages
                        WHERE remote_messages.message_id = messages.id
                    )",
-                params![encode_flags(flags), message_id.as_str()],
+                [message_id.as_str()],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()
+            .map_err(storage_error)?
+            .ok_or(ApplicationError::NotFound)?;
+        let encoded = encode_flags(flags);
+        // A full flag pass reports every message; most are unchanged.
+        if stored == encoded {
+            return Ok(());
+        }
+        transaction
+            .execute(
+                "UPDATE messages SET flags = ?1 WHERE id = ?2",
+                params![encoded, message_id.as_str()],
             )
             .map_err(storage_error)?;
-        if updated == 0 {
-            return Err(ApplicationError::NotFound);
-        }
-        refresh_mailbox_counts(&transaction)?;
+        refresh_counts_of(&transaction, [mailbox_id])?;
         transaction.commit().map_err(storage_error)
     }
 
@@ -4292,6 +4305,52 @@ fn refresh_mailbox_counts(transaction: &rusqlite::Transaction<'_>) -> Result<(),
         )
         .map(|_| ())
         .map_err(storage_error)
+}
+
+/// The mailbox a cached message is in, if it is cached.
+fn message_mailbox(
+    transaction: &rusqlite::Transaction<'_>,
+    message_id: &MessageId,
+) -> Result<Option<String>, ApplicationError> {
+    transaction
+        .query_row(
+            "SELECT mailbox_id FROM messages WHERE id = ?1",
+            [message_id.as_str()],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(storage_error)
+}
+
+/// Recounts only the given mailboxes. Changes to single messages use this:
+/// recounting every mailbox of the profile for each message made a large
+/// synchronization take many minutes.
+fn refresh_counts_of(
+    transaction: &rusqlite::Transaction<'_>,
+    mailbox_ids: impl IntoIterator<Item = String>,
+) -> Result<(), ApplicationError> {
+    let mailbox_ids: BTreeSet<String> = mailbox_ids.into_iter().collect();
+    let mut statement = transaction
+        .prepare_cached(
+            "UPDATE mailboxes
+             SET
+                 total_count = (
+                     SELECT COUNT(*) FROM messages WHERE messages.mailbox_id = ?2
+                 ),
+                 unread_count = (
+                     SELECT COUNT(*) FROM messages
+                     WHERE messages.mailbox_id = ?2
+                       AND (messages.flags & ?1) = 0
+                 )
+             WHERE id = ?2",
+        )
+        .map_err(storage_error)?;
+    for mailbox_id in mailbox_ids {
+        statement
+            .execute(params![flag_bit(MessageFlag::Seen), mailbox_id])
+            .map_err(storage_error)?;
+    }
+    Ok(())
 }
 
 /// One space per line: `id`, color, name and comma-separated account ids,
@@ -8458,6 +8517,86 @@ mod tests {
                 .expect("load mailboxes")
                 .iter()
                 .all(|mailbox| mailbox.id != archive.id)
+        );
+    }
+
+    #[test]
+    fn server_changes_to_single_messages_keep_folder_counts() {
+        let mut store = SqliteMailStore::open_in_memory().expect("open database");
+        let inbox = mailbox();
+        let archive = archive_mailbox();
+        store
+            .save_mailboxes(&[inbox.clone(), archive.clone()])
+            .expect("save mailboxes");
+        let counts = |store: &SqliteMailStore| {
+            store
+                .list_mailboxes(&inbox.account_id)
+                .expect("mailboxes")
+                .into_iter()
+                .map(|mailbox| {
+                    (
+                        mailbox.id.as_str().to_owned(),
+                        mailbox.unread_count,
+                        mailbox.total_count,
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        let mut message = summary();
+        message.has_attachments = false;
+        let body = MessageBody {
+            message_id: message.id.clone(),
+            plain_text: Some("Synthetic body".into()),
+            sanitized_html: None,
+        };
+        let save = |store: &mut SqliteMailStore, message: &MessageSummary| {
+            store
+                .save_remote_message(
+                    message,
+                    &body,
+                    &recipients(message.id.clone()),
+                    &remote_metadata(message.id.clone()),
+                    &[],
+                )
+                .expect("save server message");
+        };
+        save(&mut store, &message);
+        assert_eq!(
+            counts(&store),
+            vec![("inbox".into(), 1, 1), ("archive".into(), 0, 0)]
+        );
+
+        store
+            .update_remote_message_flags(&message.id, &[MessageFlag::Seen])
+            .expect("read on the server");
+        assert_eq!(
+            counts(&store),
+            vec![("inbox".into(), 0, 1), ("archive".into(), 0, 0)]
+        );
+        // The same flags again change nothing.
+        store
+            .update_remote_message_flags(&message.id, &[MessageFlag::Seen])
+            .expect("unchanged flags");
+        assert_eq!(
+            counts(&store),
+            vec![("inbox".into(), 0, 1), ("archive".into(), 0, 0)]
+        );
+
+        // Moved on the server: both folders are recounted.
+        message.mailbox_id = archive.id.clone();
+        message.flags = Vec::new();
+        save(&mut store, &message);
+        assert_eq!(
+            counts(&store),
+            vec![("inbox".into(), 0, 0), ("archive".into(), 1, 1)]
+        );
+
+        assert_eq!(
+            store.update_remote_message_flags(
+                &MessageId::parse("unknown").expect("message id"),
+                &[MessageFlag::Seen]
+            ),
+            Err(ApplicationError::NotFound)
         );
     }
 

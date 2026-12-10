@@ -353,7 +353,8 @@ Current account limitations are important:
   The conflict warning remains until that copy is deleted, including across
   failed syncs and restarts. A copy whose content matches the server version
   its original receives on the next pull holds nothing new and is deleted
-  automatically. Closing a reminder of a Microsoft 365 event or task is
+  automatically; reminder settings are not compared, because Outlook switches
+  a reminder off when it is closed there. Closing a reminder of a Microsoft 365 event or task is
   local state and is not uploaded, since Graph keeps no record of it. Copies are never uploaded automatically and
   survive removal of the original remote collection or account.
 - Safe inline `cid:` PNG, JPEG, and GIF resources are resolved fully offline;

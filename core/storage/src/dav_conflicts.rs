@@ -141,8 +141,9 @@ impl SqliteMailStore {
     /// A copy is redundant when its original has been refreshed from the
     /// server (it has an entity tag again and no pending change) and every
     /// field the user can edit matches: the title apart from the copy's
-    /// suffix, and all dates, texts, reminders, and recurrence. Whether a
-    /// reminder was closed is local state and not compared. Deleting the
+    /// suffix, and all dates, texts, reminder settings, and recurrence.
+    /// Local dismissal state is not compared. A missing server reminder is
+    /// ambiguous and is not sufficient evidence of a dismissal. Deleting the
     /// copy also removes its conflict notice.
     pub(super) fn discard_redundant_conflicts(&mut self) -> Result<usize, ApplicationError> {
         let mut connection = self.connection()?;
@@ -247,13 +248,13 @@ mod tests {
         let (table, columns, values) = match kind {
             DavItemKind::Event => (
                 "calendar_events",
-                "title, starts_at_ms, ends_at_ms",
-                "'Local edit', 10, 20",
+                "title, starts_at_ms, ends_at_ms, reminder_minutes_before",
+                "'Local edit', 10, 20, 15",
             ),
             DavItemKind::Task => (
                 "tasks",
-                "title, description",
-                "'Local edit', 'Synthetic note'",
+                "title, description, reminder_at_ms",
+                "'Local edit', 'Synthetic note', 5",
             ),
             DavItemKind::Contact => (
                 "contacts",
@@ -440,6 +441,21 @@ mod tests {
             // (server change applied to the original, copy expected to stay)
             for (server_change, kept) in [
                 ("etag = 'new'", false),
+                // A server-side change in the reminder is not proof of dismissal.
+                (
+                    match kind {
+                        DavItemKind::Event => "etag = 'new', reminder_minutes_before = 30",
+                        _ => "etag = 'new', reminder_at_ms = 8",
+                    },
+                    true,
+                ),
+                (
+                    match kind {
+                        DavItemKind::Event => "etag = 'new', reminder_minutes_before = NULL",
+                        _ => "etag = 'new', reminder_at_ms = NULL",
+                    },
+                    true,
+                ),
                 ("etag = NULL", true),
                 ("etag = 'new', title = 'Renamed on server'", true),
                 ("etag = 'new', dirty = 1", true),

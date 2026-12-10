@@ -76,13 +76,16 @@ class EventOccurrence {
 /// against runaway rules.
 const _maxOccurrences = 1000;
 
-DateTime _shift(DateTime value, Duration offset) => DateTime(
+/// The start time of `value`, to the minute, `days` calendar days later.
+/// Counting calendar days keeps the time of day across daylight saving
+/// changes.
+DateTime _daysLater(DateTime value, int days) => DateTime(
   value.year,
   value.month,
-  value.day,
+  value.day + days,
   value.hour,
   value.minute,
-).add(offset);
+);
 
 /// Adds months while keeping the day of month where possible; a day that
 /// does not exist in the target month (31 → February) is skipped by
@@ -149,7 +152,7 @@ List<EventOccurrence> occurrencesBetween(
       for (var step = 0; step < _maxOccurrences; step++) {
         if (!accept(start)) break;
         if (start.isAfter(rangeEnd)) break;
-        start = _shift(event.startsAt, Duration(days: interval * (step + 1)));
+        start = _daysLater(event.startsAt, interval * (step + 1));
       }
     case RecurrenceFrequency.weekly:
       final weekdays = rule.weekdays.isEmpty
@@ -168,9 +171,9 @@ List<EventOccurrence> occurrencesBetween(
       var steps = 0;
       outer:
       while (steps < _maxOccurrences) {
-        final weekStart = firstWeek.add(Duration(days: 7 * interval * week));
+        final weekStart = addDays(firstWeek, 7 * interval * week);
         for (final weekday in weekdays) {
-          final day = weekStart.add(Duration(days: weekday - 1));
+          final day = addDays(weekStart, weekday - 1);
           final start = DateTime(
             day.year,
             day.month,
