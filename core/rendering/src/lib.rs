@@ -3,6 +3,7 @@
 use std::{
     borrow::Cow,
     collections::{HashMap, HashSet},
+    panic::{AssertUnwindSafe, catch_unwind},
     sync::Arc,
     sync::atomic::{AtomicUsize, Ordering},
 };
@@ -151,9 +152,16 @@ impl MessageRenderer {
     /// # Errors
     ///
     /// Returns [`RenderError::InvalidMessage`] when the input cannot be parsed
-    /// as an RFC 5322 message.
+    /// as an RFC 5322 message, also when the parser fails on it.
     pub fn render(
         &self,
+        raw_message: &[u8],
+        policy: RenderPolicy,
+    ) -> Result<RenderedMessage, RenderError> {
+        without_panics(|| Self::render_message(raw_message, policy))
+    }
+
+    fn render_message(
         raw_message: &[u8],
         policy: RenderPolicy,
     ) -> Result<RenderedMessage, RenderError> {
@@ -195,6 +203,13 @@ impl MessageRenderer {
             attachments_complete,
         })
     }
+}
+
+/// Runs [`MessageRenderer::render_message`] so that a parser bug on one
+/// malformed mail marks that mail unreadable instead of ending the caller,
+/// such as an account's sync.
+fn without_panics<T>(render: impl FnOnce() -> Result<T, RenderError>) -> Result<T, RenderError> {
+    catch_unwind(AssertUnwindSafe(render)).unwrap_or(Err(RenderError::InvalidMessage))
 }
 
 fn searchable_addresses(addresses: Option<&Address<'_>>) -> String {
@@ -614,9 +629,32 @@ mod tests {
 
     use super::{
         AttachmentDecodeError, BLOCKED_REMOTE_IMAGE_SCHEME, MAX_CACHED_ATTACHMENTS,
-        MessageRenderer, RenderPolicy, decode_attachment_part, has_safe_raster_dimensions,
-        sanitize_composed_html,
+        MessageRenderer, RenderError, RenderPolicy, decode_attachment_part,
+        has_safe_raster_dimensions, sanitize_composed_html, without_panics,
     };
+
+    #[test]
+    fn a_soft_line_break_right_before_the_boundary_still_renders() {
+        // mail-parser 0.11 subtracts below zero on a quoted-printable part
+        // whose soft line break runs straight into the next boundary.
+        let raw = b"From: a@example.org\r\nSubject: Broken\r\nMIME-Version: 1.0\r\n\
+Content-Type: multipart/mixed; boundary=b1\r\n\r\n--b1\r\n\
+Content-Type: text/plain\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n\
+=\n--b1--\r\n";
+
+        let rendered = MessageRenderer
+            .render(raw, RenderPolicy::default())
+            .expect("the malformed part does not hide the message");
+
+        assert_eq!(rendered.subject.as_deref(), Some("Broken"));
+    }
+
+    #[test]
+    fn a_panic_while_rendering_marks_the_message_unreadable() {
+        let result: Result<(), RenderError> = without_panics(|| panic!("parser bug"));
+
+        assert_eq!(result, Err(RenderError::InvalidMessage));
+    }
 
     const MULTIPART: &[u8] = br#"From: Anna <anna@example.org>
 To: Tim <tim@example.org>
