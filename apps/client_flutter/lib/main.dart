@@ -23,6 +23,7 @@ import 'features/contacts/contacts_workspace.dart';
 import 'features/dav/dav_account_dialog.dart';
 import 'features/mail/account_autodiscovery.dart';
 import 'features/mail/account_setup_detection.dart';
+import 'features/mail/attachment_viewer.dart';
 import 'features/mail/folder_tree.dart';
 import 'features/mail/mail_rules_dialog.dart';
 import 'features/mail/mail_data.dart';
@@ -1699,6 +1700,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       onUpdate: persistMessageUpdate,
       onMove: moveMessageFromWindow,
       onSaveAttachment: saveAttachment,
+      onOpenAttachment: openAttachment,
       onReloadContent: reloadMessageContent,
       linkActions: mailLinkActions,
     );
@@ -1739,6 +1741,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       onUpdate: persistMessageUpdate,
       onMove: moveMessageFromWindow,
       onSaveAttachment: saveAttachment,
+      onOpenAttachment: openAttachment,
       onReloadContent: reloadMessageContent,
       linkActions: mailLinkActions,
     );
@@ -1840,6 +1843,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       onUpdate: persistMessageUpdate,
       onMove: moveMessageFromWindow,
       onSaveAttachment: saveAttachment,
+      onOpenAttachment: openAttachment,
       onReloadContent: reloadMessageContent,
       linkActions: mailLinkActions,
     );
@@ -3838,6 +3842,34 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     );
   }
 
+  /// Opens [attachment] in the system's default app, such as Preview for
+  /// PDFs and pictures. Files that could run code are only saved.
+  Future<void> openAttachment(MailAttachmentData attachment) async {
+    final l10n = context.l10n;
+    if (attachmentMayRunCode(attachment.fileName)) {
+      showInformation(
+        l10n.attachmentBlockedTitle,
+        l10n.attachmentBlockedMessage(attachment.fileName),
+      );
+      return;
+    }
+    try {
+      final path = await attachmentViewPath(attachment.fileName);
+      await widget.mailDataSource.exportAttachment(attachment.id, path);
+      final opened = await openAttachmentFile(path);
+      if (!mounted || opened) return;
+      showInformation(
+        l10n.attachmentNotOpened,
+        l10n.attachmentNoViewer(attachment.fileName),
+      );
+    } on Object catch (error) {
+      if (!mounted) return;
+      if (!offerSignInAgain(error)) {
+        showInformation(l10n.attachmentNotOpened, error.toString());
+      }
+    }
+  }
+
   Future<void> saveAttachment(MailAttachmentData attachment) async {
     try {
       final destination = await getSaveLocation(
@@ -4431,6 +4463,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         onForward: forwardSelected,
         onEditDraft: editSelectedDraft,
         onSaveAttachment: saveAttachment,
+        onOpenAttachment: openAttachment,
         onReloadContent: reloadMessageContent,
         conversationKey: ValueKey(conversationSpace),
         loadConversation: (messageId) async {
@@ -7424,6 +7457,7 @@ class MailWorkspace extends StatelessWidget {
     required this.onForward,
     required this.onEditDraft,
     required this.onSaveAttachment,
+    this.onOpenAttachment,
     required this.onReloadContent,
     this.loadConversation,
     this.conversationKey,
@@ -7494,6 +7528,7 @@ class MailWorkspace extends StatelessWidget {
   final VoidCallback onForward;
   final VoidCallback onEditDraft;
   final ValueChanged<MailAttachmentData> onSaveAttachment;
+  final Future<void> Function(MailAttachmentData attachment)? onOpenAttachment;
   final Future<DemoMessage?> Function(DemoMessage message) onReloadContent;
 
   /// Loads the conversation of a message for the reading pane.
@@ -7660,6 +7695,7 @@ class MailWorkspace extends StatelessWidget {
                   onForward: onForward,
                   onEditDraft: onEditDraft,
                   onSaveAttachment: onSaveAttachment,
+                  onOpenAttachment: onOpenAttachment,
                   onReloadContent: onReloadContent,
                   loadConversation: loadConversation,
                   conversationKey: conversationKey,
@@ -9651,6 +9687,7 @@ class ReadingPane extends StatefulWidget {
     required this.onForward,
     required this.onEditDraft,
     required this.onSaveAttachment,
+    this.onOpenAttachment,
     this.onReloadContent,
     this.loadConversation,
     this.conversationKey,
@@ -9682,6 +9719,9 @@ class ReadingPane extends StatefulWidget {
   final VoidCallback onForward;
   final VoidCallback onEditDraft;
   final ValueChanged<MailAttachmentData> onSaveAttachment;
+
+  /// Opens an attachment for viewing; without it, a click saves.
+  final Future<void> Function(MailAttachmentData attachment)? onOpenAttachment;
   final Future<DemoMessage?> Function(DemoMessage message)? onReloadContent;
   final double zoom;
 
@@ -9811,6 +9851,7 @@ class _ReadingPaneState extends State<ReadingPane> {
                         MessageAttachments(
                           message: current,
                           onSave: onSaveAttachment,
+                          onOpen: widget.onOpenAttachment,
                         ),
                         if (widget.loadConversation case final load?)
                           ConversationPanel(

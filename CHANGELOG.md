@@ -119,6 +119,12 @@ section of the tagged version into the GitHub Release notes.
 
 ### Changed
 
+- A click on an attachment opens it in the system's default app, such as
+  Preview for PDFs and pictures; one still on the server is fetched first,
+  with a spinner on its card. The arrow next to the card offers "Open" and
+  "Save As …". Files that could run programs (`.app`, `.command`, `.pkg`,
+  `.exe` and the like) are not opened, only saved. Opened copies are kept
+  in the app's temporary folder and removed at the next start.
 - Links in a mail open on click: web and phone links in the system's
   browser or app, `mailto:` links in a new mail. Other kinds of links stay
   blocked with a notice. Hovering a link shows where it leads at the bottom

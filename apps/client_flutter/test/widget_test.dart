@@ -17,6 +17,7 @@ import 'package:maicenta/build_version.dart';
 import 'package:maicenta/features/about/about_dialog.dart';
 import 'package:maicenta/features/mail/account_autodiscovery.dart';
 import 'package:maicenta/features/mail/account_setup_detection.dart';
+import 'package:maicenta/features/mail/attachment_viewer.dart';
 import 'package:maicenta/features/mail/mail_data.dart';
 import 'package:maicenta/features/mail/mail_links.dart';
 import 'package:maicenta/features/mail/message_origin.dart';
@@ -489,6 +490,169 @@ void main() {
       await tester.pumpAndSettle();
       expect(origin('filed', 'work · Archiv'), findsOneWidget);
     });
+  });
+
+  group('opening attachments', () {
+    const account = MailAccountConfig(
+      id: 'account.work',
+      displayName: 'Work',
+      email: 'me@example.org',
+      imapHost: 'imap.example.org',
+      imapPort: 993,
+      imapSecurity: 'tls',
+      imapUsername: 'me@example.org',
+      smtpHost: 'smtp.example.org',
+      smtpPort: 587,
+      smtpSecurity: 'starttls',
+      smtpUsername: 'me@example.org',
+    );
+    MailAttachmentData file(String name) => MailAttachmentData(
+      id: 'attachment.$name',
+      fileName: name,
+      contentType: 'application/octet-stream',
+      sizeBytes: 2048,
+      availableLocally: true,
+    );
+    RecordingMailDataSource dataSource(List<MailAttachmentData> files) =>
+        RecordingMailDataSource(
+          configuredAccounts: const [account],
+          configuredFolders: const [
+            MailFolder(
+              id: 'work.inbox',
+              accountId: 'account.work',
+              displayName: 'Posteingang',
+              role: 'inbox',
+              unreadCount: 0,
+              totalCount: 1,
+            ),
+          ],
+          configuredFavoriteFolderIds: const ['work.inbox'],
+          configuredMessages: [
+            DemoMessage(
+              id: 'with-files',
+              accountId: 'account.work',
+              mailboxId: 'work.inbox',
+              sender: 'Anna',
+              email: 'anna@example.org',
+              subject: 'Unterlagen',
+              preview: 'Anbei',
+              body: '<p>Anbei</p>',
+              plainText: 'Anbei',
+              time: '10:00',
+              hasAttachment: true,
+              attachments: files,
+            ),
+          ],
+        );
+
+    late Directory viewRoot;
+    late List<Uri> launched;
+    setUp(() {
+      viewRoot = Directory.systemTemp.createTempSync('maicenta-view-test');
+      launched = [];
+      attachmentViewRoot = () async => viewRoot;
+      attachmentLauncher = (uri) async {
+        launched.add(uri);
+        return true;
+      };
+    });
+    tearDown(() {
+      attachmentViewRoot = () async => viewRoot;
+      attachmentLauncher = (_) async => false;
+      if (viewRoot.existsSync()) viewRoot.deleteSync(recursive: true);
+    });
+
+    Future<void> pumpApp(
+      WidgetTester tester,
+      RecordingMailDataSource source,
+    ) async {
+      tester.view.physicalSize = const Size(1600, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(MaicentaApp(mailDataSource: source));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('folder-work.inbox')));
+      await tester.pumpAndSettle();
+    }
+
+    // Opening writes a real file; real time has to pass between frames.
+    Future<void> settleOpening(WidgetTester tester) async {
+      for (var i = 0; i < 40; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+        if (launched.isNotEmpty &&
+            find.byType(CircularProgressIndicator).evaluate().isEmpty) {
+          break;
+        }
+      }
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a click opens the attachment in the default app', (
+      tester,
+    ) async {
+      final source = dataSource([file('Rechnung.pdf')]);
+      await pumpApp(tester, source);
+
+      await tester.tap(
+        find.byKey(const Key('message-attachment-attachment.Rechnung.pdf')),
+      );
+      await settleOpening(tester);
+
+      final exported = source.exportedAttachments.single;
+      expect(exported.attachmentId, 'attachment.Rechnung.pdf');
+      expect(exported.destinationPath, startsWith(viewRoot.path));
+      expect(exported.destinationPath, endsWith('Rechnung.pdf'));
+      expect(launched, [Uri.file(exported.destinationPath)]);
+    });
+
+    testWidgets('a file that could run code is not opened', (tester) async {
+      final source = dataSource([file('Rechnung.pdf.command')]);
+      await pumpApp(tester, source);
+
+      await tester.tap(
+        find.byKey(
+          const Key('message-attachment-attachment.Rechnung.pdf.command'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(source.exportedAttachments, isEmpty);
+      expect(launched, isEmpty);
+      expect(find.text('Anhang wird nicht geöffnet'), findsOneWidget);
+    });
+
+    testWidgets('the arrow menu offers opening and saving', (tester) async {
+      final source = dataSource([file('Foto.jpg')]);
+      await pumpApp(tester, source);
+
+      await tester.tap(
+        find.byKey(const Key('message-attachment-menu-attachment.Foto.jpg')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('attachment-action-open')), findsOneWidget);
+      expect(find.byKey(const Key('attachment-action-save')), findsOneWidget);
+      expect(find.text('Speichern unter …'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('attachment-action-open')));
+      await settleOpening(tester);
+      expect(launched, hasLength(1));
+    });
+  });
+
+  test('recognizes attachments that could run code', () {
+    expect(attachmentMayRunCode('Rechnung.pdf'), isFalse);
+    expect(attachmentMayRunCode('Foto.JPG'), isFalse);
+    expect(attachmentMayRunCode('Rechnung.pdf.command'), isTrue);
+    expect(attachmentMayRunCode('Setup.EXE'), isTrue);
+    expect(attachmentMayRunCode('installer.pkg'), isTrue);
+    expect(attachmentMayRunCode('README'), isFalse);
+    expect(safeAttachmentFileName('../../etc/passwd'), '_.._etc_passwd');
+    expect(safeAttachmentFileName('...'), 'attachment');
+    expect(safeAttachmentFileName('Bericht: Q4.pdf'), 'Bericht_ Q4.pdf');
   });
 
   group('replies, forwards and conversations', () {
@@ -3853,7 +4017,11 @@ void main() {
     );
 
     expect(find.text('application/zip · 4.0 KB · Auf Server'), findsOneWidget);
-    expect(find.byIcon(Icons.cloud_download_outlined), findsOneWidget);
+    await tester.tap(
+      find.byKey(const Key('message-attachment-menu-attachment.server')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Vom Server laden und speichern …'), findsOneWidget);
   });
 
   testWidgets('renders a resolved inline image from memory', (tester) async {

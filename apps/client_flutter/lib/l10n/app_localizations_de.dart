@@ -862,6 +862,31 @@ class AppLocalizationsDe extends AppLocalizations {
   String get mailLinkAddressCopied => 'E-Mail-Adresse kopiert';
 
   @override
+  String get attachmentOpen => 'Öffnen';
+
+  @override
+  String get attachmentDownloadAndOpen => 'Vom Server laden und öffnen';
+
+  @override
+  String get attachmentMoreActions => 'Weitere Aktionen';
+
+  @override
+  String get attachmentNotOpened => 'Anhang konnte nicht geöffnet werden';
+
+  @override
+  String attachmentNoViewer(String fileName) {
+    return 'Für „$fileName“ ist keine App zum Öffnen eingerichtet. Speichern Sie die Datei über den Pfeil daneben.';
+  }
+
+  @override
+  String get attachmentBlockedTitle => 'Anhang wird nicht geöffnet';
+
+  @override
+  String attachmentBlockedMessage(String fileName) {
+    return '„$fileName“ kann beim Öffnen Programme ausführen und wird deshalb nicht direkt geöffnet. Wenn Sie dem Absender vertrauen, speichern Sie die Datei über den Pfeil daneben.';
+  }
+
+  @override
   String get messageMarkRead => 'Als gelesen markieren';
 
   @override

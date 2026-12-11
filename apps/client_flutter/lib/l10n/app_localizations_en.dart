@@ -873,6 +873,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mailLinkAddressCopied => 'Email address copied';
 
   @override
+  String get attachmentOpen => 'Open';
+
+  @override
+  String get attachmentDownloadAndOpen => 'Download and open';
+
+  @override
+  String get attachmentMoreActions => 'More actions';
+
+  @override
+  String get attachmentNotOpened => 'Attachment could not be opened';
+
+  @override
+  String attachmentNoViewer(String fileName) {
+    return 'No app is set up to open “$fileName”. Save the file with the arrow next to it.';
+  }
+
+  @override
+  String get attachmentBlockedTitle => 'Attachment not opened';
+
+  @override
+  String attachmentBlockedMessage(String fileName) {
+    return '“$fileName” can run programs when opened, so it is not opened directly. If you trust the sender, save the file with the arrow next to it.';
+  }
+
+  @override
   String get messageMarkRead => 'Mark as Read';
 
   @override

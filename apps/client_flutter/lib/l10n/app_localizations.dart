@@ -1494,6 +1494,48 @@ abstract class AppLocalizations {
   /// **'E-Mail-Adresse kopiert'**
   String get mailLinkAddressCopied;
 
+  /// No description provided for @attachmentOpen.
+  ///
+  /// In de, this message translates to:
+  /// **'Öffnen'**
+  String get attachmentOpen;
+
+  /// No description provided for @attachmentDownloadAndOpen.
+  ///
+  /// In de, this message translates to:
+  /// **'Vom Server laden und öffnen'**
+  String get attachmentDownloadAndOpen;
+
+  /// No description provided for @attachmentMoreActions.
+  ///
+  /// In de, this message translates to:
+  /// **'Weitere Aktionen'**
+  String get attachmentMoreActions;
+
+  /// No description provided for @attachmentNotOpened.
+  ///
+  /// In de, this message translates to:
+  /// **'Anhang konnte nicht geöffnet werden'**
+  String get attachmentNotOpened;
+
+  /// No description provided for @attachmentNoViewer.
+  ///
+  /// In de, this message translates to:
+  /// **'Für „{fileName}“ ist keine App zum Öffnen eingerichtet. Speichern Sie die Datei über den Pfeil daneben.'**
+  String attachmentNoViewer(String fileName);
+
+  /// No description provided for @attachmentBlockedTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Anhang wird nicht geöffnet'**
+  String get attachmentBlockedTitle;
+
+  /// No description provided for @attachmentBlockedMessage.
+  ///
+  /// In de, this message translates to:
+  /// **'„{fileName}“ kann beim Öffnen Programme ausführen und wird deshalb nicht direkt geöffnet. Wenn Sie dem Absender vertrauen, speichern Sie die Datei über den Pfeil daneben.'**
+  String attachmentBlockedMessage(String fileName);
+
   /// No description provided for @messageMarkRead.
   ///
   /// In de, this message translates to:
