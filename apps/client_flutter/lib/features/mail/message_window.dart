@@ -25,6 +25,7 @@ Future<void> showMessageWindow(
   required Future<void> Function(MailAttachmentData attachment)
   onSaveAttachment,
   required Future<DemoMessage?> Function(DemoMessage message) onReloadContent,
+  Future<void> Function(MailAttachmentData attachment)? onOpenAttachment,
   MailLinkActions? linkActions,
 }) {
   return showMaicentaDialog<void>(
@@ -41,6 +42,7 @@ Future<void> showMessageWindow(
         onUpdate: onUpdate,
         onMove: onMove,
         onSaveAttachment: onSaveAttachment,
+        onOpenAttachment: onOpenAttachment,
         onReloadContent: onReloadContent,
         linkActions: linkActions,
       ),
@@ -60,6 +62,7 @@ class _MessageWindow extends StatefulWidget {
     required this.onMove,
     required this.onSaveAttachment,
     required this.onReloadContent,
+    this.onOpenAttachment,
     this.linkActions,
   });
 
@@ -74,6 +77,7 @@ class _MessageWindow extends StatefulWidget {
   final Future<void> Function(MailAttachmentData attachment) onSaveAttachment;
   final Future<DemoMessage?> Function(DemoMessage message) onReloadContent;
   final MailLinkActions? linkActions;
+  final Future<void> Function(MailAttachmentData attachment)? onOpenAttachment;
 
   @override
   State<_MessageWindow> createState() => _MessageWindowState();
@@ -592,6 +596,7 @@ class _MessageWindowState extends State<_MessageWindow> {
                 key: const Key('message-window-attachments'),
                 message: message,
                 onSave: widget.onSaveAttachment,
+                onOpen: widget.onOpenAttachment,
               ),
             ],
           ),

@@ -516,6 +516,27 @@
   "mailLinkCopyAddress": "E-Mail-Adresse kopieren",
   "mailLinkCopied": "Link kopiert",
   "mailLinkAddressCopied": "E-Mail-Adresse kopiert",
+  "attachmentOpen": "Öffnen",
+  "attachmentDownloadAndOpen": "Vom Server laden und öffnen",
+  "attachmentMoreActions": "Weitere Aktionen",
+  "attachmentNotOpened": "Anhang konnte nicht geöffnet werden",
+  "attachmentNoViewer": "Für „{fileName}“ ist keine App zum Öffnen eingerichtet. Speichern Sie die Datei über den Pfeil daneben.",
+  "@attachmentNoViewer": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "attachmentBlockedTitle": "Anhang wird nicht geöffnet",
+  "attachmentBlockedMessage": "„{fileName}“ kann beim Öffnen Programme ausführen und wird deshalb nicht direkt geöffnet. Wenn Sie dem Absender vertrauen, speichern Sie die Datei über den Pfeil daneben.",
+  "@attachmentBlockedMessage": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
   "messageMarkRead": "Als gelesen markieren",
   "messageMarkUnread": "Als ungelesen markieren",
   "messageClearFlag": "Nachverfolgung löschen",
