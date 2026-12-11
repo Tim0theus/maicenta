@@ -487,6 +487,35 @@
       }
     }
   },
+  "mailLinkInvalid": "Ungültiger Link: {url}",
+  "@mailLinkInvalid": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "mailLinkBlocked": "Dieser Link-Typ wird aus Sicherheitsgründen nicht geöffnet: {url}",
+  "@mailLinkBlocked": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "mailLinkNotOpened": "Der Link konnte nicht geöffnet werden: {url}",
+  "@mailLinkNotOpened": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "mailLinkOpen": "Link öffnen",
+  "mailLinkCopy": "Link kopieren",
+  "mailLinkCopyAddress": "E-Mail-Adresse kopieren",
+  "mailLinkCopied": "Link kopiert",
+  "mailLinkAddressCopied": "E-Mail-Adresse kopiert",
   "messageMarkRead": "Als gelesen markieren",
   "messageMarkUnread": "Als ungelesen markieren",
   "messageClearFlag": "Nachverfolgung löschen",
@@ -560,14 +589,6 @@
   "readingReloadContent": "Inhalt erneut laden",
   "readingOnlyRemoteImages": "Diese Nachricht enthält keinen lokal darstellbaren Text. Sie besteht möglicherweise nur aus externen Bildern.",
   "readingNoLocalText": "Für diese Nachricht ist kein darstellbarer Text lokal gespeichert. Der Inhalt kann erneut vom Mailserver geladen werden.",
-  "readingExternalLinkNotOpened": "Externer Link wurde nicht automatisch geöffnet: {url}",
-  "@readingExternalLinkNotOpened": {
-    "placeholders": {
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "readingAttachmentDetails": "{type} · {size}",
   "@readingAttachmentDetails": {
     "placeholders": {
@@ -1409,14 +1430,6 @@
   "messageWindowReloadContent": "Inhalt erneut laden",
   "messageWindowOnlyExternalImages": "Diese Nachricht enthält keinen lokal darstellbaren Text. Sie besteht möglicherweise nur aus externen Bildern.",
   "messageWindowNoLocalText": "Für diese Nachricht ist kein darstellbarer Text lokal gespeichert. Der Inhalt kann erneut vom Mailserver geladen werden.",
-  "messageWindowExternalLinkBlocked": "Externer Link blockiert: {url}",
-  "@messageWindowExternalLinkBlocked": {
-    "placeholders": {
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "messageWindowStatusUnread": "Ungelesen",
   "messageWindowStatusRead": "Gelesen",
   "aliasesInvalidAddress": "„{address}“ ist keine gültige E-Mail-Adresse.",

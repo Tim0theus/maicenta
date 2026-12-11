@@ -843,6 +843,36 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String mailLinkInvalid(String url) {
+    return 'Invalid link: $url';
+  }
+
+  @override
+  String mailLinkBlocked(String url) {
+    return 'This kind of link is not opened for your safety: $url';
+  }
+
+  @override
+  String mailLinkNotOpened(String url) {
+    return 'The link could not be opened: $url';
+  }
+
+  @override
+  String get mailLinkOpen => 'Open Link';
+
+  @override
+  String get mailLinkCopy => 'Copy Link';
+
+  @override
+  String get mailLinkCopyAddress => 'Copy Email Address';
+
+  @override
+  String get mailLinkCopied => 'Link copied';
+
+  @override
+  String get mailLinkAddressCopied => 'Email address copied';
+
+  @override
   String get messageMarkRead => 'Mark as Read';
 
   @override
@@ -956,11 +986,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get readingNoLocalText =>
       'No displayable text is stored locally for this message. The content can be reloaded from the mail server.';
-
-  @override
-  String readingExternalLinkNotOpened(String url) {
-    return 'External link was not opened automatically: $url';
-  }
 
   @override
   String readingAttachmentDetails(String type, String size) {
@@ -2208,11 +2233,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get messageWindowNoLocalText =>
       'No displayable text is stored locally for this message. The content can be loaded again from the mail server.';
-
-  @override
-  String messageWindowExternalLinkBlocked(String url) {
-    return 'External link blocked: $url';
-  }
 
   @override
   String get messageWindowStatusUnread => 'Unread';

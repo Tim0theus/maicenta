@@ -26,6 +26,7 @@ import 'features/mail/account_setup_detection.dart';
 import 'features/mail/folder_tree.dart';
 import 'features/mail/mail_rules_dialog.dart';
 import 'features/mail/mail_data.dart';
+import 'features/mail/mail_links.dart';
 import 'features/mail/mailbox_labels.dart';
 import 'features/mail/message_attachments.dart';
 import 'features/mail/message_origin.dart';
@@ -1699,8 +1700,21 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       onMove: moveMessageFromWindow,
       onSaveAttachment: saveAttachment,
       onReloadContent: reloadMessageContent,
+      linkActions: mailLinkActions,
     );
   }
+
+  /// Links in mails: `mailto:` opens a new mail here, web links the browser.
+  MailLinkActions get mailLinkActions => MailLinkActions(
+    composeTo: (to, subject) async => handleComposeResult(
+      await showComposeWindow(
+        context,
+        initialTo: to,
+        initialSubject: subject ?? '',
+        senders: composeSenders(mailAccounts),
+      ),
+    ),
+  );
 
   /// Opens a message of the reading pane's conversation in its own window.
   /// A message from a folder page not loaded yet joins the list, so reading
@@ -1726,6 +1740,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       onMove: moveMessageFromWindow,
       onSaveAttachment: saveAttachment,
       onReloadContent: reloadMessageContent,
+      linkActions: mailLinkActions,
     );
   }
 
@@ -1826,6 +1841,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       onMove: moveMessageFromWindow,
       onSaveAttachment: saveAttachment,
       onReloadContent: reloadMessageContent,
+      linkActions: mailLinkActions,
     );
   }
 
@@ -4430,6 +4446,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         },
         onOpenConversationMessage: (message) =>
             unawaited(openConversationMessage(message)),
+        linkActions: mailLinkActions,
         onAccountSettings: showAccountSettings,
         onNewFolder: createFolder,
         paneWidths: paneWidths,
@@ -7411,6 +7428,7 @@ class MailWorkspace extends StatelessWidget {
     this.loadConversation,
     this.conversationKey,
     this.onOpenConversationMessage,
+    this.linkActions,
     required this.onAccountSettings,
     required this.onNewFolder,
     this.onFolderContextAction,
@@ -7482,6 +7500,9 @@ class MailWorkspace extends StatelessWidget {
   final Future<List<DemoMessage>> Function(String messageId)? loadConversation;
   final Key? conversationKey;
   final ValueChanged<DemoMessage>? onOpenConversationMessage;
+
+  /// Opens links in the shown mail; see [ReadingPane.linkActions].
+  final MailLinkActions? linkActions;
   final VoidCallback onAccountSettings;
   final VoidCallback onNewFolder;
 
@@ -7643,6 +7664,7 @@ class MailWorkspace extends StatelessWidget {
                   loadConversation: loadConversation,
                   conversationKey: conversationKey,
                   onOpenConversationMessage: onOpenConversationMessage,
+                  linkActions: linkActions,
                   folders: folders,
                   zoom: readingZoom,
                 ),
@@ -9636,9 +9658,14 @@ class ReadingPane extends StatefulWidget {
     this.folders = const [],
     required this.zoom,
     this.account,
+    this.linkActions,
   });
 
   final DemoMessage? message;
+
+  /// Opens links of the mail; without it, web links still open outside the
+  /// app and `mailto:` links in the system's mail app.
+  final MailLinkActions? linkActions;
 
   /// Loads visible cached messages of a conversation; `null` hides it.
   final Future<List<DemoMessage>> Function(String messageId)? loadConversation;
@@ -9666,6 +9693,15 @@ class _ReadingPaneState extends State<ReadingPane> {
   bool externalImagesAllowed = false;
   bool loadingRemoteContent = false;
 
+  /// The target of the link under the mouse.
+  final hoveredLink = HoveredLink();
+
+  @override
+  void dispose() {
+    hoveredLink.dispose();
+    super.dispose();
+  }
+
   /// The user's light or dark background choice for this message.
   bool? lightBodyChoice;
 
@@ -9676,6 +9712,7 @@ class _ReadingPaneState extends State<ReadingPane> {
       externalImagesAllowed = false;
       loadingRemoteContent = false;
       lightBodyChoice = null;
+      hoveredLink.value = null;
     }
   }
 
@@ -9743,150 +9780,173 @@ class _ReadingPaneState extends State<ReadingPane> {
     return Container(
       key: const Key('reading-pane'),
       color: MaicentaPalette.of(context).window,
-      child: SingleChildScrollView(
-        key: const Key('reading-pane-scroll'),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 16, 11),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: SingleChildScrollView(
+              key: const Key('reading-pane-scroll'),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    current.subject,
-                    style: TextStyle(
-                      fontSize: 19 * zoom,
-                      fontWeight: FontWeight.w500,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 16, 11),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          current.subject,
+                          style: TextStyle(
+                            fontSize: 19 * zoom,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 13),
+                        _ReadingMessageHeader(
+                          message: current,
+                          account: widget.account,
+                          onReply: onReply,
+                          onForward: onForward,
+                          onEditDraft: onEditDraft,
+                        ),
+                        MessageAttachments(
+                          message: current,
+                          onSave: onSaveAttachment,
+                        ),
+                        if (widget.loadConversation case final load?)
+                          ConversationPanel(
+                            key: widget.conversationKey,
+                            message: current,
+                            folders: widget.folders,
+                            load: load,
+                            onOpen: widget.onOpenConversationMessage,
+                          ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 13),
-                  _ReadingMessageHeader(
-                    message: current,
-                    account: widget.account,
-                    onReply: onReply,
-                    onForward: onForward,
-                    onEditDraft: onEditDraft,
-                  ),
-                  MessageAttachments(
-                    message: current,
-                    onSave: onSaveAttachment,
-                  ),
-                  if (widget.loadConversation case final load?)
-                    ConversationPanel(
-                      key: widget.conversationKey,
-                      message: current,
-                      folders: widget.folders,
-                      load: load,
-                      onOpen: widget.onOpenConversationMessage,
+                  const Divider(height: 1),
+                  Container(
+                    color: MaicentaPalette.of(context).chrome,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 5,
                     ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            Container(
-              color: MaicentaPalette.of(context).chrome,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
-              constraints: const BoxConstraints(minHeight: 27),
-              child: Row(
-                children: [
-                  Icon(
-                    current.draft
-                        ? Icons.edit_note_outlined
-                        : Icons.shield_outlined,
-                    size: 16,
-                    color: MaicentaApp.primaryBlue,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      current.draft
-                          ? current.editableDraft
-                                ? current.draftSynchronized
-                                      ? l10n.readingImapDraftSynced
-                                      : l10n.readingLocalDraftPending
-                                : l10n.readingServerDraft
-                          : externalImagesAllowed
-                          ? l10n.readingSafeHtmlImagesLoaded
-                          : blockedRemoteImages
-                          ? l10n.readingSafeHtmlImagesBlocked
-                          : l10n.readingSafeHtmlContentBlocked,
-                      style: const TextStyle(fontSize: 11),
+                    constraints: const BoxConstraints(minHeight: 27),
+                    child: Row(
+                      children: [
+                        Icon(
+                          current.draft
+                              ? Icons.edit_note_outlined
+                              : Icons.shield_outlined,
+                          size: 16,
+                          color: MaicentaApp.primaryBlue,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            current.draft
+                                ? current.editableDraft
+                                      ? current.draftSynchronized
+                                            ? l10n.readingImapDraftSynced
+                                            : l10n.readingLocalDraftPending
+                                      : l10n.readingServerDraft
+                                : externalImagesAllowed
+                                ? l10n.readingSafeHtmlImagesLoaded
+                                : blockedRemoteImages
+                                ? l10n.readingSafeHtmlImagesBlocked
+                                : l10n.readingSafeHtmlContentBlocked,
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                        ),
+                        if (canRequestRemoteContent) ...[
+                          const SizedBox(width: 8),
+                          TextButton.icon(
+                            key: const Key('reading-load-external-content'),
+                            onPressed: loadingRemoteContent
+                                ? null
+                                : () => showExternalContent(current),
+                            icon: loadingRemoteContent
+                                ? const SizedBox.square(
+                                    dimension: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.image_outlined, size: 16),
+                            label: Text(
+                              blockedRemoteImages || unresolvedImages
+                                  ? l10n.readingLoadImages
+                                  : l10n.readingReloadContent,
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                          ),
+                        ],
+                        MailBodyAppearanceToggle(
+                          light: lightBody,
+                          onChanged: (light) =>
+                              setState(() => lightBodyChoice = light),
+                        ),
+                      ],
                     ),
                   ),
-                  if (canRequestRemoteContent) ...[
-                    const SizedBox(width: 8),
-                    TextButton.icon(
-                      key: const Key('reading-load-external-content'),
-                      onPressed: loadingRemoteContent
-                          ? null
-                          : () => showExternalContent(current),
-                      icon: loadingRemoteContent
-                          ? const SizedBox.square(
-                              dimension: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.image_outlined, size: 16),
-                      label: Text(
-                        blockedRemoteImages || unresolvedImages
-                            ? l10n.readingLoadImages
-                            : l10n.readingReloadContent,
-                        style: const TextStyle(fontSize: 11),
+                  if (!hasVisibleText && !externalImagesAllowed)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(22, 18, 28, 0),
+                      child: Text(
+                        blockedRemoteImages
+                            ? l10n.readingOnlyRemoteImages
+                            : l10n.readingNoLocalText,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: MaicentaPalette.of(context).mutedText,
+                        ),
                       ),
                     ),
-                  ],
-                  MailBodyAppearanceToggle(
+                  MailBodySurface(
                     light: lightBody,
-                    onChanged: (light) =>
-                        setState(() => lightBodyChoice = light),
+                    padding: const EdgeInsets.fromLTRB(22, 22, 28, 28),
+                    child: SelectionArea(
+                      child: HtmlWidget(
+                        key: const Key('sanitized-html-body'),
+                        relaxMailTableSizing(
+                          lightBody
+                              ? current.body
+                              : withoutMailColors(current.body),
+                        ),
+                        factoryBuilder: () => SafeMailWidgetFactory(
+                          allowRemoteImages: () => externalImagesAllowed,
+                          hoveredLink: hoveredLink,
+                          onLinkMenu: (url, position) => showMailLinkMenu(
+                            context,
+                            url: url,
+                            position: position,
+                            actions: widget.linkActions,
+                          ),
+                        ),
+                        rebuildTriggers: [
+                          externalImagesAllowed,
+                          current.body,
+                          lightBody,
+                        ],
+                        textStyle: TextStyle(fontSize: 13 * zoom, height: 1.48),
+                        onTapUrl: (url) =>
+                            openMailLink(context, url, widget.linkActions),
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
-            if (!hasVisibleText && !externalImagesAllowed)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(22, 18, 28, 0),
-                child: Text(
-                  blockedRemoteImages
-                      ? l10n.readingOnlyRemoteImages
-                      : l10n.readingNoLocalText,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: MaicentaPalette.of(context).mutedText,
-                  ),
-                ),
-              ),
-            MailBodySurface(
-              light: lightBody,
-              padding: const EdgeInsets.fromLTRB(22, 22, 28, 28),
-              child: SelectionArea(
-                child: HtmlWidget(
-                  key: const Key('sanitized-html-body'),
-                  relaxMailTableSizing(
-                    lightBody ? current.body : withoutMailColors(current.body),
-                  ),
-                  factoryBuilder: () => SafeMailWidgetFactory(
-                    allowRemoteImages: () => externalImagesAllowed,
-                  ),
-                  rebuildTriggers: [
-                    externalImagesAllowed,
-                    current.body,
-                    lightBody,
-                  ],
-                  textStyle: TextStyle(fontSize: 13 * zoom, height: 1.48),
-                  onTapUrl: (url) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(l10n.readingExternalLinkNotOpened(url)),
-                      ),
-                    );
-                    return true;
-                  },
-                ),
-              ),
+          ),
+          Positioned(
+            left: 10,
+            right: 10,
+            bottom: 10,
+            child: Align(
+              alignment: Alignment.bottomLeft,
+              child: LinkTargetBar(hoveredLink: hoveredLink),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

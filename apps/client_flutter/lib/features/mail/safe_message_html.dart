@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
@@ -225,9 +226,99 @@ class MailBodyAppearanceToggle extends StatelessWidget {
 /// allowed. Even then, only the HTTP(S) URL encoded by the trusted Rust
 /// renderer is accepted; arbitrary or malformed schemes remain disabled.
 class SafeMailWidgetFactory extends WidgetFactory {
-  SafeMailWidgetFactory({required this.allowRemoteImages});
+  SafeMailWidgetFactory({
+    required this.allowRemoteImages,
+    this.hoveredLink,
+    this.onLinkMenu,
+  });
 
   final bool Function() allowRemoteImages;
+
+  /// Set to the target of the link under the mouse, `null` off links.
+  final ValueNotifier<String?>? hoveredLink;
+
+  /// Opens the context menu of a link at a right-click.
+  final void Function(String url, Offset position)? onLinkMenu;
+
+  /// The target of each link recognizer, for hover and right-click.
+  final _linkTargets = Expando<String>('link target');
+
+  @override
+  GestureRecognizer? buildGestureRecognizer(
+    BuildTree tree, {
+    GestureTapCallback? onTap,
+  }) {
+    final recognizer = super.buildGestureRecognizer(tree, onTap: onTap);
+    final href = tree.element.attributes['href'];
+    if (recognizer is TapGestureRecognizer && href != null) {
+      final url = urlFull(href) ?? href;
+      _linkTargets[recognizer] = url;
+      if (onLinkMenu case final menu?) {
+        recognizer.onSecondaryTapUp = (details) =>
+            menu(url, details.globalPosition);
+      }
+    }
+    return recognizer;
+  }
+
+  @override
+  InlineSpan? buildTextSpan({
+    List<InlineSpan>? children,
+    GestureRecognizer? recognizer,
+    TextStyle? style,
+    String? text,
+  }) {
+    final span = super.buildTextSpan(
+      children: children,
+      recognizer: recognizer,
+      style: style,
+      text: text,
+    );
+    final url = recognizer == null ? null : _linkTargets[recognizer];
+    final hovered = hoveredLink;
+    if (url == null || hovered == null || span is! TextSpan) return span;
+    return TextSpan(
+      children: span.children,
+      mouseCursor: span.mouseCursor,
+      onEnter: (_) => hovered.value = url,
+      onExit: (_) {
+        if (hovered.value == url) hovered.value = null;
+      },
+      recognizer: span.recognizer,
+      style: span.style,
+      text: span.text,
+    );
+  }
+
+  /// Links around blocks, such as images and buttons built from tables.
+  @override
+  Widget? buildGestureDetector(
+    BuildTree tree,
+    Widget child,
+    GestureRecognizer recognizer,
+  ) {
+    if (recognizer is! TapGestureRecognizer) {
+      return super.buildGestureDetector(tree, child, recognizer);
+    }
+    final url = _linkTargets[recognizer];
+    final hovered = hoveredLink;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: url == null || hovered == null
+          ? null
+          : (_) => hovered.value = url,
+      onExit: url == null || hovered == null
+          ? null
+          : (_) {
+              if (hovered.value == url) hovered.value = null;
+            },
+      child: GestureDetector(
+        onTap: recognizer.onTap,
+        onSecondaryTapUp: recognizer.onSecondaryTapUp,
+        child: child,
+      ),
+    );
+  }
 
   @override
   ImageProvider? imageProviderFromNetwork(String url) {
@@ -273,6 +364,12 @@ class SafeMailWidgetFactory extends WidgetFactory {
   /// and the spacers the rest. Without the minimum width, the renderer
   /// measures the cells: spacers keep their width and the text column takes
   /// the remaining space, as in a browser.
+  ///
+  /// Only the outermost table scrolls sideways. Each scroll view is its own
+  /// selection area, and mail layouts nest tables deeply; from about six
+  /// levels on, dragging the mouse no longer selected any text. A nested
+  /// table gets the same unbounded width as in a scroll view, so it still
+  /// sizes its columns by content, and is clipped at the cell's edge.
   @override
   Widget? buildHorizontalScrollView(BuildTree tree, Widget child) {
     var table = child;
@@ -285,8 +382,24 @@ class SafeMailWidgetFactory extends WidgetFactory {
         child: table.child,
       );
     }
+    if (tree.element.localName == 'table' && isInsideTable(tree.element)) {
+      return UnconstrainedBox(
+        constrainedAxis: Axis.vertical,
+        alignment: AlignmentDirectional.centerStart,
+        clipBehavior: Clip.hardEdge,
+        child: table,
+      );
+    }
     return super.buildHorizontalScrollView(tree, table);
   }
+}
+
+/// Whether [element] sits inside another table.
+bool isInsideTable(dom.Element element) {
+  for (var parent = element.parent; parent != null; parent = parent.parent) {
+    if (parent.localName == 'table') return true;
+  }
+  return false;
 }
 
 final _fixedCssWidth = RegExp(
