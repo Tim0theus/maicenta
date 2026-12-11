@@ -3987,6 +3987,32 @@ void main() {
       expect(find.textContaining('aus Sicherheitsgründen'), findsOneWidget);
     });
 
+    testWidgets('opens web addresses written in a plain-text mail', (
+      tester,
+    ) async {
+      final launched = <Uri>[];
+      await pumpPane(
+        tester,
+        '<div style="font-family:Arial">Hallo,<br>'
+        'https://example.org/plan?a=1&amp;b=2<br>Gruß</div>',
+        actions: MailLinkActions(
+          composeTo: (to, subject) async {},
+          launch: (uri) async {
+            launched.add(uri);
+            return true;
+          },
+        ),
+      );
+
+      // The address is the middle of three lines.
+      await tester.tapAt(
+        onText(tester, 'Hallo,\nhttps://example.org/plan?a=1&b=2\nGruß'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(launched, [Uri.parse('https://example.org/plan?a=1&b=2')]);
+    });
+
     testWidgets('shows the target on hover and copies a link on right-click', (
       tester,
     ) async {

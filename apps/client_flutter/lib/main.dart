@@ -29,6 +29,7 @@ import 'features/mail/folder_tree.dart';
 import 'features/mail/mail_rules_dialog.dart';
 import 'features/mail/mail_data.dart';
 import 'features/mail/mail_links.dart';
+import 'features/mail/mail_text_links.dart';
 import 'features/mail/mailbox_labels.dart';
 import 'features/mail/message_attachments.dart';
 import 'features/mail/message_origin.dart';
@@ -10058,10 +10059,12 @@ class _ReadingPaneState extends State<ReadingPane> {
                     child: SelectionArea(
                       child: HtmlWidget(
                         key: const Key('sanitized-html-body'),
-                        relaxMailTableSizing(
-                          lightBody
-                              ? current.body
-                              : withoutMailColors(current.body),
+                        linkifyMailText(
+                          relaxMailTableSizing(
+                            lightBody
+                                ? current.body
+                                : withoutMailColors(current.body),
+                          ),
                         ),
                         factoryBuilder: () => SafeMailWidgetFactory(
                           allowRemoteImages: () => externalImagesAllowed,
