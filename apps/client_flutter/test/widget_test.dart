@@ -18,6 +18,7 @@ import 'package:maicenta/features/about/about_dialog.dart';
 import 'package:maicenta/features/mail/account_autodiscovery.dart';
 import 'package:maicenta/features/mail/account_setup_detection.dart';
 import 'package:maicenta/features/mail/mail_data.dart';
+import 'package:maicenta/features/mail/mail_links.dart';
 import 'package:maicenta/features/mail/message_origin.dart';
 import 'package:maicenta/features/mail/trash_button.dart';
 import 'package:maicenta/features/workspace/pane_resize_handle.dart';
@@ -3560,6 +3561,172 @@ void main() {
       find.byKey(const Key('message-attachment-attachment.test')),
     );
     expect(selectedAttachment, same(attachment));
+  });
+
+  group('text and links in a mail', () {
+    DemoMessage mailWith(String body) => DemoMessage(
+      id: 'message.links',
+      mailboxId: 'work.inbox',
+      accountId: 'account.work',
+      sender: 'Anna',
+      email: 'anna@example.org',
+      subject: 'Links',
+      preview: '',
+      body: body,
+      plainText: 'Text',
+      time: 'Jetzt',
+    );
+    Future<void> pumpPane(
+      WidgetTester tester,
+      String body, {
+      MailLinkActions? actions,
+    }) async {
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ReadingPane(
+              message: mailWith(body),
+              onReply: () {},
+              onForward: () {},
+              onEditDraft: () {},
+              onSaveAttachment: (_) {},
+              linkActions: actions,
+              zoom: 1,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    String? recordClipboard(WidgetTester tester, void Function(String?) set) {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            set((call.arguments as Map)['text'] as String?);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      return null;
+    }
+
+    Finder richText(String text) => find.descendant(
+      of: find.byKey(const Key('sanitized-html-body')),
+      matching: find.text(text, findRichText: true),
+    );
+    // A paragraph spans the pane; its short text sits at the left.
+    Offset onText(WidgetTester tester, String text) =>
+        tester.getRect(richText(text)).centerLeft + const Offset(8, 0);
+
+    testWidgets('selects text with the mouse in deeply nested tables', (
+      tester,
+    ) async {
+      String? copied;
+      recordClipboard(tester, (text) => copied = text);
+      var body = '<p>Sehr geehrter Herr</p>';
+      for (var depth = 0; depth < 8; depth++) {
+        body =
+            '<table width="100%"><tr><td align="center">$body</td></tr></table>';
+      }
+      await pumpPane(tester, body);
+
+      final rect = tester.getRect(richText('Sehr geehrter Herr'));
+      final drag = await tester.startGesture(
+        rect.centerLeft + const Offset(1, 0),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      await drag.moveTo(rect.center);
+      await tester.pump();
+      await drag.moveTo(rect.centerRight - const Offset(1, 0));
+      await tester.pump();
+      await drag.up();
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+      await tester.pumpAndSettle();
+
+      expect(copied, 'Sehr geehrter Herr');
+    });
+
+    testWidgets('opens web links outside and mailto links in a new mail', (
+      tester,
+    ) async {
+      final launched = <Uri>[];
+      final composed = <(String, String?)>[];
+      await pumpPane(
+        tester,
+        '<p><a href="https://example.org/flyer">Flyer</a></p>'
+        '<p><a href="mailto:info@example.org?subject=Frage">Schreiben</a></p>'
+        '<p><a href="javascript:alert(1)">Skript</a></p>',
+        actions: MailLinkActions(
+          composeTo: (to, subject) async => composed.add((to, subject)),
+          launch: (uri) async {
+            launched.add(uri);
+            return true;
+          },
+        ),
+      );
+
+      await tester.tapAt(onText(tester, 'Flyer'));
+      await tester.pumpAndSettle();
+      expect(launched, [Uri.parse('https://example.org/flyer')]);
+
+      await tester.tapAt(onText(tester, 'Schreiben'));
+      await tester.pumpAndSettle();
+      expect(composed, [('info@example.org', 'Frage')]);
+
+      await tester.tapAt(onText(tester, 'Skript'));
+      await tester.pumpAndSettle();
+      expect(launched, hasLength(1), reason: 'other schemes stay blocked');
+      expect(find.textContaining('aus Sicherheitsgründen'), findsOneWidget);
+    });
+
+    testWidgets('shows the target on hover and copies a link on right-click', (
+      tester,
+    ) async {
+      String? copied;
+      recordClipboard(tester, (text) => copied = text);
+      await pumpPane(
+        tester,
+        '<p><a href="https://example.org/flyer">Flyer</a></p>',
+      );
+      final link = onText(tester, 'Flyer');
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(link);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('mail-link-target')),
+          matching: find.text('https://example.org/flyer'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tapAt(link, buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      expect(find.text('Link öffnen'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('mail-link-copy')));
+      await tester.pumpAndSettle();
+      expect(copied, 'https://example.org/flyer');
+      expect(find.text('Link kopiert'), findsOneWidget);
+    });
   });
 
   testWidgets('keeps a compact reading pane scrollable without overflow', (

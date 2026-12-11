@@ -1446,6 +1446,54 @@ abstract class AppLocalizations {
   /// **'Konto: {account}'**
   String messageOriginAccountTooltip(String account);
 
+  /// No description provided for @mailLinkInvalid.
+  ///
+  /// In de, this message translates to:
+  /// **'Ungültiger Link: {url}'**
+  String mailLinkInvalid(String url);
+
+  /// No description provided for @mailLinkBlocked.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieser Link-Typ wird aus Sicherheitsgründen nicht geöffnet: {url}'**
+  String mailLinkBlocked(String url);
+
+  /// No description provided for @mailLinkNotOpened.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Link konnte nicht geöffnet werden: {url}'**
+  String mailLinkNotOpened(String url);
+
+  /// No description provided for @mailLinkOpen.
+  ///
+  /// In de, this message translates to:
+  /// **'Link öffnen'**
+  String get mailLinkOpen;
+
+  /// No description provided for @mailLinkCopy.
+  ///
+  /// In de, this message translates to:
+  /// **'Link kopieren'**
+  String get mailLinkCopy;
+
+  /// No description provided for @mailLinkCopyAddress.
+  ///
+  /// In de, this message translates to:
+  /// **'E-Mail-Adresse kopieren'**
+  String get mailLinkCopyAddress;
+
+  /// No description provided for @mailLinkCopied.
+  ///
+  /// In de, this message translates to:
+  /// **'Link kopiert'**
+  String get mailLinkCopied;
+
+  /// No description provided for @mailLinkAddressCopied.
+  ///
+  /// In de, this message translates to:
+  /// **'E-Mail-Adresse kopiert'**
+  String get mailLinkAddressCopied;
+
   /// No description provided for @messageMarkRead.
   ///
   /// In de, this message translates to:
@@ -1637,12 +1685,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Für diese Nachricht ist kein darstellbarer Text lokal gespeichert. Der Inhalt kann erneut vom Mailserver geladen werden.'**
   String get readingNoLocalText;
-
-  /// No description provided for @readingExternalLinkNotOpened.
-  ///
-  /// In de, this message translates to:
-  /// **'Externer Link wurde nicht automatisch geöffnet: {url}'**
-  String readingExternalLinkNotOpened(String url);
 
   /// No description provided for @readingAttachmentDetails.
   ///
@@ -3599,12 +3641,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Für diese Nachricht ist kein darstellbarer Text lokal gespeichert. Der Inhalt kann erneut vom Mailserver geladen werden.'**
   String get messageWindowNoLocalText;
-
-  /// No description provided for @messageWindowExternalLinkBlocked.
-  ///
-  /// In de, this message translates to:
-  /// **'Externer Link blockiert: {url}'**
-  String messageWindowExternalLinkBlocked(String url);
 
   /// No description provided for @messageWindowStatusUnread.
   ///

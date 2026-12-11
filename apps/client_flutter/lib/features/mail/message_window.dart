@@ -4,6 +4,7 @@ import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart
 import '../../app_theme.dart';
 import '../../l10n/l10n.dart';
 import 'mail_data.dart';
+import 'mail_links.dart';
 import 'mailbox_labels.dart';
 import 'message_attachments.dart';
 import 'safe_message_html.dart';
@@ -24,6 +25,7 @@ Future<void> showMessageWindow(
   required Future<void> Function(MailAttachmentData attachment)
   onSaveAttachment,
   required Future<DemoMessage?> Function(DemoMessage message) onReloadContent,
+  MailLinkActions? linkActions,
 }) {
   return showMaicentaDialog<void>(
     context: context,
@@ -40,6 +42,7 @@ Future<void> showMessageWindow(
         onMove: onMove,
         onSaveAttachment: onSaveAttachment,
         onReloadContent: onReloadContent,
+        linkActions: linkActions,
       ),
     ),
   );
@@ -57,6 +60,7 @@ class _MessageWindow extends StatefulWidget {
     required this.onMove,
     required this.onSaveAttachment,
     required this.onReloadContent,
+    this.linkActions,
   });
 
   final DemoMessage message;
@@ -69,6 +73,7 @@ class _MessageWindow extends StatefulWidget {
   final Future<bool> Function(DemoMessage message, String mailboxId) onMove;
   final Future<void> Function(MailAttachmentData attachment) onSaveAttachment;
   final Future<DemoMessage?> Function(DemoMessage message) onReloadContent;
+  final MailLinkActions? linkActions;
 
   @override
   State<_MessageWindow> createState() => _MessageWindowState();
@@ -85,10 +90,19 @@ class _MessageWindowState extends State<_MessageWindow> {
   /// The user's light or dark background choice for this message.
   bool? lightBodyChoice;
 
+  /// The target of the link under the mouse.
+  final hoveredLink = HoveredLink();
+
   @override
   void initState() {
     super.initState();
     message = widget.message;
+  }
+
+  @override
+  void dispose() {
+    hoveredLink.dispose();
+    super.dispose();
   }
 
   Future<void> updateMessage(DemoMessage updated) async {
@@ -622,57 +636,74 @@ class _MessageWindowState extends State<_MessageWindow> {
           ),
         ),
         Expanded(
-          child: SingleChildScrollView(
-            child: MailBodySurface(
-              light: lightBody,
-              padding: const EdgeInsets.fromLTRB(28, 24, 36, 32),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (!hasVisibleText && !externalImagesAllowed) ...[
-                    Text(
-                      blockedRemoteImages
-                          ? l10n.messageWindowOnlyExternalImages
-                          : l10n.messageWindowNoLocalText,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: MaicentaPalette.of(context).mutedText,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                  SelectionArea(
-                    child: HtmlWidget(
-                      key: const Key('message-window-html-body'),
-                      relaxMailTableSizing(
-                        lightBody
-                            ? message.body
-                            : withoutMailColors(message.body),
-                      ),
-                      factoryBuilder: () => SafeMailWidgetFactory(
-                        allowRemoteImages: () => externalImagesAllowed,
-                      ),
-                      rebuildTriggers: [
-                        externalImagesAllowed,
-                        message.body,
-                        lightBody,
-                      ],
-                      textStyle: TextStyle(fontSize: 13.5 * zoom, height: 1.5),
-                      onTapUrl: (url) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              l10n.messageWindowExternalLinkBlocked(url),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: SingleChildScrollView(
+                  child: MailBodySurface(
+                    light: lightBody,
+                    padding: const EdgeInsets.fromLTRB(28, 24, 36, 32),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (!hasVisibleText && !externalImagesAllowed) ...[
+                          Text(
+                            blockedRemoteImages
+                                ? l10n.messageWindowOnlyExternalImages
+                                : l10n.messageWindowNoLocalText,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: MaicentaPalette.of(context).mutedText,
                             ),
                           ),
-                        );
-                        return true;
-                      },
+                          const SizedBox(height: 16),
+                        ],
+                        SelectionArea(
+                          child: HtmlWidget(
+                            key: const Key('message-window-html-body'),
+                            relaxMailTableSizing(
+                              lightBody
+                                  ? message.body
+                                  : withoutMailColors(message.body),
+                            ),
+                            factoryBuilder: () => SafeMailWidgetFactory(
+                              allowRemoteImages: () => externalImagesAllowed,
+                              hoveredLink: hoveredLink,
+                              onLinkMenu: (url, position) => showMailLinkMenu(
+                                context,
+                                url: url,
+                                position: position,
+                                actions: widget.linkActions,
+                              ),
+                            ),
+                            rebuildTriggers: [
+                              externalImagesAllowed,
+                              message.body,
+                              lightBody,
+                            ],
+                            textStyle: TextStyle(
+                              fontSize: 13.5 * zoom,
+                              height: 1.5,
+                            ),
+                            onTapUrl: (url) =>
+                                openMailLink(context, url, widget.linkActions),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
+              Positioned(
+                left: 12,
+                right: 12,
+                bottom: 10,
+                child: Align(
+                  alignment: Alignment.bottomLeft,
+                  child: LinkTargetBar(hoveredLink: hoveredLink),
+                ),
+              ),
+            ],
           ),
         ),
       ],

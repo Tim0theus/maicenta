@@ -320,6 +320,14 @@
   "conversationOpen": "Open in its own window",
   "messageOriginTooltip": "Account: {account}\nFolder: {folder}",
   "messageOriginAccountTooltip": "Account: {account}",
+  "mailLinkInvalid": "Invalid link: {url}",
+  "mailLinkBlocked": "This kind of link is not opened for your safety: {url}",
+  "mailLinkNotOpened": "The link could not be opened: {url}",
+  "mailLinkOpen": "Open Link",
+  "mailLinkCopy": "Copy Link",
+  "mailLinkCopyAddress": "Copy Email Address",
+  "mailLinkCopied": "Link copied",
+  "mailLinkAddressCopied": "Email address copied",
   "messageMarkRead": "Mark as Read",
   "messageMarkUnread": "Mark as Unread",
   "messageClearFlag": "Clear Flag",
@@ -372,14 +380,6 @@
   "readingReloadContent": "Reload content",
   "readingOnlyRemoteImages": "This message contains no text that can be displayed locally. It may consist only of external images.",
   "readingNoLocalText": "No displayable text is stored locally for this message. The content can be reloaded from the mail server.",
-  "readingExternalLinkNotOpened": "External link was not opened automatically: {url}",
-  "@readingExternalLinkNotOpened": {
-    "placeholders": {
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "readingAttachmentDetails": "{type} · {size}",
   "@readingAttachmentDetails": {
     "placeholders": {
@@ -1026,14 +1026,6 @@
   "messageWindowReloadContent": "Reload content",
   "messageWindowOnlyExternalImages": "This message contains no text that can be displayed locally. It may consist only of external images.",
   "messageWindowNoLocalText": "No displayable text is stored locally for this message. The content can be loaded again from the mail server.",
-  "messageWindowExternalLinkBlocked": "External link blocked: {url}",
-  "@messageWindowExternalLinkBlocked": {
-    "placeholders": {
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "messageWindowStatusUnread": "Unread",
   "messageWindowStatusRead": "Read",
   "aliasesInvalidAddress": "“{address}” is not a valid email address.",
