@@ -375,41 +375,61 @@ void darkModeTests() {
   });
 
   group('deeply nested tables', () {
-    String nested(int depth, String inner) {
+    String wrapped(int depth, String inner) {
       var html = inner;
       for (var level = 0; level < depth; level++) {
         html =
             '<table width="100%" bgcolor="#eeeeee" cellpadding="4">'
-            '<tr><td align="center">Spalte $level</td><td>$html</td></tr>'
-            '</table>';
+            '<tr><td align="center">$html</td></tr></table>';
+      }
+      return html;
+    }
+
+    String columns(int depth, String inner) {
+      var html = inner;
+      for (var level = 0; level < depth; level++) {
+        html = '<table><tr><td>Spalte $level</td><td>$html</td></tr></table>';
       }
       return html;
     }
 
     test('stay tables up to the limit', () {
-      final html = nested(deepestMailTable, 'Kern');
+      final html = wrapped(deepestMailTable, 'Kern');
       expect(flattenDeepMailTables(html), html);
     });
 
-    test('become blocks from the limit on', () {
+    test('of one column become blocks from the limit on', () {
       final flattened = flattenDeepMailTables(
-        nested(deepestMailTable + 2, 'Kern'),
+        wrapped(deepestMailTable + 2, 'Kern'),
       );
       expect('<table'.allMatches(flattened), hasLength(deepestMailTable));
-      expect(flattened, contains('Kern'));
-      // A row of several cells stays a row; size, colors, alignment and
-      // cell padding carry over.
+      // Size, colors, alignment and cell padding carry over.
       expect(
         flattened,
         contains(
           '<div style="width:100%;background-color:#eeeeee">'
-          '<div style="display:flex">'
-          '<div style="text-align:center;padding:4px">Spalte 1</div>',
+          '<div style="text-align:center;padding:4px">'
+          '<div style="width:100%;background-color:#eeeeee">',
         ),
       );
+      expect(flattened, contains('Kern'));
     });
 
-    testWidgets('render quickly at twenty levels', (tester) async {
+    test('with several columns keep their rows until far deeper', () {
+      final html = columns(deepestMailTableWithColumns, 'Kern');
+      expect(flattenDeepMailTables(html), html);
+
+      final deeper = flattenDeepMailTables(
+        columns(deepestMailTableWithColumns + 2, 'Kern'),
+      );
+      expect(
+        '<table'.allMatches(deeper),
+        hasLength(deepestMailTableWithColumns),
+      );
+      expect(deeper, contains('<div><div>Spalte 1</div><div>'));
+    });
+
+    testWidgets('render quickly at thirty levels', (tester) async {
       tester.view.physicalSize = const Size(1000, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -422,7 +442,9 @@ void darkModeTests() {
           home: Scaffold(
             body: SingleChildScrollView(
               child: HtmlWidget(
-                relaxMailTableSizing(nested(20, 'Kern')),
+                relaxMailTableSizing(
+                  columns(10, wrapped(10, columns(10, 'Kern'))),
+                ),
                 factoryBuilder: () =>
                     SafeMailWidgetFactory(allowRemoteImages: () => false),
               ),

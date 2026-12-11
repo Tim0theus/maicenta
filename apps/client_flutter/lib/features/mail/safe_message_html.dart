@@ -60,36 +60,52 @@ bool hasDisplayableMessageText(String html, String plainText) {
 String relaxMailTableSizing(String html) =>
     _minimumOverMaximum(_relaxTableLimits(flattenDeepMailTables(html)));
 
-/// Tables nested this deep are shown as blocks, see [flattenDeepMailTables].
+/// Single-column tables nested this deep are shown as blocks, see
+/// [flattenDeepMailTables].
 const deepestMailTable = 6;
+
+/// Tables still nested this deep after that stack their cells.
+const deepestMailTableWithColumns = 12;
 
 final _tableTag = RegExp('<table', caseSensitive: false);
 
 /// Recently flattened bodies, oldest first; the reading pane rebuilds often.
 final _flattened = <String, String>{};
 
-/// Shows tables nested [deepestMailTable] levels deep or deeper as blocks.
+/// Shows single-column tables nested [deepestMailTable] levels deep or
+/// deeper as blocks.
 ///
 /// The HTML renderer lays out each table at least twice, once to measure
-/// its cells and once for real, so every level of nesting about doubles the
-/// work below it. Newsletters nest layout tables ten or twenty levels deep,
-/// and opening one froze the app for minutes. The deep levels are almost
-/// always wrappers for spacing and backgrounds: a row becomes a block, and a
-/// row with several cells a horizontal row of them.
+/// its cells and once for real, so every level of nesting multiplies the
+/// work below it. Newsletters nest layout tables twenty levels deep, almost
+/// all of them wrappers of one cell for spacing, borders and backgrounds; a
+/// block shows those the same way. Tables with several columns stay tables,
+/// so their cells keep sharing the row, unless they are still nested
+/// [deepestMailTableWithColumns] levels deep: such a mail would take minutes
+/// to show, so their cells are stacked instead.
 String flattenDeepMailTables(String html) {
   if (_tableTag.allMatches(html).length <= deepestMailTable) return html;
   if (_flattened.remove(html) case final known?) {
     return _flattened[html] = known;
   }
   final fragment = parseFragment(html);
-  final deep = fragment
-      .querySelectorAll('table')
-      .where((table) => _tableDepth(table) >= deepestMailTable)
-      .toList();
-  for (final table in deep) {
-    _flattenTable(table);
+  final deep = [
+    for (final table in fragment.querySelectorAll('table'))
+      if (_tableDepth(table) >= deepestMailTable)
+        if (_singleColumnRows(table) case final rows?) (table, rows),
+  ];
+  for (final (table, rows) in deep) {
+    _flattenTable(table, rows);
   }
-  final flattened = deep.isEmpty ? html : fragment.outerHtml;
+  final deepest = [
+    for (final table in fragment.querySelectorAll('table'))
+      if (_tableDepth(table) >= deepestMailTableWithColumns)
+        (table, _cellsByRow(table)),
+  ];
+  for (final (table, cells) in deepest) {
+    _flattenTable(table, cells);
+  }
+  final flattened = deep.isEmpty && deepest.isEmpty ? html : fragment.outerHtml;
   _flattened[html] = flattened;
   if (_flattened.length > 8) _flattened.remove(_flattened.keys.first);
   return flattened;
@@ -103,37 +119,41 @@ int _tableDepth(dom.Element table) {
   return depth;
 }
 
-void _flattenTable(dom.Element table) {
+/// The cell of each row of [table], or `null` if a row has several cells.
+List<(dom.Element, dom.Element)>? _singleColumnRows(dom.Element table) {
+  final cells = _cellsByRow(table);
+  final rows = {for (final (row, _) in cells) row};
+  return rows.length == cells.length ? cells : null;
+}
+
+/// Each cell of [table] with its row, in reading order.
+List<(dom.Element, dom.Element)> _cellsByRow(dom.Element table) => [
+  for (final row in table.querySelectorAll('tr'))
+    if (_closestTable(row) == table)
+      for (final cell in row.children)
+        if (cell.localName == 'td' || cell.localName == 'th') (row, cell),
+];
+
+/// Replaces [table] by a block that stacks its [cells].
+void _flattenTable(dom.Element table, List<(dom.Element, dom.Element)> cells) {
   final padding = int.tryParse(table.attributes['cellpadding'] ?? '');
   final block = dom.Element.tag('div');
   _copyBox(table, block);
   if (table.attributes['align']?.toLowerCase() == 'center') {
     _addStyle(block, 'margin-left:auto;margin-right:auto');
   }
-  final rows = table
-      .querySelectorAll('tr')
-      .where((row) => _closestTable(row) == table);
-  for (final row in rows) {
-    final cells = row.children
-        .where((cell) => cell.localName == 'td' || cell.localName == 'th')
-        .toList();
-    if (cells.isEmpty) continue;
-    final line = dom.Element.tag('div');
-    _copyBox(row, line);
-    if (cells.length > 1) _addStyle(line, 'display:flex');
-    for (final cell in cells) {
-      final box = dom.Element.tag('div');
-      _copyBox(cell, box);
-      if (cell.attributes['align'] case final align?) {
-        _addStyle(box, 'text-align:$align');
-      }
-      if (padding != null && padding > 0) {
-        _addStyle(box, 'padding:${padding}px');
-      }
-      box.nodes.addAll(cell.nodes.toList());
-      line.append(box);
+  for (final (row, cell) in cells) {
+    final box = dom.Element.tag('div');
+    _copyBox(row, box);
+    _copyBox(cell, box);
+    if (cell.attributes['align'] case final align?) {
+      _addStyle(box, 'text-align:$align');
     }
-    block.append(line);
+    if (padding != null && padding > 0) {
+      _addStyle(box, 'padding:${padding}px');
+    }
+    box.nodes.addAll(cell.nodes.toList());
+    block.append(box);
   }
   table.replaceWith(block);
 }
