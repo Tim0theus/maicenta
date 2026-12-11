@@ -373,4 +373,67 @@ void darkModeTests() {
     expect(tester.takeException(), isNull);
     expect(find.text('Button', findRichText: true), findsOneWidget);
   });
+
+  group('deeply nested tables', () {
+    String nested(int depth, String inner) {
+      var html = inner;
+      for (var level = 0; level < depth; level++) {
+        html =
+            '<table width="100%" bgcolor="#eeeeee" cellpadding="4">'
+            '<tr><td align="center">Spalte $level</td><td>$html</td></tr>'
+            '</table>';
+      }
+      return html;
+    }
+
+    test('stay tables up to the limit', () {
+      final html = nested(deepestMailTable, 'Kern');
+      expect(flattenDeepMailTables(html), html);
+    });
+
+    test('become blocks from the limit on', () {
+      final flattened = flattenDeepMailTables(
+        nested(deepestMailTable + 2, 'Kern'),
+      );
+      expect('<table'.allMatches(flattened), hasLength(deepestMailTable));
+      expect(flattened, contains('Kern'));
+      // A row of several cells stays a row; size, colors, alignment and
+      // cell padding carry over.
+      expect(
+        flattened,
+        contains(
+          '<div style="width:100%;background-color:#eeeeee">'
+          '<div style="display:flex">'
+          '<div style="text-align:center;padding:4px">Spalte 1</div>',
+        ),
+      );
+    });
+
+    testWidgets('render quickly at twenty levels', (tester) async {
+      tester.view.physicalSize = const Size(1000, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      // Each level used to about double the layout work: twenty levels took
+      // minutes and froze the app.
+      final watch = Stopwatch()..start();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: HtmlWidget(
+                relaxMailTableSizing(nested(20, 'Kern')),
+                factoryBuilder: () =>
+                    SafeMailWidgetFactory(allowRemoteImages: () => false),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Kern', findRichText: true), findsOneWidget);
+      expect(watch.elapsed, lessThan(const Duration(seconds: 10)));
+    });
+  });
 }
