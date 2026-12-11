@@ -448,6 +448,78 @@ impl MailStore for SqliteMailStore {
         .collect()
     }
 
+    fn list_marked_messages(
+        &self,
+        mailbox_id: &MailboxId,
+        skip: usize,
+        limit: usize,
+    ) -> Result<Vec<MessageSummary>, ApplicationError> {
+        let skip =
+            i64::try_from(skip).map_err(|error| ApplicationError::Storage(error.to_string()))?;
+        let limit =
+            i64::try_from(limit).map_err(|error| ApplicationError::Storage(error.to_string()))?;
+        let connection = self.connection()?;
+        let mut statement = connection
+            .prepare(
+                "
+                SELECT
+                    id,
+                    account_id,
+                    mailbox_id,
+                    from_address,
+                    from_display_name,
+                    subject,
+                    preview,
+                    received_at_ms,
+                    flags,
+                    has_attachments,
+                    size_bytes
+                FROM (
+                    SELECT * FROM messages
+                    WHERE mailbox_id = ?1
+                    ORDER BY received_at_ms DESC, id
+                    LIMIT -1
+                    OFFSET ?2
+                )
+                WHERE (flags & ?3) = 0 OR (flags & ?4) != 0
+                ORDER BY received_at_ms DESC, id
+                LIMIT ?5
+                ",
+            )
+            .map_err(storage_error)?;
+        let rows = statement
+            .query_map(
+                params![
+                    mailbox_id.as_str(),
+                    skip,
+                    flag_bit(MessageFlag::Seen),
+                    flag_bit(MessageFlag::Flagged),
+                    limit
+                ],
+                |row| {
+                    Ok(RawMessageSummary {
+                        id: row.get(0)?,
+                        account_id: row.get(1)?,
+                        mailbox_id: row.get(2)?,
+                        from_address: row.get(3)?,
+                        from_display_name: row.get(4)?,
+                        subject: row.get(5)?,
+                        preview: row.get(6)?,
+                        received_at_ms: row.get(7)?,
+                        flags: row.get(8)?,
+                        has_attachments: row.get(9)?,
+                        size_bytes: row.get(10)?,
+                    })
+                },
+            )
+            .map_err(storage_error)?;
+        rows.map(|row| {
+            row.map_err(storage_error)
+                .and_then(RawMessageSummary::into_domain)
+        })
+        .collect()
+    }
+
     fn message_summary(&self, message_id: &MessageId) -> Result<MessageSummary, ApplicationError> {
         let connection = self.connection()?;
         let raw = connection
@@ -7198,6 +7270,40 @@ mod tests {
             store.schema_version().expect("schema version"),
             CURRENT_SCHEMA_VERSION
         );
+    }
+
+    #[test]
+    fn lists_older_unread_and_flagged_messages_beyond_the_newest() {
+        let mut store = SqliteMailStore::open_in_memory().expect("open database");
+        store.save_mailboxes(&[mailbox()]).expect("save mailbox");
+        // message-5 is the newest; even indexes are unread, 1 is flagged.
+        let messages = (0..6)
+            .map(|index| {
+                let mut message = summary();
+                message.id = MessageId::parse(format!("message-{index}")).expect("message id");
+                message.received_at_ms += i64::from(index);
+                message.flags = match index {
+                    1 => vec![MessageFlag::Seen, MessageFlag::Flagged],
+                    _ if index % 2 == 0 => Vec::new(),
+                    _ => vec![MessageFlag::Seen],
+                };
+                message
+            })
+            .collect::<Vec<_>>();
+        store.save_summaries(&messages).expect("save summaries");
+        let ids = |skip, limit| {
+            store
+                .list_marked_messages(&mailbox().id, skip, limit)
+                .expect("marked messages")
+                .into_iter()
+                .map(|message| message.id.to_string())
+                .collect::<Vec<_>>()
+        };
+
+        assert_eq!(ids(2, 10), ["message-2", "message-1", "message-0"]);
+        assert_eq!(ids(2, 2), ["message-2", "message-1"]);
+        assert_eq!(ids(0, 10)[0], "message-4");
+        assert_eq!(ids(6, 10), Vec::<String>::new());
     }
 
     #[test]

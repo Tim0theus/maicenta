@@ -2214,7 +2214,13 @@ class WorkspaceSnapshot {
 
   /// The space the workspace shows; `None` shows every account.
   final String? activeSpaceId;
+
+  /// The newest messages of each mailbox, see `INITIAL_MESSAGES_PER_MAILBOX`.
   final List<MessageDto> messages;
+
+  /// Older unread or flagged messages of each mailbox, newest first. They
+  /// are not part of the date-ordered pages that `messages` begins.
+  final List<MessageDto> markedMessages;
   final List<CalendarEventDto> calendarEvents;
   final List<TaskDto> tasks;
   final List<ContactDto> contacts;
@@ -2251,6 +2257,7 @@ class WorkspaceSnapshot {
     required this.spaces,
     this.activeSpaceId,
     required this.messages,
+    required this.markedMessages,
     required this.calendarEvents,
     required this.tasks,
     required this.contacts,
@@ -2278,6 +2285,7 @@ class WorkspaceSnapshot {
       spaces.hashCode ^
       activeSpaceId.hashCode ^
       messages.hashCode ^
+      markedMessages.hashCode ^
       calendarEvents.hashCode ^
       tasks.hashCode ^
       contacts.hashCode ^
@@ -2307,6 +2315,7 @@ class WorkspaceSnapshot {
           spaces == other.spaces &&
           activeSpaceId == other.activeSpaceId &&
           messages == other.messages &&
+          markedMessages == other.markedMessages &&
           calendarEvents == other.calendarEvents &&
           tasks == other.tasks &&
           contacts == other.contacts &&

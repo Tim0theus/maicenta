@@ -329,6 +329,30 @@ pub trait MailStore: Send + Sync {
             .collect())
     }
 
+    /// Lists the unread or flagged messages of a mailbox that come after its
+    /// `skip` newest messages, newest first.
+    ///
+    /// The workspace shows only the newest messages of each mailbox; these
+    /// complete its views of unread and flagged mail.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the local data cannot be read.
+    fn list_marked_messages(
+        &self,
+        mailbox_id: &MailboxId,
+        skip: usize,
+        limit: usize,
+    ) -> Result<Vec<MessageSummary>, ApplicationError> {
+        Ok(self
+            .list_messages(mailbox_id, usize::MAX)?
+            .into_iter()
+            .skip(skip)
+            .filter(|message| message.is_unread() || message.flags.contains(&MessageFlag::Flagged))
+            .take(limit)
+            .collect())
+    }
+
     /// Lists one page of locally cached messages, largest first.
     ///
     /// Covers one mailbox when `mailbox_id` is given, otherwise every mailbox

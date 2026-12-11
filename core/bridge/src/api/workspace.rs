@@ -57,6 +57,10 @@ const MAX_OUTGOING_ATTACHMENTS: usize = 10;
 const MAX_OUTGOING_ATTACHMENT_BYTES: u64 = 18 * 1024 * 1024;
 const MAX_ON_DEMAND_ATTACHMENT_BYTES: usize = 100 * 1024 * 1024;
 const INITIAL_MESSAGES_PER_MAILBOX: usize = 100;
+/// Older unread or flagged messages the workspace loads per mailbox beyond
+/// [`INITIAL_MESSAGES_PER_MAILBOX`], so the unread and follow-up views list
+/// what their counts promise.
+const MARKED_MESSAGES_PER_MAILBOX: usize = 1000;
 const MAX_MESSAGE_PAGE_SIZE: usize = 200;
 // QRESYNC-aware servers report deletions incrementally. Other servers need a
 // bounded UID SEARCH ALL pass; doing that every 15 minutes keeps removals
@@ -579,7 +583,11 @@ pub struct WorkspaceSnapshot {
     pub spaces: Vec<SpaceDto>,
     /// The space the workspace shows; `None` shows every account.
     pub active_space_id: Option<String>,
+    /// The newest messages of each mailbox, see `INITIAL_MESSAGES_PER_MAILBOX`.
     pub messages: Vec<MessageDto>,
+    /// Older unread or flagged messages of each mailbox, newest first. They
+    /// are not part of the date-ordered pages that `messages` begins.
+    pub marked_messages: Vec<MessageDto>,
     pub calendar_events: Vec<CalendarEventDto>,
     pub tasks: Vec<TaskDto>,
     pub contacts: Vec<ContactDto>,
@@ -5336,12 +5344,24 @@ fn load_snapshot(store: &SqliteMailStore) -> Result<WorkspaceSnapshot, String> {
         .map(|id| id.to_string())
         .collect();
     let mut messages = Vec::new();
+    let mut marked_messages = Vec::new();
 
     for mailbox in &mailboxes {
         let summaries = store
             .list_message_page(&mailbox.id, 0, INITIAL_MESSAGES_PER_MAILBOX)
             .map_err(|error| error.to_string())?;
         messages.extend(message_dtos(store, summaries)?);
+        if usize::try_from(mailbox.total_count).unwrap_or(usize::MAX) > INITIAL_MESSAGES_PER_MAILBOX
+        {
+            let marked = store
+                .list_marked_messages(
+                    &mailbox.id,
+                    INITIAL_MESSAGES_PER_MAILBOX,
+                    MARKED_MESSAGES_PER_MAILBOX,
+                )
+                .map_err(|error| error.to_string())?;
+            marked_messages.extend(message_dtos(store, marked)?);
+        }
     }
 
     let spaces: Vec<SpaceDto> = store
@@ -5369,6 +5389,7 @@ fn load_snapshot(store: &SqliteMailStore) -> Result<WorkspaceSnapshot, String> {
         mailbox_order_ids,
         mailboxes: mailboxes.into_iter().map(mailbox_dto).collect(),
         messages,
+        marked_messages,
         calendar_events: store
             .list_calendar_events()
             .map_err(|error| error.to_string())?

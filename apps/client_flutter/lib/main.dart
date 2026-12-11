@@ -813,6 +813,15 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       MailListFilter.unread => candidates.where(showsAsUnread),
       MailListFilter.flagged => candidates.where((message) => message.flagged),
     };
+    // Older unread and flagged mail is loaded for the views that list only
+    // such mail; in a full list it would follow the loaded pages after a gap.
+    final listsOnlyMarkedMail =
+        mailFilter != MailListFilter.all ||
+        selectedFolder == 'virtual.unread' ||
+        selectedFolder == 'virtual.flagged';
+    if (normalized.isEmpty && !listsOnlyMarkedMail && !sortsBySize) {
+      candidates = candidates.where((message) => !message.loadedOutOfOrder);
+    }
     final result = candidates.toList();
     if (largestAccountId != null) {
       result.sort(compareBySize);
@@ -1213,11 +1222,13 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     return null;
   }
 
-  /// Messages of a folder loaded in date order, see [sizeLoadedIds].
+  /// Messages of a folder loaded in date order, see [sizeLoadedIds] and
+  /// [DemoMessage.loadedOutOfOrder].
   int dateLoadedCount(MailFolder folder) => messages
       .where(
         (message) =>
             message.mailboxId == folder.id &&
+            !message.loadedOutOfOrder &&
             !sizeLoadedIds.contains(message.id),
       )
       .length;
@@ -1345,9 +1356,25 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         offset: offset,
       );
       if (!mounted) return;
-      final knownIds = messages.map((message) => message.id).toSet();
+      final known = {
+        for (final (index, message) in messages.indexed) message.id: index,
+      };
       setState(() {
-        messages.addAll(page.where((message) => knownIds.add(message.id)));
+        for (final message in page) {
+          // A message loaded ahead of its page or by size is now part of the
+          // date order, so the next page starts after it.
+          sizeLoadedIds.remove(message.id);
+          if (known[message.id] case final index?) {
+            if (messages[index].loadedOutOfOrder) {
+              messages[index] = messages[index].copyWith(
+                loadedOutOfOrder: false,
+              );
+            }
+          } else {
+            known[message.id] = messages.length;
+            messages.add(message);
+          }
+        }
       });
     } on Object catch (error) {
       if (mounted) {
