@@ -336,8 +336,9 @@ pub trait MailStore: Send + Sync {
     /// a storage error when the local data cannot be read.
     fn message_summary(&self, message_id: &MessageId) -> Result<MessageSummary, ApplicationError>;
 
-    /// Searches the encrypted profile catalogue, ordered by field-aware
-    /// relevance and recency. Body, preview, and attachment-name matching are
+    /// Searches the encrypted profile catalogue, newest mail first; among
+    /// mail of the same time, field-aware relevance decides. The limit keeps
+    /// the newest matches. Body, preview, and attachment-name matching are
     /// included only when `include_content` is true.
     ///
     /// # Errors

@@ -119,6 +119,9 @@ section of the tagged version into the GitHub Release notes.
 
 ### Changed
 
+- Search shows the newest matching mail first. Relevance only decides
+  among mail of the same time, and the 100 results are the newest matches,
+  so a recent mail is no longer listed below old ones.
 - Web addresses in the description of an event and the notes of a task
   show as blue links and open in the browser with a click, such as the
   Teams link of a meeting invitation, also in Outlook's `Text<https://…>`

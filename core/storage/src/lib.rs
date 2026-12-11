@@ -513,13 +513,13 @@ impl MailStore for SqliteMailStore {
                 JOIN messages ON messages.id = message_search.message_id
                 WHERE message_search MATCH ?1
                 ORDER BY
+                    messages.received_at_ms DESC,
                     CASE
                         WHEN messages.subject = ?3 COLLATE NOCASE THEN 0
                         WHEN messages.subject LIKE (?3 || '%') COLLATE NOCASE THEN 1
                         ELSE 2
                     END,
-                    bm25(message_search, 0.0, 12.0, 8.0, 10.0, 8.0, 4.0, 2.0, 1.0),
-                    messages.received_at_ms DESC
+                    bm25(message_search, 0.0, 12.0, 8.0, 10.0, 8.0, 4.0, 2.0, 1.0)
                 LIMIT ?2
                 ",
             )
@@ -8076,7 +8076,26 @@ mod tests {
             .search_messages("Roadmap", true, 20)
             .expect("weighted search");
         assert_eq!(ranked.len(), 2);
-        assert_eq!(ranked[0], message);
+        assert_eq!(ranked[0], message, "at the same time, relevance decides");
+
+        // A newer mail comes first even if it matches only in its text, so
+        // the latest mail of a sender is not hidden below old ones.
+        body_only_message.received_at_ms = message.received_at_ms + 60_000;
+        store
+            .save_message(&body_only_message, &body_only)
+            .expect("newer body-only match");
+        let newest_first = store
+            .search_messages("Roadmap", true, 20)
+            .expect("newest first");
+        assert_eq!(
+            newest_first,
+            vec![body_only_message.clone(), message.clone()]
+        );
+        assert_eq!(
+            store.search_messages("Roadmap", true, 1).expect("limit"),
+            vec![body_only_message],
+            "the limit keeps the newest matches"
+        );
         assert!(
             store
                 .search_messages("***", false, 20)
