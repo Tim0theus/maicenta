@@ -656,17 +656,17 @@ mod tests {
                 .expect("work"),
             vec![anchor.id.clone(), visible.id.clone()],
         );
-        assert!(
+        assert_eq!(
             store
                 .conversation_message_ids(&hidden.id, 10, Some(&work))
-                .expect("hidden anchor")
-                .is_empty()
+                .expect("hidden anchor"),
+            Vec::<MessageId>::new()
         );
-        assert!(
+        assert_eq!(
             store
                 .conversation_message_ids(&anchor.id, 10, Some(&[]))
-                .expect("empty space")
-                .is_empty()
+                .expect("empty space"),
+            Vec::<MessageId>::new()
         );
         let both = [account(), private];
         for scope in [None, Some(both.as_slice())] {

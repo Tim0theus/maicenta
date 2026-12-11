@@ -6679,10 +6679,11 @@ In-Reply-To: <question@example.org>\r\n\r\nAntwort\r\n"
             vec![server_id.clone()]
         );
         drop(store);
-        assert!(
+        assert_eq!(
             load_conversation(database_path.clone(), server_id.to_string(), Some(vec![]))
                 .expect("conversation in empty scope")
-                .is_empty()
+                .len(),
+            0
         );
         let conversation = load_conversation(
             database_path,
