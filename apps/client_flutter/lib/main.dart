@@ -27,6 +27,8 @@ import 'features/mail/folder_tree.dart';
 import 'features/mail/mail_rules_dialog.dart';
 import 'features/mail/mail_data.dart';
 import 'features/mail/mailbox_labels.dart';
+import 'features/mail/message_attachments.dart';
+import 'features/mail/message_origin.dart';
 import 'features/mail/message_window.dart';
 import 'features/mail/oauth_service.dart';
 import 'features/mail/quote_text.dart';
@@ -716,6 +718,12 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   /// until the user moves on, so reading it does not pull it away.
   bool showsAsUnread(DemoMessage message) =>
       message.unread && !message.draft || message.id == openedMessageId;
+
+  /// Whether the message list can hold mail of several folders: searches
+  /// cover the whole profile, and virtual views combine folders.
+  bool get listMixesFolders =>
+      query.trim().isNotEmpty ||
+      !folders.any((folder) => folder.id == selectedFolder);
 
   List<DemoMessage> get filteredMessages {
     final normalized = query.trim().toLowerCase();
@@ -4368,6 +4376,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
             .where((message) => message.flagged)
             .length,
         messageListView: (selectedFolder, query.trim(), mailFilter),
+        showMessageOrigin: listMixesFolders,
         messages: filteredMessages,
         folders: visibleFolders,
         accounts: mailAccounts
@@ -7389,6 +7398,7 @@ class MailWorkspace extends StatelessWidget {
     this.firstSyncRunning = false,
     this.flaggedMessageCount = 0,
     this.showLocalArea = true,
+    this.showMessageOrigin = false,
     this.messageListView,
     required this.hasMoreMessages,
     required this.loadingMoreMessages,
@@ -7451,6 +7461,10 @@ class MailWorkspace extends StatelessWidget {
 
   /// Whether the folder pane lists the local area; a space may hide it.
   final bool showLocalArea;
+
+  /// Whether each list row names its account and folder, for lists that
+  /// mix folders like searches and All Inboxes.
+  final bool showMessageOrigin;
 
   /// Folder, search and filter of the message list; see
   /// [AnimatedRemovalList.view].
@@ -7604,6 +7618,12 @@ class MailWorkspace extends StatelessWidget {
                 sort: sort,
                 onSortChanged: onSortChanged,
                 showSizes: showMessageSizes,
+                showOrigin: showMessageOrigin,
+                accountLabels: {
+                  'personal': context.l10n.localArea,
+                  for (final account in accounts)
+                    account.id: account.displayName,
+                },
                 view: messageListView,
               ),
             ),
@@ -8520,6 +8540,8 @@ class MessageList extends StatelessWidget {
     this.sort = MailSort.received,
     this.onSortChanged,
     this.showSizes = false,
+    this.showOrigin = false,
+    this.accountLabels = const {},
     this.view,
   });
 
@@ -8549,6 +8571,12 @@ class MessageList extends StatelessWidget {
 
   /// Shows each message's size, for lists ordered by size.
   final bool showSizes;
+
+  /// Names each message's account and folder, for lists that mix folders.
+  final bool showOrigin;
+
+  /// Display names of the accounts by id, for [showOrigin].
+  final Map<String, String> accountLabels;
 
   /// Folder, search and filter of the list; see [AnimatedRemovalList.view].
   final Object? view;
@@ -8718,6 +8746,9 @@ class MessageList extends StatelessWidget {
                 message: message,
                 folders: folders,
                 showSize: showSizes,
+                origin: showOrigin
+                    ? messageOrigin(context, message, folders, accountLabels)
+                    : null,
                 // Rows that are sliding out get index -1 and never show as
                 // selected.
                 selected: index >= 0 && index == selectedIndex,
@@ -8788,11 +8819,16 @@ class MessageTile extends StatefulWidget {
     required this.onContextAction,
     required this.onMoved,
     this.showSize = false,
+    this.origin,
   });
 
   final DemoMessage message;
   final List<MailFolder> folders;
   final bool showSize;
+
+  /// Account and folder of the message, shown beside the date in lists that
+  /// mix folders.
+  final MessageOrigin? origin;
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback onContextSelect;
@@ -9063,6 +9099,13 @@ class _MessageTileState extends State<MessageTile> {
                           padding: const EdgeInsets.only(right: 6),
                           child: MessageSizeBadge(
                             sizeBytes: widget.message.sizeBytes,
+                          ),
+                        ),
+                      if (widget.origin case final origin?)
+                        Flexible(
+                          child: MessageOriginLabel(
+                            key: Key('message-origin-${widget.message.id}'),
+                            origin: origin,
                           ),
                         ),
                       Text(
@@ -9725,6 +9768,10 @@ class _ReadingPaneState extends State<ReadingPane> {
                     onForward: onForward,
                     onEditDraft: onEditDraft,
                   ),
+                  MessageAttachments(
+                    message: current,
+                    onSave: onSaveAttachment,
+                  ),
                   if (widget.loadConversation case final load?)
                     ConversationPanel(
                       key: widget.conversationKey,
@@ -9838,136 +9885,6 @@ class _ReadingPaneState extends State<ReadingPane> {
                 ),
               ),
             ),
-            if (current.attachments.isNotEmpty)
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: MaicentaPalette.of(context).pane,
-                  border: Border(
-                    top: BorderSide(color: MaicentaPalette.of(context).border),
-                  ),
-                ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final tileWidth = constraints.maxWidth > 360
-                        ? 360.0
-                        : constraints.maxWidth;
-                    return Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final attachment in current.attachments)
-                          SizedBox(
-                            width: tileWidth,
-                            child: Material(
-                              color: MaicentaPalette.of(context).window,
-                              shape: RoundedRectangleBorder(
-                                side: BorderSide(
-                                  color: MaicentaPalette.of(context).border,
-                                ),
-                                borderRadius: BorderRadius.circular(3),
-                              ),
-                              child: InkWell(
-                                key: Key('message-attachment-${attachment.id}'),
-                                onTap: () => onSaveAttachment(attachment),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 9,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.insert_drive_file_outlined,
-                                        size: 20,
-                                        color: MaicentaApp.primaryBlue,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              attachment.fileName,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.w500,
-                                              ),
-                                            ),
-                                            Text(
-                                              attachment.availableLocally
-                                                  ? l10n.readingAttachmentDetails(
-                                                      attachment.contentType,
-                                                      formatFileSize(
-                                                        attachment.sizeBytes,
-                                                      ),
-                                                    )
-                                                  : l10n.readingAttachmentDetailsOnServer(
-                                                      attachment.contentType,
-                                                      formatFileSize(
-                                                        attachment.sizeBytes,
-                                                      ),
-                                                    ),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 10,
-                                                color: MaicentaPalette.of(
-                                                  context,
-                                                ).mutedText,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Tooltip(
-                                        message: attachment.availableLocally
-                                            ? l10n.readingSaveAs
-                                            : l10n.readingDownloadAndSave,
-                                        child: Icon(
-                                          attachment.availableLocally
-                                              ? Icons.download_outlined
-                                              : Icons.cloud_download_outlined,
-                                          size: 19,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    );
-                  },
-                ),
-              )
-            else if (current.hasAttachment)
-              Container(
-                key: const Key('remote-attachment-pending'),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: MaicentaPalette.of(context).pane,
-                  border: Border(
-                    top: BorderSide(color: MaicentaPalette.of(context).border),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.cloud_download_outlined, size: 19),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Text(
-                        l10n.readingAttachmentPending,
-                        style: const TextStyle(fontSize: 11),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
           ],
         ),
       ),
@@ -10575,6 +10492,23 @@ String folderDisplayName(
     if (folder.id == selectedId) return mailboxDisplayName(context, folder);
   }
   return localizations.mailboxInbox;
+}
+
+/// Account and folder of [message], for lists that mix folders.
+MessageOrigin messageOrigin(
+  BuildContext context,
+  DemoMessage message,
+  List<MailFolder> folders,
+  Map<String, String> accountLabels,
+) {
+  final folder = folders
+      .where((folder) => folder.id == message.mailboxId)
+      .firstOrNull;
+  return MessageOrigin(
+    account: accountLabels[message.accountId] ?? message.accountId,
+    folder: folder == null ? null : mailboxDisplayName(context, folder),
+    icon: folderIcon(folder?.role ?? ''),
+  );
 }
 
 /// Whether unread mail in [folder] waits to be read. Drafts, deleted mail

@@ -23,3 +23,9 @@ unsafe_code = "forbid"
 [workspace.lints.clippy]
 all = "warn"
 pedantic = "warn"
+
+# mail-parser 0.11 subtracts below zero on some malformed quoted-printable
+# parts. Release builds wrap and go on; debug builds would panic and stop the
+# account's sync, so they skip the check for this crate as well.
+[profile.dev.package.mail-parser]
+overflow-checks = false

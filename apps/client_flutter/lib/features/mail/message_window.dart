@@ -5,6 +5,7 @@ import '../../app_theme.dart';
 import '../../l10n/l10n.dart';
 import 'mail_data.dart';
 import 'mailbox_labels.dart';
+import 'message_attachments.dart';
 import 'safe_message_html.dart';
 import '../workspace/motion.dart';
 
@@ -573,6 +574,11 @@ class _MessageWindowState extends State<_MessageWindow> {
                   ),
                 ],
               ),
+              MessageAttachments(
+                key: const Key('message-window-attachments'),
+                message: message,
+                onSave: widget.onSaveAttachment,
+              ),
             ],
           ),
         ),
@@ -669,7 +675,6 @@ class _MessageWindowState extends State<_MessageWindow> {
             ),
           ),
         ),
-        if (message.attachments.isNotEmpty) _attachments(),
       ],
     );
   }
@@ -686,34 +691,6 @@ class _MessageWindowState extends State<_MessageWindow> {
           fontSize: 11,
           color: MaicentaPalette.of(context).mutedText,
         ),
-      ),
-    );
-  }
-
-  Widget _attachments() {
-    return Container(
-      key: const Key('message-window-attachments'),
-      padding: const EdgeInsets.fromLTRB(20, 9, 20, 11),
-      decoration: BoxDecoration(
-        color: MaicentaPalette.of(context).pane,
-        border: Border(
-          top: BorderSide(color: MaicentaPalette.of(context).border),
-        ),
-      ),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final attachment in message.attachments)
-            OutlinedButton.icon(
-              key: Key('message-window-attachment-${attachment.id}'),
-              onPressed: () => widget.onSaveAttachment(attachment),
-              icon: const Icon(Icons.attach_file, size: 16),
-              label: Text(
-                '${attachment.fileName} · ${_formatBytes(attachment.sizeBytes)}',
-              ),
-            ),
-        ],
       ),
     );
   }
@@ -835,10 +812,4 @@ String _initials(String value) {
   final words = value.trim().split(RegExp(r'\s+'));
   if (words.isEmpty || words.first.isEmpty) return '?';
   return words.take(2).map((word) => word[0].toUpperCase()).join();
-}
-
-String _formatBytes(int bytes) {
-  if (bytes < 1024) return '$bytes B';
-  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
-  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 }

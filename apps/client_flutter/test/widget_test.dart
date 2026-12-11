@@ -18,6 +18,7 @@ import 'package:maicenta/features/about/about_dialog.dart';
 import 'package:maicenta/features/mail/account_autodiscovery.dart';
 import 'package:maicenta/features/mail/account_setup_detection.dart';
 import 'package:maicenta/features/mail/mail_data.dart';
+import 'package:maicenta/features/mail/message_origin.dart';
 import 'package:maicenta/features/mail/trash_button.dart';
 import 'package:maicenta/features/workspace/pane_resize_handle.dart';
 import 'package:maicenta/features/reminders/system_notifications.dart';
@@ -454,6 +455,38 @@ void main() {
       await tester.tap(find.byKey(const Key('title-sync')));
       await tester.pumpAndSettle();
       expect(find.byType(MessageTile), findsNWidgets(3));
+    });
+
+    testWidgets('names account and folder in lists that mix folders', (
+      tester,
+    ) async {
+      useLargeView(tester);
+      await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource()));
+      await tester.pumpAndSettle();
+      Finder origin(String id, String text) => find.descendant(
+        of: find.byKey(Key('message-origin-$id')),
+        matching: find.text(text),
+      );
+
+      // One folder needs no origin on each row.
+      await tester.tap(find.byKey(const Key('folder-work.inbox')));
+      await tester.pumpAndSettle();
+      expect(find.byType(MessageOriginLabel), findsNothing);
+
+      await tester.tap(find.byKey(const Key('folder-virtual.inboxes')));
+      await tester.pumpAndSettle();
+      expect(origin('home', 'home · Posteingang'), findsOneWidget);
+      expect(origin('first', 'work · Posteingang'), findsOneWidget);
+
+      // A search covers every folder of the profile.
+      await tester.tap(find.byKey(const Key('folder-work.inbox')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('global-search')),
+        'Betreff filed',
+      );
+      await tester.pumpAndSettle();
+      expect(origin('filed', 'work · Archiv'), findsOneWidget);
     });
   });
 
@@ -3512,6 +3545,17 @@ void main() {
 
     expect(find.text('Angebot.pdf'), findsOneWidget);
     expect(find.text('application/pdf · 2.0 KB'), findsOneWidget);
+    // Right under the header, before the text of the mail.
+    expect(
+      tester
+          .getTopLeft(
+            find.byKey(const Key('message-attachment-attachment.test')),
+          )
+          .dy,
+      lessThan(
+        tester.getTopLeft(find.byKey(const Key('sanitized-html-body'))).dy,
+      ),
+    );
     await tester.tap(
       find.byKey(const Key('message-attachment-attachment.test')),
     );

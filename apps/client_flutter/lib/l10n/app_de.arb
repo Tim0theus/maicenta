@@ -468,6 +468,25 @@
   "conversationHide": "Konversation ausblenden",
   "conversationCurrent": "Diese Nachricht",
   "conversationOpen": "In eigenem Fenster öffnen",
+  "messageOriginTooltip": "Konto: {account}\nOrdner: {folder}",
+  "@messageOriginTooltip": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      },
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "messageOriginAccountTooltip": "Konto: {account}",
+  "@messageOriginAccountTooltip": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
   "messageMarkRead": "Als gelesen markieren",
   "messageMarkUnread": "Als ungelesen markieren",
   "messageClearFlag": "Nachverfolgung löschen",

@@ -822,6 +822,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get conversationOpen => 'In eigenem Fenster öffnen';
 
   @override
+  String messageOriginTooltip(String account, String folder) {
+    return 'Konto: $account\nOrdner: $folder';
+  }
+
+  @override
+  String messageOriginAccountTooltip(String account) {
+    return 'Konto: $account';
+  }
+
+  @override
   String get messageMarkRead => 'Als gelesen markieren';
 
   @override
