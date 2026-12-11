@@ -1777,6 +1777,7 @@ fn wire__crate__api__workspace__search_profile_messages_impl(
             let api_database_path = <String>::sse_decode(&mut deserializer);
             let api_query = <String>::sse_decode(&mut deserializer);
             let api_include_content = <bool>::sse_decode(&mut deserializer);
+            let api_newest_first = <bool>::sse_decode(&mut deserializer);
             let api_limit = <u32>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
@@ -1785,6 +1786,7 @@ fn wire__crate__api__workspace__search_profile_messages_impl(
                         api_database_path,
                         api_query,
                         api_include_content,
+                        api_newest_first,
                         api_limit,
                     )?;
                     std::result::Result::Ok(output_ok)

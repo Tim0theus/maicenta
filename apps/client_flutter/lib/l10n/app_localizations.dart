@@ -2244,6 +2244,12 @@ abstract class AppLocalizations {
   /// **'Sortierung: {label}'**
   String shellSortNotice(String label);
 
+  /// No description provided for @shellSortRelevance.
+  ///
+  /// In de, this message translates to:
+  /// **'Relevanz (beste Treffer zuerst)'**
+  String get shellSortRelevance;
+
   /// No description provided for @shellSortReceived.
   ///
   /// In de, this message translates to:

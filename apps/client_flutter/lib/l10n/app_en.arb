@@ -537,6 +537,7 @@
   "shellOfflineEnabled": "Offline mode turned on.",
   "shellOnlinePrepared": "Online mode ready.",
   "shellSortNotice": "Sort by: {label}",
+  "shellSortRelevance": "Relevance (best matches first)",
   "shellSortReceived": "Date received",
   "shellSortSender": "From",
   "shellSortSubject": "Subject",

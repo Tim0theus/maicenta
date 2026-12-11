@@ -11,7 +11,7 @@ use std::{
     ops::{Deref, DerefMut},
     path::{Component, Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard, OnceLock, Weak},
-    time::Duration,
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use maicenta_application::{
@@ -19,7 +19,7 @@ use maicenta_application::{
     LocalDraftMetadata, LocalDraftStore, MailAccountStore, MailStore, MailSyncStore, PaneWidths,
     PendingDraftAction, PendingDraftOperation, PendingMailMutation, PendingMailboxPurge,
     PendingMessageDeletion, RemoteMailboxSyncState, RemoteMessageIdentity, RemoteMessageMetadata,
-    SecretStore, WorkspaceStore,
+    SearchOrder, SecretStore, WorkspaceStore,
 };
 use maicenta_domain::{
     AccountId, AttachmentId, CalendarEvent, CollectionId, CollectionKind, Contact, ContactEmail,
@@ -29,7 +29,7 @@ use maicenta_domain::{
     RemoteDeletion, ReplyMarks, SyncMetadata, TaskItem, TaskPriority, TaskStatus,
     TransportSecurity, WorkspaceItemId, WorkspaceSpace, validate_spaces,
 };
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, named_params, params};
 
 const CURRENT_SCHEMA_VERSION: u32 = 28;
 const SQLITE_HEADER: &[u8; 16] = b"SQLite format 3\0";
@@ -484,62 +484,55 @@ impl MailStore for SqliteMailStore {
         &self,
         query: &str,
         include_content: bool,
+        order: SearchOrder,
         limit: usize,
     ) -> Result<Vec<MessageSummary>, ApplicationError> {
-        let Some(expression) = search_expression(query, include_content)? else {
+        let Some(search) = SearchExpressions::new(query, include_content)? else {
             return Ok(Vec::new());
         };
-        let raw_query = query.trim();
         let limit = limit.min(200);
         let limit =
             i64::try_from(limit).map_err(|error| ApplicationError::Storage(error.to_string()))?;
+        let now_ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .ok()
+            .and_then(|elapsed| i64::try_from(elapsed.as_millis()).ok())
+            .unwrap_or(i64::MAX);
         let connection = self.connection()?;
         let mut statement = connection
-            .prepare(
-                "
-                SELECT
-                    messages.id,
-                    messages.account_id,
-                    messages.mailbox_id,
-                    messages.from_address,
-                    messages.from_display_name,
-                    messages.subject,
-                    messages.preview,
-                    messages.received_at_ms,
-                    messages.flags,
-                    messages.has_attachments,
-                    messages.size_bytes
-                FROM message_search
-                JOIN messages ON messages.id = message_search.message_id
-                WHERE message_search MATCH ?1
-                ORDER BY
-                    messages.received_at_ms DESC,
-                    CASE
-                        WHEN messages.subject = ?3 COLLATE NOCASE THEN 0
-                        WHEN messages.subject LIKE (?3 || '%') COLLATE NOCASE THEN 1
-                        ELSE 2
-                    END,
-                    bm25(message_search, 0.0, 12.0, 8.0, 10.0, 8.0, 4.0, 2.0, 1.0)
-                LIMIT ?2
-                ",
-            )
+            .prepare(SEARCH_MESSAGES_SQL)
             .map_err(storage_error)?;
         let rows = statement
-            .query_map(params![expression, limit, raw_query], |row| {
-                Ok(RawMessageSummary {
-                    id: row.get(0)?,
-                    account_id: row.get(1)?,
-                    mailbox_id: row.get(2)?,
-                    from_address: row.get(3)?,
-                    from_display_name: row.get(4)?,
-                    subject: row.get(5)?,
-                    preview: row.get(6)?,
-                    received_at_ms: row.get(7)?,
-                    flags: row.get(8)?,
-                    has_attachments: row.get(9)?,
-                    size_bytes: row.get(10)?,
-                })
-            })
+            .query_map(
+                named_params! {
+                    ":all": search.all,
+                    ":newest": order == SearchOrder::Newest,
+                    ":query": query.trim(),
+                    ":whole_words": search.whole_words,
+                    ":sender": search.sender,
+                    ":subject": search.subject,
+                    ":recipients": search.recipients,
+                    ":content": include_content,
+                    ":attachments": search.attachments,
+                    ":now": now_ms,
+                    ":limit": limit,
+                },
+                |row| {
+                    Ok(RawMessageSummary {
+                        id: row.get(0)?,
+                        account_id: row.get(1)?,
+                        mailbox_id: row.get(2)?,
+                        from_address: row.get(3)?,
+                        from_display_name: row.get(4)?,
+                        subject: row.get(5)?,
+                        preview: row.get(6)?,
+                        received_at_ms: row.get(7)?,
+                        flags: row.get(8)?,
+                        has_attachments: row.get(9)?,
+                        size_bytes: row.get(10)?,
+                    })
+                },
+            )
             .map_err(storage_error)?;
         rows.map(|row| {
             row.map_err(storage_error)
@@ -6152,35 +6145,114 @@ fn rebuild_dav_collections(connection: &mut Connection) -> Result<(), Applicatio
     transaction.commit().map_err(storage_error)
 }
 
-fn search_expression(
-    query: &str,
-    include_content: bool,
-) -> Result<Option<String>, ApplicationError> {
-    if query.chars().count() > 256 {
-        return Err(ApplicationError::Storage(
-            "search query exceeds 256 characters".into(),
-        ));
+/// Searches messages, newest first when `:newest` is set, otherwise by a
+/// score that follows how people judge a match:
+///
+/// - The whole sender or subject (100, or 60 as whole words) beats a newer
+///   mail that matches less well.
+/// - A match in the sender or subject (40 each) beats one in the recipients
+///   (20), attachment names (10) or text only.
+/// - Recency adds up to 30 and halves after three months, so that among
+///   similar matches the newer mail comes first.
+const SEARCH_MESSAGES_SQL: &str = "
+    SELECT
+        messages.id,
+        messages.account_id,
+        messages.mailbox_id,
+        messages.from_address,
+        messages.from_display_name,
+        messages.subject,
+        messages.preview,
+        messages.received_at_ms,
+        messages.flags,
+        messages.has_attachments,
+        messages.size_bytes
+    FROM message_search
+    JOIN messages ON messages.id = message_search.message_id
+    WHERE message_search MATCH :all
+    ORDER BY
+        CASE WHEN :newest THEN messages.received_at_ms ELSE 0 END DESC,
+        CASE
+            WHEN messages.subject = :query COLLATE NOCASE
+                OR messages.from_address = :query COLLATE NOCASE
+                OR messages.from_display_name = :query COLLATE NOCASE
+                THEN 100
+            WHEN messages.id IN (
+                SELECT message_id FROM message_search
+                WHERE message_search MATCH :whole_words
+            ) THEN 60
+            ELSE 0
+        END
+        + CASE WHEN messages.id IN (
+            SELECT message_id FROM message_search
+            WHERE message_search MATCH :sender
+        ) THEN 40 ELSE 0 END
+        + CASE WHEN messages.id IN (
+            SELECT message_id FROM message_search
+            WHERE message_search MATCH :subject
+        ) THEN 40 ELSE 0 END
+        + CASE WHEN messages.id IN (
+            SELECT message_id FROM message_search
+            WHERE message_search MATCH :recipients
+        ) THEN 20 ELSE 0 END
+        + CASE WHEN :content AND messages.id IN (
+            SELECT message_id FROM message_search
+            WHERE message_search MATCH :attachments
+        ) THEN 10 ELSE 0 END
+        + 30.0 / (
+            1.0 + MAX(0, :now - messages.received_at_ms) / 7776000000.0
+        ) DESC,
+        messages.received_at_ms DESC,
+        bm25(message_search, 0.0, 12.0, 8.0, 10.0, 8.0, 4.0, 2.0, 1.0)
+    LIMIT :limit
+";
+
+/// Full-text expressions of one search: the match itself, and the parts
+/// that score where it matched.
+struct SearchExpressions {
+    all: String,
+    whole_words: String,
+    sender: String,
+    subject: String,
+    recipients: String,
+    attachments: String,
+}
+
+impl SearchExpressions {
+    fn new(query: &str, include_content: bool) -> Result<Option<Self>, ApplicationError> {
+        if query.chars().count() > 256 {
+            return Err(ApplicationError::Storage(
+                "search query exceeds 256 characters".into(),
+            ));
+        }
+        let tokens = query
+            .split(|character: char| !character.is_alphanumeric())
+            .filter(|token| !token.is_empty())
+            .take(16)
+            .map(|token| token.chars().take(64).collect::<String>())
+            .collect::<Vec<_>>();
+        if tokens.is_empty() {
+            return Ok(None);
+        }
+        let terms = tokens
+            .iter()
+            .map(|token| format!("\"{token}\"*"))
+            .collect::<Vec<_>>()
+            .join(" AND ");
+        let columns = if include_content {
+            "{subject sender email recipients attachment_names preview body}"
+        } else {
+            "{subject sender email recipients}"
+        };
+        Ok(Some(Self {
+            all: format!("{columns} : ({terms})"),
+            whole_words: format!("{{subject sender email}} : \"{}\"", tokens.join(" ")),
+            sender: format!("{{sender email}} : ({terms})"),
+            subject: format!("{{subject}} : ({terms})"),
+            recipients: format!("{{recipients}} : ({terms})"),
+            attachments: format!("{{attachment_names}} : ({terms})"),
+        }))
     }
-    let tokens = query
-        .split(|character: char| !character.is_alphanumeric())
-        .filter(|token| !token.is_empty())
-        .take(16)
-        .map(|token| token.chars().take(64).collect::<String>())
-        .collect::<Vec<_>>();
-    if tokens.is_empty() {
-        return Ok(None);
-    }
-    let terms = tokens
-        .into_iter()
-        .map(|token| format!("\"{token}\"*"))
-        .collect::<Vec<_>>()
-        .join(" AND ");
-    let columns = if include_content {
-        "{subject sender email recipients attachment_names preview body}"
-    } else {
-        "{subject sender email recipients}"
-    };
-    Ok(Some(format!("{columns} : ({terms})")))
 }
 
 struct RawMailbox {
@@ -6542,7 +6614,7 @@ mod tests {
         ApplicationError, DavStore, LocalDraftMetadata, LocalDraftStore, MailAccountStore,
         MailStore, MailSyncStore, PaneWidths, PendingDraftAction, PendingMailboxPurge,
         PendingMessageDeletion, RemoteMailboxSyncState, RemoteMessageIdentity,
-        RemoteMessageMetadata, SecretStore, WorkspaceStore,
+        RemoteMessageMetadata, SearchOrder, SecretStore, WorkspaceStore,
     };
     use maicenta_domain::{
         AccountId, AttachmentId, CalendarEvent, CollectionId, CollectionKind, Contact,
@@ -8013,12 +8085,12 @@ mod tests {
         store.save_message(&message, &body).expect("message");
 
         let results = store
-            .search_messages("verschlusselungsbericht", true, 20)
+            .search_messages("verschlusselungsbericht", true, SearchOrder::Relevance, 20)
             .expect("body search");
         assert_eq!(results, vec![message.clone()]);
         assert!(
             store
-                .search_messages("verschlusselungsbericht", false, 20)
+                .search_messages("verschlusselungsbericht", false, SearchOrder::Relevance, 20)
                 .expect("metadata-only search")
                 .is_empty(),
             "metadata-only search must not match body text"
@@ -8036,26 +8108,26 @@ mod tests {
             .expect("updated searchable metadata");
         assert_eq!(
             store
-                .search_messages("roadm", false, 20)
+                .search_messages("roadm", false, SearchOrder::Relevance, 20)
                 .expect("prefix search"),
             vec![message.clone()]
         );
         assert_eq!(
             store
-                .search_messages("projekt@example", false, 20)
+                .search_messages("projekt@example", false, SearchOrder::Relevance, 20)
                 .expect("recipient search"),
             vec![message.clone()]
         );
         assert!(
             store
-                .search_messages("projektubersicht", false, 20)
+                .search_messages("projektubersicht", false, SearchOrder::Relevance, 20)
                 .expect("metadata search excludes attachments")
                 .is_empty(),
             "metadata-only search must not match attachment names"
         );
         assert_eq!(
             store
-                .search_messages("projektubersicht", true, 20)
+                .search_messages("projektubersicht", true, SearchOrder::Relevance, 20)
                 .expect("attachment-name search"),
             vec![message.clone()]
         );
@@ -8073,36 +8145,94 @@ mod tests {
             .save_message(&body_only_message, &body_only)
             .expect("body-only match");
         let ranked = store
-            .search_messages("Roadmap", true, 20)
+            .search_messages("Roadmap", true, SearchOrder::Relevance, 20)
             .expect("weighted search");
         assert_eq!(ranked.len(), 2);
-        assert_eq!(ranked[0], message, "at the same time, relevance decides");
-
-        // A newer mail comes first even if it matches only in its text, so
-        // the latest mail of a sender is not hidden below old ones.
-        body_only_message.received_at_ms = message.received_at_ms + 60_000;
-        store
-            .save_message(&body_only_message, &body_only)
-            .expect("newer body-only match");
-        let newest_first = store
-            .search_messages("Roadmap", true, 20)
-            .expect("newest first");
-        assert_eq!(
-            newest_first,
-            vec![body_only_message.clone(), message.clone()]
-        );
-        assert_eq!(
-            store.search_messages("Roadmap", true, 1).expect("limit"),
-            vec![body_only_message],
-            "the limit keeps the newest matches"
-        );
+        assert_eq!(ranked[0], message);
         assert!(
             store
-                .search_messages("***", false, 20)
+                .search_messages("***", false, SearchOrder::Relevance, 20)
                 .expect("empty query")
                 .is_empty(),
             "an empty query yields no results"
         );
+    }
+
+    #[test]
+    fn ranks_search_results_by_where_they_match_and_how_recent_they_are() {
+        let mut store = SqliteMailStore::open_in_memory().expect("profile");
+        let mailbox = mailbox();
+        store
+            .save_mailboxes(std::slice::from_ref(&mailbox))
+            .expect("mailbox");
+        let now_ms = i64::try_from(
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .expect("clock")
+                .as_millis(),
+        )
+        .expect("time");
+        let day_ms = 86_400_000;
+        let mail = |id: &str, sender: (&str, &str), subject: &str, text: &str, days: i64| {
+            let mut message = summary();
+            message.id = MessageId::parse(id).expect("message id");
+            message.from = MailAddress::new(sender.0, Some(sender.1.into())).expect("sender");
+            message.subject = subject.into();
+            message.received_at_ms = now_ms - days * day_ms;
+            let body = MessageBody {
+                message_id: message.id.clone(),
+                plain_text: Some(text.into()),
+                sanitized_html: None,
+            };
+            (message, body)
+        };
+        let portal = ("noreply@bayernportal.de", "Bayernportal");
+        for (message, body) in [
+            mail("portal-2025", portal, "Ihr Bescheid", "Hallo", 400),
+            mail("portal-2026", portal, "Neue Nachricht", "Hallo", 10),
+            mail(
+                "newsletter",
+                ("news@bayernportal.de", "Bayernportal Newsletter"),
+                "Neuigkeiten",
+                "Hallo",
+                2,
+            ),
+            mail(
+                "text-only",
+                ("anna@example.org", "Anna"),
+                "Wochenende",
+                "Wir fahren nach Bayern.",
+                1,
+            ),
+        ] {
+            store.save_message(&message, &body).expect("message");
+        }
+        let ids = |query: &str, order: SearchOrder, limit: usize| {
+            store
+                .search_messages(query, true, order, limit)
+                .expect("search")
+                .into_iter()
+                .map(|message| message.id.to_string())
+                .collect::<Vec<_>>()
+        };
+
+        // A match in the sender outweighs one in the text only, even a
+        // newer one; among sender matches, the newer mail comes first.
+        assert_eq!(
+            ids("bayern", SearchOrder::Relevance, 20),
+            ["newsletter", "portal-2026", "portal-2025", "text-only"]
+        );
+        // The exact sender outweighs a newer mail of a similar sender.
+        assert_eq!(
+            ids("Bayernportal", SearchOrder::Relevance, 20),
+            ["portal-2026", "portal-2025", "newsletter"]
+        );
+        assert_eq!(
+            ids("bayern", SearchOrder::Newest, 20),
+            ["text-only", "newsletter", "portal-2026", "portal-2025"]
+        );
+        assert_eq!(ids("bayern", SearchOrder::Newest, 1), ["text-only"]);
+        assert_eq!(ids("bayern", SearchOrder::Relevance, 1), ["newsletter"]);
     }
 
     #[test]
@@ -8224,7 +8354,7 @@ mod tests {
         let searching_started = Instant::now();
         for _ in 0..SEARCH_COUNT {
             let results = store
-                .search_messages("quantennot", true, 100)
+                .search_messages("quantennot", true, SearchOrder::Relevance, 100)
                 .expect("full-text search");
             assert_eq!(results.len(), 50);
         }
@@ -9341,7 +9471,7 @@ mod tests {
         let store = SqliteMailStore::open(&path.path).expect("migrated store");
         let found = |word: &str| -> Vec<MessageId> {
             store
-                .search_messages(word, true, 10)
+                .search_messages(word, true, SearchOrder::Relevance, 10)
                 .expect("search")
                 .into_iter()
                 .map(|message| message.id)

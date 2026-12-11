@@ -529,9 +529,13 @@ abstract interface class MailDataSource {
     String sourcePath,
     String password,
   );
+
+  /// Searches all mail, best match first, or newest first when
+  /// [newestFirst] is set.
   Future<List<DemoMessage>> searchMessages(
     String query, {
     bool includeContent = false,
+    bool newestFirst = false,
   });
 
   /// Returns `null` when the exact IMAP UID was removed from the server and
@@ -768,6 +772,7 @@ class DemoMailDataSource implements MailDataSource {
   Future<List<DemoMessage>> searchMessages(
     String query, {
     bool includeContent = false,
+    bool newestFirst = false,
   }) async {
     final normalized = query.trim().toLowerCase();
     if (normalized.isEmpty) return const [];
@@ -1245,11 +1250,13 @@ class RustMailDataSource implements MailDataSource {
   Future<List<DemoMessage>> searchMessages(
     String query, {
     bool includeContent = false,
+    bool newestFirst = false,
   }) async {
     final results = await rust.searchProfileMessages(
       databasePath: databasePath,
       query: query,
       includeContent: includeContent,
+      newestFirst: newestFirst,
       limit: 100,
     );
     return results.map(_messageData).toList(growable: false);

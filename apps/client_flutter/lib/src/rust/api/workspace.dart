@@ -31,7 +31,8 @@ Future<WorkspaceSnapshot> openWorkspace({required String databasePath}) =>
 /// recipients. When `include_content` is true it additionally covers preview,
 /// cached body text, and attachment names. The encrypted FTS index returns
 /// field-weighted matches without exposing terms or indexed text outside the
-/// profile.
+/// profile. Results come best match first, or newest first when
+/// `newest_first` is true; `limit` keeps the first results of that order.
 ///
 /// # Errors
 ///
@@ -41,11 +42,13 @@ Future<List<MessageDto>> searchProfileMessages({
   required String databasePath,
   required String query,
   required bool includeContent,
+  required bool newestFirst,
   required int limit,
 }) => RustLib.instance.api.crateApiWorkspaceSearchProfileMessages(
   databasePath: databasePath,
   query: query,
   includeContent: includeContent,
+  newestFirst: newestFirst,
   limit: limit,
 );
 

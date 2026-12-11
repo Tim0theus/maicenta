@@ -50,6 +50,19 @@ use maicenta_domain::{
     TaskItem, WorkspaceItemId, WorkspaceSpace,
 };
 
+/// How search results are ordered.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SearchOrder {
+    /// Best matches first. A whole sender or subject outweighs a newer mail
+    /// that matches less well; a match in the sender or subject outweighs a
+    /// match in the text only; among similar matches, newer mail comes
+    /// first.
+    #[default]
+    Relevance,
+    /// Newest mail first; relevance only decides among mail of the same time.
+    Newest,
+}
+
 /// Provider-side identity of one message inside its remote mailbox.
 ///
 /// IMAP addresses a message by its UID, which is only meaningful together with
@@ -336,10 +349,10 @@ pub trait MailStore: Send + Sync {
     /// a storage error when the local data cannot be read.
     fn message_summary(&self, message_id: &MessageId) -> Result<MessageSummary, ApplicationError>;
 
-    /// Searches the encrypted profile catalogue, newest mail first; among
-    /// mail of the same time, field-aware relevance decides. The limit keeps
-    /// the newest matches. Body, preview, and attachment-name matching are
-    /// included only when `include_content` is true.
+    /// Searches the encrypted profile catalogue in the given `order`; the
+    /// limit keeps the first matches of that order. Body, preview, and
+    /// attachment-name matching are included only when `include_content` is
+    /// true.
     ///
     /// # Errors
     ///
@@ -349,6 +362,7 @@ pub trait MailStore: Send + Sync {
         &self,
         query: &str,
         include_content: bool,
+        order: SearchOrder,
         limit: usize,
     ) -> Result<Vec<MessageSummary>, ApplicationError>;
 
@@ -1454,6 +1468,7 @@ mod tests {
             &self,
             _query: &str,
             _include_content: bool,
+            _order: super::SearchOrder,
             _limit: usize,
         ) -> Result<Vec<maicenta_domain::MessageSummary>, ApplicationError> {
             Ok(Vec::new())

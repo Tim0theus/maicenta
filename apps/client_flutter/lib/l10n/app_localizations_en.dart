@@ -1370,6 +1370,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get shellSortRelevance => 'Relevance (best matches first)';
+
+  @override
   String get shellSortReceived => 'Date received';
 
   @override

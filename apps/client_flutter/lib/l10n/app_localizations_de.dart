@@ -1354,6 +1354,9 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get shellSortRelevance => 'Relevanz (beste Treffer zuerst)';
+
+  @override
   String get shellSortReceived => 'Empfangsreihenfolge';
 
   @override

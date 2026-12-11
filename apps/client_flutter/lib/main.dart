@@ -347,7 +347,16 @@ enum MailContextAction {
 /// Entries of the right-click menu of a folder.
 enum FolderContextAction { markAllRead, empty, newFolder, rename, delete }
 
-enum MailSort { received, size, sender, subject }
+/// Orders of the message list. Relevance exists only for searches.
+enum MailSort { relevance, received, size, sender, subject }
+
+/// The orders offered for a folder.
+const folderSorts = [
+  MailSort.received,
+  MailSort.size,
+  MailSort.sender,
+  MailSort.subject,
+];
 
 /// Prefix of the view that lists one account's largest messages.
 const largestMessagesFolderPrefix = 'virtual.largest.';
@@ -493,6 +502,14 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   int searchGeneration = 0;
   MailListFilter mailFilter = MailListFilter.all;
   MailSort mailSort = MailSort.received;
+
+  /// The order of search results, kept apart from the folders' order.
+  MailSort searchSort = MailSort.relevance;
+
+  MailSort get activeSort => query.trim().isNotEmpty ? searchSort : mailSort;
+
+  List<MailSort> get sortChoices =>
+      query.trim().isNotEmpty ? MailSort.values : folderSorts;
 
   /// Messages loaded per size-ordered view (`mailbox:<id>` or
   /// `account:<id>`), the views loaded completely, and the messages that are
@@ -792,7 +809,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       result.sort(compareBySize);
       return result;
     }
-    switch (mailSort) {
+    switch (activeSort) {
+      // Search results arrive in the chosen order; folders newest first.
+      case MailSort.relevance:
       case MailSort.received:
         break;
       case MailSort.size:
@@ -822,6 +841,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         final results = await widget.mailDataSource.searchMessages(
           normalized,
           includeContent: includeContent,
+          newestFirst: searchSort == MailSort.received,
         );
         if (!mounted || generation != searchGeneration) return;
         setState(() {
@@ -1182,7 +1202,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   }
 
   /// The account in the "largest emails" view, if it is shown.
-  bool get sortsBySize => mailSort == MailSort.size || largestAccountId != null;
+  bool get sortsBySize =>
+      activeSort == MailSort.size || largestAccountId != null;
 
   String? get largestAccountId =>
       selectedFolder.startsWith(largestMessagesFolderPrefix)
@@ -1258,6 +1279,20 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   }
 
   void changeSort(MailSort value) {
+    if (query.trim().isNotEmpty) {
+      // Relevance and date pick different results under the limit, so the
+      // search runs again; other orders sort the results in place.
+      final newestFirstChanged =
+          (value == MailSort.received) != (searchSort == MailSort.received);
+      setState(() {
+        searchSort = value;
+        selectedMessage = 0;
+      });
+      if (newestFirstChanged) {
+        searchWorkspace(query, includeContent: searchIncludesContent);
+      }
+      return;
+    }
     setState(() {
       mailSort = value;
       selectedMessage = 0;
@@ -2415,8 +2450,11 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   }
 
   void cycleSort() {
-    changeSort(MailSort.values[(mailSort.index + 1) % MailSort.values.length]);
-    showNotice(context.l10n.shellSortNotice(mailSortLabel(context, mailSort)));
+    final choices = sortChoices;
+    changeSort(choices[(choices.indexOf(activeSort) + 1) % choices.length]);
+    showNotice(
+      context.l10n.shellSortNotice(mailSortLabel(context, activeSort)),
+    );
   }
 
   void cycleZoom() {
@@ -4493,7 +4531,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           mailFilter = value;
           selectedMessage = 0;
         }),
-        sort: mailSort,
+        sort: activeSort,
+        sortChoices: sortChoices,
         onSortChanged: largestAccountId == null ? changeSort : null,
         showMessageSizes: sortsBySize,
         onShowLargestMessages: showLargestMessages,
@@ -7473,6 +7512,7 @@ class MailWorkspace extends StatelessWidget {
     required this.filter,
     required this.onFilterChanged,
     this.sort = MailSort.received,
+    this.sortChoices = folderSorts,
     this.onSortChanged,
     this.showMessageSizes = false,
     this.onShowLargestMessages,
@@ -7556,6 +7596,7 @@ class MailWorkspace extends StatelessWidget {
   final MailListFilter filter;
   final ValueChanged<MailListFilter> onFilterChanged;
   final MailSort sort;
+  final List<MailSort> sortChoices;
 
   /// Changes the sort order; `null` where the order is fixed.
   final ValueChanged<MailSort>? onSortChanged;
@@ -7672,6 +7713,7 @@ class MailWorkspace extends StatelessWidget {
                 filter: filter,
                 onFilterChanged: onFilterChanged,
                 sort: sort,
+                sortChoices: sortChoices,
                 onSortChanged: onSortChanged,
                 showSizes: showMessageSizes,
                 showOrigin: showMessageOrigin,
@@ -8596,6 +8638,7 @@ class MessageList extends StatelessWidget {
     required this.filter,
     required this.onFilterChanged,
     this.sort = MailSort.received,
+    this.sortChoices = folderSorts,
     this.onSortChanged,
     this.showSizes = false,
     this.showOrigin = false,
@@ -8623,6 +8666,7 @@ class MessageList extends StatelessWidget {
   final MailListFilter filter;
   final ValueChanged<MailListFilter> onFilterChanged;
   final MailSort sort;
+  final List<MailSort> sortChoices;
 
   /// Changes the sort order; `null` shows the size order as fixed.
   final ValueChanged<MailSort>? onSortChanged;
@@ -8704,7 +8748,11 @@ class MessageList extends StatelessWidget {
               Expanded(
                 child: Align(
                   alignment: Alignment.centerRight,
-                  child: _SortMenu(sort: sort, onChanged: onSortChanged),
+                  child: _SortMenu(
+                    sort: sort,
+                    sortChoices: sortChoices,
+                    onChanged: onSortChanged,
+                  ),
                 ),
               ),
               PopupMenuButton<MailListFilter>(
@@ -10637,6 +10685,7 @@ IconData folderIcon(String role) {
 String mailSortLabel(BuildContext context, MailSort sort) {
   final l10n = context.l10n;
   return switch (sort) {
+    MailSort.relevance => l10n.shellSortRelevance,
     MailSort.received => l10n.shellSortReceived,
     MailSort.size => l10n.shellSortSize,
     MailSort.sender => l10n.shellSortSender,
@@ -10646,9 +10695,14 @@ String mailSortLabel(BuildContext context, MailSort sort) {
 
 /// The current sort order of the message list, opening a menu to change it.
 class _SortMenu extends StatelessWidget {
-  const _SortMenu({required this.sort, required this.onChanged});
+  const _SortMenu({
+    required this.sort,
+    required this.sortChoices,
+    required this.onChanged,
+  });
 
   final MailSort sort;
+  final List<MailSort> sortChoices;
   final ValueChanged<MailSort>? onChanged;
 
   @override
@@ -10689,7 +10743,7 @@ class _SortMenu extends StatelessWidget {
       initialValue: sort,
       onSelected: onChanged,
       itemBuilder: (_) => [
-        for (final value in MailSort.values)
+        for (final value in sortChoices)
           CheckedPopupMenuItem(
             key: Key('mail-sort-${value.name}'),
             value: value,

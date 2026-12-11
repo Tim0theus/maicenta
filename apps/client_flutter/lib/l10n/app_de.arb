@@ -934,6 +934,7 @@
       }
     }
   },
+  "shellSortRelevance": "Relevanz (beste Treffer zuerst)",
   "shellSortReceived": "Empfangsreihenfolge",
   "shellSortSender": "Absender",
   "shellSortSubject": "Betreff",

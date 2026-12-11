@@ -308,6 +308,7 @@ abstract class RustLibApi extends BaseApi {
     required String databasePath,
     required String query,
     required bool includeContent,
+    required bool newestFirst,
     required int limit,
   });
 
@@ -1960,6 +1961,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required String databasePath,
     required String query,
     required bool includeContent,
+    required bool newestFirst,
     required int limit,
   }) {
     return handler.executeNormal(
@@ -1969,6 +1971,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_String(databasePath, serializer);
           sse_encode_String(query, serializer);
           sse_encode_bool(includeContent, serializer);
+          sse_encode_bool(newestFirst, serializer);
           sse_encode_u_32(limit, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
@@ -1982,7 +1985,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_String,
         ),
         constMeta: kCrateApiWorkspaceSearchProfileMessagesConstMeta,
-        argValues: [databasePath, query, includeContent, limit],
+        argValues: [databasePath, query, includeContent, newestFirst, limit],
         apiImpl: this,
       ),
     );
@@ -1991,7 +1994,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiWorkspaceSearchProfileMessagesConstMeta =>
       const TaskConstMeta(
         debugName: "search_profile_messages",
-        argNames: ["databasePath", "query", "includeContent", "limit"],
+        argNames: [
+          "databasePath",
+          "query",
+          "includeContent",
+          "newestFirst",
+          "limit",
+        ],
       );
 
   @override

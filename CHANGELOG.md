@@ -119,9 +119,12 @@ section of the tagged version into the GitHub Release notes.
 
 ### Changed
 
-- Search shows the newest matching mail first. Relevance only decides
-  among mail of the same time, and the 100 results are the newest matches,
-  so a recent mail is no longer listed below old ones.
+- Search ranks results by a relevance score that also counts how recent
+  a mail is: among similar matches the newer mail comes first, a match in
+  the sender or subject beats one in the text only, and the exact sender
+  or subject beats a newer mail that matches less well. While searching,
+  the sort menu offers "Relevance" (the default) and "Date received",
+  which lists the newest matches first.
 - Web addresses in the description of an event and the notes of a task
   show as blue links and open in the browser with a click, such as the
   Teams link of a meeting invitation, also in Outlook's `Text<https://…>`
