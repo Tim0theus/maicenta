@@ -192,6 +192,12 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- "Unread" and "Flagged" list older mail as well. The app loads the
+  newest 100 mails of each folder, so the views showed only a few of the
+  unread mails their badge counted. Up to 1000 older unread or flagged
+  mails per folder now load with them; the full folder list still shows
+  them only once older mail is loaded up to them.
+
 - Mails whose content cell is styled `display:block`, such as the alerts
   of Prometheus Alertmanager, showed an empty body. Table cells now stay
   cells unless they are hidden.

@@ -3533,6 +3533,8 @@ impl SseDecode for crate::api::workspace::WorkspaceSnapshot {
         let mut var_spaces = <Vec<crate::api::workspace::SpaceDto>>::sse_decode(deserializer);
         let mut var_activeSpaceId = <Option<String>>::sse_decode(deserializer);
         let mut var_messages = <Vec<crate::api::workspace::MessageDto>>::sse_decode(deserializer);
+        let mut var_markedMessages =
+            <Vec<crate::api::workspace::MessageDto>>::sse_decode(deserializer);
         let mut var_calendarEvents =
             <Vec<crate::api::workspace::CalendarEventDto>>::sse_decode(deserializer);
         let mut var_tasks = <Vec<crate::api::workspace::TaskDto>>::sse_decode(deserializer);
@@ -3561,6 +3563,7 @@ impl SseDecode for crate::api::workspace::WorkspaceSnapshot {
             spaces: var_spaces,
             active_space_id: var_activeSpaceId,
             messages: var_messages,
+            marked_messages: var_markedMessages,
             calendar_events: var_calendarEvents,
             tasks: var_tasks,
             contacts: var_contacts,
@@ -4825,6 +4828,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace::WorkspaceSnapshot 
             self.spaces.into_into_dart().into_dart(),
             self.active_space_id.into_into_dart().into_dart(),
             self.messages.into_into_dart().into_dart(),
+            self.marked_messages.into_into_dart().into_dart(),
             self.calendar_events.into_into_dart().into_dart(),
             self.tasks.into_into_dart().into_dart(),
             self.contacts.into_into_dart().into_dart(),
@@ -5745,6 +5749,7 @@ impl SseEncode for crate::api::workspace::WorkspaceSnapshot {
         <Vec<crate::api::workspace::SpaceDto>>::sse_encode(self.spaces, serializer);
         <Option<String>>::sse_encode(self.active_space_id, serializer);
         <Vec<crate::api::workspace::MessageDto>>::sse_encode(self.messages, serializer);
+        <Vec<crate::api::workspace::MessageDto>>::sse_encode(self.marked_messages, serializer);
         <Vec<crate::api::workspace::CalendarEventDto>>::sse_encode(
             self.calendar_events,
             serializer,

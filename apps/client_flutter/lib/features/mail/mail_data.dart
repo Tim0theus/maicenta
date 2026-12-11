@@ -83,6 +83,7 @@ class DemoMessage {
     this.editorDeltaJson = '',
     this.sizeBytes,
     this.receivedAtMs,
+    this.loadedOutOfOrder = false,
   });
 
   final String id;
@@ -123,6 +124,10 @@ class DemoMessage {
   /// label. `null` for messages without a known time.
   final int? receivedAtMs;
 
+  /// Loaded because it is unread or flagged, ahead of the date-ordered pages
+  /// of its folder; paging through the folder must not count it.
+  final bool loadedOutOfOrder;
+
   DemoMessage copyWith({
     String? mailboxId,
     bool? unread,
@@ -130,6 +135,7 @@ class DemoMessage {
     bool? answered,
     bool? forwarded,
     bool? draftSynchronized,
+    bool? loadedOutOfOrder,
   }) {
     return DemoMessage(
       id: id,
@@ -160,6 +166,7 @@ class DemoMessage {
       editorDeltaJson: editorDeltaJson,
       sizeBytes: sizeBytes,
       receivedAtMs: receivedAtMs,
+      loadedOutOfOrder: loadedOutOfOrder ?? this.loadedOutOfOrder,
     );
   }
 }
@@ -1830,7 +1837,11 @@ WorkspaceDataSnapshot _workspaceData(rust.WorkspaceSnapshot snapshot) {
         ),
     ],
     activeSpaceId: snapshot.activeSpaceId,
-    messages: snapshot.messages.map(_messageData).toList(growable: false),
+    messages: [
+      ...snapshot.messages.map(_messageData),
+      for (final message in snapshot.markedMessages)
+        _messageData(message).copyWith(loadedOutOfOrder: true),
+    ],
     calendarEvents: snapshot.calendarEvents
         .map(
           (event) => LocalCalendarItem(

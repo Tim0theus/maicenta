@@ -2742,6 +2742,66 @@ void main() {
     expect(find.text('2 Elemente'), findsOneWidget);
   });
 
+  testWidgets('lists older unread mail without breaking the folder pages', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    DemoMessage mail(String id, int receivedAtMs, {bool unread = false}) =>
+        DemoMessage(
+          id: id,
+          mailboxId: 'paged.inbox',
+          sender: 'Absender',
+          email: 'sender@example.org',
+          subject: 'Betreff $id',
+          preview: '',
+          body: '<p>$id</p>',
+          time: 'Heute',
+          unread: unread,
+          receivedAtMs: receivedAtMs,
+        );
+    // The snapshot holds the newest mail of the folder and, ahead of its
+    // pages, an old unread one.
+    final oldUnread = mail('old-unread', 1000, unread: true);
+    final dataSource = RecordingMailDataSource(
+      configuredFolders: const [
+        MailFolder(
+          id: 'paged.inbox',
+          displayName: 'Posteingang',
+          role: 'inbox',
+          unreadCount: 1,
+          totalCount: 3,
+        ),
+      ],
+      configuredMessages: [
+        mail('newest', 3000),
+        oldUnread.copyWith(loadedOutOfOrder: true),
+      ],
+      configuredMailboxPage: [mail('middle', 2000), oldUnread],
+    );
+    Iterable<String> listedIds() => tester
+        .widgetList<MessageTile>(find.byType(MessageTile))
+        .map((tile) => tile.message.id);
+
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    await tester.pumpAndSettle();
+    expect(listedIds(), ['newest'], reason: 'it would follow after a gap');
+
+    await tester.tap(find.byKey(const Key('folder-virtual.unread')));
+    await tester.pumpAndSettle();
+    expect(listedIds(), ['old-unread']);
+
+    await tester.tap(find.byKey(const Key('folder-paged.inbox')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('load-more-messages')));
+    await tester.pumpAndSettle();
+    expect(dataSource.loadMailboxOffsets, [1]);
+    expect(listedIds(), ['newest', 'middle', 'old-unread']);
+    expect(find.byKey(const Key('load-more-messages')), findsNothing);
+  });
+
   testWidgets('continues bounded catalogue passes until history is complete', (
     tester,
   ) async {
@@ -6427,6 +6487,7 @@ class RecordingMailDataSource implements MailDataSource {
   String? lastSearchQuery;
   int loadMessageContentCalls = 0;
   int loadMailboxPageCalls = 0;
+  final List<int> loadMailboxOffsets = [];
   final largestRequests = <(String, String?, int)>[];
   final emptiedFolders = <String>[];
   final paneWidthSaves = <MailPaneWidths>[];
@@ -6657,6 +6718,7 @@ class RecordingMailDataSource implements MailDataSource {
     int limit = 100,
   }) async {
     loadMailboxPageCalls += 1;
+    loadMailboxOffsets.add(offset);
     return configuredMailboxPage
         .where((message) => message.mailboxId == mailboxId)
         .take(limit)

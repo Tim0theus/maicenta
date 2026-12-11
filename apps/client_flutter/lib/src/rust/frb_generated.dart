@@ -3378,8 +3378,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   WorkspaceSnapshot dco_decode_workspace_snapshot(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 23)
-      throw Exception('unexpected arr length: expect 23 but see ${arr.length}');
+    if (arr.length != 24)
+      throw Exception('unexpected arr length: expect 24 but see ${arr.length}');
     return WorkspaceSnapshot(
       mailboxes: dco_decode_list_mailbox_dto(arr[0]),
       favoriteMailboxIds: dco_decode_list_String(arr[1]),
@@ -3391,19 +3391,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       spaces: dco_decode_list_space_dto(arr[7]),
       activeSpaceId: dco_decode_opt_String(arr[8]),
       messages: dco_decode_list_message_dto(arr[9]),
-      calendarEvents: dco_decode_list_calendar_event_dto(arr[10]),
-      tasks: dco_decode_list_task_dto(arr[11]),
-      contacts: dco_decode_list_contact_dto(arr[12]),
-      mailAccounts: dco_decode_list_mail_account_dto(arr[13]),
-      davAccounts: dco_decode_list_dav_account_dto(arr[14]),
-      collections: dco_decode_list_collection_dto(arr[15]),
-      syncWarnings: dco_decode_list_String(arr[16]),
-      catalogMessagesRemaining: dco_decode_u_32(arr[17]),
-      mailboxesRemaining: dco_decode_u_32(arr[18]),
-      deltaMailboxesSynchronized: dco_decode_u_32(arr[19]),
-      fullMailboxesReconciled: dco_decode_u_32(arr[20]),
-      qresyncMailboxesSynchronized: dco_decode_u_32(arr[21]),
-      pendingMailOperations: dco_decode_u_32(arr[22]),
+      markedMessages: dco_decode_list_message_dto(arr[10]),
+      calendarEvents: dco_decode_list_calendar_event_dto(arr[11]),
+      tasks: dco_decode_list_task_dto(arr[12]),
+      contacts: dco_decode_list_contact_dto(arr[13]),
+      mailAccounts: dco_decode_list_mail_account_dto(arr[14]),
+      davAccounts: dco_decode_list_dav_account_dto(arr[15]),
+      collections: dco_decode_list_collection_dto(arr[16]),
+      syncWarnings: dco_decode_list_String(arr[17]),
+      catalogMessagesRemaining: dco_decode_u_32(arr[18]),
+      mailboxesRemaining: dco_decode_u_32(arr[19]),
+      deltaMailboxesSynchronized: dco_decode_u_32(arr[20]),
+      fullMailboxesReconciled: dco_decode_u_32(arr[21]),
+      qresyncMailboxesSynchronized: dco_decode_u_32(arr[22]),
+      pendingMailOperations: dco_decode_u_32(arr[23]),
     );
   }
 
@@ -4813,6 +4814,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_spaces = sse_decode_list_space_dto(deserializer);
     var var_activeSpaceId = sse_decode_opt_String(deserializer);
     var var_messages = sse_decode_list_message_dto(deserializer);
+    var var_markedMessages = sse_decode_list_message_dto(deserializer);
     var var_calendarEvents = sse_decode_list_calendar_event_dto(deserializer);
     var var_tasks = sse_decode_list_task_dto(deserializer);
     var var_contacts = sse_decode_list_contact_dto(deserializer);
@@ -4837,6 +4839,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       spaces: var_spaces,
       activeSpaceId: var_activeSpaceId,
       messages: var_messages,
+      markedMessages: var_markedMessages,
       calendarEvents: var_calendarEvents,
       tasks: var_tasks,
       contacts: var_contacts,
@@ -5985,6 +5988,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_list_space_dto(self.spaces, serializer);
     sse_encode_opt_String(self.activeSpaceId, serializer);
     sse_encode_list_message_dto(self.messages, serializer);
+    sse_encode_list_message_dto(self.markedMessages, serializer);
     sse_encode_list_calendar_event_dto(self.calendarEvents, serializer);
     sse_encode_list_task_dto(self.tasks, serializer);
     sse_encode_list_contact_dto(self.contacts, serializer);
