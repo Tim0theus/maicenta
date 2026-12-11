@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:html/dom.dart' as dom;
+import 'package:html/parser.dart' show parseFragment;
 
 import '../../app_theme.dart';
 import '../../l10n/l10n.dart';
@@ -57,7 +58,114 @@ bool hasDisplayableMessageText(String html, String plainText) {
 /// Other elements keep their limits, but a `min-width` above the
 /// `max-width` wins over it as in a browser (see [_minimumOverMaximum]).
 String relaxMailTableSizing(String html) =>
-    _minimumOverMaximum(_relaxTableLimits(html));
+    _minimumOverMaximum(_relaxTableLimits(flattenDeepMailTables(html)));
+
+/// Tables nested this deep are shown as blocks, see [flattenDeepMailTables].
+const deepestMailTable = 6;
+
+final _tableTag = RegExp('<table', caseSensitive: false);
+
+/// Recently flattened bodies, oldest first; the reading pane rebuilds often.
+final _flattened = <String, String>{};
+
+/// Shows tables nested [deepestMailTable] levels deep or deeper as blocks.
+///
+/// The HTML renderer lays out each table at least twice, once to measure
+/// its cells and once for real, so every level of nesting about doubles the
+/// work below it. Newsletters nest layout tables ten or twenty levels deep,
+/// and opening one froze the app for minutes. The deep levels are almost
+/// always wrappers for spacing and backgrounds: a row becomes a block, and a
+/// row with several cells a horizontal row of them.
+String flattenDeepMailTables(String html) {
+  if (_tableTag.allMatches(html).length <= deepestMailTable) return html;
+  if (_flattened.remove(html) case final known?) {
+    return _flattened[html] = known;
+  }
+  final fragment = parseFragment(html);
+  final deep = fragment
+      .querySelectorAll('table')
+      .where((table) => _tableDepth(table) >= deepestMailTable)
+      .toList();
+  for (final table in deep) {
+    _flattenTable(table);
+  }
+  final flattened = deep.isEmpty ? html : fragment.outerHtml;
+  _flattened[html] = flattened;
+  if (_flattened.length > 8) _flattened.remove(_flattened.keys.first);
+  return flattened;
+}
+
+int _tableDepth(dom.Element table) {
+  var depth = 0;
+  for (var parent = table.parent; parent != null; parent = parent.parent) {
+    if (parent.localName == 'table') depth++;
+  }
+  return depth;
+}
+
+void _flattenTable(dom.Element table) {
+  final padding = int.tryParse(table.attributes['cellpadding'] ?? '');
+  final block = dom.Element.tag('div');
+  _copyBox(table, block);
+  if (table.attributes['align']?.toLowerCase() == 'center') {
+    _addStyle(block, 'margin-left:auto;margin-right:auto');
+  }
+  final rows = table
+      .querySelectorAll('tr')
+      .where((row) => _closestTable(row) == table);
+  for (final row in rows) {
+    final cells = row.children
+        .where((cell) => cell.localName == 'td' || cell.localName == 'th')
+        .toList();
+    if (cells.isEmpty) continue;
+    final line = dom.Element.tag('div');
+    _copyBox(row, line);
+    if (cells.length > 1) _addStyle(line, 'display:flex');
+    for (final cell in cells) {
+      final box = dom.Element.tag('div');
+      _copyBox(cell, box);
+      if (cell.attributes['align'] case final align?) {
+        _addStyle(box, 'text-align:$align');
+      }
+      if (padding != null && padding > 0) {
+        _addStyle(box, 'padding:${padding}px');
+      }
+      box.nodes.addAll(cell.nodes.toList());
+      line.append(box);
+    }
+    block.append(line);
+  }
+  table.replaceWith(block);
+}
+
+dom.Element? _closestTable(dom.Element element) {
+  for (var parent = element.parent; parent != null; parent = parent.parent) {
+    if (parent.localName == 'table') return parent;
+  }
+  return null;
+}
+
+/// Carries the size and colors of a table part over to its block.
+void _copyBox(dom.Element from, dom.Element to) {
+  final width = from.attributes['width']?.trim();
+  if (width != null && RegExp(r'^\d+%?$').hasMatch(width)) {
+    _addStyle(to, 'width:${width.endsWith('%') ? width : '${width}px'}');
+  }
+  if (from.attributes['bgcolor'] case final color?) {
+    _addStyle(to, 'background-color:$color');
+  }
+  if (from.attributes['style'] case final style?) _addStyle(to, style);
+  if (from.attributes['dir'] case final dir?) to.attributes['dir'] = dir;
+}
+
+void _addStyle(dom.Element element, String style) {
+  final current = element.attributes['style']?.trim() ?? '';
+  element.attributes['style'] = current.isEmpty
+      ? style
+      : current.endsWith(';')
+      ? '$current$style'
+      : '$current;$style';
+}
 
 String _relaxTableLimits(String html) => html.replaceAllMapped(
   RegExp(r'(<table\b[^>]*\bstyle=")([^"]*)(")', caseSensitive: false),
@@ -370,8 +478,13 @@ class SafeMailWidgetFactory extends WidgetFactory {
   /// Only the outermost table scrolls sideways. Each scroll view is its own
   /// selection area, and mail layouts nest tables deeply; from about six
   /// levels on, dragging the mouse no longer selected any text. A nested
-  /// table gets the same unbounded width as in a scroll view, so it still
-  /// sizes its columns by content, and is clipped at the cell's edge.
+  /// table may be narrower than its cell and is clipped at the cell's edge.
+  ///
+  /// It keeps the cell's width as its limit instead of an unbounded one: the
+  /// renderer builds a table's content again whenever its width switches
+  /// between bounded and unbounded, and measuring the cells of an unbounded
+  /// table did that at every level, which made deep mail layouts take
+  /// seconds per level.
   @override
   Widget? buildHorizontalScrollView(BuildTree tree, Widget child) {
     var table = child;
@@ -385,8 +498,9 @@ class SafeMailWidgetFactory extends WidgetFactory {
       );
     }
     if (tree.element.localName == 'table' && isInsideTable(tree.element)) {
-      return UnconstrainedBox(
-        constrainedAxis: Axis.vertical,
+      return ConstraintsTransformBox(
+        constraintsTransform: (constraints) =>
+            constraints.copyWith(minWidth: 0),
         alignment: AlignmentDirectional.centerStart,
         clipBehavior: Clip.hardEdge,
         child: table,

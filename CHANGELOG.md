@@ -192,6 +192,11 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- Newsletters with deeply nested layout tables no longer freeze the app.
+  Each level of nesting about doubled the layout work, so twenty levels
+  took minutes. Nested tables now keep their cell's width as their limit,
+  and tables nested six levels deep or deeper are shown as blocks, with
+  the cells of a row side by side.
 - Mails with linked buttons built from tables, as in many newsletters, no
   longer break the layout of the reading pane in debug builds. Measuring
   the baseline of such a link threw and left the link marked as being
