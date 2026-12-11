@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import '../../l10n/l10n.dart';
 import '../../src/rust/api/mail_rules.dart' as rust_rules;
 import '../../src/rust/api/workspace.dart' as rust;
+import 'advanced_search.dart';
 import 'mail_rules.dart';
 import '../workspace/german_dates.dart';
 import '../workspace/workspace_items.dart';
@@ -529,9 +530,13 @@ abstract interface class MailDataSource {
     String sourcePath,
     String password,
   );
+
+  /// Searches all mail, best match first, or newest first when
+  /// [newestFirst] is set.
   Future<List<DemoMessage>> searchMessages(
     String query, {
     bool includeContent = false,
+    bool newestFirst = false,
   });
 
   /// Returns `null` when the exact IMAP UID was removed from the server and
@@ -768,26 +773,13 @@ class DemoMailDataSource implements MailDataSource {
   Future<List<DemoMessage>> searchMessages(
     String query, {
     bool includeContent = false,
+    bool newestFirst = false,
   }) async {
-    final normalized = query.trim().toLowerCase();
-    if (normalized.isEmpty) return const [];
+    if (query.trim().isEmpty) return const [];
+    final search = AdvancedSearch.parse(query);
     return demoMessages
         .where(
-          (message) =>
-              message.sender.toLowerCase().contains(normalized) ||
-              message.email.toLowerCase().contains(normalized) ||
-              message.subject.toLowerCase().contains(normalized) ||
-              message.draftTo.toLowerCase().contains(normalized) ||
-              message.draftCc.toLowerCase().contains(normalized) ||
-              message.draftBcc.toLowerCase().contains(normalized) ||
-              includeContent &&
-                  (message.preview.toLowerCase().contains(normalized) ||
-                      message.plainText.toLowerCase().contains(normalized) ||
-                      message.attachments.any(
-                        (attachment) => attachment.fileName
-                            .toLowerCase()
-                            .contains(normalized),
-                      )),
+          (message) => search.matches(message, includeContent: includeContent),
         )
         .toList(growable: false);
   }
@@ -1245,11 +1237,14 @@ class RustMailDataSource implements MailDataSource {
   Future<List<DemoMessage>> searchMessages(
     String query, {
     bool includeContent = false,
+    bool newestFirst = false,
   }) async {
     final results = await rust.searchProfileMessages(
       databasePath: databasePath,
       query: query,
       includeContent: includeContent,
+      newestFirst: newestFirst,
+      utcOffsetMinutes: DateTime.now().timeZoneOffset.inMinutes,
       limit: 100,
     );
     return results.map(_messageData).toList(growable: false);

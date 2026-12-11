@@ -2,6 +2,10 @@
 
 use std::{error::Error, fmt, future::Future};
 
+mod search;
+
+pub use search::SearchQuery;
+
 pub mod language {
     //! Language of the texts the core produces for the user, such as
     //! synchronization warnings. The app sets it whenever its own language
@@ -49,6 +53,19 @@ use maicenta_domain::{
     MessageId, MessageRecipients, MessageSummary, MessageThreading, RemoteDeletion, ReplyMarks,
     TaskItem, WorkspaceItemId, WorkspaceSpace,
 };
+
+/// How search results are ordered.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SearchOrder {
+    /// Best matches first. A whole sender or subject outweighs a newer mail
+    /// that matches less well; a match in the sender or subject outweighs a
+    /// match in the text only; among similar matches, newer mail comes
+    /// first.
+    #[default]
+    Relevance,
+    /// Newest mail first; relevance only decides among mail of the same time.
+    Newest,
+}
 
 /// Provider-side identity of one message inside its remote mailbox.
 ///
@@ -336,9 +353,10 @@ pub trait MailStore: Send + Sync {
     /// a storage error when the local data cannot be read.
     fn message_summary(&self, message_id: &MessageId) -> Result<MessageSummary, ApplicationError>;
 
-    /// Searches the encrypted profile catalogue, ordered by field-aware
-    /// relevance and recency. Body, preview, and attachment-name matching are
-    /// included only when `include_content` is true.
+    /// Searches the encrypted profile catalogue in the given `order`; the
+    /// limit keeps the first matches of that order. The words of `query`
+    /// match body, preview, and attachment names only when `include_content`
+    /// is true; its filters always apply.
     ///
     /// # Errors
     ///
@@ -346,8 +364,9 @@ pub trait MailStore: Send + Sync {
     /// cannot execute the query.
     fn search_messages(
         &self,
-        query: &str,
+        query: &SearchQuery,
         include_content: bool,
+        order: SearchOrder,
         limit: usize,
     ) -> Result<Vec<MessageSummary>, ApplicationError>;
 
@@ -1451,8 +1470,9 @@ mod tests {
 
         fn search_messages(
             &self,
-            _query: &str,
+            _query: &super::SearchQuery,
             _include_content: bool,
+            _order: super::SearchOrder,
             _limit: usize,
         ) -> Result<Vec<maicenta_domain::MessageSummary>, ApplicationError> {
             Ok(Vec::new())

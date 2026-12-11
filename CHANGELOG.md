@@ -9,6 +9,13 @@ section of the tagged version into the GitHub Release notes.
 
 ### Added
 
+- Advanced search: the button next to the search field opens a form for
+  words, sender, recipient, subject, text, a time range and "only mail
+  with attachments". It writes filters into the search field, which can
+  also be typed directly, in German or English: `von:`/`from:` (a name,
+  an address, or `@domain`), `an:`/`to:`, `betreff:`/`subject:`,
+  `text:`/`body:`, `anhang:ja`/`has:attachment`, `ab:`/`since:` and
+  `bis:`/`until:` with a date such as `01.03.2025` or `2025-03-01`.
 - "All Inboxes" in Favorites lists the inbox mail of every account the
   active space shows in one view, with their unread count as its badge.
 - Mail rules, like a desktop mail client's rules wizard. Start → Rules, or
@@ -119,6 +126,12 @@ section of the tagged version into the GitHub Release notes.
 
 ### Changed
 
+- Search ranks results by a relevance score that also counts how recent
+  a mail is: among similar matches the newer mail comes first, a match in
+  the sender or subject beats one in the text only, and the exact sender
+  or subject beats a newer mail that matches less well. While searching,
+  the sort menu offers "Relevance" (the default) and "Date received",
+  which lists the newest matches first.
 - Web addresses in the description of an event and the notes of a task
   show as blue links and open in the browser with a click, such as the
   Teams link of a meeting invitation, also in Outlook's `Text<https://…>`

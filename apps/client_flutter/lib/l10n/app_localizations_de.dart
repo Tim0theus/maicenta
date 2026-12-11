@@ -890,6 +890,62 @@ class AppLocalizationsDe extends AppLocalizations {
   String get linkedTextEdit => 'Bearbeiten';
 
   @override
+  String get advancedSearchOpen =>
+      'Erweiterte Suche: nach Absender, Empfänger, Betreff, Zeitraum oder Anhang filtern';
+
+  @override
+  String get advancedSearchTitle => 'Erweiterte Suche';
+
+  @override
+  String get advancedSearchWords => 'Suchbegriffe';
+
+  @override
+  String get advancedSearchWordsHint => 'Überall gesucht, beste Treffer zuerst';
+
+  @override
+  String get advancedSearchFrom => 'Von';
+
+  @override
+  String get advancedSearchFromHint => 'Name, Adresse oder @domain.de';
+
+  @override
+  String get advancedSearchTo => 'An';
+
+  @override
+  String get advancedSearchToHint => 'Name oder Adresse eines Empfängers';
+
+  @override
+  String get advancedSearchSubject => 'Betreff enthält';
+
+  @override
+  String get advancedSearchText => 'Text enthält';
+
+  @override
+  String get advancedSearchSince => 'Empfangen ab';
+
+  @override
+  String get advancedSearchUntil => 'Empfangen bis';
+
+  @override
+  String get advancedSearchPickDate => 'Datum wählen';
+
+  @override
+  String get advancedSearchClearDate => 'Datum entfernen';
+
+  @override
+  String get advancedSearchAttachments => 'Nur Mails mit Anhang';
+
+  @override
+  String get advancedSearchSyntax =>
+      'Tipp: Filter lassen sich auch direkt ins Suchfeld schreiben, z. B. von:anna betreff:Rechnung ab:01.01.2025 anhang:ja';
+
+  @override
+  String get advancedSearchReset => 'Zurücksetzen';
+
+  @override
+  String get advancedSearchSubmit => 'Suchen';
+
+  @override
   String get messageMarkRead => 'Als gelesen markieren';
 
   @override
@@ -1352,6 +1408,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String shellSortNotice(String label) {
     return 'Sortierung: $label';
   }
+
+  @override
+  String get shellSortRelevance => 'Relevanz (beste Treffer zuerst)';
 
   @override
   String get shellSortReceived => 'Empfangsreihenfolge';

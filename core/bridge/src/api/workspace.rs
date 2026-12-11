@@ -13,8 +13,8 @@ use std::{
 use maicenta_application::{
     DavStore, LocalDraftMetadata, LocalDraftStore, MailAccountStore, MailStore, MailSyncStore,
     MessageThreadStore, PaneWidths, PendingDraftAction, RemoteMailboxSyncState,
-    RemoteMessageIdentity, RemoteMessageMetadata, ReplyKind, SecretStore, WorkspaceStore,
-    language::localized,
+    RemoteMessageIdentity, RemoteMessageMetadata, ReplyKind, SearchOrder, SearchQuery, SecretStore,
+    WorkspaceStore, language::localized,
 };
 use maicenta_dav_connector::{
     DavClient, DiscoveredCollection,
@@ -970,7 +970,11 @@ pub fn open_workspace(database_path: String) -> Result<WorkspaceSnapshot, String
 /// recipients. When `include_content` is true it additionally covers preview,
 /// cached body text, and attachment names. The encrypted FTS index returns
 /// field-weighted matches without exposing terms or indexed text outside the
-/// profile.
+/// profile. Results come best match first, or newest first when
+/// `newest_first` is true; `limit` keeps the first results of that order.
+/// Filters in `query`, such as `von:` or `ab:`, narrow the results; see
+/// [`SearchQuery`]. Their dates are days of a calendar `utc_offset_minutes`
+/// ahead of UTC.
 ///
 /// # Errors
 ///
@@ -980,12 +984,20 @@ pub fn search_profile_messages(
     database_path: String,
     query: String,
     include_content: bool,
+    newest_first: bool,
+    utc_offset_minutes: i32,
     limit: u32,
 ) -> Result<Vec<MessageDto>, String> {
     let store = open_profile_store(database_path)?;
+    let query = SearchQuery::parse(&query, utc_offset_minutes);
     let limit = usize::try_from(limit).map_err(|error| error.to_string())?;
+    let order = if newest_first {
+        SearchOrder::Newest
+    } else {
+        SearchOrder::Relevance
+    };
     let summaries = store
-        .search_messages(&query, include_content, limit)
+        .search_messages(&query, include_content, order, limit)
         .map_err(|error| error.to_string())?;
     let synchronized_drafts = synchronized_draft_ids(&store, &summaries)?;
     summaries
@@ -6240,8 +6252,9 @@ mod tests {
         )
         .expect("save searchable message");
 
-        let results = search_profile_messages(database_path, "quantennot".into(), true, 20)
-            .expect("profile search");
+        let results =
+            search_profile_messages(database_path, "quantennot".into(), true, false, 0, 20)
+                .expect("profile search");
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].id, "local.search.test");
 

@@ -1542,6 +1542,114 @@ abstract class AppLocalizations {
   /// **'Bearbeiten'**
   String get linkedTextEdit;
 
+  /// No description provided for @advancedSearchOpen.
+  ///
+  /// In de, this message translates to:
+  /// **'Erweiterte Suche: nach Absender, Empfänger, Betreff, Zeitraum oder Anhang filtern'**
+  String get advancedSearchOpen;
+
+  /// No description provided for @advancedSearchTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Erweiterte Suche'**
+  String get advancedSearchTitle;
+
+  /// No description provided for @advancedSearchWords.
+  ///
+  /// In de, this message translates to:
+  /// **'Suchbegriffe'**
+  String get advancedSearchWords;
+
+  /// No description provided for @advancedSearchWordsHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Überall gesucht, beste Treffer zuerst'**
+  String get advancedSearchWordsHint;
+
+  /// No description provided for @advancedSearchFrom.
+  ///
+  /// In de, this message translates to:
+  /// **'Von'**
+  String get advancedSearchFrom;
+
+  /// No description provided for @advancedSearchFromHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Name, Adresse oder @domain.de'**
+  String get advancedSearchFromHint;
+
+  /// No description provided for @advancedSearchTo.
+  ///
+  /// In de, this message translates to:
+  /// **'An'**
+  String get advancedSearchTo;
+
+  /// No description provided for @advancedSearchToHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Name oder Adresse eines Empfängers'**
+  String get advancedSearchToHint;
+
+  /// No description provided for @advancedSearchSubject.
+  ///
+  /// In de, this message translates to:
+  /// **'Betreff enthält'**
+  String get advancedSearchSubject;
+
+  /// No description provided for @advancedSearchText.
+  ///
+  /// In de, this message translates to:
+  /// **'Text enthält'**
+  String get advancedSearchText;
+
+  /// No description provided for @advancedSearchSince.
+  ///
+  /// In de, this message translates to:
+  /// **'Empfangen ab'**
+  String get advancedSearchSince;
+
+  /// No description provided for @advancedSearchUntil.
+  ///
+  /// In de, this message translates to:
+  /// **'Empfangen bis'**
+  String get advancedSearchUntil;
+
+  /// No description provided for @advancedSearchPickDate.
+  ///
+  /// In de, this message translates to:
+  /// **'Datum wählen'**
+  String get advancedSearchPickDate;
+
+  /// No description provided for @advancedSearchClearDate.
+  ///
+  /// In de, this message translates to:
+  /// **'Datum entfernen'**
+  String get advancedSearchClearDate;
+
+  /// No description provided for @advancedSearchAttachments.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur Mails mit Anhang'**
+  String get advancedSearchAttachments;
+
+  /// No description provided for @advancedSearchSyntax.
+  ///
+  /// In de, this message translates to:
+  /// **'Tipp: Filter lassen sich auch direkt ins Suchfeld schreiben, z. B. von:anna betreff:Rechnung ab:01.01.2025 anhang:ja'**
+  String get advancedSearchSyntax;
+
+  /// No description provided for @advancedSearchReset.
+  ///
+  /// In de, this message translates to:
+  /// **'Zurücksetzen'**
+  String get advancedSearchReset;
+
+  /// No description provided for @advancedSearchSubmit.
+  ///
+  /// In de, this message translates to:
+  /// **'Suchen'**
+  String get advancedSearchSubmit;
+
   /// No description provided for @messageMarkRead.
   ///
   /// In de, this message translates to:
@@ -2243,6 +2351,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Sortierung: {label}'**
   String shellSortNotice(String label);
+
+  /// No description provided for @shellSortRelevance.
+  ///
+  /// In de, this message translates to:
+  /// **'Relevanz (beste Treffer zuerst)'**
+  String get shellSortRelevance;
 
   /// No description provided for @shellSortReceived.
   ///

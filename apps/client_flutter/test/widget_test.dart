@@ -3103,6 +3103,134 @@ void main() {
     expect(dataSource.lastSearchIncludedContent, isTrue);
   });
 
+  testWidgets('orders search results by relevance or newest first', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final dataSource = RecordingMailDataSource(
+      configuredSearchResults: const [
+        DemoMessage(
+          id: 'message.portal',
+          mailboxId: 'personal.archive',
+          sender: 'Bayernportal',
+          email: 'noreply@bayernportal.de',
+          subject: 'Ihr Bescheid',
+          preview: '',
+          body: '<p>Hallo</p>',
+          plainText: 'Hallo',
+          time: 'Gestern',
+        ),
+      ],
+    );
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    Future<void> openSortMenu() async {
+      await tester.tap(find.byKey(const Key('mail-sort')));
+      await tester.pumpAndSettle();
+    }
+
+    await openSortMenu();
+    expect(
+      find.byKey(const Key('mail-sort-relevance')),
+      findsNothing,
+      reason: 'a folder has no relevance',
+    );
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('global-search')), 'bayern');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(dataSource.searchCalls, 1);
+    expect(dataSource.lastSearchNewestFirst, isFalse);
+    expect(find.text('Relevanz (beste Treffer zuerst)'), findsOneWidget);
+
+    await openSortMenu();
+    await tester.tap(find.byKey(const Key('mail-sort-received')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(dataSource.searchCalls, 2, reason: 'the search runs again');
+    expect(dataSource.lastSearchNewestFirst, isTrue);
+
+    await openSortMenu();
+    await tester.tap(find.byKey(const Key('mail-sort-sender')).last);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(dataSource.searchCalls, 3);
+    expect(dataSource.lastSearchNewestFirst, isFalse);
+
+    // Folders keep their own order.
+    await tester.enterText(find.byKey(const Key('global-search')), '');
+    await tester.pumpAndSettle();
+    expect(find.text('Empfangsreihenfolge'), findsOneWidget);
+  });
+
+  testWidgets('writes the advanced search into the search field', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final dataSource = RecordingMailDataSource(
+      configuredSearchResults: const [],
+    );
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    await tester.enterText(find.byKey(const Key('global-search')), 'Frist');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('advanced-search')));
+    await tester.pumpAndSettle();
+    expect(find.text('Erweiterte Suche'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('advanced-search-words')))
+          .controller!
+          .text,
+      'Frist',
+      reason: 'the dialog starts from the current search',
+    );
+    await tester.enterText(
+      find.byKey(const Key('advanced-search-from')),
+      'Bayern Portal',
+    );
+    await tester.enterText(
+      find.byKey(const Key('advanced-search-subject')),
+      'Bescheid',
+    );
+    await tester.tap(find.byKey(const Key('advanced-search-attachments')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('advanced-search-submit')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+
+    const expected = 'Frist von:"Bayern Portal" betreff:Bescheid anhang:ja';
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('global-search')))
+          .controller!
+          .text,
+      expected,
+    );
+    expect(dataSource.lastSearchQuery, expected);
+
+    // Reset empties every field.
+    await tester.tap(find.byKey(const Key('advanced-search')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('advanced-search-reset')));
+    await tester.pump();
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('advanced-search-from')))
+          .controller!
+          .text,
+      isEmpty,
+    );
+  });
+
   testWidgets('loads the body of a header-only catalogue result on demand', (
     tester,
   ) async {
@@ -6255,6 +6383,8 @@ class RecordingMailDataSource implements MailDataSource {
   final List<String> draftSynchronizedAccountIds = [];
   int searchCalls = 0;
   bool lastSearchIncludedContent = false;
+  bool lastSearchNewestFirst = false;
+  String? lastSearchQuery;
   int loadMessageContentCalls = 0;
   int loadMailboxPageCalls = 0;
   final largestRequests = <(String, String?, int)>[];
@@ -6443,9 +6573,12 @@ class RecordingMailDataSource implements MailDataSource {
   Future<List<DemoMessage>> searchMessages(
     String query, {
     bool includeContent = false,
+    bool newestFirst = false,
   }) async {
     searchCalls += 1;
     lastSearchIncludedContent = includeContent;
+    lastSearchNewestFirst = newestFirst;
+    lastSearchQuery = query;
     final configured = configuredSearchResults;
     if (configured != null) return configured;
     final normalized = query.toLowerCase();
