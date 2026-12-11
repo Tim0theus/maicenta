@@ -192,6 +192,10 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- "All Inboxes", "Unread" and "Flagged" sort by received time across
+  accounts, so the newest mail is on top instead of one account after
+  the other.
+
 - Newsletters with deeply nested layout tables no longer freeze the app.
   Each level of nesting about doubled the layout work, so twenty levels
   took minutes. Nested tables now keep their cell's width as their limit,
