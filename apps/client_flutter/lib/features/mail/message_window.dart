@@ -5,6 +5,7 @@ import '../../app_theme.dart';
 import '../../l10n/l10n.dart';
 import 'mail_data.dart';
 import 'mail_links.dart';
+import 'mail_text_links.dart';
 import 'mailbox_labels.dart';
 import 'message_attachments.dart';
 import 'safe_message_html.dart';
@@ -666,10 +667,12 @@ class _MessageWindowState extends State<_MessageWindow> {
                         SelectionArea(
                           child: HtmlWidget(
                             key: const Key('message-window-html-body'),
-                            relaxMailTableSizing(
-                              lightBody
-                                  ? message.body
-                                  : withoutMailColors(message.body),
+                            linkifyMailText(
+                              relaxMailTableSizing(
+                                lightBody
+                                    ? message.body
+                                    : withoutMailColors(message.body),
+                              ),
                             ),
                             factoryBuilder: () => SafeMailWidgetFactory(
                               allowRemoteImages: () => externalImagesAllowed,
