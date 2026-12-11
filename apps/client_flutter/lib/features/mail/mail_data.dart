@@ -66,6 +66,8 @@ class DemoMessage {
     required this.time,
     this.unread = false,
     this.flagged = false,
+    this.answered = false,
+    this.forwarded = false,
     this.hasAttachment = false,
     this.attachments = const [],
     this.draft = false,
@@ -93,6 +95,12 @@ class DemoMessage {
   final String time;
   final bool unread;
   final bool flagged;
+
+  /// The user replied to this message.
+  final bool answered;
+
+  /// The user forwarded this message.
+  final bool forwarded;
   final bool hasAttachment;
   final List<MailAttachmentData> attachments;
   final bool draft;
@@ -113,6 +121,8 @@ class DemoMessage {
     String? mailboxId,
     bool? unread,
     bool? flagged,
+    bool? answered,
+    bool? forwarded,
     bool? draftSynchronized,
   }) {
     return DemoMessage(
@@ -128,6 +138,8 @@ class DemoMessage {
       time: time,
       unread: unread ?? this.unread,
       flagged: flagged ?? this.flagged,
+      answered: answered ?? this.answered,
+      forwarded: forwarded ?? this.forwarded,
       hasAttachment: hasAttachment,
       attachments: attachments,
       draft: draft,
@@ -143,6 +155,34 @@ class DemoMessage {
       sizeBytes: sizeBytes,
     );
   }
+}
+
+/// The cached message a reply or forward answers.
+class MailAnswer {
+  const MailAnswer({required this.messageId, required this.forward});
+
+  final String messageId;
+
+  /// `true` for a forward, `false` for a reply.
+  final bool forward;
+}
+
+/// What a sent message went out with. Saving its local copy with this lets
+/// the next synchronization replace it by the server's copy.
+class SentMail {
+  const SentMail({
+    required this.internetMessageId,
+    this.inReplyTo,
+    this.references = const [],
+    this.notice,
+  });
+
+  final String internetMessageId;
+  final String? inReplyTo;
+  final List<String> references;
+
+  /// A note for the user, such as a sent copy that could not be filed.
+  final String? notice;
 }
 
 /// Orders messages largest first; messages of unknown size come last.
@@ -473,6 +513,14 @@ abstract interface class MailDataSource {
     required String draftBcc,
     required String editorDeltaJson,
     required bool draft,
+    SentMail? sentAs,
+  });
+
+  /// Every cached message of the conversation [messageId] belongs to,
+  /// oldest first, limited to [accountIds] when provided.
+  Future<List<DemoMessage>> loadConversation(
+    String messageId, {
+    List<String>? accountIds,
   });
 
   Future<void> exportAttachment(String attachmentId, String destinationPath);
@@ -583,7 +631,7 @@ abstract interface class MailDataSource {
   /// Clears an earlier stop request before a synchronization starts.
   void resetSynchronizationStop();
   Future<DraftSyncOutcome> synchronizeDrafts(String accountId);
-  Future<String> sendAccountMessage({
+  Future<SentMail> sendAccountMessage({
     required String accountId,
     String? fromAddress,
     required List<String> to,
@@ -595,6 +643,7 @@ abstract interface class MailDataSource {
     required List<String> attachmentPaths,
     required List<String> storedAttachmentIds,
     required bool highImportance,
+    MailAnswer? answers,
   });
 }
 
@@ -680,7 +729,14 @@ class DemoMailDataSource implements MailDataSource {
     required String draftBcc,
     required String editorDeltaJson,
     required bool draft,
+    SentMail? sentAs,
   }) async => message;
+
+  @override
+  Future<List<DemoMessage>> loadConversation(
+    String messageId, {
+    List<String>? accountIds,
+  }) async => const [];
 
   @override
   Future<void> exportAttachment(
@@ -955,7 +1011,7 @@ class DemoMailDataSource implements MailDataSource {
   }
 
   @override
-  Future<String> sendAccountMessage({
+  Future<SentMail> sendAccountMessage({
     required String accountId,
     String? fromAddress,
     required List<String> to,
@@ -967,7 +1023,11 @@ class DemoMailDataSource implements MailDataSource {
     required List<String> attachmentPaths,
     required List<String> storedAttachmentIds,
     required bool highImportance,
-  }) async => 'demo';
+    MailAnswer? answers,
+  }) async => SentMail(
+    internetMessageId:
+        '<demo.${DateTime.now().microsecondsSinceEpoch}@maicenta.local>',
+  );
 }
 
 class RustMailDataSource implements MailDataSource {
@@ -1099,6 +1159,7 @@ class RustMailDataSource implements MailDataSource {
     required String draftBcc,
     required String editorDeltaJson,
     required bool draft,
+    SentMail? sentAs,
   }) async {
     final saved = await rust.saveLocalMessage(
       databasePath: databasePath,
@@ -1123,9 +1184,30 @@ class RustMailDataSource implements MailDataSource {
         flagged: message.flagged,
         draft: draft,
         hasAttachment: message.hasAttachment,
+        sentAs: sentAs == null
+            ? null
+            : rust.SentMessageDto(
+                internetMessageId: sentAs.internetMessageId,
+                inReplyTo: sentAs.inReplyTo,
+                references: sentAs.references,
+                notice: sentAs.notice,
+              ),
       ),
     );
     return _messageData(saved);
+  }
+
+  @override
+  Future<List<DemoMessage>> loadConversation(
+    String messageId, {
+    List<String>? accountIds,
+  }) async {
+    final messages = await rust.loadConversation(
+      databasePath: databasePath,
+      messageId: messageId,
+      accountIds: accountIds,
+    );
+    return messages.map(_messageData).toList(growable: false);
   }
 
   @override
@@ -1657,7 +1739,7 @@ class RustMailDataSource implements MailDataSource {
   }
 
   @override
-  Future<String> sendAccountMessage({
+  Future<SentMail> sendAccountMessage({
     required String accountId,
     String? fromAddress,
     required List<String> to,
@@ -1669,8 +1751,9 @@ class RustMailDataSource implements MailDataSource {
     required List<String> attachmentPaths,
     required List<String> storedAttachmentIds,
     required bool highImportance,
-  }) {
-    return rust.sendAccountMessage(
+    MailAnswer? answers,
+  }) async {
+    final sent = await rust.sendAccountMessage(
       databasePath: databasePath,
       input: rust.OutgoingMessageInput(
         accountId: accountId,
@@ -1684,7 +1767,19 @@ class RustMailDataSource implements MailDataSource {
         attachmentPaths: attachmentPaths,
         storedAttachmentIds: storedAttachmentIds,
         highImportance: highImportance,
+        answers: answers == null
+            ? null
+            : rust.AnsweredMessageInput(
+                messageId: answers.messageId,
+                forward: answers.forward,
+              ),
       ),
+    );
+    return SentMail(
+      internetMessageId: sent.internetMessageId,
+      inReplyTo: sent.inReplyTo,
+      references: sent.references,
+      notice: sent.notice,
     );
   }
 }
@@ -1892,6 +1987,8 @@ DemoMessage _messageData(rust.MessageDto message) {
     time: _formatTimestamp(message.receivedAtMs),
     unread: message.unread,
     flagged: message.flagged,
+    answered: message.answered,
+    forwarded: message.forwarded,
     draft: message.draft,
     editableDraft: message.editableDraft,
     draftSynchronized: message.draftSynchronized,

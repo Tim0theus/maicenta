@@ -1392,6 +1392,48 @@ abstract class AppLocalizations {
   /// **'Weiterleiten'**
   String get messageForward;
 
+  /// No description provided for @messageAnsweredMark.
+  ///
+  /// In de, this message translates to:
+  /// **'Beantwortet'**
+  String get messageAnsweredMark;
+
+  /// No description provided for @messageForwardedMark.
+  ///
+  /// In de, this message translates to:
+  /// **'Weitergeleitet'**
+  String get messageForwardedMark;
+
+  /// No description provided for @conversationTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Konversation ({count})'**
+  String conversationTitle(int count);
+
+  /// No description provided for @conversationShow.
+  ///
+  /// In de, this message translates to:
+  /// **'Frühere und spätere Nachrichten dieser Konversation anzeigen'**
+  String get conversationShow;
+
+  /// No description provided for @conversationHide.
+  ///
+  /// In de, this message translates to:
+  /// **'Konversation ausblenden'**
+  String get conversationHide;
+
+  /// No description provided for @conversationCurrent.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Nachricht'**
+  String get conversationCurrent;
+
+  /// No description provided for @conversationOpen.
+  ///
+  /// In de, this message translates to:
+  /// **'In eigenem Fenster öffnen'**
+  String get conversationOpen;
+
   /// No description provided for @messageMarkRead.
   ///
   /// In de, this message translates to:

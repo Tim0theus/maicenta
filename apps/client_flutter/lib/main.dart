@@ -1355,7 +1355,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       ),
       senders: composeSenders(mailAccounts),
     );
-    await handleComposeResult(result);
+    await handleComposeResult(
+      result,
+      answers: MailAnswer(messageId: message.id, forward: false),
+    );
   }
 
   Future<void> forwardSelected() async {
@@ -1383,7 +1386,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       ),
       senders: composeSenders(mailAccounts),
     );
-    await handleComposeResult(result);
+    await handleComposeResult(
+      result,
+      answers: MailAnswer(messageId: message.id, forward: true),
+    );
   }
 
   Future<void> createMail() async {
@@ -1438,6 +1444,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   Future<void> handleComposeResult(
     ComposeResult? result, {
     DemoMessage? replacingDraft,
+    MailAnswer? answers,
   }) async {
     if (result == null) return;
     try {
@@ -1451,6 +1458,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       final outgoingSender = outgoingAccount?.senderFor(result.fromAddress);
       var effectiveDisposition = result.disposition;
       var sentThroughSmtp = false;
+      SentMail? sent;
       if (result.disposition == ComposeDisposition.sent &&
           outgoingAccount != null) {
         if (offlineMode) {
@@ -1464,7 +1472,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           final cc = parseRecipientList(result.cc);
           final bcc = parseRecipientList(result.bcc);
           try {
-            await widget.mailDataSource.sendAccountMessage(
+            sent = await widget.mailDataSource.sendAccountMessage(
               accountId: outgoingAccount.id,
               fromAddress: outgoingSender?.address,
               to: to,
@@ -1476,6 +1484,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
               attachmentPaths: result.attachmentPaths,
               storedAttachmentIds: result.storedAttachmentIds,
               highImportance: result.highImportance,
+              answers: answers,
             );
             sentThroughSmtp = true;
           } on Object catch (error) {
@@ -1542,6 +1551,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           draftBcc: result.bcc,
           editorDeltaJson: result.editorDeltaJson,
           draft: effectiveDisposition == ComposeDisposition.draft,
+          sentAs: sent,
         );
       } on Object catch (error) {
         showPersistenceError(error);
@@ -1551,8 +1561,20 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       final previousMessage = messages
           .where((message) => message.id == savedMessage.id)
           .firstOrNull;
+      final answered = sent == null ? null : answers;
       setState(() {
         _adjustFolderCounters(previousMessage, savedMessage);
+        if (answered != null) {
+          messages = [
+            for (final message in messages)
+              message.id == answered.messageId
+                  ? message.copyWith(
+                      answered: message.answered || !answered.forward,
+                      forwarded: message.forwarded || answered.forward,
+                    )
+                  : message,
+          ];
+        }
         messages.removeWhere((message) => message.id == savedMessage.id);
         messages.insert(0, savedMessage);
         selectedFolder = mailboxId;
@@ -1611,7 +1633,12 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           );
         }
       }
-      showNotice(notice);
+      final sentCopyNotice = sent?.notice;
+      if (sentCopyNotice != null) {
+        showNotice('$notice $sentCopyNotice', tone: NoticeTone.warning);
+      } else {
+        showNotice(notice);
+      }
     } finally {
       await result.releaseSecurityScopedResources();
     }
@@ -1648,6 +1675,33 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         .where((entry) => entry.id == messageId)
         .firstOrNull;
     if (message == null) return;
+    if (message.draft && message.editableDraft) {
+      await editDraftMessage(message);
+      return;
+    }
+    await showMessageWindow(
+      context,
+      message: message,
+      folders: folders,
+      onReply: replyToMessage,
+      onReplyAll: replyAllToMessage,
+      onForward: forwardMessage,
+      onEditDraft: editDraftMessage,
+      onUpdate: persistMessageUpdate,
+      onMove: moveMessageFromWindow,
+      onSaveAttachment: saveAttachment,
+      onReloadContent: reloadMessageContent,
+    );
+  }
+
+  /// Opens a message of the reading pane's conversation in its own window.
+  /// A message from a folder page not loaded yet joins the list, so reading
+  /// or moving it there is saved like for any other message.
+  Future<void> openConversationMessage(DemoMessage target) async {
+    final known = messages.where((entry) => entry.id == target.id).firstOrNull;
+    if (!inActiveSpace((known ?? target).accountId)) return;
+    if (known == null) setState(() => messages = [...messages, target]);
+    final message = known ?? target;
     if (message.draft && message.editableDraft) {
       await editDraftMessage(message);
       return;
@@ -4304,6 +4358,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   }
 
   Widget moduleView() {
+    final conversationSpace = activeSpace;
     return switch (module) {
       WorkspaceModule.mail => MailWorkspace(
         firstSyncRunning:
@@ -4352,6 +4407,20 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         onEditDraft: editSelectedDraft,
         onSaveAttachment: saveAttachment,
         onReloadContent: reloadMessageContent,
+        conversationKey: ValueKey(conversationSpace),
+        loadConversation: (messageId) async {
+          final loaded = await widget.mailDataSource.loadConversation(
+            messageId,
+            accountIds: conversationSpace?.accountIds,
+          );
+          return conversationSpace == null
+              ? loaded
+              : loaded
+                    .where((mail) => conversationSpace.contains(mail.accountId))
+                    .toList();
+        },
+        onOpenConversationMessage: (message) =>
+            unawaited(openConversationMessage(message)),
         onAccountSettings: showAccountSettings,
         onNewFolder: createFolder,
         paneWidths: paneWidths,
@@ -7329,6 +7398,9 @@ class MailWorkspace extends StatelessWidget {
     required this.onEditDraft,
     required this.onSaveAttachment,
     required this.onReloadContent,
+    this.loadConversation,
+    this.conversationKey,
+    this.onOpenConversationMessage,
     required this.onAccountSettings,
     required this.onNewFolder,
     this.onFolderContextAction,
@@ -7391,6 +7463,11 @@ class MailWorkspace extends StatelessWidget {
   final VoidCallback onEditDraft;
   final ValueChanged<MailAttachmentData> onSaveAttachment;
   final Future<DemoMessage?> Function(DemoMessage message) onReloadContent;
+
+  /// Loads the conversation of a message for the reading pane.
+  final Future<List<DemoMessage>> Function(String messageId)? loadConversation;
+  final Key? conversationKey;
+  final ValueChanged<DemoMessage>? onOpenConversationMessage;
   final VoidCallback onAccountSettings;
   final VoidCallback onNewFolder;
 
@@ -7543,6 +7620,10 @@ class MailWorkspace extends StatelessWidget {
                   onEditDraft: onEditDraft,
                   onSaveAttachment: onSaveAttachment,
                   onReloadContent: onReloadContent,
+                  loadConversation: loadConversation,
+                  conversationKey: conversationKey,
+                  onOpenConversationMessage: onOpenConversationMessage,
+                  folders: folders,
                   zoom: readingZoom,
                 ),
               ),
@@ -8996,6 +9077,7 @@ class _MessageTileState extends State<MessageTile> {
                   const SizedBox(height: 2),
                   Row(
                     children: [
+                      ReplyMarks(message: widget.message),
                       Expanded(
                         child: Text(
                           widget.message.subject,
@@ -9068,6 +9150,312 @@ class _MessageTileState extends State<MessageTile> {
       feedback: _MessageDragFeedback(message: widget.message),
       childWhenDragging: Opacity(opacity: 0.45, child: tile),
       child: tile,
+    );
+  }
+}
+
+/// The earlier and later messages of the conversation the shown message
+/// belongs to, across folders and accounts in the active area. Hidden while the message stands
+/// alone.
+class ConversationPanel extends StatefulWidget {
+  const ConversationPanel({
+    super.key,
+    required this.message,
+    required this.load,
+    this.folders = const [],
+    this.onOpen,
+  });
+
+  final DemoMessage message;
+  final Future<List<DemoMessage>> Function(String messageId) load;
+  final List<MailFolder> folders;
+  final ValueChanged<DemoMessage>? onOpen;
+
+  @override
+  State<ConversationPanel> createState() => _ConversationPanelState();
+}
+
+class _ConversationPanelState extends State<ConversationPanel> {
+  List<DemoMessage> conversation = const [];
+  bool expanded = false;
+  int generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(reload());
+  }
+
+  @override
+  void didUpdateWidget(covariant ConversationPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final previous = oldWidget.message;
+    final current = widget.message;
+    // A reply or forward from here adds a message to the conversation.
+    if (previous.id != current.id ||
+        previous.answered != current.answered ||
+        previous.forwarded != current.forwarded) {
+      if (previous.id != current.id) conversation = const [];
+      unawaited(reload());
+    }
+  }
+
+  Future<void> reload() async {
+    final requested = ++generation;
+    try {
+      final loaded = await widget.load(widget.message.id);
+      if (!mounted || requested != generation) return;
+      setState(() => conversation = loaded);
+    } on Object {
+      if (!mounted || requested != generation) return;
+      setState(() => conversation = const []);
+    }
+  }
+
+  String? folderName(String mailboxId) => widget.folders
+      .where((folder) => folder.id == mailboxId)
+      .firstOrNull
+      ?.displayName;
+
+  bool isSent(DemoMessage message) => widget.folders.any(
+    (folder) => folder.id == message.mailboxId && folder.role == 'sent',
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final visible = conversation.length > 1;
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topLeft,
+      child: !visible
+          ? const SizedBox(width: double.infinity)
+          : Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Tooltip(
+                      message: expanded
+                          ? l10n.conversationHide
+                          : l10n.conversationShow,
+                      child: TextButton.icon(
+                        key: const Key('conversation-toggle'),
+                        onPressed: () => setState(() => expanded = !expanded),
+                        icon: const Icon(Icons.forum_outlined, size: 16),
+                        label: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                l10n.conversationTitle(conversation.length),
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                            AnimatedRotation(
+                              turns: expanded ? 0.5 : 0,
+                              duration: const Duration(milliseconds: 180),
+                              child: const Icon(Icons.expand_more, size: 16),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (expanded)
+                    Container(
+                      key: const Key('conversation-list'),
+                      margin: const EdgeInsets.only(top: 4),
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: MaicentaPalette.of(context).border,
+                        ),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Column(
+                        children: [
+                          for (final entry in conversation)
+                            _ConversationRow(
+                              message: entry,
+                              current: entry.id == widget.message.id,
+                              sent: isSent(entry),
+                              folderName: folderName(entry.mailboxId),
+                              onOpen: widget.onOpen,
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+    );
+  }
+}
+
+class _ConversationRow extends StatelessWidget {
+  const _ConversationRow({
+    required this.message,
+    required this.current,
+    required this.sent,
+    required this.folderName,
+    required this.onOpen,
+  });
+
+  final DemoMessage message;
+  final bool current;
+  final bool sent;
+  final String? folderName;
+  final ValueChanged<DemoMessage>? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final palette = MaicentaPalette.of(context);
+    final open = onOpen;
+    final row = Container(
+      color: current
+          ? MaicentaApp.primaryBlue.withValues(alpha: 0.08)
+          : Colors.transparent,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      child: Row(
+        children: [
+          Icon(
+            current
+                ? Icons.mail_outline
+                : sent
+                ? Icons.north_east
+                : Icons.south_west,
+            size: 14,
+            color: current || sent
+                ? MaicentaApp.primaryBlue
+                : palette.mutedText,
+          ),
+          const SizedBox(width: 8),
+          ReplyMarks(message: message, size: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  current
+                      ? '${message.sender} · ${l10n.conversationCurrent}'
+                      : message.sender,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: message.unread || current
+                        ? FontWeight.w600
+                        : FontWeight.normal,
+                  ),
+                ),
+                Text(
+                  message.preview.isEmpty ? message.subject : message.preview,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 10.5, color: palette.mutedText),
+                ),
+              ],
+            ),
+          ),
+          if (folderName case final name?)
+            Flexible(
+              flex: 0,
+              child: Container(
+                margin: const EdgeInsets.only(left: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                constraints: const BoxConstraints(maxWidth: 110),
+                decoration: BoxDecoration(
+                  color: palette.chrome,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 9.5, color: palette.mutedText),
+                ),
+              ),
+            ),
+          const SizedBox(width: 8),
+          Text(
+            message.time,
+            style: TextStyle(fontSize: 9.5, color: palette.mutedText),
+          ),
+        ],
+      ),
+    );
+    if (current || open == null) return row;
+    return Tooltip(
+      message: l10n.conversationOpen,
+      child: InkWell(
+        key: Key('conversation-open-${message.id}'),
+        onTap: () => open(message),
+        hoverColor: MaicentaApp.primaryBlue.withValues(alpha: 0.06),
+        child: row,
+      ),
+    );
+  }
+}
+
+/// Small blue arrows before the subject of a message the user replied to
+/// or forwarded, as mail clients show them.
+class ReplyMarks extends StatelessWidget {
+  const ReplyMarks({super.key, required this.message, this.size = 13});
+
+  final DemoMessage message;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final marks = [
+      if (message.answered)
+        (
+          key: 'message-answered-${message.id}',
+          icon: Icons.reply,
+          label: l10n.messageAnsweredMark,
+        ),
+      if (message.forwarded)
+        (
+          key: 'message-forwarded-${message.id}',
+          icon: Icons.forward,
+          label: l10n.messageForwardedMark,
+        ),
+    ];
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final mark in marks)
+            Tooltip(
+              message: mark.label,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 3),
+                child: TweenAnimationBuilder<double>(
+                  key: Key(mark.key),
+                  tween: Tween(begin: 0, end: 1),
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutBack,
+                  builder: (context, value, child) =>
+                      Transform.scale(scale: value, child: child),
+                  child: Icon(
+                    mark.icon,
+                    size: size,
+                    color: MaicentaApp.primaryBlue,
+                    semanticLabel: mark.label,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -9199,11 +9587,23 @@ class ReadingPane extends StatefulWidget {
     required this.onEditDraft,
     required this.onSaveAttachment,
     this.onReloadContent,
+    this.loadConversation,
+    this.conversationKey,
+    this.onOpenConversationMessage,
+    this.folders = const [],
     required this.zoom,
     this.account,
   });
 
   final DemoMessage? message;
+
+  /// Loads visible cached messages of a conversation; `null` hides it.
+  final Future<List<DemoMessage>> Function(String messageId)? loadConversation;
+  final Key? conversationKey;
+  final ValueChanged<DemoMessage>? onOpenConversationMessage;
+
+  /// Folders, to name where each message of the conversation lies.
+  final List<MailFolder> folders;
 
   /// The account the message belongs to; recognizes its own addresses
   /// among the recipients.
@@ -9325,6 +9725,14 @@ class _ReadingPaneState extends State<ReadingPane> {
                     onForward: onForward,
                     onEditDraft: onEditDraft,
                   ),
+                  if (widget.loadConversation case final load?)
+                    ConversationPanel(
+                      key: widget.conversationKey,
+                      message: current,
+                      folders: widget.folders,
+                      load: load,
+                      onOpen: widget.onOpenConversationMessage,
+                    ),
                 ],
               ),
             ),

@@ -7,7 +7,8 @@ use std::{
 };
 
 use maicenta_application::{
-    MailAccountStore, MailRuleStore, MailStore, MailSyncStore, language::localized,
+    MailAccountStore, MailRuleStore, MailStore, MailSyncStore, MessageThreadStore, ReplyKind,
+    language::localized,
 };
 use maicenta_domain::{
     MailAccount, MailRule, MailboxId, MailboxRole, MessageFlag, MessageId, RuleAction,
@@ -405,6 +406,10 @@ impl<'a> RuleRunner<'a> {
         let outgoing = forwarded_message(&store, &self.database_path, message_id, to)?;
         drop(store);
         send_outgoing_message(&self.database_path, self.account, &outgoing).await?;
+        // The forward is out; a failed mark must not report it as failed.
+        if let Ok(mut store) = open_profile_store(&self.database_path) {
+            let _ = store.mark_replied(message_id, ReplyKind::Forward);
+        }
         Ok(true)
     }
 }
@@ -515,6 +520,12 @@ fn forwarded_message(
         sanitized_html: sanitize_composed_html(&html),
         attachments,
         high_importance: false,
+        in_reply_to: None,
+        references: store
+            .message_threading(message_id)
+            .map_err(|error| error.to_string())?
+            .unwrap_or_default()
+            .references_for_reply(),
     })
 }
 

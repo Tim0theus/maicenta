@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1966079154;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 204130715;
 
 // Section: executor
 
@@ -699,6 +699,45 @@ fn wire__crate__api__workspace__init_app_impl(
                     let output_ok = Ok::<_, ()>({
                         crate::api::workspace::init_app();
                     })?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__workspace__load_conversation_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "load_conversation",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_database_path = <String>::sse_decode(&mut deserializer);
+            let api_message_id = <String>::sse_decode(&mut deserializer);
+            let api_account_ids = <Option<Vec<String>>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::workspace::load_conversation(
+                        api_database_path,
+                        api_message_id,
+                        api_account_ids,
+                    )?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -2183,6 +2222,18 @@ impl SseDecode for String {
     }
 }
 
+impl SseDecode for crate::api::workspace::AnsweredMessageInput {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_messageId = <String>::sse_decode(deserializer);
+        let mut var_forward = <bool>::sse_decode(deserializer);
+        return crate::api::workspace::AnsweredMessageInput {
+            message_id: var_messageId,
+            forward: var_forward,
+        };
+    }
+}
+
 impl SseDecode for crate::api::updates::AvailableAppUpdateDto {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2811,6 +2862,8 @@ impl SseDecode for crate::api::workspace::LocalMessageInput {
         let mut var_flagged = <bool>::sse_decode(deserializer);
         let mut var_draft = <bool>::sse_decode(deserializer);
         let mut var_hasAttachment = <bool>::sse_decode(deserializer);
+        let mut var_sentAs =
+            <Option<crate::api::workspace::SentMessageDto>>::sse_decode(deserializer);
         return crate::api::workspace::LocalMessageInput {
             id: var_id,
             account_id: var_accountId,
@@ -2832,6 +2885,7 @@ impl SseDecode for crate::api::workspace::LocalMessageInput {
             flagged: var_flagged,
             draft: var_draft,
             has_attachment: var_hasAttachment,
+            sent_as: var_sentAs,
         };
     }
 }
@@ -3090,6 +3144,8 @@ impl SseDecode for crate::api::workspace::MessageDto {
         let mut var_receivedAtMs = <i64>::sse_decode(deserializer);
         let mut var_unread = <bool>::sse_decode(deserializer);
         let mut var_flagged = <bool>::sse_decode(deserializer);
+        let mut var_answered = <bool>::sse_decode(deserializer);
+        let mut var_forwarded = <bool>::sse_decode(deserializer);
         let mut var_draft = <bool>::sse_decode(deserializer);
         let mut var_editableDraft = <bool>::sse_decode(deserializer);
         let mut var_draftSynchronized = <bool>::sse_decode(deserializer);
@@ -3117,6 +3173,8 @@ impl SseDecode for crate::api::workspace::MessageDto {
             received_at_ms: var_receivedAtMs,
             unread: var_unread,
             flagged: var_flagged,
+            answered: var_answered,
+            forwarded: var_forwarded,
             draft: var_draft,
             editable_draft: var_editableDraft,
             draft_synchronized: var_draftSynchronized,
@@ -3163,6 +3221,19 @@ impl SseDecode for Option<String> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<String>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::workspace::AnsweredMessageInput> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::workspace::AnsweredMessageInput>::sse_decode(
+                deserializer,
+            ));
         } else {
             return None;
         }
@@ -3232,11 +3303,35 @@ impl SseDecode for Option<crate::api::updates::ReleaseNoticeDto> {
     }
 }
 
+impl SseDecode for Option<crate::api::workspace::SentMessageDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::workspace::SentMessageDto>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<u32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<u32>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<Vec<String>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<Vec<String>>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -3257,6 +3352,8 @@ impl SseDecode for crate::api::workspace::OutgoingMessageInput {
         let mut var_attachmentPaths = <Vec<String>>::sse_decode(deserializer);
         let mut var_storedAttachmentIds = <Vec<String>>::sse_decode(deserializer);
         let mut var_highImportance = <bool>::sse_decode(deserializer);
+        let mut var_answers =
+            <Option<crate::api::workspace::AnsweredMessageInput>>::sse_decode(deserializer);
         return crate::api::workspace::OutgoingMessageInput {
             account_id: var_accountId,
             from_address: var_fromAddress,
@@ -3269,6 +3366,7 @@ impl SseDecode for crate::api::workspace::OutgoingMessageInput {
             attachment_paths: var_attachmentPaths,
             stored_attachment_ids: var_storedAttachmentIds,
             high_importance: var_highImportance,
+            answers: var_answers,
         };
     }
 }
@@ -3319,6 +3417,22 @@ impl SseDecode for crate::api::workspace::SenderAliasDto {
         return crate::api::workspace::SenderAliasDto {
             address: var_address,
             display_name: var_displayName,
+        };
+    }
+}
+
+impl SseDecode for crate::api::workspace::SentMessageDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_internetMessageId = <String>::sse_decode(deserializer);
+        let mut var_inReplyTo = <Option<String>>::sse_decode(deserializer);
+        let mut var_references = <Vec<String>>::sse_decode(deserializer);
+        let mut var_notice = <Option<String>>::sse_decode(deserializer);
+        return crate::api::workspace::SentMessageDto {
+            internet_message_id: var_internetMessageId,
+            in_reply_to: var_inReplyTo,
+            references: var_references,
+            notice: var_notice,
         };
     }
 }
@@ -3533,153 +3647,156 @@ fn pde_ffi_dispatcher_primary_impl(
         16 => wire__crate__api__workspace__export_profile_impl(port, ptr, rust_vec_len, data_len),
         17 => wire__crate__api__workspace__import_profile_impl(port, ptr, rust_vec_len, data_len),
         18 => wire__crate__api__workspace__init_app_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__workspace__load_largest_messages_impl(
+        19 => {
+            wire__crate__api__workspace__load_conversation_impl(port, ptr, rust_vec_len, data_len)
+        }
+        20 => wire__crate__api__workspace__load_largest_messages_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        20 => wire__crate__api__mail_rules__load_mail_rules_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__workspace__load_mailbox_messages_impl(
+        21 => wire__crate__api__mail_rules__load_mail_rules_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__workspace__load_mailbox_messages_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        22 => wire__crate__api__workspace__load_remote_message_content_impl(
+        23 => wire__crate__api__workspace__load_remote_message_content_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        23 => wire__crate__api__mail_rules__mail_rule_run_dto_default_impl(
+        24 => wire__crate__api__mail_rules__mail_rule_run_dto_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        24 => wire__crate__api__workspace__open_workspace_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__workspace__rename_local_mailbox_impl(
+        25 => wire__crate__api__workspace__open_workspace_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__workspace__rename_local_mailbox_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        28 => {
+        29 => {
             wire__crate__api__mail_rules__run_mail_rules_now_impl(port, ptr, rust_vec_len, data_len)
         }
-        29 => {
+        30 => {
             wire__crate__api__workspace__save_active_space_impl(port, ptr, rust_vec_len, data_len)
         }
-        30 => wire__crate__api__workspace__save_collapsed_mailboxes_impl(
+        31 => wire__crate__api__workspace__save_collapsed_mailboxes_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        31 => wire__crate__api__workspace__save_collection_enabled_impl(
+        32 => wire__crate__api__workspace__save_collection_enabled_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        32 => wire__crate__api__workspace__save_dark_mode_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__workspace__save_dav_account_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__workspace__save_favorite_mailboxes_impl(
+        33 => wire__crate__api__workspace__save_dark_mode_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__workspace__save_dav_account_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__workspace__save_favorite_mailboxes_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        35 => wire__crate__api__workspace__save_local_calendar_event_impl(
+        36 => wire__crate__api__workspace__save_local_calendar_event_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        36 => {
+        37 => {
             wire__crate__api__workspace__save_local_contact_impl(port, ptr, rust_vec_len, data_len)
         }
-        37 => {
+        38 => {
             wire__crate__api__workspace__save_local_message_impl(port, ptr, rust_vec_len, data_len)
         }
-        38 => wire__crate__api__workspace__save_local_task_impl(port, ptr, rust_vec_len, data_len),
-        39 => {
+        39 => wire__crate__api__workspace__save_local_task_impl(port, ptr, rust_vec_len, data_len),
+        40 => {
             wire__crate__api__workspace__save_mail_account_impl(port, ptr, rust_vec_len, data_len)
         }
-        40 => wire__crate__api__workspace__save_mail_account_aliases_impl(
+        41 => wire__crate__api__workspace__save_mail_account_aliases_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        41 => wire__crate__api__mail_rules__save_mail_rules_impl(port, ptr, rust_vec_len, data_len),
-        42 => {
+        42 => wire__crate__api__mail_rules__save_mail_rules_impl(port, ptr, rust_vec_len, data_len),
+        43 => {
             wire__crate__api__workspace__save_mailbox_order_impl(port, ptr, rust_vec_len, data_len)
         }
-        43 => wire__crate__api__workspace__save_oauth_mail_account_impl(
+        44 => wire__crate__api__workspace__save_oauth_mail_account_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        44 => wire__crate__api__workspace__save_pane_widths_impl(port, ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__workspace__save_spaces_impl(port, ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__workspace__search_profile_messages_impl(
+        45 => wire__crate__api__workspace__save_pane_widths_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__workspace__save_spaces_impl(port, ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__workspace__search_profile_messages_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        47 => wire__crate__api__workspace__send_account_message_impl(
+        48 => wire__crate__api__workspace__send_account_message_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        49 => wire__crate__api__workspace__synchronize_dav_accounts_impl(
+        50 => wire__crate__api__workspace__synchronize_dav_accounts_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        50 => wire__crate__api__workspace__synchronize_mail_account_drafts_impl(
+        51 => wire__crate__api__workspace__synchronize_mail_account_drafts_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        51 => wire__crate__api__workspace__synchronize_mail_accounts_impl(
+        52 => wire__crate__api__workspace__synchronize_mail_accounts_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        52 => wire__crate__api__workspace__test_dav_account_connection_impl(
+        53 => wire__crate__api__workspace__test_dav_account_connection_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        53 => wire__crate__api__workspace__test_mail_account_connection_impl(
+        54 => wire__crate__api__workspace__test_mail_account_connection_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        54 => wire__crate__api__workspace__test_oauth_mail_account_connection_impl(
+        55 => wire__crate__api__workspace__test_oauth_mail_account_connection_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        55 => wire__crate__api__workspace__update_local_message_impl(
+        56 => wire__crate__api__workspace__update_local_message_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        56 => wire__crate__api__workspace__wait_for_mailbox_idle_change_impl(
+        57 => wire__crate__api__workspace__wait_for_mailbox_idle_change_impl(
             port,
             ptr,
             rust_vec_len,
@@ -3698,23 +3815,44 @@ fn pde_ffi_dispatcher_sync_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         1 => wire__crate__api__updates__app_updates_supported_impl(ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__workspace__request_synchronization_stop_impl(
+        27 => wire__crate__api__workspace__request_synchronization_stop_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        27 => wire__crate__api__workspace__reset_synchronization_stop_impl(
+        28 => wire__crate__api__workspace__reset_synchronization_stop_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        48 => wire__crate__api__workspace__set_ui_language_impl(ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__workspace__set_ui_language_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
 
 // Section: rust2dart
 
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::workspace::AnsweredMessageInput {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.message_id.into_into_dart().into_dart(),
+            self.forward.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::workspace::AnsweredMessageInput
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::workspace::AnsweredMessageInput>
+    for crate::api::workspace::AnsweredMessageInput
+{
+    fn into_into_dart(self) -> crate::api::workspace::AnsweredMessageInput {
+        self
+    }
+}
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::updates::AvailableAppUpdateDto {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
@@ -4136,6 +4274,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace::LocalMessageInput 
             self.flagged.into_into_dart().into_dart(),
             self.draft.into_into_dart().into_dart(),
             self.has_attachment.into_into_dart().into_dart(),
+            self.sent_as.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -4434,6 +4573,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace::MessageDto {
             self.received_at_ms.into_into_dart().into_dart(),
             self.unread.into_into_dart().into_dart(),
             self.flagged.into_into_dart().into_dart(),
+            self.answered.into_into_dart().into_dart(),
+            self.forwarded.into_into_dart().into_dart(),
             self.draft.into_into_dart().into_dart(),
             self.editable_draft.into_into_dart().into_dart(),
             self.draft_synchronized.into_into_dart().into_dart(),
@@ -4504,6 +4645,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace::OutgoingMessageInp
             self.attachment_paths.into_into_dart().into_dart(),
             self.stored_attachment_ids.into_into_dart().into_dart(),
             self.high_importance.into_into_dart().into_dart(),
+            self.answers.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -4586,6 +4728,29 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::workspace::SenderAliasDto>
     for crate::api::workspace::SenderAliasDto
 {
     fn into_into_dart(self) -> crate::api::workspace::SenderAliasDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::workspace::SentMessageDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.internet_message_id.into_into_dart().into_dart(),
+            self.in_reply_to.into_into_dart().into_dart(),
+            self.references.into_into_dart().into_dart(),
+            self.notice.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::workspace::SentMessageDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::workspace::SentMessageDto>
+    for crate::api::workspace::SentMessageDto
+{
+    fn into_into_dart(self) -> crate::api::workspace::SentMessageDto {
         self
     }
 }
@@ -4707,6 +4872,14 @@ impl SseEncode for String {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <Vec<u8>>::sse_encode(self.into_bytes(), serializer);
+    }
+}
+
+impl SseEncode for crate::api::workspace::AnsweredMessageInput {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.message_id, serializer);
+        <bool>::sse_encode(self.forward, serializer);
     }
 }
 
@@ -5139,6 +5312,7 @@ impl SseEncode for crate::api::workspace::LocalMessageInput {
         <bool>::sse_encode(self.flagged, serializer);
         <bool>::sse_encode(self.draft, serializer);
         <bool>::sse_encode(self.has_attachment, serializer);
+        <Option<crate::api::workspace::SentMessageDto>>::sse_encode(self.sent_as, serializer);
     }
 }
 
@@ -5300,6 +5474,8 @@ impl SseEncode for crate::api::workspace::MessageDto {
         <i64>::sse_encode(self.received_at_ms, serializer);
         <bool>::sse_encode(self.unread, serializer);
         <bool>::sse_encode(self.flagged, serializer);
+        <bool>::sse_encode(self.answered, serializer);
+        <bool>::sse_encode(self.forwarded, serializer);
         <bool>::sse_encode(self.draft, serializer);
         <bool>::sse_encode(self.editable_draft, serializer);
         <bool>::sse_encode(self.draft_synchronized, serializer);
@@ -5339,6 +5515,16 @@ impl SseEncode for Option<String> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <String>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::workspace::AnsweredMessageInput> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::workspace::AnsweredMessageInput>::sse_encode(value, serializer);
         }
     }
 }
@@ -5393,12 +5579,32 @@ impl SseEncode for Option<crate::api::updates::ReleaseNoticeDto> {
     }
 }
 
+impl SseEncode for Option<crate::api::workspace::SentMessageDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::workspace::SentMessageDto>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<u32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <u32>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<Vec<String>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <Vec<String>>::sse_encode(value, serializer);
         }
     }
 }
@@ -5417,6 +5623,7 @@ impl SseEncode for crate::api::workspace::OutgoingMessageInput {
         <Vec<String>>::sse_encode(self.attachment_paths, serializer);
         <Vec<String>>::sse_encode(self.stored_attachment_ids, serializer);
         <bool>::sse_encode(self.high_importance, serializer);
+        <Option<crate::api::workspace::AnsweredMessageInput>>::sse_encode(self.answers, serializer);
     }
 }
 
@@ -5448,6 +5655,16 @@ impl SseEncode for crate::api::workspace::SenderAliasDto {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.address, serializer);
         <Option<String>>::sse_encode(self.display_name, serializer);
+    }
+}
+
+impl SseEncode for crate::api::workspace::SentMessageDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.internet_message_id, serializer);
+        <Option<String>>::sse_encode(self.in_reply_to, serializer);
+        <Vec<String>>::sse_encode(self.references, serializer);
+        <Option<String>>::sse_encode(self.notice, serializer);
     }
 }
 

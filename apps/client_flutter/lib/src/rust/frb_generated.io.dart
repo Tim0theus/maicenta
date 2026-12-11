@@ -30,10 +30,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
+  AnsweredMessageInput dco_decode_answered_message_input(dynamic raw);
+
+  @protected
   AvailableAppUpdateDto dco_decode_available_app_update_dto(dynamic raw);
 
   @protected
   bool dco_decode_bool(dynamic raw);
+
+  @protected
+  AnsweredMessageInput dco_decode_box_autoadd_answered_message_input(
+    dynamic raw,
+  );
 
   @protected
   AvailableAppUpdateDto dco_decode_box_autoadd_available_app_update_dto(
@@ -79,6 +87,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ReleaseNoticeDto dco_decode_box_autoadd_release_notice_dto(dynamic raw);
+
+  @protected
+  SentMessageDto dco_decode_box_autoadd_sent_message_dto(dynamic raw);
 
   @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
@@ -243,6 +254,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
+  AnsweredMessageInput? dco_decode_opt_box_autoadd_answered_message_input(
+    dynamic raw,
+  );
+
+  @protected
   AvailableAppUpdateDto? dco_decode_opt_box_autoadd_available_app_update_dto(
     dynamic raw,
   );
@@ -260,7 +276,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ReleaseNoticeDto? dco_decode_opt_box_autoadd_release_notice_dto(dynamic raw);
 
   @protected
+  SentMessageDto? dco_decode_opt_box_autoadd_sent_message_dto(dynamic raw);
+
+  @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  List<String>? dco_decode_opt_list_String(dynamic raw);
 
   @protected
   OutgoingMessageInput dco_decode_outgoing_message_input(dynamic raw);
@@ -273,6 +295,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SenderAliasDto dco_decode_sender_alias_dto(dynamic raw);
+
+  @protected
+  SentMessageDto dco_decode_sent_message_dto(dynamic raw);
 
   @protected
   SpaceDto dco_decode_space_dto(dynamic raw);
@@ -310,12 +335,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
+  AnsweredMessageInput sse_decode_answered_message_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   AvailableAppUpdateDto sse_decode_available_app_update_dto(
     SseDeserializer deserializer,
   );
 
   @protected
   bool sse_decode_bool(SseDeserializer deserializer);
+
+  @protected
+  AnsweredMessageInput sse_decode_box_autoadd_answered_message_input(
+    SseDeserializer deserializer,
+  );
 
   @protected
   AvailableAppUpdateDto sse_decode_box_autoadd_available_app_update_dto(
@@ -375,6 +410,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ReleaseNoticeDto sse_decode_box_autoadd_release_notice_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SentMessageDto sse_decode_box_autoadd_sent_message_dto(
     SseDeserializer deserializer,
   );
 
@@ -579,6 +619,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
+  AnsweredMessageInput? sse_decode_opt_box_autoadd_answered_message_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   AvailableAppUpdateDto? sse_decode_opt_box_autoadd_available_app_update_dto(
     SseDeserializer deserializer,
   );
@@ -602,7 +647,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  SentMessageDto? sse_decode_opt_box_autoadd_sent_message_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  List<String>? sse_decode_opt_list_String(SseDeserializer deserializer);
 
   @protected
   OutgoingMessageInput sse_decode_outgoing_message_input(
@@ -617,6 +670,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SenderAliasDto sse_decode_sender_alias_dto(SseDeserializer deserializer);
+
+  @protected
+  SentMessageDto sse_decode_sent_message_dto(SseDeserializer deserializer);
 
   @protected
   SpaceDto sse_decode_space_dto(SseDeserializer deserializer);
@@ -658,6 +714,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
+  void sse_encode_answered_message_input(
+    AnsweredMessageInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_available_app_update_dto(
     AvailableAppUpdateDto self,
     SseSerializer serializer,
@@ -665,6 +727,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_answered_message_input(
+    AnsweredMessageInput self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_available_app_update_dto(
@@ -741,6 +809,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_release_notice_dto(
     ReleaseNoticeDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_sent_message_dto(
+    SentMessageDto self,
     SseSerializer serializer,
   );
 
@@ -1012,6 +1086,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_answered_message_input(
+    AnsweredMessageInput? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_available_app_update_dto(
     AvailableAppUpdateDto? self,
     SseSerializer serializer,
@@ -1042,7 +1122,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_sent_message_dto(
+    SentMessageDto? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_list_String(List<String>? self, SseSerializer serializer);
 
   @protected
   void sse_encode_outgoing_message_input(
@@ -1062,6 +1151,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_sender_alias_dto(
     SenderAliasDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_sent_message_dto(
+    SentMessageDto self,
     SseSerializer serializer,
   );
 

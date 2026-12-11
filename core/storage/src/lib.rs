@@ -2,6 +2,7 @@
 
 mod dav_conflicts;
 mod mail_rules;
+mod threading;
 
 use std::{
     collections::{BTreeSet, HashMap, HashSet},
@@ -25,12 +26,12 @@ use maicenta_domain::{
     ContactLabel, ContactPhone, DavAccount, DavCollection, MailAccount, MailAddress, MailProvider,
     Mailbox, MailboxId, MailboxRole, MessageAttachment, MessageBody, MessageFlag, MessageId,
     MessageRecipients, MessageSummary, PostalAddress, Recurrence, RecurrenceFrequency,
-    RemoteDeletion, SyncMetadata, TaskItem, TaskPriority, TaskStatus, TransportSecurity,
-    WorkspaceItemId, WorkspaceSpace, validate_spaces,
+    RemoteDeletion, ReplyMarks, SyncMetadata, TaskItem, TaskPriority, TaskStatus,
+    TransportSecurity, WorkspaceItemId, WorkspaceSpace, validate_spaces,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
-const CURRENT_SCHEMA_VERSION: u32 = 27;
+const CURRENT_SCHEMA_VERSION: u32 = 28;
 const SQLITE_HEADER: &[u8; 16] = b"SQLite format 3\0";
 const FAVORITE_MAILBOXES_KEY: &str = "favorite_mailbox_ids";
 const COLLAPSED_MAILBOXES_KEY: &str = "collapsed_mailbox_ids";
@@ -1648,7 +1649,7 @@ impl MailSyncStore for SqliteMailStore {
             .optional()
             .map_err(storage_error)?
             .ok_or(ApplicationError::NotFound)?;
-        let encoded = encode_flags(flags);
+        let encoded = encode_flags(flags) | (stored & threading::STICKY_FLAG_BITS);
         // A full flag pass reports every message; most are unchanged.
         if stored == encoded {
             return Ok(());
@@ -1735,7 +1736,8 @@ impl MailSyncStore for SqliteMailStore {
         let mut statement = connection
             .prepare(
                 "SELECT message_id, account_id, source_mailbox, target_mailbox,
-                        uid_validity, remote_uid, remote_id, seen, flagged
+                        uid_validity, remote_uid, remote_id, seen, flagged,
+                        answered, forwarded
                  FROM pending_mail_mutations
                  WHERE account_id = ?1
                  ORDER BY updated_at_ms, message_id",
@@ -1753,6 +1755,8 @@ impl MailSyncStore for SqliteMailStore {
                     row.get::<_, Option<String>>(6)?,
                     row.get::<_, bool>(7)?,
                     row.get::<_, bool>(8)?,
+                    row.get::<_, bool>(9)?,
+                    row.get::<_, bool>(10)?,
                 ))
             })
             .map_err(storage_error)?;
@@ -1768,6 +1772,8 @@ impl MailSyncStore for SqliteMailStore {
                 provider_id,
                 seen,
                 flagged,
+                answered,
+                forwarded,
             ) = row.map_err(storage_error)?;
             Ok(PendingMailMutation {
                 message_id: MessageId::parse(message_id).map_err(invalid_data)?,
@@ -1777,6 +1783,10 @@ impl MailSyncStore for SqliteMailStore {
                 identity: identity_from_columns(uid_validity, remote_uid, provider_id)?,
                 seen,
                 flagged,
+                marks: ReplyMarks {
+                    answered,
+                    forwarded,
+                },
             })
         })
         .collect()
@@ -4028,7 +4038,7 @@ fn save_summary(connection: &Connection, message: &MessageSummary) -> Result<(),
                 subject = excluded.subject,
                 preview = excluded.preview,
                 received_at_ms = excluded.received_at_ms,
-                flags = excluded.flags,
+                flags = excluded.flags | (messages.flags & ?12),
                 has_attachments = excluded.has_attachments,
                 size_bytes = COALESCE(excluded.size_bytes, messages.size_bytes)
             ",
@@ -4044,6 +4054,7 @@ fn save_summary(connection: &Connection, message: &MessageSummary) -> Result<(),
                 encode_flags(&message.flags),
                 message.has_attachments,
                 message.size_bytes.and_then(|size| i64::try_from(size).ok()),
+                threading::STICKY_FLAG_BITS,
             ],
         )
         .map(|_| ())
@@ -4520,6 +4531,14 @@ fn migrate(
         apply_migration_v26(connection)?;
     }
 
+    apply_mail_migrations(connection, version)
+}
+
+/// Schema versions 27 and later: mail rules and conversations.
+fn apply_mail_migrations(
+    connection: &mut Connection,
+    version: u32,
+) -> Result<(), ApplicationError> {
     if version < 27 {
         let transaction = connection.transaction().map_err(storage_error)?;
         transaction
@@ -4527,7 +4546,11 @@ fn migrate(
             .map_err(storage_error)?;
         transaction.commit().map_err(storage_error)?;
     }
-
+    if version < 28 {
+        let transaction = connection.transaction().map_err(storage_error)?;
+        threading::migrate_v28(&transaction)?;
+        transaction.commit().map_err(storage_error)?;
+    }
     Ok(())
 }
 
@@ -6469,6 +6492,7 @@ const fn flag_bit(flag: MessageFlag) -> u32 {
         MessageFlag::Flagged => 1 << 2,
         MessageFlag::Draft => 1 << 3,
         MessageFlag::Deleted => 1 << 4,
+        MessageFlag::Forwarded => 1 << 5,
     }
 }
 
@@ -6485,6 +6509,7 @@ fn decode_flags(encoded: u32) -> Vec<MessageFlag> {
         MessageFlag::Flagged,
         MessageFlag::Draft,
         MessageFlag::Deleted,
+        MessageFlag::Forwarded,
     ]
     .into_iter()
     .filter(|flag| encoded & flag_bit(*flag) != 0)

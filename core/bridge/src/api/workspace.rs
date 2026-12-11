@@ -12,8 +12,9 @@ use std::{
 
 use maicenta_application::{
     DavStore, LocalDraftMetadata, LocalDraftStore, MailAccountStore, MailStore, MailSyncStore,
-    PaneWidths, PendingDraftAction, RemoteMailboxSyncState, RemoteMessageIdentity,
-    RemoteMessageMetadata, SecretStore, WorkspaceStore, language::localized,
+    MessageThreadStore, PaneWidths, PendingDraftAction, RemoteMailboxSyncState,
+    RemoteMessageIdentity, RemoteMessageMetadata, ReplyKind, SecretStore, WorkspaceStore,
+    language::localized,
 };
 use maicenta_dav_connector::{
     DavClient, DiscoveredCollection,
@@ -24,22 +25,23 @@ use maicenta_domain::{
     AccountId, AttachmentId, CalendarEvent, CollectionId, CollectionKind, Contact, ContactEmail,
     ContactLabel, ContactPhone, DavAccount, DavCollection, MailAccount, MailAddress, MailProvider,
     Mailbox, MailboxId, MailboxRole, MessageAttachment, MessageBody, MessageFlag, MessageId,
-    MessageRecipients, MessageSummary, PostalAddress, Recurrence, RecurrenceFrequency,
-    RemoteDeletion, SyncMetadata, TaskItem, TaskPriority, TaskStatus, TransportSecurity,
-    WorkspaceItemId, WorkspaceSpace,
+    MessageRecipients, MessageSummary, MessageThreading, PostalAddress, Recurrence,
+    RecurrenceFrequency, RemoteDeletion, SyncMetadata, TaskItem, TaskPriority, TaskStatus,
+    TransportSecurity, WorkspaceItemId, WorkspaceSpace, parse_threading_headers,
 };
 use maicenta_graph_connector::{
     GraphDraftIdentity, GraphDraftOperation, GraphMailboxCheckpoint, GraphMessage, GraphMutation,
     KnownGraphMessage,
 };
 use maicenta_mail_connector::{
-    ConnectorError, KnownRemoteMessage, MailCredential, OutgoingAttachment, OutgoingMessage,
-    RemoteDraftIdentity, RemoteDraftOperation, RemoteMailboxCheckpoint, RemoteMailboxPurge,
-    RemoteMessage, RemoteMessageDeletion, RemoteMutation, apply_draft_operations,
-    apply_mailbox_mutations, delete_legacy_password, delete_messages as delete_imap_messages,
-    download_attachment_part, download_message_content, load_legacy_password, purge_mailboxes,
-    send_message as send_smtp_message, stable_remote_key, synchronize_mailboxes, test_account,
-    wait_for_mailbox_change,
+    ConnectorError, KnownRemoteMessage, MailCredential, MissingDetails, OutgoingAttachment,
+    OutgoingMessage, RemoteDraftIdentity, RemoteDraftOperation, RemoteMailboxCheckpoint,
+    RemoteMailboxPurge, RemoteMessage, RemoteMessageDeletion, RemoteMutation,
+    RemoteThreadingHeader, append_sent_copy, apply_draft_operations, apply_mailbox_mutations,
+    delete_legacy_password, delete_messages as delete_imap_messages, download_attachment_part,
+    download_message_content, load_legacy_password, new_message_id, purge_mailboxes,
+    send_message as send_smtp_message, server_files_sent_copies, stable_remote_key,
+    synchronize_mailboxes, test_account, wait_for_mailbox_change,
 };
 use maicenta_rendering::{
     MessageRenderer, RenderPolicy, RenderedMessage, decode_attachment_part,
@@ -497,6 +499,10 @@ pub struct MessageDto {
     pub received_at_ms: i64,
     pub unread: bool,
     pub flagged: bool,
+    /// The user replied to this message.
+    pub answered: bool,
+    /// The user forwarded this message.
+    pub forwarded: bool,
     pub draft: bool,
     pub editable_draft: bool,
     pub draft_synchronized: bool,
@@ -796,6 +802,8 @@ pub struct LocalMessageInput {
     pub flagged: bool,
     pub draft: bool,
     pub has_attachment: bool,
+    /// For the local copy of a sent message: what it went out with.
+    pub sent_as: Option<SentMessageDto>,
 }
 
 /// User-supplied calendar event; fields as in [`CalendarEventDto`].
@@ -904,6 +912,26 @@ pub struct OutgoingMessageInput {
     pub attachment_paths: Vec<String>,
     pub stored_attachment_ids: Vec<String>,
     pub high_importance: bool,
+    /// The message this one replies to or forwards, if any.
+    pub answers: Option<AnsweredMessageInput>,
+}
+
+/// The cached message a reply or forward answers.
+pub struct AnsweredMessageInput {
+    pub message_id: String,
+    /// `true` for a forward, `false` for a reply.
+    pub forward: bool,
+}
+
+/// What a sent message went out with, so its local copy can be matched to
+/// the server's copy and placed in its conversation.
+#[derive(Clone)]
+pub struct SentMessageDto {
+    pub internet_message_id: String,
+    pub in_reply_to: Option<String>,
+    pub references: Vec<String>,
+    /// A note for the user, such as a sent copy that could not be filed.
+    pub notice: Option<String>,
 }
 
 /// Opens the local profile database and returns its mail workspace snapshot.
@@ -986,6 +1014,46 @@ pub fn search_profile_messages(
             ))
         })
         .collect()
+}
+
+/// Most messages shown for one conversation.
+const MAX_CONVERSATION_MESSAGES: u32 = 100;
+
+/// Loads every cached message of the conversation `message_id` belongs to,
+/// across folders and accounts, oldest first and including the message
+/// itself. A supplied account scope is applied before the result limit;
+/// `None` is the unrestricted "All" view.
+///
+/// # Errors
+///
+/// Returns an error when the profile cannot be opened or the message id is
+/// invalid.
+pub fn load_conversation(
+    database_path: String,
+    message_id: String,
+    account_ids: Option<Vec<String>>,
+) -> Result<Vec<MessageDto>, String> {
+    let store = open_profile_store(database_path)?;
+    let message_id = MessageId::parse(message_id).map_err(|error| error.to_string())?;
+    let account_ids = account_ids
+        .map(|ids| {
+            ids.into_iter()
+                .map(AccountId::parse)
+                .collect::<Result<Vec<_>, _>>()
+        })
+        .transpose()
+        .map_err(|error| error.to_string())?;
+    let summaries = store
+        .conversation_message_ids(
+            &message_id,
+            MAX_CONVERSATION_MESSAGES,
+            account_ids.as_deref(),
+        )
+        .map_err(|error| error.to_string())?
+        .iter()
+        .map(|id| store.message_summary(id).map_err(|error| error.to_string()))
+        .collect::<Result<Vec<_>, _>>()?;
+    message_dtos(&store, summaries)
 }
 
 /// Loads one bounded page from an already encrypted local mailbox catalogue.
@@ -1215,6 +1283,25 @@ pub fn save_local_message(
     ) {
         remove_attachment_objects(&database_path, &new_attachments);
         return Err(error.to_string());
+    }
+    if let Some(sent) = input.sent_as.filter(|_| !input.draft) {
+        let threading = MessageThreading {
+            internet_message_id: Some(sent.internet_message_id)
+                .filter(|id| maicenta_mail_connector::is_message_id(id)),
+            in_reply_to: sent
+                .in_reply_to
+                .filter(|id| maicenta_mail_connector::is_message_id(id)),
+            references: sent
+                .references
+                .into_iter()
+                .filter(|id| maicenta_mail_connector::is_message_id(id))
+                .take(maicenta_domain::MAX_REFERENCES)
+                .collect(),
+            conversation_id: None,
+        };
+        store
+            .save_message_threading(&message_id, &threading)
+            .map_err(|error| error.to_string())?;
     }
     let replaced_attachments = previous_attachments
         .iter()
@@ -3188,7 +3275,7 @@ async fn apply_mail_rules(
 pub async fn send_account_message(
     database_path: String,
     input: OutgoingMessageInput,
-) -> Result<String, String> {
+) -> Result<SentMessageDto, String> {
     if input.plain_text.len() > 1_000_000 || input.html_text.len() > 2_000_000 {
         return Err("message body exceeds the supported size".into());
     }
@@ -3206,7 +3293,30 @@ pub async fn send_account_message(
         .into_iter()
         .find(|account| account.id == account_id)
         .ok_or_else(|| "mail account not found".to_owned())?;
+    let original = input
+        .answers
+        .as_ref()
+        .map(|answer| -> Result<_, String> {
+            let message_id =
+                MessageId::parse(answer.message_id.clone()).map_err(|error| error.to_string())?;
+            let threading = store
+                .message_threading(&message_id)
+                .map_err(|error| error.to_string())?
+                .unwrap_or_default();
+            Ok((message_id, answer.forward, threading))
+        })
+        .transpose()?;
     drop(store);
+    let (in_reply_to, references) = match &original {
+        // A forward joins the conversation without claiming to answer it.
+        Some((_, forward, threading)) => (
+            (!forward)
+                .then(|| threading.internet_message_id.clone())
+                .flatten(),
+            threading.references_for_reply(),
+        ),
+        None => (None, Vec::new()),
+    };
     let outgoing = OutgoingMessage {
         from_address: input.from_address,
         to: input.to,
@@ -3217,48 +3327,131 @@ pub async fn send_account_message(
         sanitized_html,
         attachments,
         high_importance: input.high_importance,
+        in_reply_to,
+        references,
     };
-    send_outgoing_message(&database_path, &account, &outgoing).await
+    let sent = send_outgoing_message(&database_path, &account, &outgoing).await?;
+    if let Some((message_id, forward, _)) = original {
+        let kind = if forward {
+            ReplyKind::Forward
+        } else {
+            ReplyKind::Reply
+        };
+        // The message is out; a failed mark must not turn that into an error.
+        if let Ok(mut store) = open_profile_store(&database_path) {
+            let _ = store.mark_replied(&message_id, kind);
+        }
+    }
+    Ok(SentMessageDto {
+        internet_message_id: sent.internet_message_id,
+        in_reply_to: outgoing.in_reply_to,
+        references: outgoing.references,
+        notice: sent.notice,
+    })
 }
 
-/// Hands `outgoing` to the account's SMTP server or Microsoft Graph and
-/// returns the server's answer.
+/// A message the server accepted for delivery.
+pub(crate) struct SentMessage {
+    /// `Message-ID` the message went out with.
+    pub(crate) internet_message_id: String,
+    /// Why no copy could be filed in the server's sent folder, if so.
+    pub(crate) notice: Option<String>,
+}
+
+/// Hands `outgoing` to the account's SMTP server or Microsoft Graph and files
+/// a copy in the server's sent folder where the provider does not do that
+/// itself.
 ///
 /// # Errors
 ///
-/// Returns a credential, connection, or delivery error.
+/// Returns an error when the message could not be handed over. A copy that
+/// could not be filed is reported in [`SentMessage::notice`] instead, as the
+/// message itself is already on its way.
 pub(crate) async fn send_outgoing_message(
     database_path: &Path,
     account: &MailAccount,
     outgoing: &OutgoingMessage,
-) -> Result<String, String> {
+) -> Result<SentMessage, String> {
+    let sender = outgoing
+        .from_address
+        .as_deref()
+        .unwrap_or_else(|| account.email.address());
+    let internet_message_id = new_message_id(sender);
+    let sent_mailbox = sent_mailbox_name(database_path, account)?;
     // A rejected sign-in happens before the message is handed over, so the
-    // retry with a fresh token cannot send it twice.
-    with_account_credential(database_path, &account.id, |credential| async move {
-        match account.provider {
-            MailProvider::ImapSmtp => {
-                send_smtp_message(account, credential.connector_credential(), outgoing)
+    // retry with a fresh token cannot send it twice. Filing the copy never
+    // fails the operation for the same reason.
+    let notice = with_account_credential(database_path, &account.id, |credential| {
+        let internet_message_id = internet_message_id.as_str();
+        let sent_mailbox = sent_mailbox.as_deref();
+        async move {
+            match account.provider {
+                MailProvider::ImapSmtp => {
+                    send_smtp_message(
+                        account,
+                        credential.connector_credential(),
+                        outgoing,
+                        internet_message_id,
+                    )
                     .await
-                    .map(|response| {
-                        format!(
-                            "{} {}",
-                            response.code(),
-                            response.first_line().unwrap_or("message accepted")
+                    .map_err(|error| error.to_string())?;
+                    if server_files_sent_copies(account) {
+                        return Ok(None);
+                    }
+                    let Some(sent_mailbox) = sent_mailbox else {
+                        return Ok(Some(localized(
+                            "Das Konto hat keinen Ordner „Gesendet“; die Kopie bleibt nur auf diesem Gerät."
+                                .to_owned(),
+                            "The account has no sent folder; the copy stays on this device only."
+                                .to_owned(),
+                        )));
+                    };
+                    Ok(append_sent_copy(
+                        account,
+                        credential.connector_credential(),
+                        outgoing,
+                        internet_message_id,
+                        sent_mailbox,
+                    )
+                    .await
+                    .err()
+                    .map(|error| {
+                        localized(
+                            format!("Die Kopie in „Gesendet“ konnte nicht auf dem Server abgelegt werden: {error}"),
+                            format!("The copy could not be filed in the server's sent folder: {error}"),
                         )
-                    })
-                    .map_err(|error| error.to_string())
+                    }))
+                }
+                MailProvider::MicrosoftGraph => maicenta_graph_connector::send_message(
+                    credential.oauth_access_token()?,
+                    account,
+                    outgoing,
+                    internet_message_id,
+                )
+                .await
+                .map(|()| None)
+                .map_err(|error| error.to_string()),
             }
-            MailProvider::MicrosoftGraph => maicenta_graph_connector::send_message(
-                credential.oauth_access_token()?,
-                account,
-                outgoing,
-            )
-            .await
-            .map(|()| "202 accepted by Microsoft Graph".to_owned())
-            .map_err(|error| error.to_string()),
         }
     })
-    .await
+    .await?;
+    Ok(SentMessage {
+        internet_message_id,
+        notice,
+    })
+}
+
+/// Server name of the account's sent folder, if one is known.
+fn sent_mailbox_name(
+    database_path: &Path,
+    account: &MailAccount,
+) -> Result<Option<String>, String> {
+    Ok(open_profile_store(database_path)?
+        .list_mailboxes(&account.id)
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .find(|mailbox| mailbox.role == MailboxRole::Sent)
+        .and_then(|mailbox| mailbox.remote_name))
 }
 
 fn load_outgoing_attachments(paths: &[String]) -> Result<Vec<OutgoingAttachment>, String> {
@@ -3520,6 +3713,8 @@ async fn synchronize_pending_drafts(
                         sanitized_html,
                         attachments,
                         high_importance: summary.flags.contains(&MessageFlag::Flagged),
+                        in_reply_to: None,
+                        references: Vec::new(),
                     })
                 })();
                 match result {
@@ -3744,6 +3939,7 @@ async fn synchronize_graph_account(
                     target_folder_id: mutation.target_mailbox.clone(),
                     seen: mutation.seen,
                     flagged: mutation.flagged,
+                    marks: mutation.marks,
                 }),
                 RemoteMessageIdentity::ImapUid { .. } => warnings.push(localized(
                     format!(
@@ -3797,6 +3993,11 @@ async fn synchronize_graph_account(
             catalog_complete: state.catalog_complete,
         })
         .collect::<Vec<_>>();
+    let without_threading = open_profile_store(database_path)?
+        .messages_without_threading(&account.id)
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .collect::<HashSet<_>>();
     let known_messages = open_profile_store(database_path)?
         .remote_messages_for_account(&account.id)
         .map_err(|error| error.to_string())?
@@ -3812,6 +4013,7 @@ async fn synchronize_graph_account(
                 // fill recent bodies progressively instead of only retrying
                 // incomplete downloads.
                 needs_body_refresh: !metadata.body_complete,
+                needs_threading: without_threading.contains(&metadata.message_id),
             })
         })
         .collect::<Vec<_>>();
@@ -3892,6 +4094,7 @@ async fn synchronize_graph_account(
     store
         .record_message_sizes(&reported_sizes)
         .map_err(|error| error.to_string())?;
+    record_threading_headers(&mut store, account, synchronized.threading_headers)?;
     for remote in synchronized.messages {
         let remote = CachedRemoteInput::from(remote);
         let message_id = remote_message_id(account, &remote)?;
@@ -3972,6 +4175,7 @@ async fn synchronize_imap_account(
                         remote_uid: uid,
                         seen: mutation.seen,
                         flagged: mutation.flagged,
+                        marks: mutation.marks,
                     });
                 }
                 RemoteMessageIdentity::ProviderId(_) => warnings.push(localized(
@@ -4050,6 +4254,11 @@ async fn synchronize_imap_account(
         .map_err(|error| error.to_string())?
         .into_iter()
         .collect::<HashSet<_>>();
+    let without_threading = open_profile_store(database_path)?
+        .messages_without_threading(&account.id)
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .collect::<HashSet<_>>();
     let mut known_messages = open_profile_store(database_path)?
         .remote_messages_for_account(&account.id)
         .map_err(|error| error.to_string())?
@@ -4063,7 +4272,10 @@ async fn synchronize_imap_account(
                 uid,
                 needs_catalog_refresh: !metadata.catalog_complete,
                 needs_body_refresh: metadata.body_requested && !metadata.body_complete,
-                needs_size: without_size.contains(&metadata.message_id),
+                missing: MissingDetails {
+                    size: without_size.contains(&metadata.message_id),
+                    threading: without_threading.contains(&metadata.message_id),
+                },
             })
         })
         .collect::<Vec<_>>();
@@ -4076,7 +4288,7 @@ async fn synchronize_imap_account(
         uid: deletion.uid,
         needs_catalog_refresh: false,
         needs_body_refresh: false,
-        needs_size: false,
+        missing: MissingDetails::default(),
     }));
     // The first pass of a new account fetches only the folder list and the
     // inbox, so its newest mail appears within seconds; the app starts the
@@ -4169,6 +4381,7 @@ async fn synchronize_imap_account(
     store
         .record_message_sizes(&reported_sizes)
         .map_err(|error| error.to_string())?;
+    record_threading_headers(&mut store, account, synchronized.threading_headers)?;
     for remote in synchronized.messages {
         if deferred_uids
             .get(remote.remote_mailbox.as_str())
@@ -4485,6 +4698,26 @@ async fn fill_graph_message_sizes(
         .map_err(|error| error.to_string())
 }
 
+/// Stores the threading headers fetched for messages cached before they
+/// were recorded. A message removed meanwhile is skipped.
+fn record_threading_headers(
+    store: &mut SqliteMailStore,
+    account: &MailAccount,
+    headers: Vec<RemoteThreadingHeader>,
+) -> Result<(), String> {
+    let conversation_header = (account.provider == MailProvider::MicrosoftGraph)
+        .then_some(maicenta_graph_connector::CONVERSATION_HEADER);
+    for fetched in headers {
+        let message_id = MessageId::parse(fetched.local_key).map_err(|error| error.to_string())?;
+        let threading = parse_threading_headers(&fetched.header, conversation_header);
+        match store.save_message_threading(&message_id, &threading) {
+            Ok(()) | Err(maicenta_application::ApplicationError::NotFound) => {}
+            Err(error) => return Err(error.to_string()),
+        }
+    }
+    Ok(())
+}
+
 fn imap_identities(uid_validity: u32, uids: &[u32]) -> Vec<RemoteMessageIdentity> {
     uids.iter()
         .map(|uid| RemoteMessageIdentity::ImapUid {
@@ -4504,6 +4737,12 @@ fn cache_remote_message(
     warnings: &mut Vec<String>,
 ) -> Result<MessageDto, String> {
     let remote_attachment_parts = remote.attachments.clone();
+    // Only Graph writes the conversation header; in other mail anybody could.
+    let threading = parse_threading_headers(
+        &remote.renderable_message,
+        (account.provider == MailProvider::MicrosoftGraph)
+            .then_some(maicenta_graph_connector::CONVERSATION_HEADER),
+    );
     let remote_body_requested = remote.body_requested;
     let remote_body_complete = remote.body_complete;
     let rendered = MessageRenderer
@@ -4658,6 +4897,22 @@ fn cache_remote_message(
             remove_attachment_objects(Path::new(database_path), &attachments);
         }
         return Err(error.to_string());
+    }
+    store
+        .save_message_threading(&summary.id, &threading)
+        .map_err(|error| error.to_string())?;
+    if let Some(internet_message_id) = &threading.internet_message_id {
+        // The server's copy of a message sent from here replaces the copy
+        // that was kept locally until it arrived.
+        let local_copies = store
+            .local_copies_of(&account.id, internet_message_id)
+            .map_err(|error| error.to_string())?;
+        if !local_copies.is_empty() {
+            let deleted = store
+                .delete_messages_permanently(&local_copies)
+                .map_err(|error| error.to_string())?;
+            remove_attachment_objects(Path::new(database_path), &deleted.removed_attachments);
+        }
     }
     let draft_metadata = (summary.flags.contains(&MessageFlag::Draft)
         && metadata.body_requested
@@ -5230,6 +5485,8 @@ fn message_dto(
 ) -> MessageDto {
     let unread = summary.is_unread();
     let flagged = summary.flags.contains(&MessageFlag::Flagged);
+    let answered = summary.flags.contains(&MessageFlag::Answered);
+    let forwarded = summary.flags.contains(&MessageFlag::Forwarded);
     let draft = summary.flags.contains(&MessageFlag::Draft);
     let plain_text = body.plain_text.clone().unwrap_or_default();
     let sender = summary
@@ -5267,6 +5524,8 @@ fn message_dto(
         received_at_ms: summary.received_at_ms,
         unread,
         flagged,
+        answered,
+        forwarded,
         draft,
         editable_draft,
         draft_synchronized,
@@ -5634,19 +5893,22 @@ mod tests {
         ACCOUNT_PASSWORD_KEY, ContactAddressDto, ContactEmailDto, ContactPhoneDto,
         GOOGLE_TOKEN_ENDPOINT, LocalCalendarEventInput, LocalContactInput, LocalMessageInput,
         LocalTaskInput, MICROSOFT_TOKEN_ENDPOINT, MailAccountInput, OAUTH_CLIENT_SECRET_KEY,
-        OAUTH_REFRESH_TOKEN_KEY, OAuthTokenInput, RecurrenceDto, attachment_content_type,
-        attachment_object_path, cache_remote_message, create_local_mailbox,
-        delete_local_calendar_event, delete_local_contact, delete_local_mailbox, delete_local_task,
-        export_local_attachment, export_profile, import_profile, load_mailbox_messages,
-        load_outgoing_attachments, mail_account_from_input, oauth_refresh_form, open_profile_store,
-        open_workspace, remote_mailbox_id, remote_message_id, rename_local_mailbox,
-        save_collapsed_mailboxes, save_dark_mode, save_favorite_mailboxes,
-        save_local_calendar_event, save_local_contact, save_local_message, save_local_task,
-        save_mail_account, save_mail_account_aliases, save_mailbox_order, save_oauth_mail_account,
-        search_profile_messages, synchronize_mail_accounts_until, update_local_message,
+        OAUTH_REFRESH_TOKEN_KEY, OAuthTokenInput, RecurrenceDto, SentMessageDto,
+        attachment_content_type, attachment_object_path, cache_remote_message,
+        create_local_mailbox, delete_local_calendar_event, delete_local_contact,
+        delete_local_mailbox, delete_local_task, export_local_attachment, export_profile,
+        import_profile, load_conversation, load_mailbox_messages, load_outgoing_attachments,
+        mail_account_from_input, oauth_refresh_form, open_profile_store, open_workspace,
+        remote_mailbox_id, remote_message_id, rename_local_mailbox, save_collapsed_mailboxes,
+        save_dark_mode, save_favorite_mailboxes, save_local_calendar_event, save_local_contact,
+        save_local_message, save_local_task, save_mail_account, save_mail_account_aliases,
+        save_mailbox_order, save_oauth_mail_account, search_profile_messages,
+        synchronize_mail_accounts_until, update_local_message,
     };
-    use maicenta_application::{MailAccountStore, MailStore, SecretStore};
-    use maicenta_domain::{AccountId, MailAddress, Mailbox, MailboxId, MailboxRole, MessageId};
+    use maicenta_application::{MailAccountStore, MailStore, MessageThreadStore, SecretStore};
+    use maicenta_domain::{
+        AccountId, MailAddress, Mailbox, MailboxId, MailboxRole, MessageFlag, MessageId,
+    };
     use maicenta_graph_connector::GraphMessage;
     use maicenta_mail_connector::{RemoteAttachmentPart, RemoteMessage};
 
@@ -5686,6 +5948,7 @@ mod tests {
             flagged: false,
             draft: true,
             has_attachment: true,
+            sent_as: None,
         }
     }
 
@@ -5858,6 +6121,7 @@ mod tests {
                 flagged: true,
                 draft: true,
                 has_attachment: true,
+                sent_as: None,
             },
         )
         .expect("save composed message");
@@ -5971,6 +6235,7 @@ mod tests {
                 flagged: false,
                 draft: false,
                 has_attachment: false,
+                sent_as: None,
             },
         )
         .expect("save searchable message");
@@ -6290,6 +6555,148 @@ mod tests {
         });
         let graph_id = remote_message_id(&account, &graph).expect("graph id");
         assert!(graph_id.as_str().starts_with("work.graph."));
+    }
+
+    #[test]
+    #[allow(clippy::too_many_lines)]
+    fn the_server_copy_of_a_sent_message_replaces_its_local_copy() {
+        let path = temporary_database_path();
+        let database_path = path.to_string_lossy().into_owned();
+        open_workspace(database_path.clone()).expect("seed workspace");
+        let account = mail_account_from_input(MailAccountInput {
+            id: "sent-test".into(),
+            provider: "imap".into(),
+            display_name: "Sent Test".into(),
+            email: "user@example.org".into(),
+            imap_host: "imap.example.org".into(),
+            imap_port: 993,
+            imap_security: "tls".into(),
+            imap_username: "user@example.org".into(),
+            smtp_host: "smtp.example.org".into(),
+            smtp_port: 587,
+            smtp_security: "starttls".into(),
+            smtp_username: "user@example.org".into(),
+            sender_name: None,
+            aliases: Vec::new(),
+        })
+        .expect("account");
+        let sent_mailbox = remote_mailbox_id(&account, "Sent").expect("mailbox id");
+        let mut store = open_profile_store(&path).expect("storage");
+        store.save_mail_account(&account).expect("save account");
+        store
+            .save_mailboxes(&[Mailbox {
+                id: sent_mailbox.clone(),
+                account_id: account.id.clone(),
+                display_name: "Sent".into(),
+                remote_name: Some("Sent".into()),
+                role: MailboxRole::Sent,
+                unread_count: 0,
+                total_count: 0,
+            }])
+            .expect("save mailbox");
+        drop(store);
+        let sent_as = SentMessageDto {
+            internet_message_id: "<sent.1@example.org>".into(),
+            in_reply_to: Some("<question@example.org>".into()),
+            references: vec!["<question@example.org>".into()],
+            notice: None,
+        };
+        save_local_message(
+            database_path.clone(),
+            LocalMessageInput {
+                id: "local.sent.1".into(),
+                account_id: account.id.to_string(),
+                mailbox_id: sent_mailbox.to_string(),
+                sender: "Ich".into(),
+                email: "user@example.org".into(),
+                subject: "Re: Frage".into(),
+                preview: "Antwort".into(),
+                plain_text: "Antwort".into(),
+                html_text: "<p>Antwort</p>".into(),
+                attachment_paths: Vec::new(),
+                retained_attachment_ids: Vec::new(),
+                draft_to: "anna@example.org".into(),
+                draft_cc: String::new(),
+                draft_bcc: String::new(),
+                editor_delta_json: String::new(),
+                received_at_ms: 1_785_830_400_000,
+                unread: false,
+                flagged: false,
+                draft: false,
+                has_attachment: false,
+                sent_as: Some(sent_as),
+            },
+        )
+        .expect("local copy");
+        let local_id = MessageId::parse("local.sent.1").expect("id");
+        let store = open_profile_store(&path).expect("storage");
+        assert_eq!(
+            store
+                .message_threading(&local_id)
+                .expect("threading")
+                .and_then(|threading| threading.in_reply_to),
+            Some("<question@example.org>".into())
+        );
+        drop(store);
+
+        let remote = CachedRemoteInput::from(RemoteMessage {
+            remote_mailbox: "Sent".into(),
+            mailbox_role: MailboxRole::Sent,
+            uid_validity: 7,
+            uid: 3,
+            flags: vec![MessageFlag::Seen],
+            renderable_message: b"From: user@example.org\r\nTo: anna@example.org\r\n\
+Subject: Re: Frage\r\nMessage-ID: <sent.1@example.org>\r\n\
+In-Reply-To: <question@example.org>\r\n\r\nAntwort\r\n"
+                .to_vec(),
+            attachments: Vec::new(),
+            catalog_complete: true,
+            body_requested: true,
+            body_complete: true,
+            size_bytes: Some(200),
+        });
+        let server_id = remote_message_id(&account, &remote).expect("message id");
+        let mut store = open_profile_store(&path).expect("storage");
+        let mut warnings = Vec::new();
+        cache_remote_message(
+            &database_path,
+            &account,
+            remote,
+            server_id.clone(),
+            1_785_830_400_000,
+            &mut store,
+            &mut warnings,
+        )
+        .expect("cache server copy");
+        assert!(
+            store.message_summary(&local_id).is_err(),
+            "local copy removed"
+        );
+        assert_eq!(
+            store
+                .conversation_message_ids(&server_id, 10, None)
+                .expect("conversation"),
+            vec![server_id.clone()]
+        );
+        drop(store);
+        assert_eq!(
+            load_conversation(database_path.clone(), server_id.to_string(), Some(vec![]))
+                .expect("conversation in empty scope")
+                .len(),
+            0
+        );
+        let conversation = load_conversation(
+            database_path,
+            server_id.to_string(),
+            Some(vec![account.id.to_string()]),
+        )
+        .expect("conversation");
+        assert_eq!(conversation.len(), 1);
+        assert_eq!(conversation[0].subject, "Re: Frage");
+
+        for suffix in ["", "-shm", "-wal"] {
+            let _ = fs::remove_file(format!("{}{suffix}", path.display()));
+        }
     }
 
     #[test]

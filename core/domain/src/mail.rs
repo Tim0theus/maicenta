@@ -96,6 +96,8 @@ pub enum MessageFlag {
     Flagged,
     Draft,
     Deleted,
+    /// The user forwarded this message (IMAP keyword `$Forwarded`).
+    Forwarded,
 }
 
 /// Lightweight message data used by lists and search results.

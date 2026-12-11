@@ -27,11 +27,11 @@ use std::{
 };
 
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
-use maicenta_domain::{MailAccount, MailboxRole, MessageFlag};
+use maicenta_domain::{MailAccount, MailboxRole, MessageFlag, ReplyMarks};
 pub use maicenta_mail_connector::ConnectorError;
 use maicenta_mail_connector::{
     AppliedMutation, FailedMutation, MutationReport, OutgoingMessage, RemoteFlagUpdate,
-    render_outgoing_message,
+    RemoteThreadingHeader, render_outgoing_message,
 };
 use serde_json::{Value, json};
 
@@ -59,16 +59,31 @@ const MAX_ATTACHMENT_LIST: usize = 100;
 const MAX_GRAPH_ID_LENGTH: usize = 1_024;
 /// `PidTagMessageSize`: the size of the complete message in the mailbox.
 const MESSAGE_SIZE_PROPERTY: &str = "Integer 0x0E08";
+/// Header carrying Graph's `conversationId` in the synthetic message, so
+/// the cache can group a conversation without `References`.
+pub const CONVERSATION_HEADER: &str = "X-MAICENTA-Conversation";
+/// `PidTagLastVerbExecuted`: the last reply or forward Outlook recorded.
+const LAST_VERB_PROPERTY: &str = "Integer 0x1081";
+/// `PidTagIconIndex`: the envelope icon Outlook draws in the message list.
+const ICON_INDEX_PROPERTY: &str = "Integer 0x1080";
+const VERB_REPLY_TO_SENDER: i64 = 102;
+const VERB_REPLY_TO_ALL: i64 = 103;
+const VERB_FORWARD: i64 = 104;
+const ICON_REPLIED: i64 = 261;
+const ICON_FORWARDED: i64 = 262;
 const SIZE_PAGE_SIZE: usize = 250;
 /// Graph accepts at most 20 requests in one `$batch`.
 const PURGE_BATCH_SIZE: usize = 20;
+/// Cached messages per pass whose threading data is fetched.
+const MAX_THREADING_BACKFILL_PER_PASS: usize = 200;
 const MAX_SIZE_PAGES_PER_PASS: usize = 40;
 
 const MESSAGE_SELECT: &str = "id,parentFolderId,subject,from,toRecipients,ccRecipients,\
-receivedDateTime,sentDateTime,isRead,isDraft,flag,hasAttachments,importance,internetMessageId";
+receivedDateTime,sentDateTime,isRead,isDraft,flag,hasAttachments,importance,internetMessageId,\
+conversationId";
 const MESSAGE_BODY_SELECT: &str = "id,parentFolderId,subject,from,toRecipients,ccRecipients,\
 bccRecipients,receivedDateTime,sentDateTime,isRead,isDraft,flag,hasAttachments,importance,\
-internetMessageId,body";
+internetMessageId,conversationId,body";
 
 /// Well-known folder names Graph resolves independently of localization.
 const WELL_KNOWN_FOLDERS: [(&str, MailboxRole); 6] = [
@@ -125,6 +140,8 @@ pub struct KnownGraphMessage {
     pub id: String,
     pub needs_catalog_refresh: bool,
     pub needs_body_refresh: bool,
+    /// Cached before `internetMessageId` and `conversationId` were recorded.
+    pub needs_threading: bool,
 }
 
 /// Persisted per-folder delta state.
@@ -155,6 +172,8 @@ pub struct GraphSyncResult {
     pub messages: Vec<GraphMessage>,
     pub flag_updates: Vec<RemoteFlagUpdate>,
     pub mailbox_states: Vec<GraphMailboxState>,
+    /// Threading header lines of messages cached before they were recorded.
+    pub threading_headers: Vec<RemoteThreadingHeader>,
 }
 
 /// One compacted local change to apply to a Graph message.
@@ -165,6 +184,8 @@ pub struct GraphMutation {
     pub target_folder_id: Option<String>,
     pub seen: bool,
     pub flagged: bool,
+    /// Reply and forward marks, written the way Outlook shows them.
+    pub marks: ReplyMarks,
 }
 
 /// Stable identity of one server draft.
@@ -572,8 +593,9 @@ pub async fn send_message(
     access_token: &str,
     account: &MailAccount,
     outgoing: &OutgoingMessage,
+    message_id: &str,
 ) -> Result<(), ConnectorError> {
-    let mime = render_outgoing_message(account, outgoing, None, true)?;
+    let mime = render_outgoing_message(account, outgoing, Some(message_id), true)?;
     let client = GraphClient::new(access_token)?;
     tokio::time::timeout(OPERATION_TIMEOUT, async {
         client
@@ -882,6 +904,7 @@ async fn synchronize_inner(
         messages: Vec::new(),
         flag_updates: Vec::new(),
         mailbox_states: Vec::new(),
+        threading_headers: Vec::new(),
     };
     for mailbox in &mailboxes {
         let checkpoint = checkpoints_by_folder
@@ -924,7 +947,94 @@ async fn synchronize_inner(
         result.flag_updates.extend(folder_result.flag_updates);
         result.mailbox_states.push(folder_result.state);
     }
+    if !initial_pass {
+        result.threading_headers = backfill_threading(client, known_messages).await;
+    }
     Ok(result)
+}
+
+/// Fetches `internetMessageId` and `conversationId` of messages cached
+/// before they were recorded, as header lines for the threading parser.
+/// Best effort: what fails is retried next pass.
+async fn backfill_threading(
+    client: &GraphClient,
+    known_messages: &[KnownGraphMessage],
+) -> Vec<RemoteThreadingHeader> {
+    let missing = known_messages
+        .iter()
+        .filter(|known| known.needs_threading && validate_graph_id(&known.id, "message").is_ok())
+        .take(MAX_THREADING_BACKFILL_PER_PASS)
+        .collect::<Vec<_>>();
+    let mut headers = Vec::new();
+    for chunk in missing.chunks(PURGE_BATCH_SIZE) {
+        let requests = chunk
+            .iter()
+            .enumerate()
+            .map(|(index, known)| {
+                json!({
+                    "id": index.to_string(),
+                    "method": "GET",
+                    "url": format!(
+                        "/me/messages/{}?$select=id,internetMessageId,conversationId",
+                        escape_path(&known.id)
+                    ),
+                    "headers": { "Prefer": "IdType=\"ImmutableId\"" },
+                })
+            })
+            .collect::<Vec<_>>();
+        let Ok(response) = client
+            .post_json(
+                &format!("{GRAPH_BASE}/$batch"),
+                &json!({ "requests": requests }),
+            )
+            .await
+        else {
+            break;
+        };
+        for entry in response["responses"].as_array().into_iter().flatten() {
+            let Some(known) = entry["id"]
+                .as_str()
+                .and_then(|id| id.parse::<usize>().ok())
+                .and_then(|index| chunk.get(index))
+            else {
+                continue;
+            };
+            if entry["status"].as_u64() == Some(200) {
+                headers.push(RemoteThreadingHeader {
+                    local_key: known.local_key.clone(),
+                    header: threading_header_lines(&entry["body"]),
+                });
+            }
+        }
+    }
+    headers
+}
+
+/// `Message-ID` and the conversation header of a Graph message, as the
+/// synthetic message carries them.
+fn threading_header_lines(item: &Value) -> Vec<u8> {
+    let mut out = String::new();
+    let header_safe = |value: &&str, limit: usize| {
+        !value.is_empty()
+            && value.len() <= limit
+            && value.bytes().all(|byte| byte.is_ascii_graphic())
+    };
+    if let Some(message_id) = item
+        .get("internetMessageId")
+        .and_then(Value::as_str)
+        .filter(|value| header_safe(value, 998))
+    {
+        let _ = write!(out, "Message-ID: {message_id}\r\n");
+    }
+    if let Some(conversation) = item
+        .get("conversationId")
+        .and_then(Value::as_str)
+        .filter(|value| header_safe(value, 512))
+    {
+        let _ = write!(out, "{CONVERSATION_HEADER}: {conversation}\r\n");
+    }
+    out.push_str("\r\n");
+    out.into_bytes()
 }
 
 struct FolderSyncResult {
@@ -1109,7 +1219,7 @@ async fn synchronize_folder(
         let item = match client
             .get_json_with_prefer(
                 &format!(
-                    "{GRAPH_BASE}/me/messages/{}?$select={MESSAGE_BODY_SELECT}",
+                    "{GRAPH_BASE}/me/messages/{}?$select={MESSAGE_BODY_SELECT}&$expand=singleValueExtendedProperties($filter=id eq '{LAST_VERB_PROPERTY}')",
                     escape_path(&id)
                 ),
                 "outlook.body-content-type=\"html\"",
@@ -1470,7 +1580,28 @@ fn message_flags(item: &Value) -> Vec<MessageFlag> {
     {
         flags.push(MessageFlag::Draft);
     }
+    match last_verb(item) {
+        Some(VERB_REPLY_TO_SENDER | VERB_REPLY_TO_ALL) => flags.push(MessageFlag::Answered),
+        Some(VERB_FORWARD) => flags.push(MessageFlag::Forwarded),
+        _ => {}
+    }
     flags
+}
+
+fn last_verb(item: &Value) -> Option<i64> {
+    item.get("singleValueExtendedProperties")
+        .and_then(Value::as_array)?
+        .iter()
+        .find(|property| {
+            property
+                .get("id")
+                .and_then(Value::as_str)
+                .is_some_and(|id| id.eq_ignore_ascii_case(LAST_VERB_PROPERTY))
+        })?
+        .get("value")
+        .and_then(Value::as_str)?
+        .parse()
+        .ok()
 }
 
 fn received_at(item: &Value) -> Option<String> {
@@ -1518,17 +1649,9 @@ fn build_renderable_mime(
     if let Some(date) = received_at(item).as_deref().and_then(rfc2822_from_iso8601) {
         let _ = write!(out, "Date: {date}\r\n");
     }
-    if let Some(message_id) = item
-        .get("internetMessageId")
-        .and_then(Value::as_str)
-        .filter(|value| {
-            !value.is_empty()
-                && value.len() <= 998
-                && value.bytes().all(|byte| byte.is_ascii_graphic())
-        })
-    {
-        let _ = write!(out, "Message-ID: {message_id}\r\n");
-    }
+    let threading = threading_header_lines(item);
+    // Drop the blank line that ends the header lines on their own.
+    out.push_str(&String::from_utf8_lossy(&threading[..threading.len() - 2]));
     if item
         .get("importance")
         .and_then(Value::as_str)
@@ -1708,15 +1831,25 @@ async fn apply_mutation(
         "{GRAPH_BASE}/me/messages/{}",
         escape_path(&mutation.message_id)
     );
-    client
-        .patch_json(
-            &message_url,
-            &json!({
-                "isRead": mutation.seen,
-                "flag": { "flagStatus": if mutation.flagged { "flagged" } else { "notFlagged" } },
-            }),
-        )
-        .await?;
+    let mut patch = json!({
+        "isRead": mutation.seen,
+        "flag": { "flagStatus": if mutation.flagged { "flagged" } else { "notFlagged" } },
+    });
+    // Forwarding after a reply shows the forward, as in Outlook.
+    let verb = if mutation.marks.forwarded {
+        Some((VERB_FORWARD, ICON_FORWARDED))
+    } else if mutation.marks.answered {
+        Some((VERB_REPLY_TO_SENDER, ICON_REPLIED))
+    } else {
+        None
+    };
+    if let Some((verb, icon)) = verb {
+        patch["singleValueExtendedProperties"] = json!([
+            { "id": LAST_VERB_PROPERTY, "value": verb.to_string() },
+            { "id": ICON_INDEX_PROPERTY, "value": icon.to_string() },
+        ]);
+    }
+    client.patch_json(&message_url, &patch).await?;
     let Some(target) = &mutation.target_folder_id else {
         return Ok(false);
     };
@@ -1804,8 +1937,8 @@ mod tests {
 
     use super::{
         batch_failure, build_renderable_mime, encode_header_text, escape_path, message_flags,
-        message_size, purge_confirmed_messages, rfc2822_from_iso8601, validate_graph_id,
-        validate_graph_url,
+        message_size, purge_confirmed_messages, rfc2822_from_iso8601, threading_header_lines,
+        validate_graph_id, validate_graph_url,
     };
     use maicenta_domain::MessageFlag;
 
@@ -1926,6 +2059,31 @@ mod tests {
             message_flags(&item),
             vec![MessageFlag::Seen, MessageFlag::Flagged]
         );
+        let replied = json!({
+            "isRead": true,
+            "singleValueExtendedProperties": [{ "id": "Integer 0x1081", "value": "103" }],
+        });
+        assert_eq!(
+            message_flags(&replied),
+            vec![MessageFlag::Seen, MessageFlag::Answered]
+        );
+        let forwarded = json!({
+            "singleValueExtendedProperties": [{ "id": "Integer 0x1081", "value": "104" }],
+        });
+        assert_eq!(message_flags(&forwarded), vec![MessageFlag::Forwarded]);
+    }
+
+    #[test]
+    fn writes_threading_lines_only_for_safe_values() {
+        let item = json!({
+            "internetMessageId": "<abc@example.org>",
+            "conversationId": "AAQk\r\nInjected: yes",
+        });
+        assert_eq!(
+            threading_header_lines(&item),
+            b"Message-ID: <abc@example.org>\r\n\r\n".to_vec()
+        );
+        assert_eq!(threading_header_lines(&json!({})), b"\r\n".to_vec());
     }
 
     #[test]
@@ -1938,11 +2096,13 @@ mod tests {
             ],
             "receivedDateTime": "2026-09-04T10:15:30Z",
             "internetMessageId": "<abc@example.org>",
+            "conversationId": "AAQkAD=",
             "importance": "high",
         });
         let mime = build_renderable_mime(&item, Some((true, "<p>Hallo</p>")), &[]);
         let text = String::from_utf8(mime).expect("ascii mime");
         assert!(text.contains("Subject: Statusbericht\r\n"));
+        assert!(text.contains("X-MAICENTA-Conversation: AAQkAD=\r\n"));
         assert!(text.contains("From: =?utf-8?B?"));
         assert!(text.contains("To: Team <team@example.org>\r\n"));
         assert!(text.contains("Date: Fri, 04 Sep 2026 10:15:30 +0000\r\n"));

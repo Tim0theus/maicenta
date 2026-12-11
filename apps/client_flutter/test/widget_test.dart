@@ -457,6 +457,191 @@ void main() {
     });
   });
 
+  group('replies, forwards and conversations', () {
+    const account = MailAccountConfig(
+      id: 'account.work',
+      displayName: 'Work',
+      email: 'me@example.org',
+      imapHost: 'imap.example.org',
+      imapPort: 993,
+      imapSecurity: 'tls',
+      imapUsername: 'me@example.org',
+      smtpHost: 'smtp.example.org',
+      smtpPort: 587,
+      smtpSecurity: 'starttls',
+      smtpUsername: 'me@example.org',
+    );
+    MailFolder folder(String role, String name) => MailFolder(
+      id: 'work.$role',
+      accountId: 'account.work',
+      displayName: name,
+      role: role,
+      unreadCount: 0,
+      totalCount: 1,
+    );
+    DemoMessage mail(
+      String id,
+      String mailboxId, {
+      String sender = 'Anna',
+      bool answered = false,
+    }) => DemoMessage(
+      id: id,
+      accountId: 'account.work',
+      mailboxId: mailboxId,
+      sender: sender,
+      email: 'anna@example.org',
+      subject: 'Plan $id',
+      preview: 'Vorschau $id',
+      body: '<p>Nachricht $id</p>',
+      plainText: 'Nachricht $id',
+      time: '10:00',
+      answered: answered,
+    );
+
+    RecordingMailDataSource dataSource(List<DemoMessage> messages) =>
+        RecordingMailDataSource(
+          configuredAccounts: const [account],
+          configuredFolders: [
+            folder('inbox', 'Posteingang'),
+            folder('sent', 'Gesendet'),
+          ],
+          configuredFavoriteFolderIds: const ['work.inbox', 'work.sent'],
+          configuredMessages: messages,
+        );
+
+    void useLargeView(WidgetTester tester) {
+      tester.view.physicalSize = const Size(1600, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+    }
+
+    testWidgets('a reply marks the original and keeps its Message-ID', (
+      tester,
+    ) async {
+      useLargeView(tester);
+      final source = dataSource([mail('question', 'work.inbox')]);
+      await tester.pumpWidget(MaicentaApp(mailDataSource: source));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('folder-work.inbox')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('message-answered-question')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('reading-reply')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('compose-send')));
+      await tester.pumpAndSettle();
+
+      expect(source.sentAnswers.single?.messageId, 'question');
+      expect(source.sentAnswers.single?.forward, isFalse);
+      expect(
+        source.savedSentAs.single?.internetMessageId,
+        '<sent.1@example.org>',
+      );
+      await tester.tap(find.byKey(const Key('folder-work.inbox')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('message-answered-question')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('message-forwarded-question')), findsNothing);
+    });
+
+    testWidgets('a forward is marked with the forward arrow', (tester) async {
+      useLargeView(tester);
+      final source = dataSource([mail('report', 'work.inbox')]);
+      source.sentCopyNotice = 'Kopie nicht abgelegt.';
+      await tester.pumpWidget(MaicentaApp(mailDataSource: source));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('folder-work.inbox')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('ribbon-action-Weiterleiten')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('compose-to')),
+        'bob@example.org',
+      );
+      await tester.tap(find.byKey(const Key('compose-send')));
+      await tester.pump();
+      for (var i = 0; i < 20; i++) {
+        if (find
+            .textContaining('Kopie nicht abgelegt.')
+            .evaluate()
+            .isNotEmpty) {
+          break;
+        }
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.textContaining('Kopie nicht abgelegt.'), findsWidgets);
+      await tester.pumpAndSettle();
+
+      expect(source.sentAnswers.single?.forward, isTrue);
+      await tester.tap(find.byKey(const Key('folder-work.inbox')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('message-forwarded-report')), findsOneWidget);
+    });
+
+    testWidgets('shows earlier and later messages of the conversation', (
+      tester,
+    ) async {
+      useLargeView(tester);
+      final question = mail('question', 'work.inbox');
+      final answer = mail(
+        'answer',
+        'work.sent',
+        sender: 'Ich',
+        answered: false,
+      );
+      final followUp = mail('follow-up', 'work.inbox', sender: 'Bob');
+      final source = dataSource([question]);
+      source.conversations['question'] = [question, answer, followUp];
+      await tester.pumpWidget(MaicentaApp(mailDataSource: source));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('folder-work.inbox')));
+      await tester.pumpAndSettle();
+
+      expect(source.conversationRequests, contains('question'));
+      expect(find.text('Konversation (3)'), findsOneWidget);
+      expect(find.byKey(const Key('conversation-list')), findsNothing);
+      await tester.tap(find.byKey(const Key('conversation-toggle')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('conversation-list')), findsOneWidget);
+      expect(find.text('Anna · Diese Nachricht'), findsOneWidget);
+      expect(
+        find.byKey(const Key('conversation-open-question')),
+        findsNothing,
+        reason: 'the shown message is not opened again',
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('conversation-list')),
+          matching: find.text('Gesendet'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('conversation-open-follow-up')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('message-window-close')), findsOneWidget);
+      expect(find.text('Plan follow-up'), findsWidgets);
+      await tester.tap(find.byKey(const Key('message-window-close')));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('hides the conversation of a message that stands alone', (
+      tester,
+    ) async {
+      useLargeView(tester);
+      final source = dataSource([mail('single', 'work.inbox')]);
+      await tester.pumpWidget(MaicentaApp(mailDataSource: source));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('folder-work.inbox')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('conversation-toggle')), findsNothing);
+    });
+  });
+
   group('mail rules', () {
     void useLargeView(WidgetTester tester) {
       tester.view.physicalSize = const Size(1600, 1000);
@@ -1421,6 +1606,71 @@ void main() {
         find.byKey(const Key('collection-toggle-dav.home.cal')),
         findsOneWidget,
       );
+    });
+
+    testWidgets('conversation follows the area and ignores a late All result', (
+      tester,
+    ) async {
+      useLargeView(tester);
+      const both = WorkspaceSpace(
+        id: 'space.both',
+        name: 'Beide',
+        accountIds: ['account.work', 'account.home'],
+      );
+      final source = spacesSource(spaces: const [workSpace, both]);
+      final work = source.messages.firstWhere((mail) => mail.id == 'mail.work');
+      final home = source.messages.firstWhere((mail) => mail.id == 'mail.home');
+      const reply = DemoMessage(
+        id: 'mail.work.reply',
+        accountId: 'account.work',
+        mailboxId: 'work.inbox',
+        sender: 'Kollege',
+        email: 'colleague@example.org',
+        subject: 'Re: Quartalsplanung',
+        preview: 'Planung',
+        body: '<p>Antwort</p>',
+        time: '10:01',
+      );
+      source.conversations[work.id] = [work, home, reply];
+      final pendingAll = Completer<void>();
+      source.unscopedConversationGate = pendingAll;
+
+      await tester.pumpWidget(MaicentaApp(mailDataSource: source));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('folder-work.inbox')));
+      await tester.pumpAndSettle();
+      expect(source.conversationScopes, contains(null));
+
+      await chooseSpace(tester, 'space-option-space.work');
+      expect(source.conversationScopes.last, ['account.work']);
+      expect(find.text('Konversation (2)'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('conversation-toggle')));
+      await tester.pumpAndSettle();
+      pendingAll.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Konversation (2)'), findsOneWidget);
+      expect(
+        find.byKey(const Key('conversation-open-mail.home')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('conversation-open-mail.work.reply')),
+        findsOneWidget,
+      );
+
+      await chooseSpace(tester, 'space-option-space.both');
+      expect(source.conversationScopes.last, ['account.work', 'account.home']);
+      expect(find.text('Konversation (3)'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('conversation-toggle')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('conversation-open-mail.home')),
+        findsOneWidget,
+      );
+
+      await chooseSpace(tester, 'space-option-all');
+      expect(source.conversationScopes.last, isNull);
+      expect(find.text('Konversation (3)'), findsOneWidget);
     });
 
     testWidgets('opens the saved space and leaves a folder outside it', (
@@ -5649,6 +5899,13 @@ class RecordingMailDataSource implements MailDataSource {
     })
   >
   sentEnvelopes = [];
+  final List<MailAnswer?> sentAnswers = [];
+  final List<SentMail?> savedSentAs = [];
+  final Map<String, List<DemoMessage>> conversations = {};
+  final List<String> conversationRequests = [];
+  final List<List<String>?> conversationScopes = [];
+  Completer<void>? unscopedConversationGate;
+  String? sentCopyNotice;
 
   @override
   List<MailFolder> get folders => configuredFolders;
@@ -5727,7 +5984,9 @@ class RecordingMailDataSource implements MailDataSource {
     required String draftBcc,
     required String editorDeltaJson,
     required bool draft,
+    SentMail? sentAs,
   }) async {
+    savedSentAs.add(sentAs);
     savedMessages.add((
       message: message,
       plainText: plainText,
@@ -6113,7 +6372,24 @@ class RecordingMailDataSource implements MailDataSource {
   }
 
   @override
-  Future<String> sendAccountMessage({
+  Future<List<DemoMessage>> loadConversation(
+    String messageId, {
+    List<String>? accountIds,
+  }) async {
+    conversationRequests.add(messageId);
+    conversationScopes.add(accountIds);
+    final gate = accountIds == null ? unscopedConversationGate : null;
+    if (gate != null) await gate.future;
+    final loaded = conversations[messageId] ?? const <DemoMessage>[];
+    return accountIds == null
+        ? loaded
+        : loaded
+              .where((message) => accountIds.contains(message.accountId))
+              .toList();
+  }
+
+  @override
+  Future<SentMail> sendAccountMessage({
     required String accountId,
     String? fromAddress,
     required List<String> to,
@@ -6125,7 +6401,9 @@ class RecordingMailDataSource implements MailDataSource {
     required List<String> attachmentPaths,
     required List<String> storedAttachmentIds,
     required bool highImportance,
+    MailAnswer? answers,
   }) async {
+    sentAnswers.add(answers);
     sentEnvelopes.add((
       accountId: accountId,
       fromAddress: fromAddress,
@@ -6138,7 +6416,10 @@ class RecordingMailDataSource implements MailDataSource {
       storedAttachmentIds: storedAttachmentIds,
       highImportance: highImportance,
     ));
-    return 'recorded';
+    return SentMail(
+      internetMessageId: '<sent.${sentEnvelopes.length}@example.org>',
+      notice: sentCopyNotice,
+    );
   }
 }
 
