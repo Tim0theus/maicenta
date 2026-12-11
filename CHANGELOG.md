@@ -192,6 +192,10 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- Mails whose content cell is styled `display:block`, such as the alerts
+  of Prometheus Alertmanager, showed an empty body. Table cells now stay
+  cells unless they are hidden.
+
 - "All Inboxes", "Unread" and "Flagged" sort by received time across
   accounts, so the newest mail is on top instead of one account after
   the other.
