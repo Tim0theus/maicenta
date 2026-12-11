@@ -192,6 +192,10 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- Mails with linked buttons built from tables, as in many newsletters, no
+  longer break the layout of the reading pane in debug builds. Measuring
+  the baseline of such a link threw and left the link marked as being
+  measured, so every later layout of the mail failed.
 - Text in mails built from deeply nested tables, as many newsletters are,
   can be selected with the mouse again. Only the outermost table scrolls
   sideways now; each nested scroll view was a selection area of its own.

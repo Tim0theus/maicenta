@@ -331,4 +331,46 @@ void darkModeTests() {
     expect(tester.takeException(), isNull);
     expect(tester.getSize(find.byType(RawImage)), const Size(64, 64));
   });
+
+  testWidgets('measuring a linked table keeps the layout intact', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    // A button built from a table inside a link, as in newsletters.
+    const html =
+        '<a href="https://example.org"><table><tr><td>Button</td></tr>'
+        '</table></a>';
+    Future<void> pumpAt(double width) async {
+      tester.view.physicalSize = Size(width, 900);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: HtmlWidget(
+                html,
+                factoryBuilder: () =>
+                    SafeMailWidgetFactory(allowRemoteImages: () => false),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    await pumpAt(1000);
+    final link = tester.renderObject<RenderBox>(find.byType(MeasuredBaseline));
+    // Tables ask their cells like this; the link used to throw here and
+    // break every later layout of the mail.
+    link.getDryBaseline(
+      const BoxConstraints(maxWidth: 300),
+      TextBaseline.alphabetic,
+    );
+
+    await pumpAt(600);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Button', findRichText: true), findsOneWidget);
+  });
 }

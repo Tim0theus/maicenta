@@ -302,20 +302,22 @@ class SafeMailWidgetFactory extends WidgetFactory {
     }
     final url = _linkTargets[recognizer];
     final hovered = hoveredLink;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: url == null || hovered == null
-          ? null
-          : (_) => hovered.value = url,
-      onExit: url == null || hovered == null
-          ? null
-          : (_) {
-              if (hovered.value == url) hovered.value = null;
-            },
-      child: GestureDetector(
-        onTap: recognizer.onTap,
-        onSecondaryTapUp: recognizer.onSecondaryTapUp,
-        child: child,
+    return MeasuredBaseline(
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: url == null || hovered == null
+            ? null
+            : (_) => hovered.value = url,
+        onExit: url == null || hovered == null
+            ? null
+            : (_) {
+                if (hovered.value == url) hovered.value = null;
+              },
+        child: GestureDetector(
+          onTap: recognizer.onTap,
+          onSecondaryTapUp: recognizer.onSecondaryTapUp,
+          child: child,
+        ),
       ),
     );
   }
@@ -453,6 +455,31 @@ class _RenderBottomBaseline extends RenderProxyBox {
   @override
   double? computeDistanceToActualBaseline(TextBaseline baseline) => size.height;
 
+  @override
+  double? computeDryBaseline(
+    BoxConstraints constraints,
+    TextBaseline baseline,
+  ) => getDryLayout(constraints).height;
+}
+
+/// Answers the measuring pass for the baseline of a linked block from the
+/// block's measured height, and keeps its real baseline for the layout.
+///
+/// Tables measure the baseline of their cells before the real layout. For a
+/// linked block, such as a button built from a table, that question passes
+/// the mouse and tap boxes of the link and reaches the block, which cannot
+/// answer it in advance. Flutter's fallback then throws in debug builds; the
+/// table catches the error, but the link's boxes keep a "measuring" mark, and
+/// every later layout of the mail fails until the window is reopened.
+class MeasuredBaseline extends SingleChildRenderObjectWidget {
+  const MeasuredBaseline({super.key, super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderMeasuredBaseline();
+}
+
+class _RenderMeasuredBaseline extends RenderProxyBox {
   @override
   double? computeDryBaseline(
     BoxConstraints constraints,
