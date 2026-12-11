@@ -119,6 +119,11 @@ section of the tagged version into the GitHub Release notes.
 
 ### Changed
 
+- Attachments are shown right under the header of a mail, in the reading
+  pane and in the message window, instead of below its text. Each card shows
+  a file-type icon and highlights on hover.
+- Lists that mix folders, such as All Inboxes, Unread Mail, follow-up and
+  search results, name each mail's account and folder next to its date.
 - Released builds connect Gmail and Google Workspace accounts with an app
   password instead of Google sign-in in the browser. Google approves the
   Gmail permission that sign-in needs only after a paid security assessment
@@ -158,6 +163,9 @@ section of the tagged version into the GitHub Release notes.
 ### Fixed
 
 - Messages sent through a Microsoft account reach their Bcc recipients.
+- A mail with a malformed quoted-printable part no longer stops the sync of
+  its account in debug builds, and a mail the parser fails on is listed as
+  unreadable instead of ending the sync.
 - A mail opened in "Unread Mail" or under the Unread filter no longer
   vanishes from the list the moment it is marked read; it stays, shown as
   read, until another mail or folder is chosen.

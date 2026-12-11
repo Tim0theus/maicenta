@@ -1434,6 +1434,18 @@ abstract class AppLocalizations {
   /// **'In eigenem Fenster öffnen'**
   String get conversationOpen;
 
+  /// No description provided for @messageOriginTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Konto: {account}\nOrdner: {folder}'**
+  String messageOriginTooltip(String account, String folder);
+
+  /// No description provided for @messageOriginAccountTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Konto: {account}'**
+  String messageOriginAccountTooltip(String account);
+
   /// No description provided for @messageMarkRead.
   ///
   /// In de, this message translates to:

@@ -318,6 +318,8 @@
   "conversationHide": "Hide conversation",
   "conversationCurrent": "This message",
   "conversationOpen": "Open in its own window",
+  "messageOriginTooltip": "Account: {account}\nFolder: {folder}",
+  "messageOriginAccountTooltip": "Account: {account}",
   "messageMarkRead": "Mark as Read",
   "messageMarkUnread": "Mark as Unread",
   "messageClearFlag": "Clear Flag",
