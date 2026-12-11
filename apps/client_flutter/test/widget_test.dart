@@ -354,20 +354,25 @@ void main() {
           unreadCount: unread,
           totalCount: unread,
         );
-    DemoMessage mail(String id, String mailboxId, {bool unread = true}) =>
-        DemoMessage(
-          id: id,
-          accountId: 'account.${mailboxId.split('.').first}',
-          mailboxId: mailboxId,
-          sender: 'Anna',
-          email: 'anna@example.org',
-          subject: 'Betreff $id',
-          preview: 'Vorschau',
-          body: '<p>Nachricht</p>',
-          plainText: 'Nachricht',
-          time: '10:00',
-          unread: unread,
-        );
+    DemoMessage mail(
+      String id,
+      String mailboxId, {
+      bool unread = true,
+      int? receivedAtMs,
+    }) => DemoMessage(
+      id: id,
+      accountId: 'account.${mailboxId.split('.').first}',
+      mailboxId: mailboxId,
+      sender: 'Anna',
+      email: 'anna@example.org',
+      subject: 'Betreff $id',
+      preview: 'Vorschau',
+      body: '<p>Nachricht</p>',
+      plainText: 'Nachricht',
+      time: '10:00',
+      unread: unread,
+      receivedAtMs: receivedAtMs,
+    );
     Finder listed(String id) => find.descendant(
       of: find.byType(MessageTile),
       matching: find.text('Betreff $id'),
@@ -457,6 +462,41 @@ void main() {
       await tester.tap(find.byKey(const Key('title-sync')));
       await tester.pumpAndSettle();
       expect(find.byType(MessageTile), findsNWidgets(3));
+    });
+
+    testWidgets('lists the newest mail of any account first', (tester) async {
+      useLargeView(tester);
+      // Each inbox arrives newest first, one account after the other.
+      final source = RecordingMailDataSource(
+        configuredAccounts: [account('work'), account('home')],
+        configuredFolders: [
+          folder('work', 'inbox', 2),
+          folder('home', 'inbox', 2),
+        ],
+        configuredMessages: [
+          mail('work-yesterday', 'work.inbox', receivedAtMs: 2000),
+          mail('work-last-week', 'work.inbox', receivedAtMs: 1000),
+          mail('home-today', 'home.inbox', receivedAtMs: 3000),
+          mail('home-older', 'home.inbox', receivedAtMs: 1500),
+        ],
+      );
+      await tester.pumpWidget(MaicentaApp(mailDataSource: source));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('folder-virtual.inboxes')));
+      await tester.pumpAndSettle();
+
+      final subjects = [
+        for (final tile in tester.widgetList<MessageTile>(
+          find.byType(MessageTile),
+        ))
+          tile.message.subject,
+      ];
+      expect(subjects, [
+        'Betreff home-today',
+        'Betreff work-yesterday',
+        'Betreff home-older',
+        'Betreff work-last-week',
+      ]);
     });
 
     testWidgets('names account and folder in lists that mix folders', (

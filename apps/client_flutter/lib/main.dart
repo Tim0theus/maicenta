@@ -819,10 +819,14 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       return result;
     }
     switch (activeSort) {
-      // Search results arrive in the chosen order; folders newest first.
+      // Search results arrive in the chosen order.
       case MailSort.relevance:
-      case MailSort.received:
         break;
+      // Views such as All Inboxes combine folders that each arrive newest
+      // first, so the newest mail of one account could follow older mail
+      // of another.
+      case MailSort.received:
+        sortStably(result, compareByReceived);
       case MailSort.size:
         result.sort(compareBySize);
       case MailSort.sender:
@@ -1600,6 +1604,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         body: result.htmlText,
         plainText: plainText,
         time: appL10n.shellTimeNow,
+        receivedAtMs: DateTime.now().millisecondsSinceEpoch,
         flagged: result.highImportance,
         hasAttachment: result.hasAttachment,
         draft: effectiveDisposition == ComposeDisposition.draft,
@@ -10745,6 +10750,16 @@ IconData folderIcon(String role) {
     'junk' => Icons.report_gmailerrorred_outlined,
     _ => Icons.folder_outlined,
   };
+}
+
+/// Sorts [list] by [compare], keeping the order of equal elements.
+void sortStably<T>(List<T> list, int Function(T, T) compare) {
+  final positions = Map<T, int>.identity()
+    ..addEntries(list.indexed.map((entry) => MapEntry(entry.$2, entry.$1)));
+  list.sort((left, right) {
+    final order = compare(left, right);
+    return order != 0 ? order : positions[left]!.compareTo(positions[right]!);
+  });
 }
 
 String mailSortLabel(BuildContext context, MailSort sort) {

@@ -82,6 +82,7 @@ class DemoMessage {
     this.bccRecipients = '',
     this.editorDeltaJson = '',
     this.sizeBytes,
+    this.receivedAtMs,
   });
 
   final String id;
@@ -117,6 +118,10 @@ class DemoMessage {
 
   /// Size of the complete message on the server; `null` while unknown.
   final int? sizeBytes;
+
+  /// When the message arrived, in milliseconds since 1970; [time] is its
+  /// label. `null` for messages without a known time.
+  final int? receivedAtMs;
 
   DemoMessage copyWith({
     String? mailboxId,
@@ -154,6 +159,7 @@ class DemoMessage {
       bccRecipients: bccRecipients,
       editorDeltaJson: editorDeltaJson,
       sizeBytes: sizeBytes,
+      receivedAtMs: receivedAtMs,
     );
   }
 }
@@ -184,6 +190,16 @@ class SentMail {
 
   /// A note for the user, such as a sent copy that could not be filed.
   final String? notice;
+}
+
+/// Orders messages newest first; messages without a known time come last.
+int compareByReceived(DemoMessage left, DemoMessage right) {
+  final leftTime = left.receivedAtMs;
+  final rightTime = right.receivedAtMs;
+  if (leftTime == rightTime) return 0;
+  if (leftTime == null) return 1;
+  if (rightTime == null) return -1;
+  return rightTime.compareTo(leftTime);
 }
 
 /// Orders messages largest first; messages of unknown size come last.
@@ -1980,6 +1996,7 @@ DemoMessage _messageData(rust.MessageDto message) {
     body: message.body,
     plainText: message.plainText,
     time: _formatTimestamp(message.receivedAtMs),
+    receivedAtMs: message.receivedAtMs,
     unread: message.unread,
     flagged: message.flagged,
     answered: message.answered,
