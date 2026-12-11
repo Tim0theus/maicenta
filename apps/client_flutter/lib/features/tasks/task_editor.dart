@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
+import '../workspace/linked_text_field.dart';
 import '../calendar/event_editor.dart' show EditorAction;
 import '../workspace/german_dates.dart';
 import '../workspace/workspace_items.dart';
@@ -358,15 +359,10 @@ class _TaskEditorState extends State<_TaskEditor> {
                 ],
               ),
               const SizedBox(height: 12),
-              TextFormField(
-                key: const Key('task-description'),
+              LinkedTextField(
+                fieldKey: const ValueKey('task-description'),
                 controller: description,
-                decoration: InputDecoration(
-                  labelText: l10n.taskNotes,
-                  alignLabelWithHint: true,
-                ),
-                minLines: 4,
-                maxLines: 10,
+                labelText: l10n.taskNotes,
               ),
             ],
           ),

@@ -887,6 +887,9 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get linkedTextEdit => 'Bearbeiten';
+
+  @override
   String get messageMarkRead => 'Als gelesen markieren';
 
   @override

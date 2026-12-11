@@ -119,6 +119,10 @@ section of the tagged version into the GitHub Release notes.
 
 ### Changed
 
+- Web addresses in the description of an event and the notes of a task
+  show as blue links and open in the browser with a click, such as the
+  Teams link of a meeting invitation, also in Outlook's `Text<https://…>`
+  form. A click beside a link or on the pencil edits the text.
 - A click on an attachment opens it in the system's default app, such as
   Preview for PDFs and pictures; one still on the server is fetched first,
   with a spinner on its card. The arrow next to the card offers "Open" and

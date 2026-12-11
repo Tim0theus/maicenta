@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
+import '../workspace/linked_text_field.dart';
 import '../workspace/german_dates.dart';
 import '../workspace/workspace_items.dart';
 import 'recurrence.dart';
@@ -556,15 +557,10 @@ class _EventEditorState extends State<_EventEditor> {
                 onChanged: (value) => setState(() => reminderMinutes = value),
               ),
               const SizedBox(height: 12),
-              TextFormField(
-                key: const Key('event-description'),
+              LinkedTextField(
+                fieldKey: const ValueKey('event-description'),
                 controller: description,
-                decoration: InputDecoration(
-                  labelText: l10n.eventDescription,
-                  alignLabelWithHint: true,
-                ),
-                minLines: 4,
-                maxLines: 10,
+                labelText: l10n.eventDescription,
               ),
             ],
           ),
