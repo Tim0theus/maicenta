@@ -9,6 +9,13 @@ section of the tagged version into the GitHub Release notes.
 
 ### Added
 
+- Advanced search: the button next to the search field opens a form for
+  words, sender, recipient, subject, text, a time range and "only mail
+  with attachments". It writes filters into the search field, which can
+  also be typed directly, in German or English: `von:`/`from:` (a name,
+  an address, or `@domain`), `an:`/`to:`, `betreff:`/`subject:`,
+  `text:`/`body:`, `anhang:ja`/`has:attachment`, `ab:`/`since:` and
+  `bis:`/`until:` with a date such as `01.03.2025` or `2025-03-01`.
 - "All Inboxes" in Favorites lists the inbox mail of every account the
   active space shows in one view, with their unread count as its badge.
 - Mail rules, like a desktop mail client's rules wizard. Start → Rules, or

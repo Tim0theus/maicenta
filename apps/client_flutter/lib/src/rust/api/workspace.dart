@@ -33,6 +33,9 @@ Future<WorkspaceSnapshot> openWorkspace({required String databasePath}) =>
 /// field-weighted matches without exposing terms or indexed text outside the
 /// profile. Results come best match first, or newest first when
 /// `newest_first` is true; `limit` keeps the first results of that order.
+/// Filters in `query`, such as `von:` or `ab:`, narrow the results; see
+/// [`SearchQuery`]. Their dates are days of a calendar `utc_offset_minutes`
+/// ahead of UTC.
 ///
 /// # Errors
 ///
@@ -43,12 +46,14 @@ Future<List<MessageDto>> searchProfileMessages({
   required String query,
   required bool includeContent,
   required bool newestFirst,
+  required int utcOffsetMinutes,
   required int limit,
 }) => RustLib.instance.api.crateApiWorkspaceSearchProfileMessages(
   databasePath: databasePath,
   query: query,
   includeContent: includeContent,
   newestFirst: newestFirst,
+  utcOffsetMinutes: utcOffsetMinutes,
   limit: limit,
 );
 

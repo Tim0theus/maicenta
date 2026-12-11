@@ -3167,6 +3167,70 @@ void main() {
     expect(find.text('Empfangsreihenfolge'), findsOneWidget);
   });
 
+  testWidgets('writes the advanced search into the search field', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final dataSource = RecordingMailDataSource(
+      configuredSearchResults: const [],
+    );
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    await tester.enterText(find.byKey(const Key('global-search')), 'Frist');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('advanced-search')));
+    await tester.pumpAndSettle();
+    expect(find.text('Erweiterte Suche'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('advanced-search-words')))
+          .controller!
+          .text,
+      'Frist',
+      reason: 'the dialog starts from the current search',
+    );
+    await tester.enterText(
+      find.byKey(const Key('advanced-search-from')),
+      'Bayern Portal',
+    );
+    await tester.enterText(
+      find.byKey(const Key('advanced-search-subject')),
+      'Bescheid',
+    );
+    await tester.tap(find.byKey(const Key('advanced-search-attachments')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('advanced-search-submit')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+
+    const expected = 'Frist von:"Bayern Portal" betreff:Bescheid anhang:ja';
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('global-search')))
+          .controller!
+          .text,
+      expected,
+    );
+    expect(dataSource.lastSearchQuery, expected);
+
+    // Reset empties every field.
+    await tester.tap(find.byKey(const Key('advanced-search')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('advanced-search-reset')));
+    await tester.pump();
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('advanced-search-from')))
+          .controller!
+          .text,
+      isEmpty,
+    );
+  });
+
   testWidgets('loads the body of a header-only catalogue result on demand', (
     tester,
   ) async {
@@ -6294,6 +6358,7 @@ class RecordingMailDataSource implements MailDataSource {
   int searchCalls = 0;
   bool lastSearchIncludedContent = false;
   bool lastSearchNewestFirst = false;
+  String? lastSearchQuery;
   int loadMessageContentCalls = 0;
   int loadMailboxPageCalls = 0;
   final largestRequests = <(String, String?, int)>[];
@@ -6487,6 +6552,7 @@ class RecordingMailDataSource implements MailDataSource {
     searchCalls += 1;
     lastSearchIncludedContent = includeContent;
     lastSearchNewestFirst = newestFirst;
+    lastSearchQuery = query;
     final configured = configuredSearchResults;
     if (configured != null) return configured;
     final normalized = query.toLowerCase();

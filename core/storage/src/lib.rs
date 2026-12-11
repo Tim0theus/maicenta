@@ -19,7 +19,7 @@ use maicenta_application::{
     LocalDraftMetadata, LocalDraftStore, MailAccountStore, MailStore, MailSyncStore, PaneWidths,
     PendingDraftAction, PendingDraftOperation, PendingMailMutation, PendingMailboxPurge,
     PendingMessageDeletion, RemoteMailboxSyncState, RemoteMessageIdentity, RemoteMessageMetadata,
-    SearchOrder, SecretStore, WorkspaceStore,
+    SearchOrder, SearchQuery, SecretStore, WorkspaceStore,
 };
 use maicenta_domain::{
     AccountId, AttachmentId, CalendarEvent, CollectionId, CollectionKind, Contact, ContactEmail,
@@ -29,7 +29,7 @@ use maicenta_domain::{
     RemoteDeletion, ReplyMarks, SyncMetadata, TaskItem, TaskPriority, TaskStatus,
     TransportSecurity, WorkspaceItemId, WorkspaceSpace, validate_spaces,
 };
-use rusqlite::{Connection, OptionalExtension, named_params, params};
+use rusqlite::{Connection, OptionalExtension, params};
 
 const CURRENT_SCHEMA_VERSION: u32 = 28;
 const SQLITE_HEADER: &[u8; 16] = b"SQLite format 3\0";
@@ -482,57 +482,39 @@ impl MailStore for SqliteMailStore {
 
     fn search_messages(
         &self,
-        query: &str,
+        query: &SearchQuery,
         include_content: bool,
         order: SearchOrder,
         limit: usize,
     ) -> Result<Vec<MessageSummary>, ApplicationError> {
-        let Some(search) = SearchExpressions::new(query, include_content)? else {
+        let limit = i64::try_from(limit.min(200))
+            .map_err(|error| ApplicationError::Storage(error.to_string()))?;
+        let Some(plan) = SearchPlan::new(query, include_content, order, limit)? else {
             return Ok(Vec::new());
         };
-        let limit = limit.min(200);
-        let limit =
-            i64::try_from(limit).map_err(|error| ApplicationError::Storage(error.to_string()))?;
-        let now_ms = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .ok()
-            .and_then(|elapsed| i64::try_from(elapsed.as_millis()).ok())
-            .unwrap_or(i64::MAX);
         let connection = self.connection()?;
-        let mut statement = connection
-            .prepare(SEARCH_MESSAGES_SQL)
-            .map_err(storage_error)?;
+        let mut statement = connection.prepare(&plan.sql).map_err(storage_error)?;
+        let parameters = plan
+            .parameters
+            .iter()
+            .map(|(name, value)| (name.as_str(), value as &dyn rusqlite::ToSql))
+            .collect::<Vec<_>>();
         let rows = statement
-            .query_map(
-                named_params! {
-                    ":all": search.all,
-                    ":newest": order == SearchOrder::Newest,
-                    ":query": query.trim(),
-                    ":whole_words": search.whole_words,
-                    ":sender": search.sender,
-                    ":subject": search.subject,
-                    ":recipients": search.recipients,
-                    ":content": include_content,
-                    ":attachments": search.attachments,
-                    ":now": now_ms,
-                    ":limit": limit,
-                },
-                |row| {
-                    Ok(RawMessageSummary {
-                        id: row.get(0)?,
-                        account_id: row.get(1)?,
-                        mailbox_id: row.get(2)?,
-                        from_address: row.get(3)?,
-                        from_display_name: row.get(4)?,
-                        subject: row.get(5)?,
-                        preview: row.get(6)?,
-                        received_at_ms: row.get(7)?,
-                        flags: row.get(8)?,
-                        has_attachments: row.get(9)?,
-                        size_bytes: row.get(10)?,
-                    })
-                },
-            )
+            .query_map(parameters.as_slice(), |row| {
+                Ok(RawMessageSummary {
+                    id: row.get(0)?,
+                    account_id: row.get(1)?,
+                    mailbox_id: row.get(2)?,
+                    from_address: row.get(3)?,
+                    from_display_name: row.get(4)?,
+                    subject: row.get(5)?,
+                    preview: row.get(6)?,
+                    received_at_ms: row.get(7)?,
+                    flags: row.get(8)?,
+                    has_attachments: row.get(9)?,
+                    size_bytes: row.get(10)?,
+                })
+            })
             .map_err(storage_error)?;
         rows.map(|row| {
             row.map_err(storage_error)
@@ -6145,8 +6127,8 @@ fn rebuild_dav_collections(connection: &mut Connection) -> Result<(), Applicatio
     transaction.commit().map_err(storage_error)
 }
 
-/// Searches messages, newest first when `:newest` is set, otherwise by a
-/// score that follows how people judge a match:
+/// The relevance score of a search with words. It follows how people judge
+/// a match:
 ///
 /// - The whole sender or subject (100, or 60 as whole words) beats a newer
 ///   mail that matches less well.
@@ -6154,105 +6136,214 @@ fn rebuild_dav_collections(connection: &mut Connection) -> Result<(), Applicatio
 ///   (20), attachment names (10) or text only.
 /// - Recency adds up to 30 and halves after three months, so that among
 ///   similar matches the newer mail comes first.
-const SEARCH_MESSAGES_SQL: &str = "
-    SELECT
-        messages.id,
-        messages.account_id,
-        messages.mailbox_id,
-        messages.from_address,
-        messages.from_display_name,
-        messages.subject,
-        messages.preview,
-        messages.received_at_ms,
-        messages.flags,
-        messages.has_attachments,
-        messages.size_bytes
-    FROM message_search
-    JOIN messages ON messages.id = message_search.message_id
-    WHERE message_search MATCH :all
-    ORDER BY
-        CASE WHEN :newest THEN messages.received_at_ms ELSE 0 END DESC,
-        CASE
-            WHEN messages.subject = :query COLLATE NOCASE
-                OR messages.from_address = :query COLLATE NOCASE
-                OR messages.from_display_name = :query COLLATE NOCASE
-                THEN 100
-            WHEN messages.id IN (
-                SELECT message_id FROM message_search
-                WHERE message_search MATCH :whole_words
-            ) THEN 60
-            ELSE 0
-        END
-        + CASE WHEN messages.id IN (
+///
+/// Each field check is one full-text subquery, evaluated once per search.
+const SEARCH_SCORE_SQL: &str = "
+    CASE
+        WHEN messages.subject = :query COLLATE NOCASE
+            OR messages.from_address = :query COLLATE NOCASE
+            OR messages.from_display_name = :query COLLATE NOCASE
+            THEN 100
+        WHEN messages.id IN (
             SELECT message_id FROM message_search
-            WHERE message_search MATCH :sender
-        ) THEN 40 ELSE 0 END
-        + CASE WHEN messages.id IN (
-            SELECT message_id FROM message_search
-            WHERE message_search MATCH :subject
-        ) THEN 40 ELSE 0 END
-        + CASE WHEN messages.id IN (
-            SELECT message_id FROM message_search
-            WHERE message_search MATCH :recipients
-        ) THEN 20 ELSE 0 END
-        + CASE WHEN :content AND messages.id IN (
-            SELECT message_id FROM message_search
-            WHERE message_search MATCH :attachments
-        ) THEN 10 ELSE 0 END
-        + 30.0 / (
-            1.0 + MAX(0, :now - messages.received_at_ms) / 7776000000.0
-        ) DESC,
-        messages.received_at_ms DESC,
-        bm25(message_search, 0.0, 12.0, 8.0, 10.0, 8.0, 4.0, 2.0, 1.0)
-    LIMIT :limit
+            WHERE message_search MATCH :whole_words
+        ) THEN 60
+        ELSE 0
+    END
+    + CASE WHEN messages.id IN (
+        SELECT message_id FROM message_search WHERE message_search MATCH :in_sender
+    ) THEN 40 ELSE 0 END
+    + CASE WHEN messages.id IN (
+        SELECT message_id FROM message_search WHERE message_search MATCH :in_subject
+    ) THEN 40 ELSE 0 END
+    + CASE WHEN messages.id IN (
+        SELECT message_id FROM message_search WHERE message_search MATCH :in_recipients
+    ) THEN 20 ELSE 0 END
+    + CASE WHEN :content AND messages.id IN (
+        SELECT message_id FROM message_search WHERE message_search MATCH :in_attachments
+    ) THEN 10 ELSE 0 END
+    + 30.0 / (1.0 + MAX(0, :now - messages.received_at_ms) / 7776000000.0)
 ";
 
-/// Full-text expressions of one search: the match itself, and the parts
-/// that score where it matched.
-struct SearchExpressions {
-    all: String,
-    whole_words: String,
-    sender: String,
-    subject: String,
-    recipients: String,
-    attachments: String,
+/// The statement of one search: its words, its filters, and its order.
+struct SearchPlan {
+    sql: String,
+    parameters: Vec<(String, rusqlite::types::Value)>,
 }
 
-impl SearchExpressions {
-    fn new(query: &str, include_content: bool) -> Result<Option<Self>, ApplicationError> {
-        if query.chars().count() > 256 {
+impl SearchPlan {
+    /// Builds the statement, or `None` when nothing is searched for.
+    fn new(
+        query: &SearchQuery,
+        include_content: bool,
+        order: SearchOrder,
+        limit: i64,
+    ) -> Result<Option<Self>, ApplicationError> {
+        if query.text.chars().count() > 256 {
             return Err(ApplicationError::Storage(
                 "search query exceeds 256 characters".into(),
             ));
         }
-        let tokens = query
-            .split(|character: char| !character.is_alphanumeric())
-            .filter(|token| !token.is_empty())
-            .take(16)
-            .map(|token| token.chars().take(64).collect::<String>())
-            .collect::<Vec<_>>();
-        if tokens.is_empty() {
+        let mut plan = Self {
+            sql: String::new(),
+            parameters: Vec::new(),
+        };
+        let words = search_tokens(&query.text);
+        let mut matches = Vec::new();
+        if !words.is_empty() {
+            let columns = if include_content {
+                "{subject sender email recipients attachment_names preview body}"
+            } else {
+                "{subject sender email recipients}"
+            };
+            matches.push(format!("{columns} : ({})", search_terms(&words)));
+        }
+        let mut conditions = plan.filter_conditions(query, &mut matches);
+        if !matches.is_empty() {
+            plan.bind("all", matches.join(" AND "));
+            conditions.insert(
+                0,
+                "messages.id IN (
+                    SELECT message_id FROM message_search WHERE message_search MATCH :all
+                )"
+                .to_owned(),
+            );
+        }
+        if conditions.is_empty() {
             return Ok(None);
         }
-        let terms = tokens
-            .iter()
-            .map(|token| format!("\"{token}\"*"))
-            .collect::<Vec<_>>()
-            .join(" AND ");
-        let columns = if include_content {
-            "{subject sender email recipients attachment_names preview body}"
+        let ranking = if words.is_empty() || order == SearchOrder::Newest {
+            "messages.received_at_ms DESC".to_owned()
         } else {
-            "{subject sender email recipients}"
+            plan.bind_score(query, &words, include_content);
+            format!("{SEARCH_SCORE_SQL} DESC, messages.received_at_ms DESC")
         };
-        Ok(Some(Self {
-            all: format!("{columns} : ({terms})"),
-            whole_words: format!("{{subject sender email}} : \"{}\"", tokens.join(" ")),
-            sender: format!("{{sender email}} : ({terms})"),
-            subject: format!("{{subject}} : ({terms})"),
-            recipients: format!("{{recipients}} : ({terms})"),
-            attachments: format!("{{attachment_names}} : ({terms})"),
-        }))
+        plan.bind("limit", limit);
+        plan.sql = format!(
+            "
+            SELECT
+                messages.id,
+                messages.account_id,
+                messages.mailbox_id,
+                messages.from_address,
+                messages.from_display_name,
+                messages.subject,
+                messages.preview,
+                messages.received_at_ms,
+                messages.flags,
+                messages.has_attachments,
+                messages.size_bytes
+            FROM messages
+            WHERE {}
+            ORDER BY {ranking}
+            LIMIT :limit
+            ",
+            conditions.join(" AND ")
+        );
+        Ok(Some(plan))
     }
+
+    /// Conditions of the filters; full-text ones go into `matches`.
+    fn filter_conditions(&mut self, query: &SearchQuery, matches: &mut Vec<String>) -> Vec<String> {
+        let mut conditions = Vec::new();
+        for (index, sender) in query.from.iter().enumerate() {
+            let name = format!("from_{index}");
+            if let Some(domain) = sender.strip_prefix('@') {
+                let escaped = domain
+                    .replace('\\', "\\\\")
+                    .replace('%', "\\%")
+                    .replace('_', "\\_");
+                self.bind(&name, format!("%@{escaped}"));
+                conditions.push(format!("messages.from_address LIKE :{name} ESCAPE '\\'"));
+            } else if sender.contains('@') {
+                self.bind(&name, sender.clone());
+                conditions.push(format!("messages.from_address = :{name} COLLATE NOCASE"));
+            } else if let Some(terms) = column_match("{sender email}", sender, false) {
+                matches.push(terms);
+            }
+        }
+        for recipient in &query.to {
+            let exact = recipient.contains('@');
+            matches.extend(column_match("{recipients}", recipient, exact));
+        }
+        for words in &query.subject {
+            matches.extend(column_match("{subject}", words, false));
+        }
+        for words in &query.body {
+            matches.extend(column_match("{preview body}", words, false));
+        }
+        if query.has_attachments {
+            conditions.push("messages.has_attachments != 0".to_owned());
+        }
+        if let Some(since) = query.since_ms {
+            self.bind("since", since);
+            conditions.push("messages.received_at_ms >= :since".to_owned());
+        }
+        if let Some(until) = query.until_ms {
+            self.bind("until", until);
+            conditions.push("messages.received_at_ms < :until".to_owned());
+        }
+        conditions
+    }
+
+    fn bind_score(&mut self, query: &SearchQuery, words: &[String], include_content: bool) {
+        let terms = search_terms(words);
+        let now_ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .ok()
+            .and_then(|elapsed| i64::try_from(elapsed.as_millis()).ok())
+            .unwrap_or(i64::MAX);
+        self.bind("query", query.text.trim().to_owned());
+        self.bind(
+            "whole_words",
+            format!("{{subject sender email}} : \"{}\"", words.join(" ")),
+        );
+        self.bind("in_sender", format!("{{sender email}} : ({terms})"));
+        self.bind("in_subject", format!("{{subject}} : ({terms})"));
+        self.bind("in_recipients", format!("{{recipients}} : ({terms})"));
+        self.bind(
+            "in_attachments",
+            format!("{{attachment_names}} : ({terms})"),
+        );
+        self.bind("content", include_content);
+        self.bind("now", now_ms);
+    }
+
+    fn bind(&mut self, name: &str, value: impl Into<rusqlite::types::Value>) {
+        self.parameters.push((format!(":{name}"), value.into()));
+    }
+}
+
+/// The words of a search as the full-text index splits them.
+fn search_tokens(text: &str) -> Vec<String> {
+    text.split(|character: char| !character.is_alphanumeric())
+        .filter(|token| !token.is_empty())
+        .take(16)
+        .map(|token| token.chars().take(64).collect::<String>())
+        .collect()
+}
+
+/// All `words`, each also as the start of a longer word.
+fn search_terms(words: &[String]) -> String {
+    words
+        .iter()
+        .map(|word| format!("\"{word}\"*"))
+        .collect::<Vec<_>>()
+        .join(" AND ")
+}
+
+/// A full-text match of `value` in `columns`: as one phrase when `exact`,
+/// such as an address, otherwise word by word.
+fn column_match(columns: &str, value: &str, exact: bool) -> Option<String> {
+    let words = search_tokens(value);
+    if words.is_empty() {
+        return None;
+    }
+    Some(if exact {
+        format!("{columns} : \"{}\"", words.join(" "))
+    } else {
+        format!("{columns} : ({})", search_terms(&words))
+    })
 }
 
 struct RawMailbox {
@@ -6614,7 +6705,7 @@ mod tests {
         ApplicationError, DavStore, LocalDraftMetadata, LocalDraftStore, MailAccountStore,
         MailStore, MailSyncStore, PaneWidths, PendingDraftAction, PendingMailboxPurge,
         PendingMessageDeletion, RemoteMailboxSyncState, RemoteMessageIdentity,
-        RemoteMessageMetadata, SearchOrder, SecretStore, WorkspaceStore,
+        RemoteMessageMetadata, SearchOrder, SearchQuery, SecretStore, WorkspaceStore,
     };
     use maicenta_domain::{
         AccountId, AttachmentId, CalendarEvent, CollectionId, CollectionKind, Contact,
@@ -8084,15 +8175,10 @@ mod tests {
         };
         store.save_message(&message, &body).expect("message");
 
-        let results = store
-            .search_messages("verschlusselungsbericht", true, SearchOrder::Relevance, 20)
-            .expect("body search");
+        let results = search_text(&store, "verschlusselungsbericht", true);
         assert_eq!(results, vec![message.clone()]);
         assert!(
-            store
-                .search_messages("verschlusselungsbericht", false, SearchOrder::Relevance, 20)
-                .expect("metadata-only search")
-                .is_empty(),
+            search_text(&store, "verschlusselungsbericht", false).is_empty(),
             "metadata-only search must not match body text"
         );
 
@@ -8106,29 +8192,17 @@ mod tests {
                 std::slice::from_ref(&attachment(message.id.clone())),
             )
             .expect("updated searchable metadata");
+        assert_eq!(search_text(&store, "roadm", false), vec![message.clone()]);
         assert_eq!(
-            store
-                .search_messages("roadm", false, SearchOrder::Relevance, 20)
-                .expect("prefix search"),
-            vec![message.clone()]
-        );
-        assert_eq!(
-            store
-                .search_messages("projekt@example", false, SearchOrder::Relevance, 20)
-                .expect("recipient search"),
+            search_text(&store, "projekt@example", false),
             vec![message.clone()]
         );
         assert!(
-            store
-                .search_messages("projektubersicht", false, SearchOrder::Relevance, 20)
-                .expect("metadata search excludes attachments")
-                .is_empty(),
+            search_text(&store, "projektubersicht", false).is_empty(),
             "metadata-only search must not match attachment names"
         );
         assert_eq!(
-            store
-                .search_messages("projektubersicht", true, SearchOrder::Relevance, 20)
-                .expect("attachment-name search"),
+            search_text(&store, "projektubersicht", true),
             vec![message.clone()]
         );
 
@@ -8144,22 +8218,33 @@ mod tests {
         store
             .save_message(&body_only_message, &body_only)
             .expect("body-only match");
-        let ranked = store
-            .search_messages("Roadmap", true, SearchOrder::Relevance, 20)
-            .expect("weighted search");
+        let ranked = search_text(&store, "Roadmap", true);
         assert_eq!(ranked.len(), 2);
         assert_eq!(ranked[0], message);
         assert!(
-            store
-                .search_messages("***", false, SearchOrder::Relevance, 20)
-                .expect("empty query")
-                .is_empty(),
+            search_text(&store, "***", false).is_empty(),
             "an empty query yields no results"
         );
     }
 
-    #[test]
-    fn ranks_search_results_by_where_they_match_and_how_recent_they_are() {
+    fn search_text(
+        store: &SqliteMailStore,
+        query: &str,
+        include_content: bool,
+    ) -> Vec<MessageSummary> {
+        store
+            .search_messages(
+                &SearchQuery::parse(query, 0),
+                include_content,
+                SearchOrder::Relevance,
+                20,
+            )
+            .expect("search")
+    }
+
+    /// Mail of two senders of one portal and a text-only match of `bayern`,
+    /// from 400 days to one day old.
+    fn ranked_search_store() -> (SqliteMailStore, i64) {
         let mut store = SqliteMailStore::open_in_memory().expect("profile");
         let mailbox = mailbox();
         store
@@ -8179,6 +8264,7 @@ mod tests {
             message.from = MailAddress::new(sender.0, Some(sender.1.into())).expect("sender");
             message.subject = subject.into();
             message.received_at_ms = now_ms - days * day_ms;
+            message.has_attachments = id != "text-only";
             let body = MessageBody {
                 message_id: message.id.clone(),
                 plain_text: Some(text.into()),
@@ -8207,9 +8293,15 @@ mod tests {
         ] {
             store.save_message(&message, &body).expect("message");
         }
+        (store, now_ms)
+    }
+
+    #[test]
+    fn ranks_search_results_by_where_they_match_and_how_recent_they_are() {
+        let (store, _) = ranked_search_store();
         let ids = |query: &str, order: SearchOrder, limit: usize| {
             store
-                .search_messages(query, true, order, limit)
+                .search_messages(&SearchQuery::parse(query, 0), true, order, limit)
                 .expect("search")
                 .into_iter()
                 .map(|message| message.id.to_string())
@@ -8233,6 +8325,67 @@ mod tests {
         );
         assert_eq!(ids("bayern", SearchOrder::Newest, 1), ["text-only"]);
         assert_eq!(ids("bayern", SearchOrder::Relevance, 1), ["newsletter"]);
+    }
+
+    #[test]
+    fn filters_search_results_by_sender_subject_text_attachments_and_time() {
+        let (store, now_ms) = ranked_search_store();
+        let filtered = |query: SearchQuery| {
+            store
+                .search_messages(&query, false, SearchOrder::Relevance, 20)
+                .expect("search")
+                .into_iter()
+                .map(|message| message.id.to_string())
+                .collect::<Vec<_>>()
+        };
+        let parsed = |query: &str| filtered(SearchQuery::parse(query, 0));
+
+        // Without words, the newest mail comes first.
+        assert_eq!(
+            parsed("von:bayernportal"),
+            ["newsletter", "portal-2026", "portal-2025"]
+        );
+        assert_eq!(
+            parsed("von:NoReply@bayernportal.de"),
+            ["portal-2026", "portal-2025"],
+            "an address must match exactly"
+        );
+        assert_eq!(
+            parsed("von:@bayernportal.de"),
+            ["newsletter", "portal-2026", "portal-2025"]
+        );
+        assert_eq!(parsed("betreff:bescheid"), ["portal-2025"]);
+        assert_eq!(
+            parsed("text:fahren"),
+            ["text-only"],
+            "a text filter searches the text even without content search"
+        );
+        assert_eq!(
+            parsed("von:anna bayern"),
+            Vec::<String>::new(),
+            "words without content search skip the text"
+        );
+        assert_eq!(parsed("anhang:ja Hallo"), Vec::<String>::new());
+        assert_eq!(
+            parsed("anhang:ja"),
+            ["newsletter", "portal-2026", "portal-2025"]
+        );
+        assert_eq!(
+            filtered(SearchQuery {
+                text: "bayern".into(),
+                since_ms: Some(now_ms - 30 * 86_400_000),
+                ..SearchQuery::default()
+            }),
+            ["newsletter", "portal-2026"]
+        );
+        assert_eq!(
+            filtered(SearchQuery {
+                until_ms: Some(now_ms - 30 * 86_400_000),
+                ..SearchQuery::default()
+            }),
+            ["portal-2025"]
+        );
+        assert!(parsed("von:@@").is_empty(), "an empty filter finds nothing");
     }
 
     #[test]
@@ -8354,7 +8507,12 @@ mod tests {
         let searching_started = Instant::now();
         for _ in 0..SEARCH_COUNT {
             let results = store
-                .search_messages("quantennot", true, SearchOrder::Relevance, 100)
+                .search_messages(
+                    &SearchQuery::parse("quantennot", 0),
+                    true,
+                    SearchOrder::Relevance,
+                    100,
+                )
                 .expect("full-text search");
             assert_eq!(results.len(), 50);
         }
@@ -9471,7 +9629,12 @@ mod tests {
         let store = SqliteMailStore::open(&path.path).expect("migrated store");
         let found = |word: &str| -> Vec<MessageId> {
             store
-                .search_messages(word, true, SearchOrder::Relevance, 10)
+                .search_messages(
+                    &SearchQuery::parse(word, 0),
+                    true,
+                    SearchOrder::Relevance,
+                    10,
+                )
                 .expect("search")
                 .into_iter()
                 .map(|message| message.id)

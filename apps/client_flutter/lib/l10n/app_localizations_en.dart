@@ -901,6 +901,63 @@ class AppLocalizationsEn extends AppLocalizations {
   String get linkedTextEdit => 'Edit';
 
   @override
+  String get advancedSearchOpen =>
+      'Advanced search: filter by sender, recipient, subject, time or attachment';
+
+  @override
+  String get advancedSearchTitle => 'Advanced search';
+
+  @override
+  String get advancedSearchWords => 'Words';
+
+  @override
+  String get advancedSearchWordsHint =>
+      'Searched everywhere, best matches first';
+
+  @override
+  String get advancedSearchFrom => 'From';
+
+  @override
+  String get advancedSearchFromHint => 'Name, address or @domain.com';
+
+  @override
+  String get advancedSearchTo => 'To';
+
+  @override
+  String get advancedSearchToHint => 'Name or address of a recipient';
+
+  @override
+  String get advancedSearchSubject => 'Subject contains';
+
+  @override
+  String get advancedSearchText => 'Text contains';
+
+  @override
+  String get advancedSearchSince => 'Received from';
+
+  @override
+  String get advancedSearchUntil => 'Received until';
+
+  @override
+  String get advancedSearchPickDate => 'Choose date';
+
+  @override
+  String get advancedSearchClearDate => 'Remove date';
+
+  @override
+  String get advancedSearchAttachments => 'Only mail with attachments';
+
+  @override
+  String get advancedSearchSyntax =>
+      'Tip: filters can be typed into the search field too, such as from:anna subject:invoice since:2025-01-01 has:attachment';
+
+  @override
+  String get advancedSearchReset => 'Reset';
+
+  @override
+  String get advancedSearchSubmit => 'Search';
+
+  @override
   String get messageMarkRead => 'Mark as Read';
 
   @override

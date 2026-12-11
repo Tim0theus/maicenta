@@ -2,6 +2,10 @@
 
 use std::{error::Error, fmt, future::Future};
 
+mod search;
+
+pub use search::SearchQuery;
+
 pub mod language {
     //! Language of the texts the core produces for the user, such as
     //! synchronization warnings. The app sets it whenever its own language
@@ -350,9 +354,9 @@ pub trait MailStore: Send + Sync {
     fn message_summary(&self, message_id: &MessageId) -> Result<MessageSummary, ApplicationError>;
 
     /// Searches the encrypted profile catalogue in the given `order`; the
-    /// limit keeps the first matches of that order. Body, preview, and
-    /// attachment-name matching are included only when `include_content` is
-    /// true.
+    /// limit keeps the first matches of that order. The words of `query`
+    /// match body, preview, and attachment names only when `include_content`
+    /// is true; its filters always apply.
     ///
     /// # Errors
     ///
@@ -360,7 +364,7 @@ pub trait MailStore: Send + Sync {
     /// cannot execute the query.
     fn search_messages(
         &self,
-        query: &str,
+        query: &SearchQuery,
         include_content: bool,
         order: SearchOrder,
         limit: usize,
@@ -1466,7 +1470,7 @@ mod tests {
 
         fn search_messages(
             &self,
-            _query: &str,
+            _query: &super::SearchQuery,
             _include_content: bool,
             _order: super::SearchOrder,
             _limit: usize,
