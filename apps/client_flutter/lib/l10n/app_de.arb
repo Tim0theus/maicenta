@@ -537,6 +537,7 @@
       }
     }
   },
+  "linkedTextEdit": "Bearbeiten",
   "messageMarkRead": "Als gelesen markieren",
   "messageMarkUnread": "Als ungelesen markieren",
   "messageClearFlag": "Nachverfolgung löschen",

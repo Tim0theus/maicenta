@@ -1536,6 +1536,12 @@ abstract class AppLocalizations {
   /// **'„{fileName}“ kann beim Öffnen Programme ausführen und wird deshalb nicht direkt geöffnet. Wenn Sie dem Absender vertrauen, speichern Sie die Datei über den Pfeil daneben.'**
   String attachmentBlockedMessage(String fileName);
 
+  /// No description provided for @linkedTextEdit.
+  ///
+  /// In de, this message translates to:
+  /// **'Bearbeiten'**
+  String get linkedTextEdit;
+
   /// No description provided for @messageMarkRead.
   ///
   /// In de, this message translates to:

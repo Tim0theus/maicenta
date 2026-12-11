@@ -335,6 +335,7 @@
   "attachmentNoViewer": "No app is set up to open “{fileName}”. Save the file with the arrow next to it.",
   "attachmentBlockedTitle": "Attachment not opened",
   "attachmentBlockedMessage": "“{fileName}” can run programs when opened, so it is not opened directly. If you trust the sender, save the file with the arrow next to it.",
+  "linkedTextEdit": "Edit",
   "messageMarkRead": "Mark as Read",
   "messageMarkUnread": "Mark as Unread",
   "messageClearFlag": "Clear Flag",
