@@ -119,6 +119,11 @@ section of the tagged version into the GitHub Release notes.
 
 ### Changed
 
+- Links in a mail open on click: web and phone links in the system's
+  browser or app, `mailto:` links in a new mail. Other kinds of links stay
+  blocked with a notice. Hovering a link shows where it leads at the bottom
+  left, like a browser, and a right-click offers "Open Link" and "Copy
+  Link" ("Copy Email Address" for `mailto:`).
 - Attachments are shown right under the header of a mail, in the reading
   pane and in the message window, instead of below its text. Each card shows
   a file-type icon and highlights on hover.
@@ -162,6 +167,9 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- Text in mails built from deeply nested tables, as many newsletters are,
+  can be selected with the mouse again. Only the outermost table scrolls
+  sideways now; each nested scroll view was a selection area of its own.
 - Messages sent through a Microsoft account reach their Bcc recipients.
 - A mail with a malformed quoted-printable part no longer stops the sync of
   its account in debug builds, and a mail the parser fails on is listed as
