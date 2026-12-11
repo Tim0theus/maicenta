@@ -56,9 +56,11 @@ bool hasDisplayableMessageText(String html, String plainText) {
 /// them take the available width up to their maximum again.
 ///
 /// Other elements keep their limits, but a `min-width` above the
-/// `max-width` wins over it as in a browser (see [_minimumOverMaximum]).
-String relaxMailTableSizing(String html) =>
-    _minimumOverMaximum(_relaxTableLimits(flattenDeepMailTables(html)));
+/// `max-width` wins over it as in a browser (see [_minimumOverMaximum]), and
+/// table cells stay cells (see [_cellsStayCells]).
+String relaxMailTableSizing(String html) => _cellsStayCells(
+  _minimumOverMaximum(_relaxTableLimits(flattenDeepMailTables(html))),
+);
 
 /// Single-column tables nested this deep are shown as blocks, see
 /// [flattenDeepMailTables].
@@ -237,6 +239,27 @@ String _minimumOverMaximum(String html) => html.replaceAllMapped(
     final kept = declarations.where(
       (declaration) => !_cssProperty('max-width').hasMatch(declaration),
     );
+    return '${match[1]}${kept.join(';')}${match[3]}';
+  },
+);
+
+/// Drops a `display` other than `none` from the style of table cells.
+///
+/// Mail templates such as Alertmanager's style their content cell
+/// `display:block;max-width:600px;margin:0 auto`. A browser still shows such
+/// a cell inside its row, but the HTML renderer leaves every cell that is
+/// not displayed as a table cell out of the table, so the whole mail was
+/// empty.
+String _cellsStayCells(String html) => html.replaceAllMapped(
+  RegExp(r'(<t[dh]\b[^>]*\bstyle=")([^"]*)(")', caseSensitive: false),
+  (match) {
+    final declarations = match[2]!.split(';');
+    final display = _cssProperty('display');
+    bool shown(String declaration) =>
+        display.hasMatch(declaration) &&
+        !RegExp(r':\s*none\b', caseSensitive: false).hasMatch(declaration);
+    if (!declarations.any(shown)) return match[0]!;
+    final kept = declarations.where((declaration) => !shown(declaration));
     return '${match[1]}${kept.join(';')}${match[3]}';
   },
 );

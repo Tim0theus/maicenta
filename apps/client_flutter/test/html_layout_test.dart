@@ -163,6 +163,65 @@ void main() {
     expect(relaxMailTableSizing(untouched), untouched);
   });
 
+  test('table cells stay cells unless they are hidden', () {
+    expect(
+      relaxMailTableSizing(
+        '<td width="600" style="vertical-align:top;display:block;max-width:600px">',
+      ),
+      '<td width="600" style="vertical-align:top;max-width:600px">',
+    );
+    expect(
+      relaxMailTableSizing('<TH style="DISPLAY: inline-block">'),
+      '<TH style="">',
+    );
+    const untouched =
+        '<td style="display:none">x</td><tr style="display:block"><div style="display:block">';
+    expect(relaxMailTableSizing(untouched), untouched);
+  });
+
+  testWidgets('a content cell displayed as a block keeps its text', (
+    tester,
+  ) async {
+    // Shape of Alertmanager's mail template: the content sits in the middle
+    // cell, which is styled `display:block`. The renderer left that cell
+    // out of the table and the mail showed nothing.
+    const alert = '''
+<table width="100%" bgcolor="#f6f6f6"><tbody><tr>
+<td valign="top"></td>
+<td width="600" valign="top" style="vertical-align:top;display:block;max-width:600px;margin:0 auto">
+<div style="max-width:600px;margin:0 auto;display:block;padding:20px">
+<table width="100%" cellpadding="0" cellspacing="0" bgcolor="#fff"><tbody>
+<tr><td align="center" bgcolor="#E6522C" style="padding:20px">1 alert for</td></tr>
+<tr><td style="padding:30px"><strong>[1] Firing</strong><br>alertname = EtcdHighCommitLatency</td></tr>
+</tbody></table></div></td>
+<td valign="top"></td>
+</tr></tbody></table>
+''';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: SizedBox(
+              width: 900,
+              child: HtmlWidget(
+                relaxMailTableSizing(alert),
+                factoryBuilder: () =>
+                    SafeMailWidgetFactory(allowRemoteImages: () => false),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final text = find.textContaining(
+      'EtcdHighCommitLatency',
+      findRichText: true,
+    );
+    expect(text, findsOneWidget);
+    expect(tester.getSize(text).width, greaterThan(200));
+  });
+
   test('recognizes tables whose own cells have pixel widths', () {
     bool fixed(String html) =>
         tableHasFixedWidthCells(parseFragment(html).children.first);
