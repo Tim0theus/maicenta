@@ -45,8 +45,9 @@ section of the tagged version into the GitHub Release notes.
   `$Forwarded` on IMAP; on Microsoft accounts the reply or forward icon
   Outlook shows), and marks set by other mail clients are shown too.
 - Conversations: the reading pane offers "Conversation (n)" when a mail has
-  earlier or later messages, across folders and accounts, including your own
-  replies in "Sent". Each one opens in its own window. Replies now carry
+  earlier or later messages across folders and accounts in the active space,
+  including your own replies in "Sent". "All" includes every account. Each
+  message opens in its own window. Replies now carry
   `In-Reply-To` and `References`, so other mail clients thread them as well.
   The headers of mail cached before this version are fetched in the
   background, at most a few hundred per folder and sync.

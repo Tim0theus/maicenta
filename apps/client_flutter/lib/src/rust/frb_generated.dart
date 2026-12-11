@@ -163,6 +163,7 @@ abstract class RustLibApi extends BaseApi {
   Future<List<MessageDto>> crateApiWorkspaceLoadConversation({
     required String databasePath,
     required String messageId,
+    List<String>? accountIds,
   });
 
   Future<List<MessageDto>> crateApiWorkspaceLoadLargestMessages({
@@ -980,6 +981,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Future<List<MessageDto>> crateApiWorkspaceLoadConversation({
     required String databasePath,
     required String messageId,
+    List<String>? accountIds,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -987,6 +989,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(databasePath, serializer);
           sse_encode_String(messageId, serializer);
+          sse_encode_opt_list_String(accountIds, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -999,7 +1002,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_String,
         ),
         constMeta: kCrateApiWorkspaceLoadConversationConstMeta,
-        argValues: [databasePath, messageId],
+        argValues: [databasePath, messageId, accountIds],
         apiImpl: this,
       ),
     );
@@ -1008,7 +1011,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiWorkspaceLoadConversationConstMeta =>
       const TaskConstMeta(
         debugName: "load_conversation",
-        argNames: ["databasePath", "messageId"],
+        argNames: ["databasePath", "messageId", "accountIds"],
       );
 
   @override
@@ -3202,6 +3205,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<String>? dco_decode_opt_list_String(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_list_String(raw);
+  }
+
+  @protected
   OutgoingMessageInput dco_decode_outgoing_message_input(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -4592,6 +4601,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<String>? sse_decode_opt_list_String(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_list_String(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   OutgoingMessageInput sse_decode_outgoing_message_input(
     SseDeserializer deserializer,
   ) {
@@ -5793,6 +5813,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_u_32(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_list_String(
+    List<String>? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_list_String(self, serializer);
     }
   }
 

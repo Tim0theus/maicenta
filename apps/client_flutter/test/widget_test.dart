@@ -1608,6 +1608,71 @@ void main() {
       );
     });
 
+    testWidgets('conversation follows the area and ignores a late All result', (
+      tester,
+    ) async {
+      useLargeView(tester);
+      const both = WorkspaceSpace(
+        id: 'space.both',
+        name: 'Beide',
+        accountIds: ['account.work', 'account.home'],
+      );
+      final source = spacesSource(spaces: const [workSpace, both]);
+      final work = source.messages.firstWhere((mail) => mail.id == 'mail.work');
+      final home = source.messages.firstWhere((mail) => mail.id == 'mail.home');
+      const reply = DemoMessage(
+        id: 'mail.work.reply',
+        accountId: 'account.work',
+        mailboxId: 'work.inbox',
+        sender: 'Kollege',
+        email: 'colleague@example.org',
+        subject: 'Re: Quartalsplanung',
+        preview: 'Planung',
+        body: '<p>Antwort</p>',
+        time: '10:01',
+      );
+      source.conversations[work.id] = [work, home, reply];
+      final pendingAll = Completer<void>();
+      source.unscopedConversationGate = pendingAll;
+
+      await tester.pumpWidget(MaicentaApp(mailDataSource: source));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('folder-work.inbox')));
+      await tester.pumpAndSettle();
+      expect(source.conversationScopes, contains(null));
+
+      await chooseSpace(tester, 'space-option-space.work');
+      expect(source.conversationScopes.last, ['account.work']);
+      expect(find.text('Konversation (2)'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('conversation-toggle')));
+      await tester.pumpAndSettle();
+      pendingAll.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Konversation (2)'), findsOneWidget);
+      expect(
+        find.byKey(const Key('conversation-open-mail.home')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('conversation-open-mail.work.reply')),
+        findsOneWidget,
+      );
+
+      await chooseSpace(tester, 'space-option-space.both');
+      expect(source.conversationScopes.last, ['account.work', 'account.home']);
+      expect(find.text('Konversation (3)'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('conversation-toggle')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('conversation-open-mail.home')),
+        findsOneWidget,
+      );
+
+      await chooseSpace(tester, 'space-option-all');
+      expect(source.conversationScopes.last, isNull);
+      expect(find.text('Konversation (3)'), findsOneWidget);
+    });
+
     testWidgets('opens the saved space and leaves a folder outside it', (
       tester,
     ) async {
@@ -5838,6 +5903,8 @@ class RecordingMailDataSource implements MailDataSource {
   final List<SentMail?> savedSentAs = [];
   final Map<String, List<DemoMessage>> conversations = {};
   final List<String> conversationRequests = [];
+  final List<List<String>?> conversationScopes = [];
+  Completer<void>? unscopedConversationGate;
   String? sentCopyNotice;
 
   @override
@@ -6305,9 +6372,20 @@ class RecordingMailDataSource implements MailDataSource {
   }
 
   @override
-  Future<List<DemoMessage>> loadConversation(String messageId) async {
+  Future<List<DemoMessage>> loadConversation(
+    String messageId, {
+    List<String>? accountIds,
+  }) async {
     conversationRequests.add(messageId);
-    return conversations[messageId] ?? const [];
+    conversationScopes.add(accountIds);
+    final gate = accountIds == null ? unscopedConversationGate : null;
+    if (gate != null) await gate.future;
+    final loaded = conversations[messageId] ?? const <DemoMessage>[];
+    return accountIds == null
+        ? loaded
+        : loaded
+              .where((message) => accountIds.contains(message.accountId))
+              .toList();
   }
 
   @override

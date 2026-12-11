@@ -51,7 +51,8 @@ Future<List<MessageDto>> searchProfileMessages({
 
 /// Loads every cached message of the conversation `message_id` belongs to,
 /// across folders and accounts, oldest first and including the message
-/// itself.
+/// itself. A supplied account scope is applied before the result limit;
+/// `None` is the unrestricted "All" view.
 ///
 /// # Errors
 ///
@@ -60,9 +61,11 @@ Future<List<MessageDto>> searchProfileMessages({
 Future<List<MessageDto>> loadConversation({
   required String databasePath,
   required String messageId,
+  List<String>? accountIds,
 }) => RustLib.instance.api.crateApiWorkspaceLoadConversation(
   databasePath: databasePath,
   messageId: messageId,
+  accountIds: accountIds,
 );
 
 /// Loads one bounded page from an already encrypted local mailbox catalogue.

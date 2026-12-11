@@ -517,8 +517,11 @@ abstract interface class MailDataSource {
   });
 
   /// Every cached message of the conversation [messageId] belongs to,
-  /// oldest first and including the message itself.
-  Future<List<DemoMessage>> loadConversation(String messageId);
+  /// oldest first, limited to [accountIds] when provided.
+  Future<List<DemoMessage>> loadConversation(
+    String messageId, {
+    List<String>? accountIds,
+  });
 
   Future<void> exportAttachment(String attachmentId, String destinationPath);
   Future<void> exportProfile(String destinationPath, String password);
@@ -730,8 +733,10 @@ class DemoMailDataSource implements MailDataSource {
   }) async => message;
 
   @override
-  Future<List<DemoMessage>> loadConversation(String messageId) async =>
-      const [];
+  Future<List<DemoMessage>> loadConversation(
+    String messageId, {
+    List<String>? accountIds,
+  }) async => const [];
 
   @override
   Future<void> exportAttachment(
@@ -1193,10 +1198,14 @@ class RustMailDataSource implements MailDataSource {
   }
 
   @override
-  Future<List<DemoMessage>> loadConversation(String messageId) async {
+  Future<List<DemoMessage>> loadConversation(
+    String messageId, {
+    List<String>? accountIds,
+  }) async {
     final messages = await rust.loadConversation(
       databasePath: databasePath,
       messageId: messageId,
+      accountIds: accountIds,
     );
     return messages.map(_messageData).toList(growable: false);
   }

@@ -1699,6 +1699,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   /// or moving it there is saved like for any other message.
   Future<void> openConversationMessage(DemoMessage target) async {
     final known = messages.where((entry) => entry.id == target.id).firstOrNull;
+    if (!inActiveSpace((known ?? target).accountId)) return;
     if (known == null) setState(() => messages = [...messages, target]);
     final message = known ?? target;
     if (message.draft && message.editableDraft) {
@@ -4357,6 +4358,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   }
 
   Widget moduleView() {
+    final conversationSpace = activeSpace;
     return switch (module) {
       WorkspaceModule.mail => MailWorkspace(
         firstSyncRunning:
@@ -4405,7 +4407,18 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         onEditDraft: editSelectedDraft,
         onSaveAttachment: saveAttachment,
         onReloadContent: reloadMessageContent,
-        loadConversation: widget.mailDataSource.loadConversation,
+        conversationKey: ValueKey(conversationSpace),
+        loadConversation: (messageId) async {
+          final loaded = await widget.mailDataSource.loadConversation(
+            messageId,
+            accountIds: conversationSpace?.accountIds,
+          );
+          return conversationSpace == null
+              ? loaded
+              : loaded
+                    .where((mail) => conversationSpace.contains(mail.accountId))
+                    .toList();
+        },
         onOpenConversationMessage: (message) =>
             unawaited(openConversationMessage(message)),
         onAccountSettings: showAccountSettings,
@@ -7386,6 +7399,7 @@ class MailWorkspace extends StatelessWidget {
     required this.onSaveAttachment,
     required this.onReloadContent,
     this.loadConversation,
+    this.conversationKey,
     this.onOpenConversationMessage,
     required this.onAccountSettings,
     required this.onNewFolder,
@@ -7452,6 +7466,7 @@ class MailWorkspace extends StatelessWidget {
 
   /// Loads the conversation of a message for the reading pane.
   final Future<List<DemoMessage>> Function(String messageId)? loadConversation;
+  final Key? conversationKey;
   final ValueChanged<DemoMessage>? onOpenConversationMessage;
   final VoidCallback onAccountSettings;
   final VoidCallback onNewFolder;
@@ -7606,6 +7621,7 @@ class MailWorkspace extends StatelessWidget {
                   onSaveAttachment: onSaveAttachment,
                   onReloadContent: onReloadContent,
                   loadConversation: loadConversation,
+                  conversationKey: conversationKey,
                   onOpenConversationMessage: onOpenConversationMessage,
                   folders: folders,
                   zoom: readingZoom,
@@ -9139,7 +9155,7 @@ class _MessageTileState extends State<MessageTile> {
 }
 
 /// The earlier and later messages of the conversation the shown message
-/// belongs to, across folders and accounts. Hidden while the message stands
+/// belongs to, across folders and accounts in the active area. Hidden while the message stands
 /// alone.
 class ConversationPanel extends StatefulWidget {
   const ConversationPanel({
@@ -9572,6 +9588,7 @@ class ReadingPane extends StatefulWidget {
     required this.onSaveAttachment,
     this.onReloadContent,
     this.loadConversation,
+    this.conversationKey,
     this.onOpenConversationMessage,
     this.folders = const [],
     required this.zoom,
@@ -9580,8 +9597,9 @@ class ReadingPane extends StatefulWidget {
 
   final DemoMessage? message;
 
-  /// Loads every cached message of a conversation; `null` hides it.
+  /// Loads visible cached messages of a conversation; `null` hides it.
   final Future<List<DemoMessage>> Function(String messageId)? loadConversation;
+  final Key? conversationKey;
   final ValueChanged<DemoMessage>? onOpenConversationMessage;
 
   /// Folders, to name where each message of the conversation lies.
@@ -9709,6 +9727,7 @@ class _ReadingPaneState extends State<ReadingPane> {
                   ),
                   if (widget.loadConversation case final load?)
                     ConversationPanel(
+                      key: widget.conversationKey,
                       message: current,
                       folders: widget.folders,
                       load: load,

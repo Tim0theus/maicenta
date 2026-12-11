@@ -1345,6 +1345,7 @@ pub trait MessageThreadStore: Send + Sync {
 
     /// Every cached message of the conversation `message_id` belongs to,
     /// oldest first and including `message_id`, at most `limit` messages.
+    /// A provided account scope constrains both the anchor and traversal.
     ///
     /// # Errors
     ///
@@ -1353,6 +1354,7 @@ pub trait MessageThreadStore: Send + Sync {
         &self,
         message_id: &MessageId,
         limit: u32,
+        account_ids: Option<&[AccountId]>,
     ) -> Result<Vec<MessageId>, ApplicationError>;
 
     /// Marks a message as answered or forwarded and remembers to tell the

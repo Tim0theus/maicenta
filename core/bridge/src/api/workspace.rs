@@ -1021,7 +1021,8 @@ const MAX_CONVERSATION_MESSAGES: u32 = 100;
 
 /// Loads every cached message of the conversation `message_id` belongs to,
 /// across folders and accounts, oldest first and including the message
-/// itself.
+/// itself. A supplied account scope is applied before the result limit;
+/// `None` is the unrestricted "All" view.
 ///
 /// # Errors
 ///
@@ -1030,11 +1031,24 @@ const MAX_CONVERSATION_MESSAGES: u32 = 100;
 pub fn load_conversation(
     database_path: String,
     message_id: String,
+    account_ids: Option<Vec<String>>,
 ) -> Result<Vec<MessageDto>, String> {
     let store = open_profile_store(database_path)?;
     let message_id = MessageId::parse(message_id).map_err(|error| error.to_string())?;
+    let account_ids = account_ids
+        .map(|ids| {
+            ids.into_iter()
+                .map(AccountId::parse)
+                .collect::<Result<Vec<_>, _>>()
+        })
+        .transpose()
+        .map_err(|error| error.to_string())?;
     let summaries = store
-        .conversation_message_ids(&message_id, MAX_CONVERSATION_MESSAGES)
+        .conversation_message_ids(
+            &message_id,
+            MAX_CONVERSATION_MESSAGES,
+            account_ids.as_deref(),
+        )
         .map_err(|error| error.to_string())?
         .iter()
         .map(|id| store.message_summary(id).map_err(|error| error.to_string()))
@@ -6660,13 +6674,22 @@ In-Reply-To: <question@example.org>\r\n\r\nAntwort\r\n"
         );
         assert_eq!(
             store
-                .conversation_message_ids(&server_id, 10)
+                .conversation_message_ids(&server_id, 10, None)
                 .expect("conversation"),
             vec![server_id.clone()]
         );
         drop(store);
-        let conversation =
-            load_conversation(database_path, server_id.to_string()).expect("conversation");
+        assert!(
+            load_conversation(database_path.clone(), server_id.to_string(), Some(vec![]))
+                .expect("conversation in empty scope")
+                .is_empty()
+        );
+        let conversation = load_conversation(
+            database_path,
+            server_id.to_string(),
+            Some(vec![account.id.to_string()]),
+        )
+        .expect("conversation");
         assert_eq!(conversation.len(), 1);
         assert_eq!(conversation[0].subject, "Re: Frage");
 

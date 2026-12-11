@@ -170,8 +170,24 @@ impl MessageThreadStore for SqliteMailStore {
         &self,
         message_id: &MessageId,
         limit: u32,
+        account_ids: Option<&[AccountId]>,
     ) -> Result<Vec<MessageId>, ApplicationError> {
         let connection = self.connection()?;
+        let scope =
+            account_ids.map(|ids| ids.iter().map(AccountId::as_str).collect::<HashSet<_>>());
+        if let Some(scope) = &scope {
+            let anchor_account: Option<String> = connection
+                .query_row(
+                    "SELECT account_id FROM messages WHERE id = ?1",
+                    [message_id.as_str()],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(storage_error)?;
+            if !anchor_account.is_some_and(|id| scope.contains(id.as_str())) {
+                return Ok(Vec::new());
+            }
+        }
         let limit = usize::try_from(limit).unwrap_or(usize::MAX).max(1);
         let mut members = HashSet::from([message_id.as_str().to_owned()]);
         let mut seen_keys = HashSet::new();
@@ -181,7 +197,7 @@ impl MessageThreadStore for SqliteMailStore {
             if members.len() >= limit {
                 break;
             }
-            for member in messages_with_key(&connection, &key)? {
+            for member in messages_with_key(&connection, &key, scope.as_ref())? {
                 if members.len() >= limit {
                     break;
                 }
@@ -392,25 +408,34 @@ fn queue_keys(
 fn messages_with_key(
     connection: &Connection,
     key: &ConversationKey,
+    scope: Option<&HashSet<&str>>,
 ) -> Result<Vec<String>, ApplicationError> {
     let (sql, value) = match key {
         ConversationKey::MessageId(id) => (
-            "SELECT message_id FROM message_threading WHERE internet_message_id = ?1
-             UNION
-             SELECT message_id FROM message_thread_links WHERE linked_id = ?1",
+            "SELECT m.id, m.account_id FROM messages m
+             JOIN (
+                 SELECT message_id FROM message_threading WHERE internet_message_id = ?1
+                 UNION
+                 SELECT message_id FROM message_thread_links WHERE linked_id = ?1
+             ) matches ON matches.message_id = m.id",
             id,
         ),
         ConversationKey::Conversation(id) => (
-            "SELECT message_id FROM message_threading WHERE conversation_id = ?1",
+            "SELECT m.id, m.account_id FROM message_threading t
+             JOIN messages m ON m.id = t.message_id WHERE t.conversation_id = ?1",
             id,
         ),
     };
     let mut statement = connection.prepare_cached(sql).map_err(storage_error)?;
-    statement
-        .query_map([value], |row| row.get::<_, String>(0))
-        .map_err(storage_error)?
-        .map(|id| id.map_err(storage_error))
-        .collect()
+    let mut rows = statement.query([value]).map_err(storage_error)?;
+    let mut members = Vec::new();
+    while let Some(row) = rows.next().map_err(storage_error)? {
+        let account: String = row.get(1).map_err(storage_error)?;
+        if scope.is_none_or(|ids| ids.contains(account.as_str())) {
+            members.push(row.get(0).map_err(storage_error)?);
+        }
+    }
+    Ok(members)
 }
 
 #[cfg(test)]
@@ -558,7 +583,7 @@ mod tests {
         );
         let reply = MessageId::parse("reply").expect("id");
         let ids = store
-            .conversation_message_ids(&reply, 50)
+            .conversation_message_ids(&reply, 50, None)
             .expect("conversation")
             .into_iter()
             .map(|id| id.to_string())
@@ -570,16 +595,88 @@ mod tests {
         );
         let other = MessageId::parse("other").expect("id");
         assert_eq!(
-            store.conversation_message_ids(&other, 50).expect("single"),
+            store
+                .conversation_message_ids(&other, 50, None)
+                .expect("single"),
             vec![other]
         );
         assert_eq!(
             store
-                .conversation_message_ids(&reply, 2)
+                .conversation_message_ids(&reply, 2, None)
                 .expect("capped")
                 .len(),
             2
         );
+    }
+
+    #[test]
+    fn scopes_conversation_before_spending_the_result_budget() {
+        let mut store = store_with_mailboxes();
+        let private = AccountId::parse("private").expect("account");
+        let private_inbox = Mailbox {
+            id: MailboxId::parse("private-inbox").expect("mailbox"),
+            account_id: private.clone(),
+            display_name: "Private inbox".into(),
+            remote_name: None,
+            role: MailboxRole::Inbox,
+            unread_count: 0,
+            total_count: 0,
+        };
+        store
+            .save_mailboxes(&[private_inbox])
+            .expect("private mailbox");
+
+        let anchor = summary("anchor", "inbox", 1_000);
+        let mut hidden = summary("a-private", "private-inbox", 2_000);
+        hidden.account_id = private.clone();
+        let visible = summary("z-visible", "inbox", 3_000);
+        for (mail, headers) in [
+            (&anchor, threading("<anchor@x>", None, &[])),
+            (&hidden, threading("<private@x>", Some("<anchor@x>"), &[])),
+            (&visible, threading("<visible@x>", Some("<anchor@x>"), &[])),
+        ] {
+            store
+                .save_message(
+                    mail,
+                    &MessageBody {
+                        message_id: mail.id.clone(),
+                        plain_text: Some("Synthetic".into()),
+                        sanitized_html: None,
+                    },
+                )
+                .expect("message");
+            store
+                .save_message_threading(&mail.id, &headers)
+                .expect("threading");
+        }
+        let work = [account()];
+        assert_eq!(
+            store
+                .conversation_message_ids(&anchor.id, 2, Some(&work))
+                .expect("work"),
+            vec![anchor.id.clone(), visible.id.clone()],
+        );
+        assert!(
+            store
+                .conversation_message_ids(&hidden.id, 10, Some(&work))
+                .expect("hidden anchor")
+                .is_empty()
+        );
+        assert!(
+            store
+                .conversation_message_ids(&anchor.id, 10, Some(&[]))
+                .expect("empty space")
+                .is_empty()
+        );
+        let both = [account(), private];
+        for scope in [None, Some(both.as_slice())] {
+            assert_eq!(
+                store
+                    .conversation_message_ids(&anchor.id, 10, scope)
+                    .expect("all eligible"),
+                vec![anchor.id.clone(), hidden.id.clone(), visible.id.clone()],
+            );
+        }
     }
 
     #[test]
