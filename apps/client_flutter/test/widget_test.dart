@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:desktop_drop/desktop_drop.dart';
 
@@ -18,6 +19,8 @@ import 'package:maicenta/features/about/about_dialog.dart';
 import 'package:maicenta/features/mail/account_autodiscovery.dart';
 import 'package:maicenta/features/mail/account_setup_detection.dart';
 import 'package:maicenta/features/mail/attachment_viewer.dart';
+import 'package:maicenta/features/compose/compose_images.dart';
+import 'package:maicenta/features/compose/compose_window.dart';
 import 'package:maicenta/features/mail/mail_data.dart';
 import 'package:maicenta/features/mail/mail_links.dart';
 import 'package:maicenta/features/mail/message_origin.dart';
@@ -4536,6 +4539,113 @@ void main() {
     );
   });
 
+  testWidgets('pastes a copied image into the text and sends it along', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final png = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    );
+    var clipboardImage = png;
+    final previousReader = readClipboardImage;
+    readClipboardImage = () async => clipboardImage;
+    addTearDown(() => readClipboardImage = previousReader);
+    // The copied image comes without text.
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async => null,
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+
+    const account = MailAccountConfig(
+      id: 'account.work',
+      displayName: 'Arbeit',
+      email: 'user@example.org',
+      imapHost: 'imap.example.org',
+      imapPort: 993,
+      imapSecurity: 'tls',
+      imapUsername: 'user@example.org',
+      smtpHost: 'smtp.example.org',
+      smtpPort: 587,
+      smtpSecurity: 'starttls',
+      smtpUsername: 'user@example.org',
+    );
+    final dataSource = RecordingMailDataSource(
+      configuredAccounts: const [account],
+      configuredFolders: const [
+        MailFolder(
+          id: 'account.work.inbox',
+          accountId: 'account.work',
+          displayName: 'Posteingang',
+          role: 'inbox',
+          unreadCount: 0,
+          totalCount: 0,
+        ),
+        MailFolder(
+          id: 'account.work.sent',
+          accountId: 'account.work',
+          displayName: 'Gesendet',
+          role: 'sent',
+          unreadCount: 0,
+          totalCount: 0,
+        ),
+      ],
+    );
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    await tester.tap(find.byKey(const Key('new-item-button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('compose-to')),
+      'anna@example.org',
+    );
+    await tester.enterText(find.byKey(const Key('compose-subject')), 'Bild');
+    final controller = tester
+        .widget<QuillEditor>(find.byKey(const Key('compose-editor')))
+        .controller;
+
+    // ignore: experimental_member_use
+    await controller.clipboardPaste();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('compose-inline-image')), findsOneWidget);
+
+    clipboardImage = Uint8List(maxComposeImageBytes + 1)..setRange(0, 8, png);
+    // ignore: experimental_member_use
+    await controller.clipboardPaste();
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Das Bild ist größer als 10 MiB und wurde nicht eingefügt.'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('compose-inline-image')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('compose-send')));
+    await tester.pumpAndSettle();
+
+    final sent = dataSource.sentInlineImages.single.single;
+    expect(sent.contentType, 'image/png');
+    expect(sent.bytes, png);
+    expect(
+      dataSource.sentEnvelopes.single.htmlText,
+      contains('src="cid:${sent.contentId}"'),
+    );
+    expect(
+      dataSource.savedInlineImages.single.single.contentId,
+      sent.contentId,
+    );
+    expect(
+      dataSource.savedMessages.single.plainText,
+      isNot(contains('\uFFFC')),
+    );
+  });
+
   testWidgets('opens a local draft for editing and sends the same message', (
     tester,
   ) async {
@@ -6537,6 +6647,8 @@ class RecordingMailDataSource implements MailDataSource {
   sentEnvelopes = [];
   final List<MailAnswer?> sentAnswers = [];
   final List<SentMail?> savedSentAs = [];
+  final List<List<ComposeInlineImage>> sentInlineImages = [];
+  final List<List<ComposeInlineImage>> savedInlineImages = [];
   final Map<String, List<DemoMessage>> conversations = {};
   final List<String> conversationRequests = [];
   final List<List<String>?> conversationScopes = [];
@@ -6621,8 +6733,10 @@ class RecordingMailDataSource implements MailDataSource {
     required String editorDeltaJson,
     required bool draft,
     SentMail? sentAs,
+    List<ComposeInlineImage> inlineImages = const [],
   }) async {
     savedSentAs.add(sentAs);
+    savedInlineImages.add(inlineImages);
     savedMessages.add((
       message: message,
       plainText: plainText,
@@ -7042,8 +7156,10 @@ class RecordingMailDataSource implements MailDataSource {
     required List<String> storedAttachmentIds,
     required bool highImportance,
     MailAnswer? answers,
+    List<ComposeInlineImage> inlineImages = const [],
   }) async {
     sentAnswers.add(answers);
+    sentInlineImages.add(inlineImages);
     sentEnvelopes.add((
       accountId: accountId,
       fromAddress: fromAddress,

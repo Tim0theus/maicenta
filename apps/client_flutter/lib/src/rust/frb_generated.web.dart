@@ -142,6 +142,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 dco_decode_i_64(dynamic raw);
 
   @protected
+  InlineImageInput dco_decode_inline_image_input(dynamic raw);
+
+  @protected
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
@@ -169,6 +172,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<DiscoveredCollectionDto> dco_decode_list_discovered_collection_dto(
     dynamic raw,
   );
+
+  @protected
+  List<InlineImageInput> dco_decode_list_inline_image_input(dynamic raw);
 
   @protected
   List<MailAccountDto> dco_decode_list_mail_account_dto(dynamic raw);
@@ -477,6 +483,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
 
   @protected
+  InlineImageInput sse_decode_inline_image_input(SseDeserializer deserializer);
+
+  @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
@@ -514,6 +523,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<DiscoveredCollectionDto> sse_decode_list_discovered_collection_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<InlineImageInput> sse_decode_list_inline_image_input(
     SseDeserializer deserializer,
   );
 
@@ -893,6 +907,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
 
   @protected
+  void sse_encode_inline_image_input(
+    InlineImageInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
@@ -940,6 +960,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_discovered_collection_dto(
     List<DiscoveredCollectionDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_inline_image_input(
+    List<InlineImageInput> self,
     SseSerializer serializer,
   );
 

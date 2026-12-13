@@ -412,6 +412,10 @@ pub struct OutgoingAttachment {
     pub file_name: String,
     pub content_type: String,
     pub body: Vec<u8>,
+    /// Set for an image shown inside the HTML body, which refers to it as
+    /// `cid:<content_id>`. Such parts travel with the HTML in a
+    /// `multipart/related` part instead of being listed as attachments.
+    pub content_id: Option<String>,
 }
 
 /// Complete provider-independent message passed to SMTP submission.
@@ -1528,23 +1532,7 @@ fn build_content_message(
             .map_err(|error| ConnectorError::Message(error.to_string()))?;
         builder = builder.envelope(envelope);
     }
-    let alternative = MultiPart::alternative()
-        .singlepart(SinglePart::plain(outgoing.plain_text.clone()))
-        .singlepart(SinglePart::html(outgoing.sanitized_html.clone()));
-    let content = if outgoing.attachments.is_empty() {
-        alternative
-    } else {
-        let mut mixed = MultiPart::mixed().multipart(alternative);
-        for attachment in &outgoing.attachments {
-            let content_type = ContentType::parse(&attachment.content_type)
-                .map_err(|error| ConnectorError::Message(error.to_string()))?;
-            mixed = mixed.singlepart(
-                Attachment::new(attachment.file_name.clone())
-                    .body(attachment.body.clone(), content_type),
-            );
-        }
-        mixed
-    };
+    let content = message_body(outgoing)?;
     let mut message = builder
         .multipart(content)
         .map_err(|error| ConnectorError::Message(error.to_string()))?;
@@ -1560,6 +1548,47 @@ fn build_content_message(
     }
 
     Ok(message)
+}
+
+/// The text, the images it shows and the attached files: an alternative of
+/// plain text and HTML, the HTML related to its inline images, all of it
+/// mixed with the attachments.
+fn message_body(outgoing: &OutgoingMessage) -> Result<MultiPart, ConnectorError> {
+    let (inline, attached): (Vec<_>, Vec<_>) = outgoing
+        .attachments
+        .iter()
+        .partition(|attachment| attachment.content_id.is_some());
+    let html = SinglePart::html(outgoing.sanitized_html.clone());
+    let alternative =
+        MultiPart::alternative().singlepart(SinglePart::plain(outgoing.plain_text.clone()));
+    let alternative = if inline.is_empty() {
+        alternative.singlepart(html)
+    } else {
+        let mut related = MultiPart::related().singlepart(html);
+        for image in inline {
+            let content_type = ContentType::parse(&image.content_type)
+                .map_err(|error| ConnectorError::Message(error.to_string()))?;
+            let content_id = image.content_id.clone().unwrap_or_default();
+            related = related.singlepart(
+                Attachment::new_inline_with_name(content_id, image.file_name.clone())
+                    .body(image.body.clone(), content_type),
+            );
+        }
+        alternative.multipart(related)
+    };
+    if attached.is_empty() {
+        return Ok(alternative);
+    }
+    let mut mixed = MultiPart::mixed().multipart(alternative);
+    for attachment in attached {
+        let content_type = ContentType::parse(&attachment.content_type)
+            .map_err(|error| ConnectorError::Message(error.to_string()))?;
+        mixed = mixed.singlepart(
+            Attachment::new(attachment.file_name.clone())
+                .body(attachment.body.clone(), content_type),
+        );
+    }
+    Ok(mixed)
 }
 
 fn resolve_sender(
@@ -3875,6 +3904,7 @@ mod tests {
                     file_name: "notes.txt".into(),
                     content_type: "text/plain".into(),
                     body: b"attachment body".to_vec(),
+                    content_id: None,
                 }],
                 high_importance: true,
                 in_reply_to: None,
@@ -3892,6 +3922,56 @@ mod tests {
         assert!(formatted.contains("Importance: high"));
         assert!(formatted.contains("X-Priority: 1"));
         assert!(!formatted.contains("Bcc:"));
+    }
+
+    #[test]
+    fn images_inside_the_text_travel_with_the_html_and_files_stay_attachments() {
+        let message = build_message(
+            &mail_account(),
+            &OutgoingMessage {
+                from_address: None,
+                to: vec!["anna@example.org".into()],
+                cc: Vec::new(),
+                bcc: Vec::new(),
+                subject: "Screenshot".into(),
+                plain_text: "Siehe Bild".into(),
+                sanitized_html: r#"<p>Siehe Bild</p><p><img src="cid:image-1.ab12@maicenta"></p>"#
+                    .into(),
+                attachments: vec![
+                    OutgoingAttachment {
+                        file_name: "image-1.png".into(),
+                        content_type: "image/png".into(),
+                        body: b"\x89PNG fake".to_vec(),
+                        content_id: Some("image-1.ab12@maicenta".into()),
+                    },
+                    OutgoingAttachment {
+                        file_name: "notes.txt".into(),
+                        content_type: "text/plain".into(),
+                        body: b"attachment body".to_vec(),
+                        content_id: None,
+                    },
+                ],
+                high_importance: false,
+                in_reply_to: None,
+                references: Vec::new(),
+            },
+        )
+        .expect("build message");
+        let formatted = String::from_utf8(message.formatted()).expect("UTF-8 MIME message");
+        let position = |needle: &str| {
+            formatted
+                .find(needle)
+                .unwrap_or_else(|| panic!("{needle} missing in\n{formatted}"))
+        };
+
+        // mixed { alternative { plain, related { html, image } }, notes.txt }
+        assert!(position("multipart/mixed") < position("multipart/alternative"));
+        assert!(position("multipart/alternative") < position("multipart/related"));
+        assert!(position("multipart/related") < position("text/html"));
+        assert!(position("text/html") < position("Content-ID: <image-1.ab12@maicenta>"));
+        assert!(position("Content-ID: <image-1.ab12@maicenta>") < position("notes.txt"));
+        assert!(formatted.contains("Content-Disposition: inline"));
+        assert!(formatted.contains("Content-Disposition: attachment; filename=\"notes.txt\""));
     }
 
     #[test]

@@ -2507,6 +2507,20 @@ impl SseDecode for i64 {
     }
 }
 
+impl SseDecode for crate::api::workspace::InlineImageInput {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_contentId = <String>::sse_decode(deserializer);
+        let mut var_contentType = <String>::sse_decode(deserializer);
+        let mut var_data = <Vec<u8>>::sse_decode(deserializer);
+        return crate::api::workspace::InlineImageInput {
+            content_id: var_contentId,
+            content_type: var_contentType,
+            data: var_data,
+        };
+    }
+}
+
 impl SseDecode for Vec<String> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2624,6 +2638,20 @@ impl SseDecode for Vec<crate::api::workspace::DiscoveredCollectionDto> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::workspace::DiscoveredCollectionDto>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::workspace::InlineImageInput> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::workspace::InlineImageInput>::sse_decode(
+                deserializer,
+            ));
         }
         return ans_;
     }
@@ -2868,6 +2896,8 @@ impl SseDecode for crate::api::workspace::LocalMessageInput {
         let mut var_hasAttachment = <bool>::sse_decode(deserializer);
         let mut var_sentAs =
             <Option<crate::api::workspace::SentMessageDto>>::sse_decode(deserializer);
+        let mut var_inlineImages =
+            <Vec<crate::api::workspace::InlineImageInput>>::sse_decode(deserializer);
         return crate::api::workspace::LocalMessageInput {
             id: var_id,
             account_id: var_accountId,
@@ -2890,6 +2920,7 @@ impl SseDecode for crate::api::workspace::LocalMessageInput {
             draft: var_draft,
             has_attachment: var_hasAttachment,
             sent_as: var_sentAs,
+            inline_images: var_inlineImages,
         };
     }
 }
@@ -3355,6 +3386,8 @@ impl SseDecode for crate::api::workspace::OutgoingMessageInput {
         let mut var_htmlText = <String>::sse_decode(deserializer);
         let mut var_attachmentPaths = <Vec<String>>::sse_decode(deserializer);
         let mut var_storedAttachmentIds = <Vec<String>>::sse_decode(deserializer);
+        let mut var_inlineImages =
+            <Vec<crate::api::workspace::InlineImageInput>>::sse_decode(deserializer);
         let mut var_highImportance = <bool>::sse_decode(deserializer);
         let mut var_answers =
             <Option<crate::api::workspace::AnsweredMessageInput>>::sse_decode(deserializer);
@@ -3369,6 +3402,7 @@ impl SseDecode for crate::api::workspace::OutgoingMessageInput {
             html_text: var_htmlText,
             attachment_paths: var_attachmentPaths,
             stored_attachment_ids: var_storedAttachmentIds,
+            inline_images: var_inlineImages,
             high_importance: var_highImportance,
             answers: var_answers,
         };
@@ -4195,6 +4229,28 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::workspace::EmptiedMailboxDto>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::workspace::InlineImageInput {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.content_id.into_into_dart().into_dart(),
+            self.content_type.into_into_dart().into_dart(),
+            self.data.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::workspace::InlineImageInput
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::workspace::InlineImageInput>
+    for crate::api::workspace::InlineImageInput
+{
+    fn into_into_dart(self) -> crate::api::workspace::InlineImageInput {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::workspace::LocalCalendarEventInput {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -4282,6 +4338,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace::LocalMessageInput 
             self.draft.into_into_dart().into_dart(),
             self.has_attachment.into_into_dart().into_dart(),
             self.sent_as.into_into_dart().into_dart(),
+            self.inline_images.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -4651,6 +4708,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace::OutgoingMessageInp
             self.html_text.into_into_dart().into_dart(),
             self.attachment_paths.into_into_dart().into_dart(),
             self.stored_attachment_ids.into_into_dart().into_dart(),
+            self.inline_images.into_into_dart().into_dart(),
             self.high_importance.into_into_dart().into_dart(),
             self.answers.into_into_dart().into_dart(),
         ]
@@ -5062,6 +5120,15 @@ impl SseEncode for i64 {
     }
 }
 
+impl SseEncode for crate::api::workspace::InlineImageInput {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.content_id, serializer);
+        <String>::sse_encode(self.content_type, serializer);
+        <Vec<u8>>::sse_encode(self.data, serializer);
+    }
+}
+
 impl SseEncode for Vec<String> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -5148,6 +5215,16 @@ impl SseEncode for Vec<crate::api::workspace::DiscoveredCollectionDto> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::workspace::DiscoveredCollectionDto>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::workspace::InlineImageInput> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::workspace::InlineImageInput>::sse_encode(item, serializer);
         }
     }
 }
@@ -5321,6 +5398,7 @@ impl SseEncode for crate::api::workspace::LocalMessageInput {
         <bool>::sse_encode(self.draft, serializer);
         <bool>::sse_encode(self.has_attachment, serializer);
         <Option<crate::api::workspace::SentMessageDto>>::sse_encode(self.sent_as, serializer);
+        <Vec<crate::api::workspace::InlineImageInput>>::sse_encode(self.inline_images, serializer);
     }
 }
 
@@ -5630,6 +5708,7 @@ impl SseEncode for crate::api::workspace::OutgoingMessageInput {
         <String>::sse_encode(self.html_text, serializer);
         <Vec<String>>::sse_encode(self.attachment_paths, serializer);
         <Vec<String>>::sse_encode(self.stored_attachment_ids, serializer);
+        <Vec<crate::api::workspace::InlineImageInput>>::sse_encode(self.inline_images, serializer);
         <bool>::sse_encode(self.high_importance, serializer);
         <Option<crate::api::workspace::AnsweredMessageInput>>::sse_encode(self.answers, serializer);
     }

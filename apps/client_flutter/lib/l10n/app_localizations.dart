@@ -3534,6 +3534,60 @@ abstract class AppLocalizations {
   /// **'[Nicht unterstützter Inhalt]'**
   String get composeUnsupportedContent;
 
+  /// No description provided for @composeImageNotSent.
+  ///
+  /// In de, this message translates to:
+  /// **'Bild aus dem Web'**
+  String get composeImageNotSent;
+
+  /// No description provided for @composeImageNotSentHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Bilder aus dem Web werden nicht mitgesendet. Kopiere das Bild selbst, um es einzufügen.'**
+  String get composeImageNotSentHint;
+
+  /// No description provided for @composeInsertImage.
+  ///
+  /// In de, this message translates to:
+  /// **'Bild'**
+  String get composeInsertImage;
+
+  /// No description provided for @composeInsertImageConfirm.
+  ///
+  /// In de, this message translates to:
+  /// **'Einfügen'**
+  String get composeInsertImageConfirm;
+
+  /// No description provided for @composeImageFiles.
+  ///
+  /// In de, this message translates to:
+  /// **'Bilder'**
+  String get composeImageFiles;
+
+  /// No description provided for @composeImageUnsupported.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur PNG-, JPEG- und GIF-Bilder können in den Text eingefügt werden.'**
+  String get composeImageUnsupported;
+
+  /// No description provided for @composeImageTooLarge.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Bild ist größer als 10 MiB und wurde nicht eingefügt.'**
+  String get composeImageTooLarge;
+
+  /// No description provided for @composeTooManyImages.
+  ///
+  /// In de, this message translates to:
+  /// **'Eine Nachricht kann höchstens 20 Bilder im Text enthalten.'**
+  String get composeTooManyImages;
+
+  /// No description provided for @composeImagesTooLarge.
+  ///
+  /// In de, this message translates to:
+  /// **'Anhänge und Bilder dürfen zusammen höchstens 18 MiB groß sein.'**
+  String get composeImagesTooLarge;
+
   /// No description provided for @messageWindowNoDisplayableExternalImages.
   ///
   /// In de, this message translates to:

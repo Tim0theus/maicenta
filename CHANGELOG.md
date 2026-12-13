@@ -7,6 +7,20 @@ section of the tagged version into the GitHub Release notes.
 
 ## [Unreleased]
 
+### Added
+
+- Images can be placed in the text of a new message: pasted from the
+  clipboard or chosen with "Bild" on the "Einfügen" tab. PNG, JPEG, and GIF
+  images of up to 10 MiB, at most 20 in a message, travel inside the
+  message and count toward the 18 MiB limit of its attachments. Drafts
+  keep them, and the local copy of a sent message shows them.
+
+### Known limitations
+
+- On Windows an image cannot be pasted from the clipboard yet; "Bild" on
+  the "Einfügen" tab inserts it from a file instead. Drafts filed on the
+  server hold the images in their text, which not every mail program shows.
+
 ## [0.1.0-beta.2] - 2026-12-13
 
 Second public beta. Calendar, tasks, and contacts become full modules

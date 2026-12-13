@@ -2725,6 +2725,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  InlineImageInput dco_decode_inline_image_input(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return InlineImageInput(
+      contentId: dco_decode_String(arr[0]),
+      contentType: dco_decode_String(arr[1]),
+      data: dco_decode_list_prim_u_8_strict(arr[2]),
+    );
+  }
+
+  @protected
   List<String> dco_decode_list_String(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_String).toList();
@@ -2780,6 +2793,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return (raw as List<dynamic>)
         .map(dco_decode_discovered_collection_dto)
         .toList();
+  }
+
+  @protected
+  List<InlineImageInput> dco_decode_list_inline_image_input(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_inline_image_input).toList();
   }
 
   @protected
@@ -2903,8 +2922,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   LocalMessageInput dco_decode_local_message_input(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 21)
-      throw Exception('unexpected arr length: expect 21 but see ${arr.length}');
+    if (arr.length != 22)
+      throw Exception('unexpected arr length: expect 22 but see ${arr.length}');
     return LocalMessageInput(
       id: dco_decode_String(arr[0]),
       accountId: dco_decode_String(arr[1]),
@@ -2927,6 +2946,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       draft: dco_decode_bool(arr[18]),
       hasAttachment: dco_decode_bool(arr[19]),
       sentAs: dco_decode_opt_box_autoadd_sent_message_dto(arr[20]),
+      inlineImages: dco_decode_list_inline_image_input(arr[21]),
     );
   }
 
@@ -3234,8 +3254,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   OutgoingMessageInput dco_decode_outgoing_message_input(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 12)
-      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
+    if (arr.length != 13)
+      throw Exception('unexpected arr length: expect 13 but see ${arr.length}');
     return OutgoingMessageInput(
       accountId: dco_decode_String(arr[0]),
       fromAddress: dco_decode_opt_String(arr[1]),
@@ -3247,8 +3267,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       htmlText: dco_decode_String(arr[7]),
       attachmentPaths: dco_decode_list_String(arr[8]),
       storedAttachmentIds: dco_decode_list_String(arr[9]),
-      highImportance: dco_decode_bool(arr[10]),
-      answers: dco_decode_opt_box_autoadd_answered_message_input(arr[11]),
+      inlineImages: dco_decode_list_inline_image_input(arr[10]),
+      highImportance: dco_decode_bool(arr[11]),
+      answers: dco_decode_opt_box_autoadd_answered_message_input(arr[12]),
     );
   }
 
@@ -3815,6 +3836,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  InlineImageInput sse_decode_inline_image_input(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_contentId = sse_decode_String(deserializer);
+    var var_contentType = sse_decode_String(deserializer);
+    var var_data = sse_decode_list_prim_u_8_strict(deserializer);
+    return InlineImageInput(
+      contentId: var_contentId,
+      contentType: var_contentType,
+      data: var_data,
+    );
+  }
+
+  @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -3932,6 +3966,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <DiscoveredCollectionDto>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_discovered_collection_dto(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<InlineImageInput> sse_decode_list_inline_image_input(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <InlineImageInput>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_inline_image_input(deserializer));
     }
     return ans_;
   }
@@ -4171,6 +4219,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_draft = sse_decode_bool(deserializer);
     var var_hasAttachment = sse_decode_bool(deserializer);
     var var_sentAs = sse_decode_opt_box_autoadd_sent_message_dto(deserializer);
+    var var_inlineImages = sse_decode_list_inline_image_input(deserializer);
     return LocalMessageInput(
       id: var_id,
       accountId: var_accountId,
@@ -4193,6 +4242,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       draft: var_draft,
       hasAttachment: var_hasAttachment,
       sentAs: var_sentAs,
+      inlineImages: var_inlineImages,
     );
   }
 
@@ -4647,6 +4697,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_htmlText = sse_decode_String(deserializer);
     var var_attachmentPaths = sse_decode_list_String(deserializer);
     var var_storedAttachmentIds = sse_decode_list_String(deserializer);
+    var var_inlineImages = sse_decode_list_inline_image_input(deserializer);
     var var_highImportance = sse_decode_bool(deserializer);
     var var_answers = sse_decode_opt_box_autoadd_answered_message_input(
       deserializer,
@@ -4662,6 +4713,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       htmlText: var_htmlText,
       attachmentPaths: var_attachmentPaths,
       storedAttachmentIds: var_storedAttachmentIds,
+      inlineImages: var_inlineImages,
       highImportance: var_highImportance,
       answers: var_answers,
     );
@@ -5227,6 +5279,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_inline_image_input(
+    InlineImageInput self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.contentId, serializer);
+    sse_encode_String(self.contentType, serializer);
+    sse_encode_list_prim_u_8_strict(self.data, serializer);
+  }
+
+  @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
@@ -5328,6 +5391,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_discovered_collection_dto(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_inline_image_input(
+    List<InlineImageInput> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_inline_image_input(item, serializer);
     }
   }
 
@@ -5527,6 +5602,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self.draft, serializer);
     sse_encode_bool(self.hasAttachment, serializer);
     sse_encode_opt_box_autoadd_sent_message_dto(self.sentAs, serializer);
+    sse_encode_list_inline_image_input(self.inlineImages, serializer);
   }
 
   @protected
@@ -5868,6 +5944,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.htmlText, serializer);
     sse_encode_list_String(self.attachmentPaths, serializer);
     sse_encode_list_String(self.storedAttachmentIds, serializer);
+    sse_encode_list_inline_image_input(self.inlineImages, serializer);
     sse_encode_bool(self.highImportance, serializer);
     sse_encode_opt_box_autoadd_answered_message_input(self.answers, serializer);
   }

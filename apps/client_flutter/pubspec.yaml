@@ -41,6 +41,7 @@ dependencies:
     path: rust_builder
   flutter_rust_bridge: ^2.13.0
   flutter_quill: ^11.5.1
+  quill_native_bridge: ^11.2.0
   flutter_widget_from_html_core: ^0.17.2
   html: ^0.15.7
   file_selector: ^1.1.0
