@@ -192,6 +192,11 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- Google's mails, such as replies to a review, squeezed their text into a
+  narrow strip that broke words after a few letters. Spacer cells like
+  `<td width="22">&nbsp;</td>` now keep their width instead of taking
+  a share of the whole row.
+
 - "Unread" and "Flagged" list older mail as well. The app loads the
   newest 100 mails of each folder, so the views showed only a few of the
   unread mails their badge counted. Up to 1000 older unread or flagged
