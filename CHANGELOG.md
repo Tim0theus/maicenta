@@ -7,8 +7,61 @@ section of the tagged version into the GitHub Release notes.
 
 ## [Unreleased]
 
+## [0.1.0-beta.2] - 2026-12-13
+
+Second public beta. Calendar, tasks, and contacts become full modules
+with reminders, recurring appointments, CalDAV/CardDAV, and Microsoft
+sync; mail gains rules, conversations, spaces, an advanced search, and
+an English interface; Windows and Linux builds update themselves.
+
 ### Added
 
+- Calendar, tasks, and contacts grew from prototype lists into full modules.
+  The calendar has day, work-week, week, and month views with a time grid,
+  a navigable mini calendar, and an appointment window with subject,
+  location, all-day events, start and end, a reminder lead time, and a
+  description; double-clicking a slot or day creates an appointment there.
+  Tasks have a quick-entry line, lists for today, overdue, the next seven
+  days, and completed tasks, a detail pane, and a task window with start
+  and due dates, status, priority, a reminder with date and time, and
+  notes. Contacts keep company, job title, several labelled e-mail
+  addresses, phone numbers, and postal addresses, a birthday, a website,
+  and notes, with a searchable list, a contact card, and "E-Mail senden"
+  straight into the composer. All three can be edited and deleted.
+- Reminders. Due reminders for appointments and tasks open a reminder
+  window in the app that lists them with "Später" (postpone by 5 minutes to
+  one day) and "Schließen"; closed reminders stay closed across restarts.
+- Recurring appointments: daily, weekly (with weekdays), monthly, or yearly,
+  every n days/weeks/months/years, ending never, on a date, or after a
+  number of occurrences. Every occurrence shows in the calendar and has its
+  own reminder; a single occurrence can be removed from a series, and the
+  reminder window can close one occurrence at a time.
+- System notifications for reminders. Due reminders also appear as
+  notifications of the operating system, and upcoming reminders of the next
+  14 days are handed to macOS and Windows ahead of time, so they still show
+  after MAICENTA was closed. Linux shows them while the app runs.
+- CalDAV/CardDAV accounts ("Kalender/Kontakte verbinden" in the account
+  settings). MAICENTA finds the calendars, task lists, and address books of
+  the account, shows them with their colors in the calendar, task, and
+  contact panes, and synchronizes them in both directions: local changes and
+  deletions go to the server, server changes and deletions come back, with
+  entity tags guarding against lost updates. Events, tasks, and contacts
+  can be stored in any synchronized collection; each collection can be
+  switched off. Tested against Radicale; works with Nextcloud, iCloud,
+  Posteo, mailbox.org, Synology, and other standards-based servers.
+- Profile schema 18 carries existing appointments, tasks, and contacts over;
+  a contact's single e-mail address becomes the first entry of its list.
+- In-app updates. MAICENTA looks for a new release at startup and then once
+  a day, shows its release notes, and on Windows and Linux downloads,
+  verifies, and installs it with one click and a restart (Velopack). On
+  macOS the dialog downloads the new DMG; the sandboxed app cannot replace
+  itself yet. Options → "Automatisch nach Updates suchen" turns the check
+  off; it also pauses while offline mode is switched on by hand.
+- Automatic profile backup before every schema migration. Before a new
+  version changes the profile, MAICENTA writes an encrypted snapshot next to
+  it (`maicenta.sqlite.schema-<old>.bak`) and keeps the two newest; if the
+  snapshot cannot be written, the profile is not migrated. The README
+  explains how to restore it.
 - Advanced search: the button next to the search field opens a form for
   words, sender, recipient, subject, text, a time range and "only mail
   with attachments". It writes filters into the search field, which can
@@ -105,10 +158,6 @@ section of the tagged version into the GitHub Release notes.
   are part of the profile, so profile export and import carry them along.
 - A Dark Mode / Light Mode button in the View tab of the ribbon switches the
   app's appearance with one click.
-- Google sign-in in the browser for Gmail and Google Workspace accounts in
-  development builds that carry the project's Google client secret. It
-  opens the system browser on every platform and receives Google's answer on
-  a local address. Released builds do not offer it (see Changed).
 - A trash button on every mail in the list moves it to the trash with one
   click.
 - An English user interface. File → Options → Language switches between
@@ -126,6 +175,11 @@ section of the tagged version into the GitHub Release notes.
 
 ### Changed
 
+- Windows releases ship as an installer (`…-windows-x64-Setup.exe`) and a
+  portable ZIP, Linux releases as an AppImage. Both update themselves.
+  Copies unpacked from the 0.1.0-beta.1 ZIP or tarball must be replaced once
+  by hand; profiles are kept.
+- The options dialog scrolls when the window is too low for all entries.
 - Search ranks results by a relevance score that also counts how recent
   a mail is: among similar matches the newer mail comes first, a match in
   the sender or subject beats one in the text only, and the exact sender
@@ -154,12 +208,6 @@ section of the tagged version into the GitHub Release notes.
   a file-type icon and highlights on hover.
 - Lists that mix folders, such as All Inboxes, Unread Mail, follow-up and
   search results, name each mail's account and folder next to its date.
-- Released builds connect Gmail and Google Workspace accounts with an app
-  password instead of Google sign-in in the browser. Google approves the
-  Gmail permission that sign-in needs only after a paid security assessment
-  that has to be renewed every year. The account dialog explains the steps
-  and has a button that opens Google's page for creating an app password.
-
 - Mails older than yesterday show their full date including the year
   (07.12.2023) in the message list and the reading pane, since a folder can
   span many years.
@@ -196,21 +244,16 @@ section of the tagged version into the GitHub Release notes.
   narrow strip that broke words after a few letters. Spacer cells like
   `<td width="22">&nbsp;</td>` now keep their width instead of taking
   a share of the whole row.
-
 - "Unread" and "Flagged" list older mail as well. The app loads the
   newest 100 mails of each folder, so the views showed only a few of the
   unread mails their badge counted. Up to 1000 older unread or flagged
   mails per folder now load with them; the full folder list still shows
   them only once older mail is loaded up to them.
-
 - Mails whose content cell is styled `display:block`, such as the alerts
   of Prometheus Alertmanager, showed an empty body. Table cells now stay
   cells unless they are hidden.
-
-- "All Inboxes", "Unread" and "Flagged" sort by received time across
-  accounts, so the newest mail is on top instead of one account after
-  the other.
-
+- "Unread Mail" and "For Follow Up" list the newest mail first across
+  accounts instead of one account after the other.
 - Newsletters with deeply nested layout tables no longer freeze the app.
   Each level of nesting about doubled the layout work, so twenty levels
   took minutes. Nested tables now keep their cell's width as their limit,
@@ -218,17 +261,13 @@ section of the tagged version into the GitHub Release notes.
   newsletters use for spacing and backgrounds, are shown as blocks. Tables
   with several columns stay tables, so their cells keep sharing the row
   without running over the edge.
-- Mails with linked buttons built from tables, as in many newsletters, no
-  longer break the layout of the reading pane in debug builds. Measuring
-  the baseline of such a link threw and left the link marked as being
-  measured, so every later layout of the mail failed.
 - Text in mails built from deeply nested tables, as many newsletters are,
   can be selected with the mouse again. Only the outermost table scrolls
   sideways now; each nested scroll view was a selection area of its own.
 - Messages sent through a Microsoft account reach their Bcc recipients.
-- A mail with a malformed quoted-printable part no longer stops the sync of
-  its account in debug builds, and a mail the parser fails on is listed as
-  unreadable instead of ending the sync.
+- A mail the parser fails on, such as one with a malformed
+  quoted-printable part, is listed as unreadable instead of stopping the
+  sync of its account.
 - A mail opened in "Unread Mail" or under the Unread filter no longer
   vanishes from the list the moment it is marked read; it stays, shown as
   read, until another mail or folder is chosen.
@@ -243,22 +282,6 @@ section of the tagged version into the GitHub Release notes.
   all accounts. A full flag pass over tens of thousands of mails did this
   once per mail. Now only the folders a change affects are recounted, and
   flags that did not change are not written at all.
-- Weekly series that began in summer time appeared one day early in winter,
-  for example a Thursday course on Wednesday, and daily series moved by an
-  hour across the clock change. The calendar now counts calendar days
-  instead of 24-hour steps, which also fixes a doubled 25 October on the
-  October month page, a week view that would not move past the week of a
-  clock change, and all-day events ending on the day of a clock change.
-- Microsoft calendar conflicts are listed once, not twice. Recovery copies
-  with different reminder settings are kept so local edits remain recoverable.
-- Microsoft 365 calendars filled up with copies named "… (DAV-Konfliktkopie)",
-  mostly of recurring appointments. Closing a reminder marked the event for
-  upload, although Microsoft keeps no record of reminders closed in
-  MAICENTA. Exchange often changes recurring series on its own, so the
-  upload failed and left a conflict copy behind. Closing a reminder no
-  longer uploads anything to Microsoft, and copies whose content matches the
-  server version are deleted at the next synchronization, together with
-  their warning.
 - Replying to or forwarding a mail quoted only the shortened preview from
   the message list, ending in "…", and would have sent it that way. The
   quote now holds the mail's full text: its plain-text part, or the
@@ -269,24 +292,17 @@ section of the tagged version into the GitHub Release notes.
 - Newsletters built with Unlayer, whose columns set a minimum width above
   their maximum width, were squeezed into a narrow strip. As in a browser,
   the minimum width now wins.
-- Resizing the window while a mail with an embedded image was open could
-  break the layout of the whole window (striped bar at the bottom, debug
-  builds only).
 - Mails that place their text between narrow spacer cells, such as IONOS
   invoices, use the full width again instead of wrapping after every word.
 - Reply All in the ribbon answered only the sender; it now answers all
   recipients, like Reply All in the reading pane.
 - An appointment could not be opened by clicking where the red
   current-time line crosses it in the calendar.
-
 - When a mail server rejects an account's sign-in, for example because its
   access was revoked in the Google or Microsoft account, MAICENTA first
   fetches a fresh access token and tries once more. If that fails too, it
   explains that access was revoked or has expired and offers to sign in
   again, instead of showing the server's raw `AUTHENTICATIONFAILED` error.
-- A Google sign-in where the Gmail permission was left unticked on Google's
-  consent page now says so and asks to sign in again with the box ticked,
-  instead of failing later with `Invalid credentials`.
 - Opening a mail whose cached copy holds no readable text loads its content
   from the server right away, instead of showing "No displayable text is
   stored locally" until "Reload content" is clicked. Each mail is fetched at
@@ -316,11 +332,6 @@ section of the tagged version into the GitHub Release notes.
   window, no longer leaves the account dialog stuck. While MAICENTA waits for
   the browser, "Cancel sign-in", "Back", and "Cancel" stay available, and the
   sign-in can be started again.
-
-## [0.1.0-beta.2] - 2026-12-03
-
-### Fixed
-
 - Opening a profile that a newer MAICENTA version has already migrated
   now explains what happened instead of showing a raw storage error: the
   startup screen says the data is unchanged and links to the current
@@ -336,63 +347,6 @@ section of the tagged version into the GitHub Release notes.
   do not duplicate recovery copies. Profile schema 19 records their provenance
   atomically with the copy and the source's sync state.
 
-### Added
-
-- Calendar, tasks, and contacts grew from prototype lists into full modules.
-  The calendar has day, work-week, week, and month views with a time grid,
-  a navigable mini calendar, and an appointment window with subject,
-  location, all-day events, start and end, a reminder lead time, and a
-  description; double-clicking a slot or day creates an appointment there.
-  Tasks have a quick-entry line, lists for today, overdue, the next seven
-  days, and completed tasks, a detail pane, and a task window with start
-  and due dates, status, priority, a reminder with date and time, and
-  notes. Contacts keep company, job title, several labelled e-mail
-  addresses, phone numbers, and postal addresses, a birthday, a website,
-  and notes, with a searchable list, a contact card, and "E-Mail senden"
-  straight into the composer. All three can be edited and deleted.
-- Reminders. Due reminders for appointments and tasks open a reminder
-  window in the app that lists them with "Später" (postpone by 5 minutes to
-  one day) and "Schließen"; closed reminders stay closed across restarts.
-- Recurring appointments: daily, weekly (with weekdays), monthly, or yearly,
-  every n days/weeks/months/years, ending never, on a date, or after a
-  number of occurrences. Every occurrence shows in the calendar and has its
-  own reminder; a single occurrence can be removed from a series, and the
-  reminder window can close one occurrence at a time.
-- System notifications for reminders. Due reminders also appear as
-  notifications of the operating system, and upcoming reminders of the next
-  14 days are handed to macOS and Windows ahead of time, so they still show
-  after MAICENTA was closed. Linux shows them while the app runs.
-- CalDAV/CardDAV accounts ("Kalender/Kontakte verbinden" in the account
-  settings). MAICENTA finds the calendars, task lists, and address books of
-  the account, shows them with their colors in the calendar, task, and
-  contact panes, and synchronizes them in both directions: local changes and
-  deletions go to the server, server changes and deletions come back, with
-  entity tags guarding against lost updates. Events, tasks, and contacts
-  can be stored in any synchronized collection; each collection can be
-  switched off. Tested against Radicale; works with Nextcloud, iCloud,
-  Posteo, mailbox.org, Synology, and other standards-based servers.
-- Profile schema 18 carries existing appointments, tasks, and contacts over;
-  a contact's single e-mail address becomes the first entry of its list.
-- In-app updates. MAICENTA looks for a new release at startup and then once
-  a day, shows its release notes, and on Windows and Linux downloads,
-  verifies, and installs it with one click and a restart (Velopack). On
-  macOS the dialog downloads the new DMG; the sandboxed app cannot replace
-  itself yet. Options → "Automatisch nach Updates suchen" turns the check
-  off; it also pauses while offline mode is switched on by hand.
-- Automatic profile backup before every schema migration. Before a new
-  version changes the profile, MAICENTA writes an encrypted snapshot next to
-  it (`maicenta.sqlite.schema-<old>.bak`) and keeps the two newest; if the
-  snapshot cannot be written, the profile is not migrated. The README
-  explains how to restore it.
-
-### Changed
-
-- Windows releases ship as an installer (`…-windows-x64-Setup.exe`) and a
-  portable ZIP, Linux releases as an AppImage. Both update themselves.
-  Copies unpacked from the 0.1.0-beta.1 ZIP or tarball must be replaced once
-  by hand; profiles are kept.
-- The options dialog scrolls when the window is too low for all entries.
-
 ### Known limitations
 
 - **Unsigned builds.** macOS reports "“MAICENTA” Not Opened"; since macOS 15
@@ -407,18 +361,18 @@ section of the tagged version into the GitHub Release notes.
   release on; the update path has not yet run on users' machines.
 - **Linux shows reminder notifications only while MAICENTA runs.**
 - **CalDAV/CardDAV** is tested against Radicale only so far.
-- **Google sign-in in the browser is not available yet.** Gmail and Google
-  Workspace accounts work through IMAP with an app password; the account
-  dialog recommends that path automatically.
+- **Google sign-in in the browser is not offered.** Google approves the
+  Gmail permission it needs only after a paid security assessment that
+  has to be renewed every year. Gmail and Google Workspace accounts
+  connect with an app password; the account dialog explains the steps
+  and opens Google's page for creating one. Builds of your own can
+  carry a Google client secret and offer the browser sign-in.
 - **Microsoft consent screen** shows "unverified publisher" until the Entra
   publisher verification is complete. Tenants that block unverified apps
   need a one-time admin consent.
 - **On-premises Exchange (EWS)** is detected but not supported.
-- **Permanent deletion** of messages has no dedicated workflow yet;
-  messages moved to the trash stay there until the server or another client
-  removes them.
 - **Server folders** cannot be created, renamed, or deleted from MAICENTA
-  yet; local folders in the local profile can.
+  yet; local folders can. Trash and Junk can be emptied on the server.
 - **Retry and backoff** after mail synchronization errors are basic; a
   failed pass is reported and retried on the next interval.
 
