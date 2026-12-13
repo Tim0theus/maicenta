@@ -199,8 +199,18 @@ jobs:
           Checksums and notes: https://github.com/Tim0theus/maicenta/releases
           TXT
           mkdir -p dist
-          hdiutil create -volname "${APP_NAME} ${version}" -srcfolder "${staging}" \
-            -ov -format UDZO "dist/${APP_NAME}-${version}-macos.dmg"
+          # hdiutil sizes the image from the folder and now and then guesses
+          # too small ("No space left on device"); give it room and retry.
+          size_mb=$(( $(du -sm "${staging}" | cut -f1) * 13 / 10 + 50 ))
+          for attempt in 1 2 3; do
+            if hdiutil create -volname "${APP_NAME} ${version}" -srcfolder "${staging}" \
+              -size "${size_mb}m" -ov -format UDZO "dist/${APP_NAME}-${version}-macos.dmg"; then
+              break
+            fi
+            if [[ $attempt == 3 ]]; then exit 1; fi
+            echo "hdiutil failed, retrying (${attempt}/3)" >&2
+            sleep 10
+          done
 
       - name: Extract release notes
         run: .github/scripts/release-notes.sh "${{ steps.version.outputs.version }}" > release-notes.md
