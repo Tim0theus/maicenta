@@ -163,6 +163,77 @@ void main() {
     expect(relaxMailTableSizing(untouched), untouched);
   });
 
+  test('spacer cells keep the width of their attribute', () {
+    String fixed(String cell) =>
+        fixSpacerCellWidths('<table><tr>$cell<td>Text</td></tr></table>');
+    expect(
+      fixed('<td width="22">&nbsp;</td>'),
+      contains('<td width="22" style="width:22px">'),
+    );
+    expect(
+      fixed('<td width="20" style="line-height:1px"><img width="22"></td>'),
+      contains('style="line-height:1px;width:22px"'),
+      reason: 'a wider image widens the cell, as in a browser',
+    );
+    expect(
+      fixed('<td width="50"><img width="32" style="width:32px"></td>'),
+      contains('style="width:50px"'),
+    );
+    for (final untouched in [
+      '<td width="22">Text</td>',
+      '<td width="22"><img src="x"></td>',
+      '<td width="22" style="width:30px"></td>',
+      '<td width="50%"></td>',
+      '<td width="22"><table><tr><td></td></tr></table></td>',
+    ]) {
+      final html = '<table><tr>$untouched<td>Text</td></tr></table>';
+      expect(fixSpacerCellWidths(html), html, reason: untouched);
+    }
+  });
+
+  testWidgets('text between spacer cells of a limited card keeps its width', (
+    tester,
+  ) async {
+    // Shape of Google's review replies: a card limited to 480 px holds the
+    // text between two `<td width="22">` spacers. The renderer measured the
+    // spacers at the full width and squeezed the text into a strip.
+    const card = '''
+<table width="100%"><tr><td align="center">
+<table width="480" align="center" style="max-width:480px;width:100%"><tr><td>
+<table width="100%"><tr>
+<td width="22">&nbsp;</td>
+<td><p>Vielen Dank für Ihre Rezension bei Google, das Restaurant hat geantwortet.</p></td>
+<td width="22">&nbsp;</td>
+</tr></table>
+</td></tr></table>
+</td></tr></table>
+''';
+    tester.view.physicalSize = const Size(900, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: SizedBox(
+              width: 900,
+              child: HtmlWidget(
+                relaxMailTableSizing(card),
+                factoryBuilder: () =>
+                    SafeMailWidgetFactory(allowRemoteImages: () => false),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final text = tester.getRect(
+      find.textContaining('Vielen Dank', findRichText: true).first,
+    );
+    expect(text.width, greaterThan(400));
+  });
+
   test('table cells stay cells unless they are hidden', () {
     expect(
       relaxMailTableSizing(

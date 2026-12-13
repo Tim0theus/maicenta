@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -57,9 +59,12 @@ bool hasDisplayableMessageText(String html, String plainText) {
 ///
 /// Other elements keep their limits, but a `min-width` above the
 /// `max-width` wins over it as in a browser (see [_minimumOverMaximum]), and
-/// table cells stay cells (see [_cellsStayCells]).
+/// table cells stay cells (see [_cellsStayCells]) and spacer cells keep
+/// their width (see [fixSpacerCellWidths]).
 String relaxMailTableSizing(String html) => _cellsStayCells(
-  _minimumOverMaximum(_relaxTableLimits(flattenDeepMailTables(html))),
+  _minimumOverMaximum(
+    _relaxTableLimits(fixSpacerCellWidths(flattenDeepMailTables(html))),
+  ),
 );
 
 /// Single-column tables nested this deep are shown as blocks, see
@@ -111,6 +116,87 @@ String flattenDeepMailTables(String html) {
   _flattened[html] = flattened;
   if (_flattened.length > 8) _flattened.remove(_flattened.keys.first);
   return flattened;
+}
+
+/// A cell with a `width` attribute in pixels.
+final _cellWithWidth = RegExp(
+  r'<t[dh]\b[^>]*\bwidth\s*=\s*["\x27]?\d',
+  caseSensitive: false,
+);
+
+/// Recently processed bodies for [fixSpacerCellWidths], oldest first.
+final _spacersFixed = <String, String>{};
+
+/// Gives cells whose content fits their `width` attribute that width as a
+/// style.
+///
+/// Mail layouts put narrow spacer cells beside their content, such as
+/// `<td width="22">&nbsp;</td>` in Google's mails. The HTML renderer
+/// measures such a cell at the full width of its table, as if it held text,
+/// and shares the row in proportion: the content in the middle got less
+/// than half of the row and the text broke after every few letters. A
+/// width in the style is kept. A wider image widens the cell, as in a
+/// browser; cells with text or content of unknown width keep only the
+/// attribute, since a browser lets them grow.
+String fixSpacerCellWidths(String html) {
+  if (!_cellWithWidth.hasMatch(html)) return html;
+  if (_spacersFixed.remove(html) case final known?) {
+    return _spacersFixed[html] = known;
+  }
+  final fragment = parseFragment(html);
+  var changed = false;
+  for (final cell in fragment.querySelectorAll('td, th')) {
+    final width = _pixels(cell.attributes['width']);
+    if (width == null || width <= 0) continue;
+    final style = cell.attributes['style'] ?? '';
+    if (style.split(';').any(_cssProperty('width').hasMatch)) continue;
+    final contentWidth = _blankContentWidth(cell);
+    if (contentWidth == null) continue;
+    _addStyle(cell, 'width:${_cssNumber(max(width, contentWidth))}px');
+    changed = true;
+  }
+  final fixed = changed ? fragment.outerHtml : html;
+  _spacersFixed[html] = fixed;
+  if (_spacersFixed.length > 8) _spacersFixed.remove(_spacersFixed.keys.first);
+  return fixed;
+}
+
+double? _pixels(String? value) {
+  final match = RegExp(
+    r'^\s*(\d+(?:\.\d+)?)\s*(?:px)?\s*$',
+    caseSensitive: false,
+  ).firstMatch(value ?? '');
+  return match == null ? null : double.parse(match[1]!);
+}
+
+String _cssNumber(double value) =>
+    value == value.roundToDouble() ? '${value.round()}' : '$value';
+
+/// The width of the widest image in [cell] when it shows nothing else but
+/// blank text; `null` for other content or images of unknown width.
+double? _blankContentWidth(dom.Element cell) {
+  // Trimming also removes non-breaking spaces.
+  if (cell.text.trim().isNotEmpty) return null;
+  var widest = 0.0;
+  for (final element in cell.querySelectorAll('*')) {
+    switch (element.localName) {
+      case 'img':
+        final style = element.attributes['style'] ?? '';
+        final styled = style
+            .split(';')
+            .where(_cssProperty('width').hasMatch)
+            .map((declaration) => declaration.split(':').last)
+            .firstOrNull;
+        final imageWidth = _pixels(styled ?? element.attributes['width']);
+        if (imageWidth == null) return null;
+        widest = max(widest, imageWidth);
+      case 'br' || 'span' || 'font' || 'a' || 'p' || 'div':
+        break;
+      default:
+        return null;
+    }
+  }
+  return widest;
 }
 
 int _tableDepth(dom.Element table) {
