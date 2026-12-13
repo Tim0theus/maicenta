@@ -111,6 +111,12 @@ jobs:
         with:
           workspaces: '. -> target'
 
+      # flutter-action unpacks the SDK with `unzip`, which the Windows image
+      # no longer ships (December 2026); Chocolatey is preinstalled there.
+      - name: Provide unzip for the Flutter setup
+        if: matrix.target == 'windows'
+        run: command -v unzip || choco install unzip --no-progress -y
+
       - uses: subosito/flutter-action@v2
         with:
           channel: ${{ env.FLUTTER_CHANNEL }}
@@ -193,8 +199,18 @@ jobs:
           Checksums and notes: https://github.com/Tim0theus/maicenta/releases
           TXT
           mkdir -p dist
-          hdiutil create -volname "${APP_NAME} ${version}" -srcfolder "${staging}" \
-            -ov -format UDZO "dist/${APP_NAME}-${version}-macos.dmg"
+          # hdiutil sizes the image from the folder and now and then guesses
+          # too small ("No space left on device"); give it room and retry.
+          size_mb=$(( $(du -sm "${staging}" | cut -f1) * 13 / 10 + 50 ))
+          for attempt in 1 2 3; do
+            if hdiutil create -volname "${APP_NAME} ${version}" -srcfolder "${staging}" \
+              -size "${size_mb}m" -ov -format UDZO "dist/${APP_NAME}-${version}-macos.dmg"; then
+              break
+            fi
+            if [[ $attempt == 3 ]]; then exit 1; fi
+            echo "hdiutil failed, retrying (${attempt}/3)" >&2
+            sleep 10
+          done
 
       - name: Extract release notes
         run: .github/scripts/release-notes.sh "${{ steps.version.outputs.version }}" > release-notes.md
