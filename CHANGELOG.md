@@ -20,6 +20,13 @@ section of the tagged version into the GitHub Release notes.
   searches the inboxes it shows; a search follows when another folder is
   selected.
 
+### Fixed
+
+- A mail whose attachment names hold umlauts the sender did not encode,
+  common in older mail, no longer stops the synchronization of its whole
+  account with an unreadable server response. Such an error is now shown
+  as a short reason instead of the raw bytes of the response.
+
 ### Known limitations
 
 - On Windows an image cannot be pasted from the clipboard yet; "Bild" on
