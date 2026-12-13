@@ -111,6 +111,12 @@ jobs:
         with:
           workspaces: '. -> target'
 
+      # flutter-action unpacks the SDK with `unzip`, which the Windows image
+      # no longer ships (December 2026); Chocolatey is preinstalled there.
+      - name: Provide unzip for the Flutter setup
+        if: matrix.target == 'windows'
+        run: command -v unzip || choco install unzip --no-progress -y
+
       - uses: subosito/flutter-action@v2
         with:
           channel: ${{ env.FLUTTER_CHANNEL }}
