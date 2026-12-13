@@ -311,6 +311,7 @@ abstract class RustLibApi extends BaseApi {
     required bool newestFirst,
     required int utcOffsetMinutes,
     required int limit,
+    required List<String> mailboxIds,
   });
 
   Future<SentMessageDto> crateApiWorkspaceSendAccountMessage({
@@ -1965,6 +1966,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required bool newestFirst,
     required int utcOffsetMinutes,
     required int limit,
+    required List<String> mailboxIds,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -1976,6 +1978,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_bool(newestFirst, serializer);
           sse_encode_i_32(utcOffsetMinutes, serializer);
           sse_encode_u_32(limit, serializer);
+          sse_encode_list_String(mailboxIds, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -1995,6 +1998,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           newestFirst,
           utcOffsetMinutes,
           limit,
+          mailboxIds,
         ],
         apiImpl: this,
       ),
@@ -2011,6 +2015,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           "newestFirst",
           "utcOffsetMinutes",
           "limit",
+          "mailboxIds",
         ],
       );
 

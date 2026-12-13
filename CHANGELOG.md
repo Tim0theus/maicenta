@@ -14,6 +14,11 @@ section of the tagged version into the GitHub Release notes.
   images of up to 10 MiB, at most 20 in a message, travel inside the
   message and count toward the 18 MiB limit of its attachments. Drafts
   keep them, and the local copy of a sent message shows them.
+- A choice next to the search field sets where mail is searched: the
+  current folder, the current folder with its subfolders, the current
+  mailbox with all folders of its account, or all mailboxes. All Inboxes
+  searches the inboxes it shows; a search follows when another folder is
+  selected.
 
 ### Known limitations
 

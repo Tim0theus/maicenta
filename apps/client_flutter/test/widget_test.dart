@@ -3206,6 +3206,59 @@ void main() {
     expect(dataSource.lastSearchIncludedContent, isTrue);
   });
 
+  testWidgets('searches only where the user chooses', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const inInbox = DemoMessage(
+      id: 'message.inbox',
+      mailboxId: 'personal.inbox',
+      sender: 'Anna',
+      email: 'anna@example.org',
+      subject: 'Quanten im Posteingang',
+      preview: '',
+      body: '<p>Quanten</p>',
+      plainText: 'Quanten',
+      time: 'Heute',
+    );
+    const inDrafts = DemoMessage(
+      id: 'message.drafts',
+      mailboxId: 'personal.drafts',
+      sender: 'Ich',
+      email: 'me@example.org',
+      subject: 'Quanten im Entwurf',
+      preview: '',
+      body: '<p>Quanten</p>',
+      plainText: 'Quanten',
+      time: 'Heute',
+    );
+    final dataSource = RecordingMailDataSource(
+      configuredSearchResults: const [inInbox, inDrafts],
+    );
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    expect(find.text('Alle Postfächer'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('global-search')), 'Quanten');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(dataSource.lastSearchMailboxIds, isNull);
+    expect(find.text('Quanten im Entwurf'), findsWidgets);
+
+    await tester.tap(find.byKey(const Key('search-scope')));
+    await tester.pumpAndSettle();
+    expect(find.text('Nur der ausgewählte Ordner'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('search-scope-currentFolder')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+
+    expect(dataSource.searchCalls, 2, reason: 'the search repeats');
+    expect(dataSource.lastSearchMailboxIds, {'personal.inbox'});
+    expect(find.text('Aktueller Ordner'), findsOneWidget);
+    expect(find.text('Quanten im Posteingang'), findsWidgets);
+    expect(find.text('Quanten im Entwurf'), findsNothing);
+  });
+
   testWidgets('orders search results by relevance or newest first', (
     tester,
   ) async {
@@ -6654,6 +6707,7 @@ class RecordingMailDataSource implements MailDataSource {
   final List<List<String>?> conversationScopes = [];
   Completer<void>? unscopedConversationGate;
   String? sentCopyNotice;
+  Set<String>? lastSearchMailboxIds;
 
   @override
   List<MailFolder> get folders => configuredFolders;
@@ -6789,8 +6843,10 @@ class RecordingMailDataSource implements MailDataSource {
     String query, {
     bool includeContent = false,
     bool newestFirst = false,
+    Set<String>? mailboxIds,
   }) async {
     searchCalls += 1;
+    lastSearchMailboxIds = mailboxIds;
     lastSearchIncludedContent = includeContent;
     lastSearchNewestFirst = newestFirst;
     lastSearchQuery = query;

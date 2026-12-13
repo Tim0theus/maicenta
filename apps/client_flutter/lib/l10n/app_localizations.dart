@@ -1650,6 +1650,60 @@ abstract class AppLocalizations {
   /// **'Suchen'**
   String get advancedSearchSubmit;
 
+  /// No description provided for @searchScopeCurrentFolder.
+  ///
+  /// In de, this message translates to:
+  /// **'Aktueller Ordner'**
+  String get searchScopeCurrentFolder;
+
+  /// No description provided for @searchScopeCurrentFolderHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur der ausgewählte Ordner'**
+  String get searchScopeCurrentFolderHint;
+
+  /// No description provided for @searchScopeSubfolders.
+  ///
+  /// In de, this message translates to:
+  /// **'Unterordner'**
+  String get searchScopeSubfolders;
+
+  /// No description provided for @searchScopeSubfoldersHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Der ausgewählte Ordner und alle Ordner darunter'**
+  String get searchScopeSubfoldersHint;
+
+  /// No description provided for @searchScopeCurrentMailbox.
+  ///
+  /// In de, this message translates to:
+  /// **'Aktuelles Postfach'**
+  String get searchScopeCurrentMailbox;
+
+  /// No description provided for @searchScopeCurrentMailboxHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle Ordner des Kontos'**
+  String get searchScopeCurrentMailboxHint;
+
+  /// No description provided for @searchScopeAllMailboxes.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle Postfächer'**
+  String get searchScopeAllMailboxes;
+
+  /// No description provided for @searchScopeAllMailboxesHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle Konten mit allen Ordnern'**
+  String get searchScopeAllMailboxesHint;
+
+  /// No description provided for @searchScopeTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Suchbereich: {scope}'**
+  String searchScopeTooltip(String scope);
+
   /// No description provided for @messageMarkRead.
   ///
   /// In de, this message translates to:

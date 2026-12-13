@@ -946,6 +946,36 @@ class AppLocalizationsDe extends AppLocalizations {
   String get advancedSearchSubmit => 'Suchen';
 
   @override
+  String get searchScopeCurrentFolder => 'Aktueller Ordner';
+
+  @override
+  String get searchScopeCurrentFolderHint => 'Nur der ausgewählte Ordner';
+
+  @override
+  String get searchScopeSubfolders => 'Unterordner';
+
+  @override
+  String get searchScopeSubfoldersHint =>
+      'Der ausgewählte Ordner und alle Ordner darunter';
+
+  @override
+  String get searchScopeCurrentMailbox => 'Aktuelles Postfach';
+
+  @override
+  String get searchScopeCurrentMailboxHint => 'Alle Ordner des Kontos';
+
+  @override
+  String get searchScopeAllMailboxes => 'Alle Postfächer';
+
+  @override
+  String get searchScopeAllMailboxesHint => 'Alle Konten mit allen Ordnern';
+
+  @override
+  String searchScopeTooltip(String scope) {
+    return 'Suchbereich: $scope';
+  }
+
+  @override
   String get messageMarkRead => 'Als gelesen markieren';
 
   @override

@@ -556,12 +556,13 @@ abstract interface class MailDataSource {
     String password,
   );
 
-  /// Searches all mail, best match first, or newest first when
-  /// [newestFirst] is set.
+  /// Searches all mail, or only the folders [mailboxIds] when given, best
+  /// match first, or newest first when [newestFirst] is set.
   Future<List<DemoMessage>> searchMessages(
     String query, {
     bool includeContent = false,
     bool newestFirst = false,
+    Set<String>? mailboxIds,
   });
 
   /// Returns `null` when the exact IMAP UID was removed from the server and
@@ -801,12 +802,15 @@ class DemoMailDataSource implements MailDataSource {
     String query, {
     bool includeContent = false,
     bool newestFirst = false,
+    Set<String>? mailboxIds,
   }) async {
     if (query.trim().isEmpty) return const [];
     final search = AdvancedSearch.parse(query);
     return demoMessages
         .where(
-          (message) => search.matches(message, includeContent: includeContent),
+          (message) =>
+              (mailboxIds == null || mailboxIds.contains(message.mailboxId)) &&
+              search.matches(message, includeContent: includeContent),
         )
         .toList(growable: false);
   }
@@ -1275,6 +1279,7 @@ class RustMailDataSource implements MailDataSource {
     String query, {
     bool includeContent = false,
     bool newestFirst = false,
+    Set<String>? mailboxIds,
   }) async {
     final results = await rust.searchProfileMessages(
       databasePath: databasePath,
@@ -1283,6 +1288,7 @@ class RustMailDataSource implements MailDataSource {
       newestFirst: newestFirst,
       utcOffsetMinutes: DateTime.now().timeZoneOffset.inMinutes,
       limit: 100,
+      mailboxIds: mailboxIds?.toList() ?? const [],
     );
     return results.map(_messageData).toList(growable: false);
   }
