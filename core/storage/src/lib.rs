@@ -6284,6 +6284,19 @@ impl SearchPlan {
         if conditions.is_empty() {
             return Ok(None);
         }
+        if !query.mailbox_ids.is_empty() {
+            let names = query
+                .mailbox_ids
+                .iter()
+                .enumerate()
+                .map(|(index, mailbox_id)| {
+                    let name = format!("mailbox_{index}");
+                    plan.bind(&name, mailbox_id.clone());
+                    format!(":{name}")
+                })
+                .collect::<Vec<_>>();
+            conditions.push(format!("messages.mailbox_id IN ({})", names.join(", ")));
+        }
         let ranking = if words.is_empty() || order == SearchOrder::Newest {
             "messages.received_at_ms DESC".to_owned()
         } else {
@@ -8492,6 +8505,60 @@ mod tests {
             ["portal-2025"]
         );
         assert!(parsed("von:@@").is_empty(), "an empty filter finds nothing");
+    }
+
+    #[test]
+    fn searches_only_the_chosen_mailboxes() {
+        let (mut store, _) = ranked_search_store();
+        let mut archive = mailbox();
+        archive.id = MailboxId::parse("archive").expect("mailbox id");
+        archive.display_name = "Archiv".into();
+        archive.role = MailboxRole::Archive;
+        store
+            .save_mailboxes(&[mailbox(), archive.clone()])
+            .expect("mailboxes");
+        let mut archived = summary();
+        archived.id = MessageId::parse("archived").expect("message id");
+        archived.mailbox_id = archive.id.clone();
+        archived.subject = "Bayern im Archiv".into();
+        store
+            .save_message(
+                &archived,
+                &MessageBody {
+                    message_id: archived.id.clone(),
+                    plain_text: Some("Hallo".into()),
+                    sanitized_html: None,
+                },
+            )
+            .expect("message");
+        let found = |mailbox_ids: &[&str], text: &str| {
+            let query = SearchQuery {
+                mailbox_ids: mailbox_ids.iter().map(|id| (*id).to_owned()).collect(),
+                ..SearchQuery::parse(text, 0)
+            };
+            let mut ids = store
+                .search_messages(&query, false, SearchOrder::Newest, 20)
+                .expect("search")
+                .into_iter()
+                .map(|message| message.id.to_string())
+                .collect::<Vec<_>>();
+            ids.sort();
+            ids
+        };
+
+        assert_eq!(
+            found(&[], "bayern"),
+            ["archived", "newsletter", "portal-2025", "portal-2026"]
+        );
+        assert_eq!(found(&["archive"], "bayern"), ["archived"]);
+        assert_eq!(
+            found(&["inbox", "archive"], "bayernportal"),
+            ["newsletter", "portal-2025", "portal-2026"]
+        );
+        assert!(
+            found(&["archive"], "").is_empty(),
+            "a mailbox alone is no search"
+        );
     }
 
     #[test]

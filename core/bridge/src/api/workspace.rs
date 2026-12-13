@@ -1003,7 +1003,8 @@ pub fn open_workspace(database_path: String) -> Result<WorkspaceSnapshot, String
 /// `newest_first` is true; `limit` keeps the first results of that order.
 /// Filters in `query`, such as `von:` or `ab:`, narrow the results; see
 /// [`SearchQuery`]. Their dates are days of a calendar `utc_offset_minutes`
-/// ahead of UTC.
+/// ahead of UTC. A non-empty `mailbox_ids` keeps the search to those
+/// folders: where the user chose to search.
 ///
 /// # Errors
 ///
@@ -1016,9 +1017,16 @@ pub fn search_profile_messages(
     newest_first: bool,
     utc_offset_minutes: i32,
     limit: u32,
+    mailbox_ids: Vec<String>,
 ) -> Result<Vec<MessageDto>, String> {
+    if mailbox_ids.len() > 10_000 {
+        return Err("too many folders to search".into());
+    }
     let store = open_profile_store(database_path)?;
-    let query = SearchQuery::parse(&query, utc_offset_minutes);
+    let query = SearchQuery {
+        mailbox_ids,
+        ..SearchQuery::parse(&query, utc_offset_minutes)
+    };
     let limit = usize::try_from(limit).map_err(|error| error.to_string())?;
     let order = if newest_first {
         SearchOrder::Newest
@@ -6398,9 +6406,16 @@ mod tests {
         )
         .expect("save searchable message");
 
-        let results =
-            search_profile_messages(database_path, "quantennot".into(), true, false, 0, 20)
-                .expect("profile search");
+        let results = search_profile_messages(
+            database_path,
+            "quantennot".into(),
+            true,
+            false,
+            0,
+            20,
+            Vec::new(),
+        )
+        .expect("profile search");
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].id, "local.search.test");
 

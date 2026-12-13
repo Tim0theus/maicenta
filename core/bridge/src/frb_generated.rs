@@ -1780,6 +1780,7 @@ fn wire__crate__api__workspace__search_profile_messages_impl(
             let api_newest_first = <bool>::sse_decode(&mut deserializer);
             let api_utc_offset_minutes = <i32>::sse_decode(&mut deserializer);
             let api_limit = <u32>::sse_decode(&mut deserializer);
+            let api_mailbox_ids = <Vec<String>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, String>((move || {
@@ -1790,6 +1791,7 @@ fn wire__crate__api__workspace__search_profile_messages_impl(
                         api_newest_first,
                         api_utc_offset_minutes,
                         api_limit,
+                        api_mailbox_ids,
                     )?;
                     std::result::Result::Ok(output_ok)
                 })())

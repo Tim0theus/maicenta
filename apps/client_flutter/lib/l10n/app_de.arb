@@ -556,6 +556,22 @@
   "advancedSearchSyntax": "Tipp: Filter lassen sich auch direkt ins Suchfeld schreiben, z. B. von:anna betreff:Rechnung ab:01.01.2025 anhang:ja",
   "advancedSearchReset": "Zurücksetzen",
   "advancedSearchSubmit": "Suchen",
+  "searchScopeCurrentFolder": "Aktueller Ordner",
+  "searchScopeCurrentFolderHint": "Nur der ausgewählte Ordner",
+  "searchScopeSubfolders": "Unterordner",
+  "searchScopeSubfoldersHint": "Der ausgewählte Ordner und alle Ordner darunter",
+  "searchScopeCurrentMailbox": "Aktuelles Postfach",
+  "searchScopeCurrentMailboxHint": "Alle Ordner des Kontos",
+  "searchScopeAllMailboxes": "Alle Postfächer",
+  "searchScopeAllMailboxesHint": "Alle Konten mit allen Ordnern",
+  "searchScopeTooltip": "Suchbereich: {scope}",
+  "@searchScopeTooltip": {
+    "placeholders": {
+      "scope": {
+        "type": "String"
+      }
+    }
+  },
   "messageMarkRead": "Als gelesen markieren",
   "messageMarkUnread": "Als ungelesen markieren",
   "messageClearFlag": "Nachverfolgung löschen",

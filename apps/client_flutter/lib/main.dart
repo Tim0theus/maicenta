@@ -38,6 +38,7 @@ import 'features/mail/oauth_service.dart';
 import 'features/mail/quote_text.dart';
 import 'features/mail/reauthentication.dart';
 import 'features/mail/safe_message_html.dart';
+import 'features/mail/search_scope.dart';
 import 'features/mail/sender_aliases_dialog.dart';
 import 'features/mail/trash_button.dart';
 import 'features/reminders/reminder_dialog.dart';
@@ -478,6 +479,28 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   bool searchInProgress = false;
   bool searchIncludesContent = false;
 
+  /// Where searches look, chosen next to the search field.
+  SearchScope searchScope = SearchScope.allMailboxes;
+
+  /// The folders the active search covers, or `null` for all mail.
+  Set<String>? get searchMailboxIds => searchScopeMailboxIds(
+    searchScope,
+    folders: folders,
+    selectedFolder: selectedFolder,
+    allInboxesId: allInboxesFolderId,
+    largestAccountId: largestAccountId,
+    inSpace: activeSpace == null ? null : inActiveSpace,
+  );
+
+  /// Searches in [scope] from now on, repeating an active search there.
+  void selectSearchScope(SearchScope scope) {
+    if (scope == searchScope) return;
+    setState(() => searchScope = scope);
+    if (query.trim().isNotEmpty) {
+      searchWorkspace(query, includeContent: searchIncludesContent);
+    }
+  }
+
   /// Messages whose missing text was already requested in this session, so
   /// a message that has none is not fetched again on every selection.
   final Set<String> contentReloadsTried = {};
@@ -728,6 +751,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       selectedMessage = 0;
       openedMessageId = null;
     });
+    // A search of the current folder or mailbox follows to the new one.
+    if (query.trim().isNotEmpty && searchScope != SearchScope.allMailboxes) {
+      searchWorkspace(query, includeContent: searchIncludesContent);
+    }
     unawaited(loadLargestMessages());
     restartIdleWatcher();
   }
@@ -778,6 +805,20 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         );
       } else {
         candidates = searchResults;
+      }
+      if (searchMailboxIds case final mailboxIds?) {
+        candidates = candidates.where(
+          (message) => mailboxIds.contains(message.mailboxId),
+        );
+      }
+      // In the Unread and Flagged views, their folder is what they show.
+      final inView =
+          searchScope == SearchScope.currentFolder ||
+          searchScope == SearchScope.subfolders;
+      if (inView && selectedFolder == 'virtual.unread') {
+        candidates = candidates.where(showsAsUnread);
+      } else if (inView && selectedFolder == 'virtual.flagged') {
+        candidates = candidates.where((message) => message.flagged);
       }
     } else if (largestAccountId case final accountId?) {
       candidates = messages.where((message) => message.accountId == accountId);
@@ -864,6 +905,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           normalized,
           includeContent: includeContent,
           newestFirst: searchSort == MailSort.received,
+          mailboxIds: searchMailboxIds,
         );
         if (!mounted || generation != searchGeneration) return;
         setState(() {
@@ -4411,6 +4453,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
             searchActive: query.trim().isNotEmpty,
             includesContent: searchIncludesContent,
             onIncludeContent: includeMessageContentInSearch,
+            searchScope: searchScope,
+            onSearchScope: module == WorkspaceModule.mail
+                ? selectSearchScope
+                : null,
             onSynchronize: synchronize,
             synchronizing: synchronizing,
             onNotifications: () => showInformation(
@@ -6349,6 +6395,8 @@ class AppTitleBar extends StatelessWidget {
     required this.searchActive,
     required this.includesContent,
     required this.onIncludeContent,
+    this.searchScope = SearchScope.allMailboxes,
+    this.onSearchScope,
     required this.onSynchronize,
     this.synchronizing = false,
     required this.onNotifications,
@@ -6372,6 +6420,10 @@ class AppTitleBar extends StatelessWidget {
   final bool searchActive;
   final bool includesContent;
   final VoidCallback onIncludeContent;
+
+  /// Where searches look; the choice is offered when [onSearchScope] is set.
+  final SearchScope searchScope;
+  final ValueChanged<SearchScope>? onSearchScope;
   final VoidCallback onSynchronize;
 
   /// Spins the sync icon so a running sync is visible where it is started.
@@ -6458,90 +6510,99 @@ class AppTitleBar extends StatelessWidget {
           Expanded(
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 540),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: SizedBox(
-                        height: 31,
-                        child: TextField(
-                          key: const Key('global-search'),
-                          controller: searchController,
-                          onChanged: onSearch,
-                          style: const TextStyle(fontSize: 12),
-                          decoration: InputDecoration(
-                            hintText: includesContent
-                                ? l10n.mailSearchHintWithContent
-                                : l10n.mailSearchHint,
-                            prefixIcon: const Icon(Icons.search, size: 17),
-                            prefixIconConstraints: const BoxConstraints(
-                              minWidth: 34,
-                            ),
-                            suffixIcon: searching
-                                ? const Padding(
-                                    padding: EdgeInsets.all(8),
-                                    child: SizedBox.square(
-                                      dimension: 13,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: LayoutBuilder(
+                  builder: (context, constraints) => Row(
+                    children: [
+                      if (onSearchScope case final onScope?)
+                        SearchScopeButton(
+                          scope: searchScope,
+                          onSelected: onScope,
+                          // Narrow windows keep the room for the search words.
+                          compact: constraints.maxWidth < 440,
+                        ),
+                      Expanded(
+                        child: SizedBox(
+                          height: 31,
+                          child: TextField(
+                            key: const Key('global-search'),
+                            controller: searchController,
+                            onChanged: onSearch,
+                            style: const TextStyle(fontSize: 12),
+                            decoration: InputDecoration(
+                              hintText: includesContent
+                                  ? l10n.mailSearchHintWithContent
+                                  : l10n.mailSearchHint,
+                              prefixIcon: const Icon(Icons.search, size: 17),
+                              prefixIconConstraints: const BoxConstraints(
+                                minWidth: 34,
+                              ),
+                              suffixIcon: searching
+                                  ? const Padding(
+                                      padding: EdgeInsets.all(8),
+                                      child: SizedBox.square(
+                                        dimension: 13,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
                                       ),
-                                    ),
-                                  )
-                                : searchActive
-                                ? IconButton(
-                                    key: const Key(
-                                      'include-message-content-search',
-                                    ),
-                                    tooltip: includesContent
-                                        ? l10n.mailSearchIncludesContent
-                                        : l10n.mailSearchIncludeContent,
-                                    onPressed: includesContent
-                                        ? null
-                                        : onIncludeContent,
-                                    icon: Icon(
-                                      includesContent
-                                          ? Icons.manage_search
-                                          : Icons.description_outlined,
-                                      size: 17,
-                                    ),
-                                  )
-                                : null,
-                            filled: true,
-                            fillColor: MaicentaPalette.of(context).input,
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: 5,
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.zero,
-                              borderSide: BorderSide(
-                                color: MaicentaPalette.of(context).border,
+                                    )
+                                  : searchActive
+                                  ? IconButton(
+                                      key: const Key(
+                                        'include-message-content-search',
+                                      ),
+                                      tooltip: includesContent
+                                          ? l10n.mailSearchIncludesContent
+                                          : l10n.mailSearchIncludeContent,
+                                      onPressed: includesContent
+                                          ? null
+                                          : onIncludeContent,
+                                      icon: Icon(
+                                        includesContent
+                                            ? Icons.manage_search
+                                            : Icons.description_outlined,
+                                        size: 17,
+                                      ),
+                                    )
+                                  : null,
+                              filled: true,
+                              fillColor: MaicentaPalette.of(context).input,
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: 5,
                               ),
-                            ),
-                            focusedBorder: const OutlineInputBorder(
-                              borderRadius: BorderRadius.zero,
-                              borderSide: BorderSide(
-                                color: MaicentaApp.primaryBlue,
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.zero,
+                                borderSide: BorderSide(
+                                  color: MaicentaPalette.of(context).border,
+                                ),
+                              ),
+                              focusedBorder: const OutlineInputBorder(
+                                borderRadius: BorderRadius.zero,
+                                borderSide: BorderSide(
+                                  color: MaicentaApp.primaryBlue,
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                    if (onAdvancedSearch case final open?)
-                      Tooltip(
-                        message: l10n.advancedSearchOpen,
-                        child: IconButton(
-                          key: const Key('advanced-search'),
-                          onPressed: open,
-                          visualDensity: VisualDensity.compact,
-                          icon: Icon(
-                            Icons.tune,
-                            size: 18,
-                            color: Theme.of(context).colorScheme.onSurface,
+                      if (onAdvancedSearch case final open?)
+                        Tooltip(
+                          message: l10n.advancedSearchOpen,
+                          child: IconButton(
+                            key: const Key('advanced-search'),
+                            onPressed: open,
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(
+                              Icons.tune,
+                              size: 18,
+                              color: Theme.of(context).colorScheme.onSurface,
+                            ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -10905,6 +10966,129 @@ class MessageSizeBadge extends StatelessWidget {
                 : palette.mutedText,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The choice of where to search, joined to the left of the search field.
+class SearchScopeButton extends StatelessWidget {
+  const SearchScopeButton({
+    super.key,
+    required this.scope,
+    required this.onSelected,
+    this.compact = false,
+  });
+
+  final SearchScope scope;
+  final ValueChanged<SearchScope> onSelected;
+
+  /// Shows only the symbol of the scope; its tooltip names it.
+  final bool compact;
+
+  static String label(AppLocalizations l10n, SearchScope scope) =>
+      switch (scope) {
+        SearchScope.currentFolder => l10n.searchScopeCurrentFolder,
+        SearchScope.subfolders => l10n.searchScopeSubfolders,
+        SearchScope.currentMailbox => l10n.searchScopeCurrentMailbox,
+        SearchScope.allMailboxes => l10n.searchScopeAllMailboxes,
+      };
+
+  static String description(AppLocalizations l10n, SearchScope scope) =>
+      switch (scope) {
+        SearchScope.currentFolder => l10n.searchScopeCurrentFolderHint,
+        SearchScope.subfolders => l10n.searchScopeSubfoldersHint,
+        SearchScope.currentMailbox => l10n.searchScopeCurrentMailboxHint,
+        SearchScope.allMailboxes => l10n.searchScopeAllMailboxesHint,
+      };
+
+  static IconData icon(SearchScope scope) => switch (scope) {
+    SearchScope.currentFolder => Icons.folder_outlined,
+    SearchScope.subfolders => Icons.account_tree_outlined,
+    SearchScope.currentMailbox => Icons.inbox_outlined,
+    SearchScope.allMailboxes => Icons.all_inbox_outlined,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final palette = MaicentaPalette.of(context);
+    final colors = Theme.of(context).colorScheme;
+    return PopupMenuButton<SearchScope>(
+      key: const Key('search-scope'),
+      tooltip: l10n.searchScopeTooltip(label(l10n, scope)),
+      initialValue: scope,
+      onSelected: onSelected,
+      position: PopupMenuPosition.under,
+      itemBuilder: (context) => [
+        for (final option in SearchScope.values)
+          PopupMenuItem(
+            key: Key('search-scope-${option.name}'),
+            value: option,
+            child: Row(
+              children: [
+                Icon(icon(option), size: 18),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(label(l10n, option)),
+                      Text(
+                        description(l10n, option),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: palette.mutedText,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                AnimatedOpacity(
+                  opacity: option == scope ? 1 : 0,
+                  duration: const Duration(milliseconds: 150),
+                  child: const Icon(
+                    Icons.check,
+                    size: 16,
+                    color: MaicentaApp.primaryBlue,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+      child: Container(
+        height: 31,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: palette.input,
+          border: Border(
+            top: BorderSide(color: palette.border),
+            bottom: BorderSide(color: palette.border),
+            left: BorderSide(color: palette.border),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon(scope), size: 15, color: colors.onSurface),
+            if (!compact) ...[
+              const SizedBox(width: 6),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 150),
+                child: Text(
+                  label(l10n, scope),
+                  key: ValueKey(scope),
+                  style: TextStyle(fontSize: 12, color: colors.onSurface),
+                ),
+              ),
+            ],
+            const SizedBox(width: 2),
+            Icon(Icons.arrow_drop_down, size: 18, color: colors.onSurface),
+          ],
         ),
       ),
     );

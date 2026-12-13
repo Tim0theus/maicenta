@@ -35,7 +35,8 @@ Future<WorkspaceSnapshot> openWorkspace({required String databasePath}) =>
 /// `newest_first` is true; `limit` keeps the first results of that order.
 /// Filters in `query`, such as `von:` or `ab:`, narrow the results; see
 /// [`SearchQuery`]. Their dates are days of a calendar `utc_offset_minutes`
-/// ahead of UTC.
+/// ahead of UTC. A non-empty `mailbox_ids` keeps the search to those
+/// folders: where the user chose to search.
 ///
 /// # Errors
 ///
@@ -48,6 +49,7 @@ Future<List<MessageDto>> searchProfileMessages({
   required bool newestFirst,
   required int utcOffsetMinutes,
   required int limit,
+  required List<String> mailboxIds,
 }) => RustLib.instance.api.crateApiWorkspaceSearchProfileMessages(
   databasePath: databasePath,
   query: query,
@@ -55,6 +57,7 @@ Future<List<MessageDto>> searchProfileMessages({
   newestFirst: newestFirst,
   utcOffsetMinutes: utcOffsetMinutes,
   limit: limit,
+  mailboxIds: mailboxIds,
 );
 
 /// Loads every cached message of the conversation `message_id` belongs to,

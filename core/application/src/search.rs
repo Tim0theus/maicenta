@@ -26,6 +26,9 @@ pub struct SearchQuery {
     pub since_ms: Option<i64>,
     /// Only mail received before this time: the end of the `bis:` day.
     pub until_ms: Option<i64>,
+    /// Only mail in these mailboxes, all mail when empty. Set by where the
+    /// user searches, not by the words of the search; alone it finds nothing.
+    pub mailbox_ids: Vec<String>,
 }
 
 impl SearchQuery {
@@ -182,6 +185,7 @@ mod tests {
                 has_attachments: true,
                 since_ms: None,
                 until_ms: None,
+                mailbox_ids: Vec::new(),
             }
         );
         assert_eq!(
