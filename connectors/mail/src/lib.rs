@@ -10,7 +10,7 @@ use std::{
 use async_imap::{
     Client, Session,
     extensions::idle::IdleResponse,
-    imap_proto::types::{
+    imap_proto::{
         BodyContentCommon, BodyContentSinglePart, BodyStructure, ContentEncoding,
         Response as ImapResponse, SectionPath,
     },
@@ -77,6 +77,28 @@ pub enum ConnectorError {
     Message(String),
     #[error("legacy operating-system credential store failed: {0}")]
     CredentialStore(String),
+}
+
+/// A protocol error of the IMAP client, short enough to show. A response
+/// the client cannot read comes with the whole response, which can hold a
+/// complete mail header; only the reason is kept.
+fn protocol_error(error: impl std::fmt::Display) -> ConnectorError {
+    const MAX_CHARS: usize = 300;
+    let text = error.to_string();
+    let text = match text.split_once(" during parsing of ") {
+        Some((reason, _)) => {
+            let reason = reason
+                .split_once("input: [")
+                .map_or(reason, |(start, _)| start.trim_end_matches(['(', ' ']));
+            format!("the server sent a response that could not be read ({reason})")
+        }
+        None => text,
+    };
+    let mut short = text.chars().take(MAX_CHARS).collect::<String>();
+    if short.len() < text.len() {
+        short.push('…');
+    }
+    ConnectorError::Protocol(short)
 }
 
 /// Authentication material supplied by the encrypted profile vault.
@@ -505,17 +527,11 @@ async fn test_account_inner(
     match account.imap_security {
         TransportSecurity::Tls => {
             let mut session = login_imap_tls(account, credential).await?;
-            session
-                .logout()
-                .await
-                .map_err(|error| ConnectorError::Protocol(error.to_string()))?;
+            session.logout().await.map_err(protocol_error)?;
         }
         TransportSecurity::StartTls => {
             let mut session = login_imap_starttls(account, credential).await?;
-            session
-                .logout()
-                .await
-                .map_err(|error| ConnectorError::Protocol(error.to_string()))?;
+            session.logout().await.map_err(protocol_error)?;
         }
     }
 
@@ -712,10 +728,7 @@ async fn wait_for_mailbox_change_in_session<T>(
 where
     T: AsyncRead + AsyncWrite + Unpin + Debug + Send,
 {
-    let capabilities = session
-        .capabilities()
-        .await
-        .map_err(|error| ConnectorError::Protocol(error.to_string()))?;
+    let capabilities = session.capabilities().await.map_err(protocol_error)?;
     let idle_supported = capabilities.has_str("IDLE");
     let qresync_advertised = capabilities.has_str("QRESYNC");
     let qresync_supported = qresync_advertised
@@ -734,20 +747,15 @@ where
     session
         .select(remote_mailbox)
         .await
-        .map_err(|error| ConnectorError::Protocol(error.to_string()))?;
+        .map_err(protocol_error)?;
     let mut idle = session.idle();
-    idle.init()
-        .await
-        .map_err(|error| ConnectorError::Protocol(error.to_string()))?;
+    idle.init().await.map_err(protocol_error)?;
     let response = {
         let (wait, _interrupt) = idle.wait_with_timeout(timeout);
         wait.await
             .map_err(|error| ConnectorError::Connection(error.to_string()))?
     };
-    let mut session = idle
-        .done()
-        .await
-        .map_err(|error| ConnectorError::Protocol(error.to_string()))?;
+    let mut session = idle.done().await.map_err(protocol_error)?;
     let _ = session.logout().await;
     Ok(IdleWaitResult {
         idle_supported,
@@ -768,7 +776,7 @@ where
     let selected = session
         .select(remote_mailbox)
         .await
-        .map_err(|error| ConnectorError::Protocol(error.to_string()))?;
+        .map_err(protocol_error)?;
     if selected.uid_validity.unwrap_or_default() != uid_validity {
         return Err(ConnectorError::Protocol(
             "UIDVALIDITY changed; the catalogued message is stale".into(),
@@ -844,7 +852,7 @@ where
     let selected = session
         .select(remote_mailbox)
         .await
-        .map_err(|error| ConnectorError::Protocol(error.to_string()))?;
+        .map_err(protocol_error)?;
     if selected.uid_validity.unwrap_or_default() != uid_validity {
         return Err(ConnectorError::Protocol(
             "mailbox UIDVALIDITY changed; synchronize before downloading the attachment".into(),
@@ -859,11 +867,11 @@ where
             ),
         )
         .await
-        .map_err(|error| ConnectorError::Protocol(error.to_string()))?;
+        .map_err(protocol_error)?;
     let fetched = stream
         .try_collect::<Vec<_>>()
         .await
-        .map_err(|error| ConnectorError::Protocol(error.to_string()))?;
+        .map_err(protocol_error)?;
     let bytes = fetched
         .iter()
         .find(|message| message.uid == Some(uid))
@@ -978,7 +986,7 @@ where
     let has_uid_plus = session
         .capabilities()
         .await
-        .map_err(|error| ConnectorError::Protocol(error.to_string()))?
+        .map_err(protocol_error)?
         .has_str("UIDPLUS");
     let mut report = PurgeReport::default();
     for purge in purges {
@@ -1109,10 +1117,7 @@ async fn delete_in_session<T>(
 where
     T: AsyncRead + AsyncWrite + Unpin + Debug + Send,
 {
-    let capabilities = session
-        .capabilities()
-        .await
-        .map_err(|error| ConnectorError::Protocol(error.to_string()))?;
+    let capabilities = session.capabilities().await.map_err(protocol_error)?;
     if !capabilities.iter().any(|capability| {
         matches!(capability, Capability::Atom(name)
             if name.eq_ignore_ascii_case("UIDPLUS") || name.eq_ignore_ascii_case("IMAP4rev2"))
@@ -1314,7 +1319,7 @@ pub async fn send_message(
     )
     .await
     .map_err(|_| ConnectorError::Connection("SMTP delivery timed out".into()))?
-    .map_err(|error| ConnectorError::Protocol(error.to_string()))
+    .map_err(protocol_error)
 }
 
 /// Whether the provider files a copy of every SMTP submission in the sent
@@ -1396,7 +1401,7 @@ where
     session
         .append(mailbox, Some(r"(\Seen)"), None, message)
         .await
-        .map_err(|error| ConnectorError::Protocol(error.to_string()))
+        .map_err(protocol_error)
 }
 
 /// Creates a globally unique `Message-ID` in the sender's domain.
@@ -1680,7 +1685,7 @@ async fn login_imap_starttls(
     client
         .run_command_and_check_ok("STARTTLS", None)
         .await
-        .map_err(|error| ConnectorError::Protocol(error.to_string()))?;
+        .map_err(protocol_error)?;
     let stream = client.into_inner();
     let tls = TlsConnector::new()
         .connect(&account.imap_host, stream)
@@ -1752,11 +1757,11 @@ where
     let mailbox_stream = session
         .list(None, Some("*"))
         .await
-        .map_err(|error| ConnectorError::Protocol(error.to_string()))?;
+        .map_err(protocol_error)?;
     let names = mailbox_stream
         .try_collect::<Vec<_>>()
         .await
-        .map_err(|error| ConnectorError::Protocol(error.to_string()))?;
+        .map_err(protocol_error)?;
     let subscribed_names = match session.lsub(None, Some("*")).await {
         Ok(stream) => match stream.try_collect::<Vec<_>>().await {
             Ok(names) => names
@@ -1861,10 +1866,7 @@ async fn apply_drafts_in_session<T>(
 where
     T: AsyncRead + AsyncWrite + Unpin + Debug + Send,
 {
-    let capabilities = session
-        .capabilities()
-        .await
-        .map_err(|error| ConnectorError::Protocol(error.to_string()))?;
+    let capabilities = session.capabilities().await.map_err(protocol_error)?;
     let has_uid_plus = capabilities.has_str("UIDPLUS");
     let mut report = DraftOperationReport {
         applied: Vec::new(),
@@ -2006,10 +2008,7 @@ async fn apply_mutations_in_session<T>(
 where
     T: AsyncRead + AsyncWrite + Unpin + Debug + Send,
 {
-    let capabilities = session
-        .capabilities()
-        .await
-        .map_err(|error| ConnectorError::Protocol(error.to_string()))?;
+    let capabilities = session.capabilities().await.map_err(protocol_error)?;
     let move_strategy = safe_move_strategy(
         capabilities.has_str("MOVE"),
         capabilities.has_str("UIDPLUS"),
@@ -2147,10 +2146,10 @@ where
         let fetched = session
             .uid_fetch(sequence, "(UID FLAGS RFC822.SIZE)")
             .await
-            .map_err(|error| ConnectorError::Protocol(error.to_string()))?
+            .map_err(protocol_error)?
             .try_collect::<Vec<_>>()
             .await
-            .map_err(|error| ConnectorError::Protocol(error.to_string()))?;
+            .map_err(protocol_error)?;
         for message in fetched {
             let Some(uid) = message.uid else {
                 continue;
@@ -2293,10 +2292,10 @@ where
     let fetched = session
         .uid_fetch("1:*", format!("(UID FLAGS MODSEQ) {modifier}"))
         .await
-        .map_err(|error| ConnectorError::Protocol(error.to_string()))?
+        .map_err(protocol_error)?
         .try_collect::<Vec<_>>()
         .await
-        .map_err(|error| ConnectorError::Protocol(error.to_string()))?;
+        .map_err(protocol_error)?;
     let updates = fetched
         .into_iter()
         .filter_map(|message| {
@@ -2397,10 +2396,7 @@ where
             return Ok(selected);
         }
     }
-    session
-        .select(mailbox_name)
-        .await
-        .map_err(|error| ConnectorError::Protocol(error.to_string()))
+    session.select(mailbox_name).await.map_err(protocol_error)
 }
 
 async fn fetch_sync_uids<T>(
@@ -2412,10 +2408,7 @@ where
 {
     let (searched, full_reconcile) = match plan {
         MailboxSyncPlan::Full => (
-            session
-                .uid_search("ALL")
-                .await
-                .map_err(|error| ConnectorError::Protocol(error.to_string()))?,
+            session.uid_search("ALL").await.map_err(protocol_error)?,
             true,
         ),
         MailboxSyncPlan::Delta {
@@ -2425,7 +2418,7 @@ where
             session
                 .uid_search(format!("UID {first_uid}:{last_uid}"))
                 .await
-                .map_err(|error| ConnectorError::Protocol(error.to_string()))?,
+                .map_err(protocol_error)?,
             false,
         ),
         MailboxSyncPlan::Delta { .. } => return Ok((Vec::new(), false)),
@@ -2771,10 +2764,10 @@ where
             ),
         )
         .await
-        .map_err(|error| ConnectorError::Protocol(error.to_string()))?
+        .map_err(protocol_error)?
         .try_collect::<Vec<_>>()
         .await
-        .map_err(|error| ConnectorError::Protocol(error.to_string()))?;
+        .map_err(protocol_error)?;
     Ok(fetched
         .into_iter()
         .filter_map(|message| {
@@ -3475,10 +3468,7 @@ mod tests {
 
     use async_imap::{
         Client,
-        imap_proto::{
-            parser::parse_response,
-            types::{AttributeValue, NameAttribute, Response},
-        },
+        imap_proto::{AttributeValue, NameAttribute, Response},
     };
     use maicenta_domain::{
         AccountId, MailAccount, MailAddress, MailProvider, MailboxRole, TransportSecurity,
@@ -3492,7 +3482,7 @@ mod tests {
         build_content_message, build_draft_message, build_message, delete_in_session,
         draft_message_id, filter_known_vanished_uids, is_message_id, mailbox_role,
         mailbox_sync_plan, mailbox_sync_priority, new_message_id, ordered_mailboxes_for_sync,
-        plan_incremental_mailbox_work, remote_attachments_from_bodystructure,
+        plan_incremental_mailbox_work, protocol_error, remote_attachments_from_bodystructure,
         renderable_parts_from_bodystructure, safe_move_strategy, select_incremental_uids,
         stable_remote_key, validated_section_path,
     };
@@ -3639,7 +3629,7 @@ mod tests {
     #[test]
     fn extracts_downloadable_parts_and_section_paths_from_bodystructure() {
         let response = b"* 1 FETCH (BODYSTRUCTURE (((\"TEXT\" \"PLAIN\" (\"CHARSET\" \"UTF-8\") NIL NIL \"7BIT\" 20 1 NIL NIL NIL NIL)(\"IMAGE\" \"PNG\" (\"NAME\" \"logo.png\") \"<logo@example.org>\" NIL \"BASE64\" 100 NIL (\"INLINE\" (\"FILENAME\" \"logo.png\")) NIL) \"RELATED\" (\"BOUNDARY\" \"related\") NIL NIL)(\"APPLICATION\" \"PDF\" (\"NAME\" \"report.pdf\") NIL NIL \"BASE64\" 400 NIL (\"ATTACHMENT\" (\"FILENAME\" \"report.pdf\")) NIL) \"MIXED\" (\"BOUNDARY\" \"mixed\") NIL NIL))\r\n";
-        let (_, parsed) = parse_response(response).expect("BODYSTRUCTURE response");
+        let (_, parsed) = Response::parse(response).expect("BODYSTRUCTURE response");
         let Response::Fetch(_, attributes) = parsed else {
             panic!("expected FETCH response");
         };
@@ -3690,6 +3680,58 @@ mod tests {
     }
 
     #[test]
+    fn keeps_unreadable_server_responses_out_of_error_messages() {
+        let header = "X-Envelope-From: <geld-info@gmx.de>\r\n".repeat(200);
+        let error = protocol_error(format!(
+            "io: Error(Error {{ input: [42, 32, 50], code: Char }}) during parsing of \"* 2092 FETCH {header}\""
+        ));
+
+        let message = error.to_string();
+        assert!(message.contains("could not be read"), "{message}");
+        assert!(!message.contains("geld-info"), "{message}");
+        assert!(!message.contains("[42"), "{message}");
+        assert!(message.chars().count() < 400, "{message}");
+        assert!(
+            protocol_error("x".repeat(1000)).to_string().ends_with('…'),
+            "other long errors are cut short"
+        );
+    }
+
+    #[test]
+    fn reads_bodystructures_with_unencoded_umlauts_in_file_names() {
+        // Servers pass file names on as the sender wrote them; older mail
+        // holds raw UTF-8 or Latin-1 there instead of encoded words.
+        for (file_name, expected) in [
+            ("Küche.pdf".as_bytes(), "Küche.pdf"),
+            (b"K\xfcche.pdf".as_slice(), "K\u{fffd}che.pdf"),
+        ] {
+            let mut response = b"* 2092 FETCH (UID 12701 RFC822.SIZE 219288 BODY[HEADER]<0> {11}\r\nSubject: x\n BODYSTRUCTURE ((\"TEXT\" \"PLAIN\" (\"CHARSET\" \"UTF-8\") NIL NIL \"7BIT\" 20 1 NIL NIL NIL NIL)(\"APPLICATION\" \"PDF\" (\"NAME\" \"".to_vec();
+            response.extend_from_slice(file_name);
+            response.extend_from_slice(
+                b"\") NIL NIL \"BASE64\" 400 NIL (\"ATTACHMENT\" (\"FILENAME\" \"",
+            );
+            response.extend_from_slice(file_name);
+            response
+                .extend_from_slice(b"\")) NIL) \"MIXED\" (\"BOUNDARY\" \"mixed\") NIL NIL))\r\n");
+            let (_, parsed) = Response::parse(&response).expect("FETCH with 8-bit file name");
+            let Response::Fetch(_, attributes) = parsed else {
+                panic!("expected FETCH response");
+            };
+            let bodystructure = attributes
+                .iter()
+                .find_map(|attribute| match attribute {
+                    AttributeValue::BodyStructure(value) => Some(value),
+                    _ => None,
+                })
+                .expect("BODYSTRUCTURE");
+
+            let attachments = remote_attachments_from_bodystructure(bodystructure);
+            assert_eq!(attachments.len(), 1);
+            assert_eq!(attachments[0].file_name, expected);
+        }
+    }
+
+    #[test]
     fn rejects_unsafe_imap_section_values() {
         assert_eq!(
             validated_section_path("2.1").expect("section"),
@@ -3707,7 +3749,7 @@ mod tests {
     #[test]
     fn uses_text_section_for_a_single_part_root_attachment() {
         let response = b"* 1 FETCH (BODYSTRUCTURE (\"APPLICATION\" \"PDF\" (\"NAME\" \"root.pdf\") NIL NIL \"BASE64\" 100 NIL (\"ATTACHMENT\" (\"FILENAME\" \"root.pdf\")) NIL))\r\n";
-        let (_, parsed) = parse_response(response).expect("BODYSTRUCTURE response");
+        let (_, parsed) = Response::parse(response).expect("BODYSTRUCTURE response");
         let Response::Fetch(_, attributes) = parsed else {
             panic!("expected FETCH response");
         };
