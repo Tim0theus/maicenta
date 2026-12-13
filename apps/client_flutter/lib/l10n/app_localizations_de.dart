@@ -2122,6 +2122,38 @@ class AppLocalizationsDe extends AppLocalizations {
   String get composeUnsupportedContent => '[Nicht unterstützter Inhalt]';
 
   @override
+  String get composeImageNotSent => 'Bild aus dem Web';
+
+  @override
+  String get composeImageNotSentHint =>
+      'Bilder aus dem Web werden nicht mitgesendet. Kopiere das Bild selbst, um es einzufügen.';
+
+  @override
+  String get composeInsertImage => 'Bild';
+
+  @override
+  String get composeInsertImageConfirm => 'Einfügen';
+
+  @override
+  String get composeImageFiles => 'Bilder';
+
+  @override
+  String get composeImageUnsupported =>
+      'Nur PNG-, JPEG- und GIF-Bilder können in den Text eingefügt werden.';
+
+  @override
+  String get composeImageTooLarge =>
+      'Das Bild ist größer als 10 MiB und wurde nicht eingefügt.';
+
+  @override
+  String get composeTooManyImages =>
+      'Eine Nachricht kann höchstens 20 Bilder im Text enthalten.';
+
+  @override
+  String get composeImagesTooLarge =>
+      'Anhänge und Bilder dürfen zusammen höchstens 18 MiB groß sein.';
+
+  @override
   String get messageWindowNoDisplayableExternalImages =>
       'Die Serverkopie enthält keine darstellbaren externen Bilder.';
 

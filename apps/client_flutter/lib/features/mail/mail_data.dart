@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import '../../l10n/l10n.dart';
 import '../../src/rust/api/mail_rules.dart' as rust_rules;
 import '../../src/rust/api/workspace.dart' as rust;
+import '../compose/compose_images.dart';
 import 'advanced_search.dart';
 import 'mail_rules.dart';
 import '../workspace/german_dates.dart';
@@ -538,6 +539,7 @@ abstract interface class MailDataSource {
     required String editorDeltaJson,
     required bool draft,
     SentMail? sentAs,
+    List<ComposeInlineImage> inlineImages = const [],
   });
 
   /// Every cached message of the conversation [messageId] belongs to,
@@ -672,6 +674,7 @@ abstract interface class MailDataSource {
     required List<String> storedAttachmentIds,
     required bool highImportance,
     MailAnswer? answers,
+    List<ComposeInlineImage> inlineImages = const [],
   });
 }
 
@@ -758,6 +761,7 @@ class DemoMailDataSource implements MailDataSource {
     required String editorDeltaJson,
     required bool draft,
     SentMail? sentAs,
+    List<ComposeInlineImage> inlineImages = const [],
   }) async => message;
 
   @override
@@ -1039,6 +1043,7 @@ class DemoMailDataSource implements MailDataSource {
     required List<String> storedAttachmentIds,
     required bool highImportance,
     MailAnswer? answers,
+    List<ComposeInlineImage> inlineImages = const [],
   }) async => SentMail(
     internetMessageId:
         '<demo.${DateTime.now().microsecondsSinceEpoch}@maicenta.local>',
@@ -1175,6 +1180,7 @@ class RustMailDataSource implements MailDataSource {
     required String editorDeltaJson,
     required bool draft,
     SentMail? sentAs,
+    List<ComposeInlineImage> inlineImages = const [],
   }) async {
     final saved = await rust.saveLocalMessage(
       databasePath: databasePath,
@@ -1207,6 +1213,14 @@ class RustMailDataSource implements MailDataSource {
                 references: sentAs.references,
                 notice: sentAs.notice,
               ),
+        inlineImages: [
+          for (final image in inlineImages)
+            rust.InlineImageInput(
+              contentId: image.contentId,
+              contentType: image.contentType,
+              data: image.bytes,
+            ),
+        ],
       ),
     );
     return _messageData(saved);
@@ -1770,6 +1784,7 @@ class RustMailDataSource implements MailDataSource {
     required List<String> storedAttachmentIds,
     required bool highImportance,
     MailAnswer? answers,
+    List<ComposeInlineImage> inlineImages = const [],
   }) async {
     final sent = await rust.sendAccountMessage(
       databasePath: databasePath,
@@ -1785,6 +1800,14 @@ class RustMailDataSource implements MailDataSource {
         attachmentPaths: attachmentPaths,
         storedAttachmentIds: storedAttachmentIds,
         highImportance: highImportance,
+        inlineImages: [
+          for (final image in inlineImages)
+            rust.InlineImageInput(
+              contentId: image.contentId,
+              contentType: image.contentType,
+              data: image.bytes,
+            ),
+        ],
         answers: answers == null
             ? null
             : rust.AnsweredMessageInput(

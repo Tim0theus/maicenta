@@ -45,7 +45,8 @@ use maicenta_mail_connector::{
 };
 use maicenta_rendering::{
     MessageRenderer, RenderPolicy, RenderedMessage, decode_attachment_part,
-    safe_attachment_file_name, sanitize_composed_html,
+    safe_attachment_file_name, sanitize_composed_html_showing_images,
+    sanitize_composed_html_with_images,
 };
 use maicenta_storage::SqliteMailStore;
 use maicenta_vault::{ProfileVault, stage_archive};
@@ -55,6 +56,12 @@ const DEMO_ACCOUNT_ID: &str = "personal";
 const DEMO_INBOX_ID: &str = "personal.inbox";
 const MAX_OUTGOING_ATTACHMENTS: usize = 10;
 const MAX_OUTGOING_ATTACHMENT_BYTES: u64 = 18 * 1024 * 1024;
+/// Images a composed message may show inside its text. They share the byte
+/// limit of the attachments but not their count.
+const MAX_INLINE_IMAGES: usize = 20;
+const MAX_INLINE_IMAGE_BYTES: usize = 10 * 1024 * 1024;
+/// The editable document of a draft, which holds its images inside.
+const MAX_DRAFT_DOCUMENT_BYTES: usize = 32 * 1024 * 1024;
 const MAX_ON_DEMAND_ATTACHMENT_BYTES: usize = 100 * 1024 * 1024;
 const INITIAL_MESSAGES_PER_MAILBOX: usize = 100;
 /// Older unread or flagged messages the workspace loads per mailbox beyond
@@ -812,6 +819,8 @@ pub struct LocalMessageInput {
     pub has_attachment: bool,
     /// For the local copy of a sent message: what it went out with.
     pub sent_as: Option<SentMessageDto>,
+    /// Images inside the text, shown in the local copy from their data.
+    pub inline_images: Vec<InlineImageInput>,
 }
 
 /// User-supplied calendar event; fields as in [`CalendarEventDto`].
@@ -919,9 +928,21 @@ pub struct OutgoingMessageInput {
     pub html_text: String,
     pub attachment_paths: Vec<String>,
     pub stored_attachment_ids: Vec<String>,
+    /// Images shown inside the HTML text, which refers to each of them as
+    /// `cid:<content_id>`.
+    pub inline_images: Vec<InlineImageInput>,
     pub high_importance: bool,
     /// The message this one replies to or forwards, if any.
     pub answers: Option<AnsweredMessageInput>,
+}
+
+/// A PNG, JPEG, or GIF image placed inside the text of a composed message,
+/// such as a pasted screenshot.
+pub struct InlineImageInput {
+    /// Lowercase `local@domain` identifier the HTML refers to.
+    pub content_id: String,
+    pub content_type: String,
+    pub data: Vec<u8>,
 }
 
 /// The cached message a reply or forward answers.
@@ -1212,6 +1233,7 @@ pub fn save_local_message(
     database_path: String,
     input: LocalMessageInput,
 ) -> Result<MessageDto, String> {
+    let images = inline_image_attachments(input.inline_images)?;
     let database_path = PathBuf::from(database_path);
     let mut store = open_profile_store(&database_path)?;
     let message_id = MessageId::parse(input.id).map_err(|error| error.to_string())?;
@@ -1270,7 +1292,19 @@ pub fn save_local_message(
     let body = MessageBody {
         message_id: message_id.clone(),
         plain_text: Some(input.plain_text),
-        sanitized_html: Some(sanitize_composed_html(&input.html_text)),
+        sanitized_html: Some(sanitize_composed_html_showing_images(
+            &input.html_text,
+            &images
+                .iter()
+                .filter_map(|image| {
+                    Some((
+                        image.content_id.as_deref()?,
+                        image.content_type.as_str(),
+                        image.body.as_slice(),
+                    ))
+                })
+                .collect::<Vec<_>>(),
+        )),
     };
     let recipients = MessageRecipients {
         message_id: message_id.clone(),
@@ -3299,13 +3333,20 @@ pub async fn send_account_message(
     if input.plain_text.len() > 1_000_000 || input.html_text.len() > 2_000_000 {
         return Err("message body exceeds the supported size".into());
     }
-    let sanitized_html = sanitize_composed_html(&input.html_text);
+    let images = inline_image_attachments(input.inline_images)?;
+    let content_ids = images
+        .iter()
+        .filter_map(|image| image.content_id.as_deref())
+        .collect::<Vec<_>>();
+    let sanitized_html = sanitize_composed_html_with_images(&input.html_text, &content_ids);
     let database_path = PathBuf::from(database_path);
     let store = open_profile_store(&database_path)?;
     let mut attachments =
         load_stored_outgoing_attachments(&store, &database_path, &input.stored_attachment_ids)?;
     attachments.extend(load_outgoing_attachments(&input.attachment_paths)?);
     validate_outgoing_attachment_set(&attachments)?;
+    attachments.extend(images);
+    validate_outgoing_byte_total(&attachments)?;
     let account_id = AccountId::parse(input.account_id).map_err(|error| error.to_string())?;
     let account = store
         .list_mail_accounts()
@@ -3514,6 +3555,7 @@ fn load_outgoing_attachments(paths: &[String]) -> Result<Vec<OutgoingAttachment>
             content_type: attachment_content_type(path).into(),
             file_name,
             body,
+            content_id: None,
         });
     }
     Ok(attachments)
@@ -3565,6 +3607,7 @@ pub(crate) fn load_stored_outgoing_attachments(
                 file_name: attachment.file_name,
                 content_type: attachment.content_type,
                 body,
+                content_id: None,
             })
         })
         .collect()
@@ -3586,6 +3629,84 @@ pub(crate) fn validate_outgoing_attachment_set(
     })?;
     if total > MAX_OUTGOING_ATTACHMENT_BYTES {
         return Err("attachments exceed the combined 18 MiB limit".into());
+    }
+    Ok(())
+}
+
+/// Checks the images of a composed message and turns them into inline MIME
+/// parts. Their type is taken from their bytes, so a mislabeled file cannot
+/// pass as an image.
+fn inline_image_attachments(
+    images: Vec<InlineImageInput>,
+) -> Result<Vec<OutgoingAttachment>, String> {
+    if images.len() > MAX_INLINE_IMAGES {
+        return Err(format!(
+            "at most {MAX_INLINE_IMAGES} images are supported in a message"
+        ));
+    }
+    let mut seen = HashSet::new();
+    images
+        .into_iter()
+        .enumerate()
+        .map(|(index, image)| {
+            if !is_inline_content_id(&image.content_id) || !seen.insert(image.content_id.clone()) {
+                return Err("an image has an invalid or repeated content ID".to_owned());
+            }
+            if image.data.len() > MAX_INLINE_IMAGE_BYTES {
+                return Err("an image in the message exceeds 10 MiB".to_owned());
+            }
+            let (content_type, extension) = sniff_inline_image(&image.data).ok_or_else(|| {
+                "only PNG, JPEG, and GIF images can be sent inside the text".to_owned()
+            })?;
+            if !image.content_type.eq_ignore_ascii_case(content_type) {
+                return Err("an image's content type does not match its data".to_owned());
+            }
+            Ok(OutgoingAttachment {
+                file_name: format!("image-{}.{extension}", index + 1),
+                content_type: content_type.to_owned(),
+                body: image.data,
+                content_id: Some(image.content_id),
+            })
+        })
+        .collect()
+}
+
+/// `local@domain` built from lowercase letters, digits, dots, and hyphens.
+fn is_inline_content_id(value: &str) -> bool {
+    let Some((local, domain)) = value.split_once('@') else {
+        return false;
+    };
+    let valid = |part: &str| {
+        !part.is_empty()
+            && part.bytes().all(|byte| {
+                byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'.' || byte == b'-'
+            })
+    };
+    value.len() <= 100 && valid(local) && valid(domain)
+}
+
+fn sniff_inline_image(data: &[u8]) -> Option<(&'static str, &'static str)> {
+    if data.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some(("image/png", "png"))
+    } else if data.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        Some(("image/jpeg", "jpg"))
+    } else if data.starts_with(b"GIF87a") || data.starts_with(b"GIF89a") {
+        Some(("image/gif", "gif"))
+    } else {
+        None
+    }
+}
+
+/// Attachments and inline images together stay below the attachment limit.
+fn validate_outgoing_byte_total(parts: &[OutgoingAttachment]) -> Result<(), String> {
+    let total = parts.iter().try_fold(0_u64, |total, part| {
+        let size = u64::try_from(part.body.len()).map_err(|error| error.to_string())?;
+        total
+            .checked_add(size)
+            .ok_or_else(|| "attachment size overflow".to_owned())
+    })?;
+    if total > MAX_OUTGOING_ATTACHMENT_BYTES {
+        return Err("attachments and images exceed the combined 18 MiB limit".into());
     }
     Ok(())
 }
@@ -3620,7 +3741,7 @@ fn validate_draft_metadata(draft: &LocalDraftMetadata) -> Result<(), String> {
     if draft.to.len() > 20_000 || draft.cc.len() > 20_000 || draft.bcc.len() > 20_000 {
         return Err("draft recipient fields exceed the supported size".into());
     }
-    if draft.editor_delta_json.len() > 2_000_000 {
+    if draft.editor_delta_json.len() > MAX_DRAFT_DOCUMENT_BYTES {
         return Err("editable draft document exceeds the supported size".into());
     }
     Ok(())
@@ -4868,6 +4989,7 @@ fn cache_remote_message(
             file_name: attachment.file_name,
             content_type: attachment.content_type,
             body: attachment.body,
+            content_id: None,
         })
         .collect::<Vec<_>>();
     let previous_attachments = store
@@ -5982,6 +6104,7 @@ mod tests {
             draft: true,
             has_attachment: true,
             sent_as: None,
+            inline_images: Vec::new(),
         }
     }
 
@@ -6155,6 +6278,7 @@ mod tests {
                 draft: true,
                 has_attachment: true,
                 sent_as: None,
+                inline_images: Vec::new(),
             },
         )
         .expect("save composed message");
@@ -6269,6 +6393,7 @@ mod tests {
                 draft: false,
                 has_attachment: false,
                 sent_as: None,
+                inline_images: Vec::new(),
             },
         )
         .expect("save searchable message");
@@ -6659,6 +6784,7 @@ mod tests {
                 draft: false,
                 has_attachment: false,
                 sent_as: Some(sent_as),
+                inline_images: Vec::new(),
             },
         )
         .expect("local copy");
@@ -7597,5 +7723,64 @@ mod reauthentication_tests {
                 "{REAUTHENTICATION_REQUIRED}:account.gmail-1:mail server authentication failed: x"
             )
         );
+    }
+}
+
+#[cfg(test)]
+mod inline_image_tests {
+    use super::{InlineImageInput, MAX_INLINE_IMAGES, inline_image_attachments};
+
+    const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR";
+
+    fn image(content_id: &str, content_type: &str, data: &[u8]) -> InlineImageInput {
+        InlineImageInput {
+            content_id: content_id.to_owned(),
+            content_type: content_type.to_owned(),
+            data: data.to_vec(),
+        }
+    }
+
+    #[test]
+    fn turns_pasted_images_into_inline_parts() {
+        let parts = inline_image_attachments(vec![
+            image("image-1.ab12@maicenta", "image/png", PNG),
+            image(
+                "image-2.cd34@maicenta",
+                "IMAGE/JPEG",
+                &[0xFF, 0xD8, 0xFF, 0xE0],
+            ),
+        ])
+        .expect("valid images");
+
+        assert_eq!(parts.len(), 2);
+        assert_eq!(parts[0].file_name, "image-1.png");
+        assert_eq!(parts[0].content_type, "image/png");
+        assert_eq!(
+            parts[0].content_id.as_deref(),
+            Some("image-1.ab12@maicenta")
+        );
+        assert_eq!(parts[1].file_name, "image-2.jpg");
+        assert_eq!(parts[1].content_type, "image/jpeg");
+    }
+
+    #[test]
+    fn rejects_images_that_could_break_or_disguise_the_message() {
+        for images in [
+            vec![image("no-domain", "image/png", PNG)],
+            vec![image("Upper@maicenta", "image/png", PNG)],
+            vec![image("a b@maicenta", "image/png", PNG)],
+            vec![image("a>@maicenta", "image/png", PNG)],
+            vec![
+                image("same@maicenta", "image/png", PNG),
+                image("same@maicenta", "image/png", PNG),
+            ],
+            vec![image("a@maicenta", "image/jpeg", PNG)],
+            vec![image("a@maicenta", "image/svg+xml", b"<svg></svg>")],
+            (0..=MAX_INLINE_IMAGES)
+                .map(|index| image(&format!("image-{index}@maicenta"), "image/png", PNG))
+                .collect(),
+        ] {
+            assert!(inline_image_attachments(images).is_err());
+        }
     }
 }

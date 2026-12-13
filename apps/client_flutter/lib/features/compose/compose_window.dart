@@ -1,15 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart';
+import 'package:quill_native_bridge/quill_native_bridge.dart';
 
 import '../../app_theme.dart';
 import '../../l10n/l10n.dart';
 import '../workspace/motion.dart';
+import 'compose_images.dart';
 
 const _outlookBlue = Color(0xFF0F6CBD);
 
@@ -55,6 +57,7 @@ class ComposeResult {
     required this.attachments,
     required this.highImportance,
     required this.editorDeltaJson,
+    this.inlineImages = const [],
   });
 
   final ComposeDisposition disposition;
@@ -80,6 +83,9 @@ class ComposeResult {
       .toList(growable: false);
   final bool highImportance;
   final String editorDeltaJson;
+
+  /// Images inside the text that [htmlText] refers to by content ID.
+  final List<ComposeInlineImage> inlineImages;
 
   Future<void> releaseSecurityScopedResources() async {
     for (final attachment in attachments) {
@@ -235,8 +241,75 @@ class _ComposeWindowState extends State<ComposeWindow> {
     editorController = QuillController(
       document: initialDocument(),
       selection: const TextSelection.collapsed(offset: 0),
+      config: QuillControllerConfig(
+        // Marked experimental in flutter_quill 11; the only hook that runs
+        // before pasted HTML turns a copied image into a web address.
+        // ignore: experimental_member_use
+        clipboardConfig: QuillClipboardConfig(
+          // ignore: experimental_member_use
+          onClipboardPaste: _pasteClipboardImage,
+        ),
+      ),
     );
   }
+
+  /// Inserts an image from the clipboard into the text. Copied text, also
+  /// text that comes with a picture of itself as from a spreadsheet, is left
+  /// to the editor's own paste.
+  Future<bool> _pasteClipboardImage() async {
+    final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+    final onlyAddress = RegExp(r'^\s*(https?|file)://\S+\s*$').hasMatch(text);
+    if (text.trim().isNotEmpty && !onlyAddress) return false;
+    final Uint8List? bytes;
+    try {
+      bytes = await readClipboardImage();
+    } on Object {
+      return false;
+    }
+    if (bytes == null || !mounted) return false;
+    insertImage(bytes);
+    return true;
+  }
+
+  /// Places [bytes] as an image at the cursor if the message can take it,
+  /// otherwise says why not.
+  void insertImage(Uint8List bytes) {
+    final contentType = composeImageContentType(bytes);
+    String? problem;
+    final images = composeEmailHtml(
+      editorController.document.toDelta().toJson(),
+    ).images;
+    if (contentType == null) {
+      problem = context.l10n.composeImageUnsupported;
+    } else if (bytes.length > maxComposeImageBytes) {
+      problem = context.l10n.composeImageTooLarge;
+    } else if (images.length >= maxComposeImages) {
+      problem = context.l10n.composeTooManyImages;
+    } else if (_attachedBytes() + _imageBytes(images) + bytes.length >
+        maxComposeTotalBytes) {
+      problem = context.l10n.composeImagesTooLarge;
+    }
+    if (problem != null) {
+      setState(() => validationMessage = problem);
+      return;
+    }
+    final selection = editorController.selection;
+    final index = selection.isValid ? selection.start : 0;
+    final length = selection.isValid ? selection.end - selection.start : 0;
+    editorController.replaceText(
+      index,
+      length,
+      BlockEmbed.image(composeImageDataUri(contentType!, bytes)),
+      TextSelection.collapsed(offset: index + 1),
+    );
+    if (validationMessage != null) setState(() => validationMessage = null);
+  }
+
+  int _attachedBytes() =>
+      attachments.fold<int>(0, (sum, item) => sum + item.size);
+
+  static int _imageBytes(List<ComposeInlineImage> images) =>
+      images.fold<int>(0, (sum, image) => sum + image.bytes.length);
 
   Document initialDocument() {
     if (widget.initialEditorDeltaJson.isNotEmpty) {
@@ -348,6 +421,7 @@ class _ComposeWindowState extends State<ComposeWindow> {
                         padding: const EdgeInsets.fromLTRB(22, 20, 28, 24),
                         placeholder: context.l10n.composeEditorPlaceholder,
                         expands: true,
+                        embedBuilders: const [ComposeImageEmbedBuilder()],
                       ),
                     ),
                   ),
@@ -603,6 +677,12 @@ class _ComposeWindowState extends State<ComposeWindow> {
                   onTap: () => attachFiles(),
                 ),
                 _ComposeCommand(
+                  key: const Key('compose-insert-image'),
+                  icon: Icons.image_outlined,
+                  label: l10n.composeInsertImage,
+                  onTap: () => pickImage(),
+                ),
+                _ComposeCommand(
                   key: const Key('compose-signature'),
                   icon: Icons.badge_outlined,
                   label: l10n.composeSignature,
@@ -769,6 +849,55 @@ class _ComposeWindowState extends State<ComposeWindow> {
     await _addAttachmentFiles(selected);
   }
 
+  /// Lets the user choose a picture file and places it in the text.
+  Future<void> pickImage() async {
+    final XFile? file;
+    try {
+      file = await openFile(
+        acceptedTypeGroups: [
+          XTypeGroup(
+            label: context.l10n.composeImageFiles,
+            extensions: const ['png', 'jpg', 'jpeg', 'gif'],
+            mimeTypes: const ['image/png', 'image/jpeg', 'image/gif'],
+            uniformTypeIdentifiers: const [
+              'public.png',
+              'public.jpeg',
+              'com.compuserve.gif',
+            ],
+          ),
+        ],
+        confirmButtonText: context.l10n.composeInsertImageConfirm,
+      );
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(
+        () =>
+            validationMessage = context.l10n.composeFilePickerFailed('$error'),
+      );
+      return;
+    }
+    if (file == null || !mounted) return;
+    try {
+      if (await file.length() > maxComposeImageBytes) {
+        if (!mounted) return;
+        setState(() => validationMessage = context.l10n.composeImageTooLarge);
+        return;
+      }
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      insertImage(bytes);
+      editorFocus.requestFocus();
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(
+        () => validationMessage = context.l10n.composeFileUnreadable(
+          file!.name,
+          '$error',
+        ),
+      );
+    }
+  }
+
   Future<void> _acceptDroppedFiles(List<DropItem> droppedItems) async {
     final files = droppedItems.whereType<DropItemFile>().toList();
     if (files.length != droppedItems.length && mounted) {
@@ -810,7 +939,11 @@ class _ComposeWindowState extends State<ComposeWindow> {
   }) async {
     final additions = <ComposeAttachment>[];
     final acceptedPaths = <String>{};
-    var totalSize = attachments.fold<int>(0, (sum, item) => sum + item.size);
+    var totalSize =
+        _attachedBytes() +
+        _imageBytes(
+          composeEmailHtml(editorController.document.toDelta().toJson()).images,
+        );
     for (final file in selected) {
       if (attachments.any((attachment) => attachment.path == file.path) ||
           additions.any((attachment) => attachment.path == file.path)) {
@@ -835,7 +968,7 @@ class _ComposeWindowState extends State<ComposeWindow> {
         );
         continue;
       }
-      if (totalSize + size > 18 * 1024 * 1024) {
+      if (totalSize + size > maxComposeTotalBytes) {
         if (!mounted) return acceptedPaths;
         setState(
           () => validationMessage = context.l10n.composeAttachmentsTooLarge,
@@ -899,6 +1032,8 @@ class _ComposeWindowState extends State<ComposeWindow> {
 
   ComposeResult composeResult(ComposeDisposition disposition) {
     handedOffSecurityScopes = true;
+    final delta = editorController.document.toDelta().toJson();
+    final email = composeEmailHtml(delta);
     return ComposeResult(
       disposition: disposition,
       accountId: selectedAccountId,
@@ -909,13 +1044,12 @@ class _ComposeWindowState extends State<ComposeWindow> {
       subject: subjectController.text.trim().isEmpty
           ? context.l10n.composeNoSubject
           : subjectController.text.trim(),
-      plainText: editorController.document.toPlainText().trim(),
-      htmlText: quillDeltaToEmailHtml(
-        editorController.document.toDelta().toJson(),
-      ),
+      plainText: composePlainText(editorController.document),
+      htmlText: email.html,
       attachments: List.unmodifiable(attachments),
       highImportance: highImportance,
-      editorDeltaJson: jsonEncode(editorController.document.toDelta().toJson()),
+      editorDeltaJson: jsonEncode(delta),
+      inlineImages: email.images,
     );
   }
 
@@ -1302,16 +1436,63 @@ String formatFileSize(int bytes) {
   return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 }
 
+/// Reads the image on the clipboard; replaced in tests.
+@visibleForTesting
+Future<Uint8List?> Function() readClipboardImage = () async {
+  final bridge = QuillNativeBridge();
+  if (!await bridge.isSupported(QuillNativeBridgeFeature.getClipboardImage)) {
+    return null;
+  }
+  return bridge.getClipboardImage();
+};
+
+/// Attachments and images inside the text of one message together.
+const maxComposeTotalBytes = 18 * 1024 * 1024;
+
+/// The text of [document] without the placeholders of its images.
+String composePlainText(Document document) => document
+    .toPlainText()
+    .replaceAll(Embed.kObjectReplacementCharacter, '')
+    .trim();
+
 /// Converts the subset of Quill Delta supported by the visible composer
 /// toolbar into conservative email HTML. The Rust core sanitizes this result
 /// again before local persistence or SMTP delivery.
-String quillDeltaToEmailHtml(List<Map<String, dynamic>> operations) {
+String quillDeltaToEmailHtml(List<Map<String, dynamic>> operations) =>
+    composeEmailHtml(operations).html;
+
+/// Like [quillDeltaToEmailHtml], also giving the images inside the text: the
+/// HTML refers to them by content ID, to be sent along with it. An image the
+/// composer does not hold itself, as one from pasted web content, is left
+/// out.
+({String html, List<ComposeInlineImage> images}) composeEmailHtml(
+  List<Map<String, dynamic>> operations,
+) {
   final output = StringBuffer();
   final line = StringBuffer();
+  final images = <String, ComposeInlineImage>{};
 
   for (final operation in operations) {
     final inserted = operation['insert'];
     final attributes = _deltaAttributes(operation['attributes']);
+    if (inserted is Map && inserted.containsKey(BlockEmbed.imageType)) {
+      final source = '${inserted[BlockEmbed.imageType]}';
+      final decoded = decodeComposeImage(source);
+      if (decoded == null) continue;
+      final image = images.putIfAbsent(
+        source,
+        () => ComposeInlineImage(
+          contentId: composeImageContentId(images.length + 1, decoded.bytes),
+          contentType: decoded.type,
+          bytes: decoded.bytes,
+        ),
+      );
+      line.write(
+        '<img src="cid:${image.contentId}" alt="" '
+        'style="max-width:100%;height:auto">',
+      );
+      continue;
+    }
     if (inserted is! String) {
       line.write(
         '<span>${_escapeHtml(appL10n.composeUnsupportedContent)}</span>',
@@ -1334,10 +1515,12 @@ String quillDeltaToEmailHtml(List<Map<String, dynamic>> operations) {
     _writeEmailLine(output, line.toString(), const {});
   }
 
-  return '<!doctype html><html><head><meta charset="utf-8">'
+  final html =
+      '<!doctype html><html><head><meta charset="utf-8">'
       '<meta name="viewport" content="width=device-width,initial-scale=1">'
       '</head><body style="margin:0;padding:16px;font-family:Arial,sans-serif;'
       'font-size:14px;line-height:1.5;color:#242424">$output</body></html>';
+  return (html: html, images: List.unmodifiable(images.values));
 }
 
 Map<String, dynamic> _deltaAttributes(Object? value) {

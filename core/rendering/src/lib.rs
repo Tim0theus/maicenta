@@ -359,13 +359,69 @@ pub fn safe_attachment_file_name(
 /// through crafted bridge input.
 #[must_use]
 pub fn sanitize_composed_html(html: &str) -> String {
+    sanitize_composed_html_with_images(html, &[])
+}
+
+/// Like [`sanitize_composed_html`], but keeps `<img src="cid:…">` references
+/// to `content_ids`: the images the composer sends inside the message.
+/// References to any other content ID are removed as before.
+#[must_use]
+pub fn sanitize_composed_html_with_images(html: &str, content_ids: &[&str]) -> String {
+    let images = content_ids
+        .iter()
+        .filter_map(|content_id| normalize_content_id(content_id))
+        .map(|content_id| {
+            let url = format!(
+                "cid:{}",
+                utf8_percent_encode(&content_id, CONTENT_ID_URL_ESCAPES)
+            );
+            (content_id, url)
+        })
+        .collect::<HashMap<_, _>>();
     sanitize_html(
         html,
         RenderPolicy::default(),
         Arc::new(AtomicUsize::new(0)),
-        Arc::new(HashMap::new()),
+        Arc::new(images),
     )
 }
+
+/// Like [`sanitize_composed_html`], but shows the images sent inside the
+/// message from their data, as the viewer shows those of a received message:
+/// for the local copy of a sent message or draft. Each image is given as its
+/// content ID, content type, and bytes; one beyond the limits of the viewer
+/// is left out.
+#[must_use]
+pub fn sanitize_composed_html_showing_images(html: &str, images: &[(&str, &str, &[u8])]) -> String {
+    let mut total_bytes = 0;
+    let images = images
+        .iter()
+        .take(MAX_INLINE_IMAGES)
+        .filter_map(|(content_id, content_type, body)| {
+            let content_id = normalize_content_id(content_id)?;
+            let content_type = content_type.to_ascii_lowercase();
+            let url = inline_image_data_uri(&content_type, body, &mut total_bytes)?;
+            Some((content_id, url))
+        })
+        .collect::<HashMap<_, _>>();
+    sanitize_html(
+        html,
+        RenderPolicy::default(),
+        Arc::new(AtomicUsize::new(0)),
+        Arc::new(images),
+    )
+}
+
+/// Characters a content ID cannot keep unescaped in a `cid:` URL.
+const CONTENT_ID_URL_ESCAPES: &percent_encoding::AsciiSet = &percent_encoding::CONTROLS
+    .add(b' ')
+    .add(b'"')
+    .add(b'%')
+    .add(b'<')
+    .add(b'>')
+    .add(b'\'')
+    .add(b'#')
+    .add(b'?');
 
 fn sanitize_html(
     html: &str,
@@ -485,24 +541,32 @@ fn extract_inline_image_data_uris(message: &mail_parser::Message<'_>) -> HashMap
             continue;
         };
         let content_type = normalized_attachment_content_type(part);
-        let body = part.contents();
-        if body.len() > MAX_INLINE_IMAGE_BYTES
-            || body.len() > MAX_INLINE_IMAGE_TOTAL_BYTES.saturating_sub(total_bytes)
-            || !has_safe_raster_dimensions(&content_type, body)
-        {
-            continue;
+        if let Some(url) = inline_image_data_uri(&content_type, part.contents(), &mut total_bytes) {
+            result.insert(content_id, url);
         }
-        total_bytes += body.len();
-        result.insert(
-            content_id,
-            format!(
-                "data:{content_type};base64,{}",
-                BASE64_STANDARD.encode(body)
-            ),
-        );
     }
 
     result
+}
+
+/// The `data:` URL an inline image is shown from, if it stays within the
+/// limits on size and dimensions; `total_bytes` sums up the images shown.
+fn inline_image_data_uri(
+    content_type: &str,
+    body: &[u8],
+    total_bytes: &mut usize,
+) -> Option<String> {
+    if body.len() > MAX_INLINE_IMAGE_BYTES
+        || body.len() > MAX_INLINE_IMAGE_TOTAL_BYTES.saturating_sub(*total_bytes)
+        || !has_safe_raster_dimensions(content_type, body)
+    {
+        return None;
+    }
+    *total_bytes += body.len();
+    Some(format!(
+        "data:{content_type};base64,{}",
+        BASE64_STANDARD.encode(body)
+    ))
 }
 
 fn is_inline_mime_resource(part: &mail_parser::MessagePart<'_>) -> bool {
@@ -630,7 +694,8 @@ mod tests {
     use super::{
         AttachmentDecodeError, BLOCKED_REMOTE_IMAGE_SCHEME, MAX_CACHED_ATTACHMENTS,
         MessageRenderer, RenderError, RenderPolicy, decode_attachment_part,
-        has_safe_raster_dimensions, sanitize_composed_html, without_panics,
+        has_safe_raster_dimensions, sanitize_composed_html, sanitize_composed_html_showing_images,
+        sanitize_composed_html_with_images, without_panics,
     };
 
     #[test]
@@ -884,6 +949,45 @@ iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAA
         assert!(!html.contains("script"));
         assert!(!html.contains("javascript:"));
         assert!(!html.contains("data:image"));
+    }
+
+    #[test]
+    fn keeps_references_to_the_images_sent_with_a_composed_message() {
+        let html = sanitize_composed_html_with_images(
+            r#"<p><img src="cid:image-1.ab12@maicenta" alt=""><img src="cid:other@example.org"><img src="https://tracker.example/pixel.png"></p>"#,
+            &["image-1.ab12@maicenta"],
+        );
+
+        assert!(
+            html.contains(r#"src="cid:image-1.ab12@maicenta""#),
+            "{html}"
+        );
+        assert!(!html.contains("other@example.org"), "{html}");
+        assert!(!html.contains("https://tracker.example"), "{html}");
+        assert!(
+            !sanitize_composed_html(r#"<img src="cid:image-1.ab12@maicenta">"#).contains("cid:"),
+            "without the image, its reference goes"
+        );
+    }
+
+    #[test]
+    fn shows_the_images_of_a_composed_message_from_their_data() {
+        let png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x02\0\0\0\x01";
+        let html = sanitize_composed_html_showing_images(
+            r#"<p><img src="cid:image-1.ab12@maicenta" alt=""><img src="cid:image-2.cd34@maicenta"></p>"#,
+            &[
+                ("image-1.ab12@maicenta", "image/png", png),
+                ("image-2.cd34@maicenta", "image/png", b"not a png"),
+            ],
+        );
+
+        assert!(
+            html.contains(r#"src="data:image/png;base64,iVBORw0KGgo"#),
+            "{html}"
+        );
+        assert!(!html.contains("cid:"), "{html}");
+        assert_eq!(html.matches("<img").count(), 2, "{html}");
+        assert_eq!(html.matches("src=").count(), 1, "{html}");
     }
 
     #[test]

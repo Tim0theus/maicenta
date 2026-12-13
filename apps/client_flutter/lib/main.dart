@@ -1587,6 +1587,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
               storedAttachmentIds: result.storedAttachmentIds,
               highImportance: result.highImportance,
               answers: answers,
+              inlineImages: result.inlineImages,
             );
             sentThroughSmtp = true;
           } on Object catch (error) {
@@ -1655,6 +1656,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           editorDeltaJson: result.editorDeltaJson,
           draft: effectiveDisposition == ComposeDisposition.draft,
           sentAs: sent,
+          inlineImages: result.inlineImages,
         );
       } on Object catch (error) {
         showPersistenceError(error);
