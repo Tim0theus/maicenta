@@ -7,33 +7,7 @@ section of the tagged version into the GitHub Release notes.
 
 ## [Unreleased]
 
-### Added
-
-- Images can be placed in the text of a new message: pasted from the
-  clipboard or chosen with "Bild" on the "Einfügen" tab. PNG, JPEG, and GIF
-  images of up to 10 MiB, at most 20 in a message, travel inside the
-  message and count toward the 18 MiB limit of its attachments. Drafts
-  keep them, and the local copy of a sent message shows them.
-- A choice next to the search field sets where mail is searched: the
-  current folder, the current folder with its subfolders, the current
-  mailbox with all folders of its account, or all mailboxes. All Inboxes
-  searches the inboxes it shows; a search follows when another folder is
-  selected.
-
-### Fixed
-
-- A mail whose attachment names hold umlauts the sender did not encode,
-  common in older mail, no longer stops the synchronization of its whole
-  account with an unreadable server response. Such an error is now shown
-  as a short reason instead of the raw bytes of the response.
-
-### Known limitations
-
-- On Windows an image cannot be pasted from the clipboard yet; "Bild" on
-  the "Einfügen" tab inserts it from a file instead. Drafts filed on the
-  server hold the images in their text, which not every mail program shows.
-
-## [0.1.0-beta.2] - 2026-12-13
+## [0.1.0-beta.2] - 2026-12-14
 
 Second public beta. Calendar, tasks, and contacts become full modules
 with reminders, recurring appointments, CalDAV/CardDAV, and Microsoft
@@ -198,6 +172,16 @@ an English interface; Windows and Linux builds update themselves.
   (Ctrl+N, Ctrl+R, Ctrl+Shift+R, Ctrl+F, Del, Insert, F9). The ribbon
   tooltips name them. Delete and Backspace keep editing the search field
   while it has the focus.
+- Images can be placed in the text of a new message: pasted from the
+  clipboard or chosen with "Bild" on the "Einfügen" tab. PNG, JPEG, and GIF
+  images of up to 10 MiB, at most 20 in a message, travel inside the
+  message and count toward the 18 MiB limit of its attachments. Drafts
+  keep them, and the local copy of a sent message shows them.
+- A choice next to the search field sets where mail is searched: the
+  current folder, the current folder with its subfolders, the current
+  mailbox with all folders of its account, or all mailboxes. All Inboxes
+  searches the inboxes it shows; a search follows when another folder is
+  selected.
 
 ### Changed
 
@@ -372,6 +356,10 @@ an English interface; Windows and Linux builds update themselves.
   Conflict notices survive subsequent network failures and restarts; retries
   do not duplicate recovery copies. Profile schema 19 records their provenance
   atomically with the copy and the source's sync state.
+- A mail whose attachment names hold umlauts the sender did not encode,
+  common in older mail, no longer stops the synchronization of its whole
+  account with an unreadable server response. Such an error is now shown
+  as a short reason instead of the raw bytes of the response.
 
 ### Known limitations
 
@@ -401,6 +389,10 @@ an English interface; Windows and Linux builds update themselves.
   yet; local folders can. Trash and Junk can be emptied on the server.
 - **Retry and backoff** after mail synchronization errors are basic; a
   failed pass is reported and retried on the next interval.
+- **Pasting images on Windows** from the clipboard is not possible yet;
+  "Bild" on the "Einfügen" tab inserts an image from a file instead. Drafts
+  filed on the server hold their images in the text, which not every mail
+  program shows.
 
 ## [0.1.0-beta.1] - 2026-11-03
 
