@@ -51,7 +51,7 @@ dependencies:
   http: ^1.6.0
   xml: ^7.0.1
   crypto: ^3.0.6
-  flutter_web_auth_2: ^5.0.3
+  flutter_web_auth_2: ^6.1.0
   package_info_plus: ^10.2.1
   url_launcher: ^6.3.2
   flutter_local_notifications: ^23.0.0

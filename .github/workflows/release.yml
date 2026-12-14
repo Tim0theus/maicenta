@@ -91,21 +91,10 @@ jobs:
             libgtk-3-dev liblzma-dev libstdc++-12-dev libssl-dev libsecret-1-dev \
             libwebkit2gtk-4.1-dev
 
-      # SQLCipher builds a vendored OpenSSL, whose Configure script needs a
-      # full Perl. The bash shell finds Git's MSYS Perl first, which lacks the
-      # required modules, so put the preinstalled Strawberry Perl ahead of it.
-      # This has to go through PATH: Flutter runs the build hook with only an
-      # allowlist of environment variables, so OPENSSL_SRC_PERL would not
-      # reach openssl-src.
-      - name: Use Strawberry Perl for OpenSSL
-        if: matrix.target == 'windows'
-        run: echo "C:\\Strawberry\\perl\\bin" >> "${GITHUB_PATH}"
-
       # Provides rustup. The Flutter build hook (apps/client_flutter/hook)
       # installs the toolchain and targets pinned in
       # core/bridge/rust-toolchain.toml and builds into its own directory, on
-      # Windows below a short temp path because OpenSSL's source tree exceeds
-      # the 260-character limit otherwise.
+      # Windows below the temp directory.
       - uses: dtolnay/rust-toolchain@stable
 
       # flutter-action unpacks the SDK with `unzip`, which the Windows image
@@ -130,9 +119,52 @@ jobs:
       # (https://mail.google.com/) is a restricted scope that needs a paid
       # annual security assessment (CASA) for public apps. Without the
       # client secret, Gmail accounts use IMAP and SMTP with an app password.
+      #
+      # On Windows, SQLCipher builds a vendored OpenSSL, which needs two
+      # adjustments. Flutter runs the build hook with an allowlist of
+      # environment variables, so both go through variables on that list:
+      # - Its Configure script needs a full Perl. Git Bash puts its MSYS Perl,
+      #   which lacks the required modules, first in PATH, so the preinstalled
+      #   Strawberry Perl goes ahead of it.
+      # - Its source tree is deep. The hook builds below the temp directory,
+      #   and below C:\Users\RUNNER~1\AppData\Local\Temp the compiler's
+      #   paths exceed the 260-character limit, so TEMP points at D:\t.
       - name: Build release
         working-directory: apps/client_flutter
-        run: flutter build ${{ matrix.target }} --release
+        run: |
+          if [[ "${{ matrix.target }}" == windows ]]; then
+            export PATH="/c/Strawberry/perl/bin:${PATH}"
+            command -v perl
+            mkdir -p /d/t
+            export TEMP='D:\t' TMP='D:\t'
+          fi
+          flutter build ${{ matrix.target }} --release
+
+      # The build hook bundles the Rust bridge as a native code asset. A
+      # bundle without it starts and then fails on the first bridge call, so
+      # stop here instead of packaging it.
+      - name: Check that the Rust bridge is bundled
+        working-directory: apps/client_flutter/build
+        run: |
+          case "${{ matrix.target }}" in
+            macos) library="macos/Build/Products/Release/${APP_NAME}.app/Contents/Frameworks/maicenta_bridge.framework/maicenta_bridge" ;;
+            windows) library="windows/x64/runner/Release/maicenta_bridge.dll" ;;
+            linux) library="linux/x64/release/bundle/lib/libmaicenta_bridge.so" ;;
+          esac
+          ls -l "${library}"
+
+      # Flutter only reports that the build hook failed; its output, with the
+      # Cargo and OpenSSL errors, stays in the hook runner's directory.
+      - name: Show the Rust build hook output
+        if: failure()
+        working-directory: apps/client_flutter
+        run: |
+          find .dart_tool/hooks_runner -name 'std*.txt' -size +0 2>/dev/null |
+            while read -r file; do
+              echo "::group::${file}"
+              tail -n 200 "${file}"
+              echo "::endgroup::"
+            done
 
       # ------------------------------------------------------------------
       # Packaging
