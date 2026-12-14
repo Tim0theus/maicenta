@@ -27,6 +27,10 @@ section of the tagged version into the GitHub Release notes.
 - **Forwarded messages keep their attachments.** A forward now starts with the
   original's attachments, downloading those that are only on the server; one
   that cannot be loaded is named in a notice.
+- **Profile export works in any folder on macOS.** Exporting failed with
+  "Operation not permitted", because the sandboxed app may only write the file
+  picked in the save dialog, not a temporary file next to it. The backup is
+  now written straight into the picked file in that case.
 
 ## [0.1.0-beta.2] - 2026-12-14
 

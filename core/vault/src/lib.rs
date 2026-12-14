@@ -2,7 +2,7 @@
 
 use std::{
     fs::{self, File, OpenOptions},
-    io::{Read, Write},
+    io::{ErrorKind, Read, Write},
     path::{Component, Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -380,28 +380,73 @@ impl ProfileVault {
             ));
         }
 
+        let write = |output: &mut File| write_archive(output, &header_json, &entries);
+
+        // The archive is written next to the destination and moved into place,
+        // so an earlier backup there survives a failed export. A sandboxed app
+        // may only write the one file the person picked, though; then the
+        // archive goes straight into it.
         let temporary = temporary_sibling(destination, "export")?;
-        let result = (|| -> Result<(), VaultError> {
-            let mut output = secure_create_new(&temporary)?;
-            output.write_all(ARCHIVE_MAGIC)?;
-            output.write_all(
-                &u32::try_from(header_json.len())
-                    .map_err(|error| VaultError::InvalidProfile(error.to_string()))?
-                    .to_le_bytes(),
-            )?;
-            output.write_all(&header_json)?;
-            for entry in &entries {
-                let mut input = File::open(&entry.source_path)?;
-                std::io::copy(&mut input, &mut output)?;
+        let mut output = match secure_create_new(&temporary) {
+            Ok(output) => output,
+            Err(VaultError::Io(error)) if error.kind() == ErrorKind::PermissionDenied => {
+                return write_in_place(destination, write);
             }
-            output.sync_all()?;
+            Err(error) => return Err(error),
+        };
+        let result = write(&mut output).and_then(|()| {
+            drop(output);
             replace_file(&temporary, destination)
-        })();
+        });
         if result.is_err() {
             let _ = fs::remove_file(&temporary);
         }
         result
     }
+}
+
+/// Writes the archive: magic bytes, header length and header, then the
+/// already encrypted files in manifest order.
+fn write_archive(
+    output: &mut File,
+    header_json: &[u8],
+    entries: &[ArchiveSource],
+) -> Result<(), VaultError> {
+    output.write_all(ARCHIVE_MAGIC)?;
+    output.write_all(
+        &u32::try_from(header_json.len())
+            .map_err(|error| VaultError::InvalidProfile(error.to_string()))?
+            .to_le_bytes(),
+    )?;
+    output.write_all(header_json)?;
+    for entry in entries {
+        let mut input = File::open(&entry.source_path)?;
+        std::io::copy(&mut input, output)?;
+    }
+    output.sync_all()?;
+    Ok(())
+}
+
+/// Writes `destination` directly with `write`, removing what was written
+/// when it fails.
+fn write_in_place(
+    destination: &Path,
+    write: impl FnOnce(&mut File) -> Result<(), VaultError>,
+) -> Result<(), VaultError> {
+    let mut options = OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut output = options.open(destination)?;
+    let result = write(&mut output);
+    if result.is_err() {
+        drop(output);
+        let _ = fs::remove_file(destination);
+    }
+    result
 }
 
 /// Decrypted archive staged outside the active profile.
@@ -1092,5 +1137,47 @@ mod tests {
         let _ = fs::remove_dir_all(root);
         let _ = fs::remove_dir_all(staging);
         let _ = fs::remove_file(archive);
+    }
+
+    /// The macOS sandbox lets the app write only the file picked in the save
+    /// dialog, not a temporary file next to it. A folder without write access
+    /// refuses new files the same way.
+    #[cfg(unix)]
+    #[test]
+    fn exports_into_the_picked_file_when_its_folder_is_not_writable() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let root = temp_path("sandbox-root");
+        let database = root.join("maicenta.sqlite");
+        fs::create_dir_all(&root).expect("root");
+        fs::write(&database, b"encrypted database bytes").expect("database");
+        let folder = temp_path("sandbox-destination");
+        fs::create_dir_all(&folder).expect("destination folder");
+        let archive = folder.join("backup.maicenta-profile");
+        fs::write(&archive, b"older backup").expect("picked file");
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o555)).expect("read-only");
+        let staging = temp_path("sandbox-staging");
+        let vault = ProfileVault::for_test("0123456789abcdef0123456789abcdef", [5; 32]);
+
+        let exported = vault.export_archive(
+            &database,
+            &root.join("objects"),
+            &archive,
+            "valid password phrase",
+        );
+        let entries = fs::read_dir(&folder).expect("folder").count();
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).expect("writable");
+        exported.expect("export");
+
+        assert_eq!(entries, 1, "no temporary file is left next to the backup");
+        let imported =
+            stage_archive(&archive, &staging, "valid password phrase").expect("stage import");
+        assert_eq!(
+            fs::read(imported.database_path).expect("database"),
+            b"encrypted database bytes"
+        );
+        let _ = fs::remove_dir_all(root);
+        let _ = fs::remove_dir_all(staging);
+        let _ = fs::remove_dir_all(folder);
     }
 }
