@@ -2145,6 +2145,21 @@ class AppLocalizationsDe extends AppLocalizations {
   String get composeRemoveAttachment => 'Anhang entfernen';
 
   @override
+  String composeOpenAttachment(String fileName) {
+    return '„$fileName“ öffnen';
+  }
+
+  @override
+  String composeAttachmentNoViewer(String fileName) {
+    return 'Für „$fileName“ ist keine App zum Öffnen eingerichtet.';
+  }
+
+  @override
+  String composeAttachmentBlocked(String fileName) {
+    return '„$fileName“ kann beim Öffnen Programme ausführen und wird deshalb nicht aus der Mail heraus geöffnet.';
+  }
+
+  @override
   String get composeHtmlMail => 'HTML-E-Mail';
 
   @override

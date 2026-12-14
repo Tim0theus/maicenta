@@ -983,6 +983,30 @@
   "composeTabInsert": "Insert",
   "composeTabOptions": "Options",
   "composeRemoveAttachment": "Remove attachment",
+  "composeOpenAttachment": "Open “{fileName}”",
+  "@composeOpenAttachment": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "composeAttachmentNoViewer": "No app is set up to open “{fileName}”.",
+  "@composeAttachmentNoViewer": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "composeAttachmentBlocked": "“{fileName}” can run programs when opened, so it is not opened from the mail.",
+  "@composeAttachmentBlocked": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
   "composeHtmlMail": "HTML email",
   "composeWordCount": "{count, plural, one{1 word} other{{count} words}}",
   "@composeWordCount": {

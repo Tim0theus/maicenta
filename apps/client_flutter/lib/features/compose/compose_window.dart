@@ -131,6 +131,7 @@ Future<ComposeResult?> showComposeWindow(
   List<ComposeAttachment> initialAttachments = const [],
   bool initialHighImportance = false,
   List<ComposeSender> senders = const [],
+  Future<void> Function(ComposeAttachment attachment)? onOpenAttachment,
 }) async {
   return showMaicentaDialog<ComposeResult>(
     context: context,
@@ -148,6 +149,7 @@ Future<ComposeResult?> showComposeWindow(
         initialAttachments: initialAttachments,
         initialHighImportance: initialHighImportance,
         senders: senders,
+        onOpenAttachment: onOpenAttachment,
       ),
     ),
   );
@@ -167,6 +169,7 @@ class ComposeWindow extends StatefulWidget {
     this.initialAttachments = const [],
     this.initialHighImportance = false,
     this.senders = const [],
+    this.onOpenAttachment,
   });
 
   final String initialTo;
@@ -186,6 +189,10 @@ class ComposeWindow extends StatefulWidget {
 
   /// Selectable senders; a personal fallback sender is offered when empty.
   final List<ComposeSender> senders;
+
+  /// Opens an attachment for viewing; without it, the cards only list the
+  /// files.
+  final Future<void> Function(ComposeAttachment attachment)? onOpenAttachment;
 
   @override
   State<ComposeWindow> createState() => _ComposeWindowState();
@@ -402,7 +409,9 @@ class _ComposeWindowState extends State<ComposeWindow> {
                       itemBuilder: (context, index) {
                         final attachment = attachments[index];
                         return _ComposeAttachmentTile(
+                          key: Key('compose-attachment-$index'),
                           attachment: attachment,
+                          onOpen: widget.onOpenAttachment,
                           onRemove: () => removeAttachment(index),
                         );
                       },
@@ -1285,41 +1294,121 @@ class _ComposeRibbonGroup extends StatelessWidget {
   }
 }
 
-class _ComposeAttachmentTile extends StatelessWidget {
+/// One attached file above the text. A click opens it for viewing, the
+/// cross removes it from the message.
+class _ComposeAttachmentTile extends StatefulWidget {
   const _ComposeAttachmentTile({
+    super.key,
     required this.attachment,
+    required this.onOpen,
     required this.onRemove,
   });
 
   final ComposeAttachment attachment;
+  final Future<void> Function(ComposeAttachment attachment)? onOpen;
   final VoidCallback onRemove;
 
   @override
+  State<_ComposeAttachmentTile> createState() => _ComposeAttachmentTileState();
+}
+
+class _ComposeAttachmentTileState extends State<_ComposeAttachmentTile> {
+  bool hovered = false;
+
+  /// Shows a spinner while the file is copied and handed to the viewer.
+  bool opening = false;
+
+  Future<void> open() async {
+    final onOpen = widget.onOpen;
+    if (onOpen == null || opening) return;
+    setState(() => opening = true);
+    try {
+      await onOpen(widget.attachment);
+    } finally {
+      if (mounted) setState(() => opening = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Container(
+    final palette = MaicentaPalette.of(context);
+    final attachment = widget.attachment;
+    final canOpen = widget.onOpen != null;
+    final highlighted = canOpen && hovered;
+    final label = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          width: 15,
+          height: 15,
+          child: AnimatedSwitcher(
+            duration: Motion.of(context, Motion.fast),
+            child: opening
+                ? const CircularProgressIndicator(
+                    key: ValueKey('opening'),
+                    strokeWidth: 1.6,
+                  )
+                : const Icon(
+                    Icons.insert_drive_file_outlined,
+                    key: ValueKey('file'),
+                    size: 15,
+                    color: _outlookBlue,
+                  ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          '${attachment.name} · ${formatFileSize(attachment.size)}',
+          style: TextStyle(
+            fontSize: 10.5,
+            color: highlighted ? _outlookBlue : null,
+            decoration: highlighted ? TextDecoration.underline : null,
+            decorationColor: _outlookBlue,
+          ),
+        ),
+        const SizedBox(width: 2),
+      ],
+    );
+    return AnimatedContainer(
+      duration: Motion.of(context, Motion.fast),
       height: 28,
-      padding: const EdgeInsets.only(left: 8),
       decoration: BoxDecoration(
-        color: MaicentaPalette.of(context).window,
-        border: Border.all(color: MaicentaPalette.of(context).border),
+        color: highlighted
+            ? Color.alphaBlend(
+                _outlookBlue.withValues(alpha: 0.08),
+                palette.window,
+              )
+            : palette.window,
+        border: Border.all(color: highlighted ? _outlookBlue : palette.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
-            Icons.insert_drive_file_outlined,
-            size: 15,
-            color: _outlookBlue,
-          ),
-          const SizedBox(width: 6),
-          Text(
-            '${attachment.name} · ${formatFileSize(attachment.size)}',
-            style: const TextStyle(fontSize: 10.5),
-          ),
+          if (canOpen)
+            Tooltip(
+              message: context.l10n.composeOpenAttachment(attachment.name),
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                onEnter: (_) => setState(() => hovered = true),
+                onExit: (_) => setState(() => hovered = false),
+                child: GestureDetector(
+                  key: const Key('compose-attachment-open'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: open,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: label,
+                  ),
+                ),
+              ),
+            )
+          else
+            Padding(padding: const EdgeInsets.only(left: 8), child: label),
           IconButton(
             tooltip: context.l10n.composeRemoveAttachment,
             visualDensity: VisualDensity.compact,
-            onPressed: onRemove,
+            onPressed: widget.onRemove,
+            hoverColor: palette.danger.withValues(alpha: 0.12),
             icon: const Icon(Icons.close, size: 14),
           ),
         ],

@@ -3570,6 +3570,24 @@ abstract class AppLocalizations {
   /// **'Anhang entfernen'**
   String get composeRemoveAttachment;
 
+  /// No description provided for @composeOpenAttachment.
+  ///
+  /// In de, this message translates to:
+  /// **'„{fileName}“ öffnen'**
+  String composeOpenAttachment(String fileName);
+
+  /// No description provided for @composeAttachmentNoViewer.
+  ///
+  /// In de, this message translates to:
+  /// **'Für „{fileName}“ ist keine App zum Öffnen eingerichtet.'**
+  String composeAttachmentNoViewer(String fileName);
+
+  /// No description provided for @composeAttachmentBlocked.
+  ///
+  /// In de, this message translates to:
+  /// **'„{fileName}“ kann beim Öffnen Programme ausführen und wird deshalb nicht aus der Mail heraus geöffnet.'**
+  String composeAttachmentBlocked(String fileName);
+
   /// No description provided for @composeHtmlMail.
   ///
   /// In de, this message translates to:

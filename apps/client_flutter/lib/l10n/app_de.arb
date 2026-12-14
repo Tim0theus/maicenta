@@ -1419,6 +1419,30 @@
   "composeTabInsert": "Einfügen",
   "composeTabOptions": "Optionen",
   "composeRemoveAttachment": "Anhang entfernen",
+  "composeOpenAttachment": "„{fileName}“ öffnen",
+  "@composeOpenAttachment": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "composeAttachmentNoViewer": "Für „{fileName}“ ist keine App zum Öffnen eingerichtet.",
+  "@composeAttachmentNoViewer": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "composeAttachmentBlocked": "„{fileName}“ kann beim Öffnen Programme ausführen und wird deshalb nicht aus der Mail heraus geöffnet.",
+  "@composeAttachmentBlocked": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
   "composeHtmlMail": "HTML-E-Mail",
   "composeWordCount": "{count, plural, other{{count} Wörter}}",
   "@composeWordCount": {
