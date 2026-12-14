@@ -10,11 +10,7 @@
 include: package:flutter_lints/flutter.yaml
 
 analyzer:
-  # Cargokit is vendored build infrastructure with its own pubspec and analysis
-  # lifecycle. The application-level `flutter analyze` must not treat it as
-  # part of the client package on a fresh CI runner.
   exclude:
-    - rust_builder/cargokit/**
     - build/**
     - android/**
     - ios/**
