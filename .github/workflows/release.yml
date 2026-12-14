@@ -99,17 +99,12 @@ jobs:
         if: matrix.target == 'windows'
         run: echo "OPENSSL_SRC_PERL=C:/Strawberry/perl/bin/perl.exe" >> "${GITHUB_ENV}"
 
-      # Cargokit builds below build\windows\x64\plugins\maicenta_bridge\,
-      # where OpenSSL's source tree exceeds the 260-character path limit and
-      # Configure reports files as missing. A short temp directory avoids it.
-      - name: Shorten the Rust build path
-        if: matrix.target == 'windows'
-        run: echo "CARGOKIT_TEMP_DIR=$(cygpath -m "${RUNNER_TEMP}")/ck" >> "${GITHUB_ENV}"
-
+      # Provides rustup. The Flutter build hook (apps/client_flutter/hook)
+      # installs the toolchain and targets pinned in
+      # core/bridge/rust-toolchain.toml and builds into its own directory, on
+      # Windows below a short temp path because OpenSSL's source tree exceeds
+      # the 260-character limit otherwise.
       - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: '. -> target'
 
       # flutter-action unpacks the SDK with `unzip`, which the Windows image
       # no longer ships (December 2026); Chocolatey is preinstalled there.
