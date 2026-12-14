@@ -91,16 +91,6 @@ jobs:
             libgtk-3-dev liblzma-dev libstdc++-12-dev libssl-dev libsecret-1-dev \
             libwebkit2gtk-4.1-dev
 
-      # SQLCipher builds a vendored OpenSSL, whose Configure script needs a
-      # full Perl. The bash shell finds Git's MSYS Perl first, which lacks the
-      # required modules, so put the preinstalled Strawberry Perl ahead of it.
-      # This has to go through PATH: Flutter runs the build hook with only an
-      # allowlist of environment variables, so OPENSSL_SRC_PERL would not
-      # reach openssl-src.
-      - name: Use Strawberry Perl for OpenSSL
-        if: matrix.target == 'windows'
-        run: echo "C:\\Strawberry\\perl\\bin" >> "${GITHUB_PATH}"
-
       # Provides rustup. The Flutter build hook (apps/client_flutter/hook)
       # installs the toolchain and targets pinned in
       # core/bridge/rust-toolchain.toml and builds into its own directory, on
@@ -130,9 +120,33 @@ jobs:
       # (https://mail.google.com/) is a restricted scope that needs a paid
       # annual security assessment (CASA) for public apps. Without the
       # client secret, Gmail accounts use IMAP and SMTP with an app password.
+      #
+      # On Windows, SQLCipher builds a vendored OpenSSL, whose Configure
+      # script needs a full Perl. Git Bash puts its MSYS Perl, which lacks the
+      # required modules, first in PATH, so the preinstalled Strawberry Perl
+      # goes ahead of it here. OPENSSL_SRC_PERL would not work: Flutter runs
+      # the build hook with an allowlist of environment variables.
       - name: Build release
         working-directory: apps/client_flutter
-        run: flutter build ${{ matrix.target }} --release
+        run: |
+          if [[ "${{ matrix.target }}" == windows ]]; then
+            export PATH="/c/Strawberry/perl/bin:${PATH}"
+            command -v perl
+          fi
+          flutter build ${{ matrix.target }} --release
+
+      # Flutter only reports that the build hook failed; its output, with the
+      # Cargo and OpenSSL errors, stays in the hook runner's directory.
+      - name: Show the Rust build hook output
+        if: failure()
+        working-directory: apps/client_flutter
+        run: |
+          find .dart_tool/hooks_runner -name 'std*.txt' -size +0 2>/dev/null |
+            while read -r file; do
+              echo "::group::${file}"
+              tail -n 200 "${file}"
+              echo "::endgroup::"
+            done
 
       # ------------------------------------------------------------------
       # Packaging
