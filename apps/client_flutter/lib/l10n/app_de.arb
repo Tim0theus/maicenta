@@ -1774,6 +1774,20 @@
   "eventEnd": "Ende",
   "eventReminder": "Erinnerung",
   "eventDescription": "Beschreibung",
+  "eventJoinMeeting": "Teilnehmen",
+  "@eventJoinMeeting": {
+    "description": "Button in the event window that opens the join link of an online meeting."
+  },
+  "eventJoinMeetingTooltip": "{service}-Besprechung beitreten",
+  "@eventJoinMeetingTooltip": {
+    "placeholders": {
+      "service": {
+        "type": "String",
+        "example": "Microsoft Teams"
+      }
+    }
+  },
+  "eventJoinMeetingFailed": "Der Besprechungslink konnte nicht geöffnet werden.",
   "eventRepeat": "Wiederholung",
   "eventRepeatEvery": "Alle",
   "eventRepeatUnitDays": "{count, plural, other{Tage}}",

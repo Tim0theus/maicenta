@@ -2729,6 +2729,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get eventDescription => 'Description';
 
   @override
+  String get eventJoinMeeting => 'Join';
+
+  @override
+  String eventJoinMeetingTooltip(String service) {
+    return 'Join $service meeting';
+  }
+
+  @override
+  String get eventJoinMeetingFailed => 'The meeting link could not be opened.';
+
+  @override
   String get eventRepeat => 'Repeat';
 
   @override

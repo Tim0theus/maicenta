@@ -311,6 +311,7 @@ class EditorDialog extends StatelessWidget {
     required this.children,
     required this.actions,
     this.leading = const [],
+    this.headerActions = const [],
     this.width = 620,
   });
 
@@ -319,6 +320,9 @@ class EditorDialog extends StatelessWidget {
   final List<Widget> children;
   final List<Widget> actions;
   final List<Widget> leading;
+
+  /// Buttons at the right end of the title row, such as joining a meeting.
+  final List<Widget> headerActions;
   final double width;
 
   @override
@@ -331,6 +335,7 @@ class EditorDialog extends StatelessWidget {
           Icon(icon, size: 22, color: Theme.of(context).colorScheme.primary),
           const SizedBox(width: 10),
           Expanded(child: Text(title)),
+          ...headerActions,
         ],
       ),
       content: SizedBox(

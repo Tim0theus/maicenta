@@ -4511,6 +4511,24 @@ abstract class AppLocalizations {
   /// **'Beschreibung'**
   String get eventDescription;
 
+  /// Button in the event window that opens the join link of an online meeting.
+  ///
+  /// In de, this message translates to:
+  /// **'Teilnehmen'**
+  String get eventJoinMeeting;
+
+  /// No description provided for @eventJoinMeetingTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'{service}-Besprechung beitreten'**
+  String eventJoinMeetingTooltip(String service);
+
+  /// No description provided for @eventJoinMeetingFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Besprechungslink konnte nicht geöffnet werden.'**
+  String get eventJoinMeetingFailed;
+
   /// No description provided for @eventRepeat.
   ///
   /// In de, this message translates to:
