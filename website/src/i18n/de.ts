@@ -38,15 +38,15 @@ export const de: Translations = {
   home: {
     title: 'MAICENTA – Der offene Workspace für deinen digitalen Tag',
     description:
-      'E-Mail, Kalender, Aufgaben, Kontakte, Notizen und optionale KI in einer freien, local-first Desktop-App für Windows, macOS und Linux. Open Source, ohne Zwangs-Account.',
-    badge: 'Frühe Alpha · Windows, macOS, Linux',
+      'E-Mail, Kalender, Aufgaben und Kontakte in einer freien, local-first Desktop-App für Windows, macOS und Linux. Open Source, ohne Zwangs-Account.',
+    badge: 'Öffentliche Beta · Windows, macOS, Linux',
     headline: 'Der offene Workspace für deinen digitalen Tag.',
     subline:
-      'MAICENTA bringt E-Mail, Kalender, Aufgaben, Kontakte, Notizen und optionale KI-Assistenten in einer Desktop-App zusammen. Local-first, Open Source und ohne Zwangs-Account.',
-    ctaDownload: 'Alpha herunterladen',
+      'MAICENTA bringt E-Mail, Kalender, Aufgaben und Kontakte in einer Desktop-App zusammen, Notizen und optionale KI-Assistenten folgen. Local-first, Open Source und ohne Zwangs-Account.',
+    ctaDownload: 'Beta herunterladen',
     ctaGithub: 'Auf GitHub ansehen',
-    alphaNote:
-      'MAICENTA ist eine frühe Alpha mit echter IMAP/SMTP- und Microsoft-365-Anbindung. Teste sie zuerst mit einem unkritischen Konto.',
+    stageNote:
+      'MAICENTA ist in der öffentlichen Beta: E-Mail, Kalender, Aufgaben und Kontakte funktionieren mit echten Konten, und die App aktualisiert sich selbst. Bewahre einen Export deines Profils als Sicherung auf.',
     principlesTitle: 'Gebaut auf Prinzipien, nicht auf Lock-in',
     principlesIntro:
       'Eine offene Alternative zu Outlook, Thunderbird und reinen Cloud-Suiten. Deine Konten, deine Daten und deine Entscheidungen bleiben bei dir.',
@@ -80,11 +80,11 @@ export const de: Translations = {
     modulesIntro:
       'Jedes Modul lässt sich ein- oder ausschalten. Deaktivierte Module verschwinden aus der Navigation und stoppen Hintergrundarbeit, deine Daten bleiben aber erhalten, bis du sie löschst.',
     modules: [
-      { name: 'Mail', text: 'IMAP/SMTP- und Microsoft-365-Konten, Offline-Cache, Suche, Identitäten.', phase: 'Verfügbar' },
+      { name: 'Mail', text: 'IMAP/SMTP und Microsoft 365, Offline-Cache, Suche, Regeln, Unterhaltungen und Absender-Aliase.', phase: 'Verfügbar' },
+      { name: 'Kalender', text: 'Tages-, Wochen- und Monatsansicht, Serientermine und Erinnerungen. Abgleich mit CalDAV und Microsoft 365.', phase: 'Verfügbar' },
+      { name: 'Aufgaben', text: 'Listen, Fälligkeiten, Prioritäten und Erinnerungen. Abgleich mit CalDAV und Microsoft To Do.', phase: 'Verfügbar' },
+      { name: 'Kontakte', text: 'Ausführliche Kontaktkarten mit mehreren Adressen und Nummern. Abgleich mit CardDAV und Microsoft 365.', phase: 'Verfügbar' },
       { name: 'Vault', text: 'Verschlüsselter Profil-Export, -Import und Backup. Die Grundlage für Sync.', phase: 'Verfügbar' },
-      { name: 'Kalender', text: 'Lokale Kalender jetzt, iCalendar und CalDAV später.', phase: 'Phase 2' },
-      { name: 'Aufgaben', text: 'Lokale Aufgaben jetzt, VTODO und CalDAV später.', phase: 'Phase 2' },
-      { name: 'Kontakte', text: 'Lokale Kontakte jetzt, vCard und CardDAV später.', phase: 'Phase 2' },
       { name: 'Notizen', text: 'Persönliche Notizen direkt im Workspace.', phase: 'Später' },
       { name: 'Assistent', text: 'Optionale lokale oder externe KI-Anbieter.', phase: 'Später' },
       { name: 'Erweiterungen', text: 'Berechtigungsbasierte Plugins von Dritten.', phase: 'Später' },
@@ -96,6 +96,7 @@ export const de: Translations = {
       { name: 'Microsoft 365 und Outlook.com', text: 'Über Microsoft Graph, auch in Tenants mit deaktiviertem IMAP.' },
       { name: 'Google Workspace und Gmail', text: 'IMAP und SMTP mit einem App-Passwort aus deinem Google-Konto.' },
       { name: 'Jeder IMAP/SMTP-Anbieter', text: 'Autodiscovery für gängige Anbieter, manuelle Einrichtung für alle anderen.' },
+      { name: 'CalDAV und CardDAV', text: 'Kalender, Aufgabenlisten und Adressbücher von Nextcloud, iCloud, Posteo, mailbox.org und anderen standardbasierten Servern.' },
     ],
     syncTitle: 'Dein Workspace auf jedem Gerät. Optional.',
     syncText:
@@ -129,7 +130,7 @@ export const de: Translations = {
     ],
     otherTitle: 'Andere Wege zu helfen',
     other: [
-      { title: 'Alpha testen', text: 'Nutze MAICENTA mit einem unkritischen Konto und melde, was nicht funktioniert. Jeder gute Fehlerbericht spart Stunden.', cta: 'Issue eröffnen', href: 'issues' },
+      { title: 'Beta testen', text: 'Nutze MAICENTA mit deinen Konten und melde, was nicht funktioniert. Jeder gute Fehlerbericht spart Stunden.', cta: 'Issue eröffnen', href: 'issues' },
       { title: 'Doku verbessern', text: 'Einen Tippfehler korrigieren, einen Schritt klarer erklären oder eine Seite übersetzen. Die Doku liegt im Repository neben dem Code.', cta: 'Contributing lesen', href: 'contributing' },
       { title: 'Weitersagen', text: 'Erzähl es jemandem, der Outlook leid ist. Ein Stern auf GitHub hilft anderen, das Projekt zu finden.', cta: 'Auf GitHub sternen', href: 'github' },
     ],
@@ -211,26 +212,74 @@ export const de: Translations = {
   },
   download: {
     title: 'Download',
-    description: 'Lade die MAICENTA-Alpha für Windows, macOS und Linux herunter oder baue sie aus dem Quellcode.',
+    description: 'Lade die MAICENTA-Beta für Windows, macOS und Linux herunter oder baue sie aus dem Quellcode.',
     headline: 'MAICENTA herunterladen',
     intro:
-      'MAICENTA ist in einer frühen Alpha. Builds erscheinen auf GitHub Releases. Bitte teste zuerst mit einem unkritischen Konto und melde, was nicht funktioniert.',
+      'MAICENTA ist in der öffentlichen Beta und für alle kostenlos. Wähle deine Plattform; danach hält sich die App selbst aktuell.',
+    betaBadge: 'Beta',
+    stableBadge: 'Stabil',
+    versionLabel: 'Version',
+    releaseNotes: 'Was ist neu',
+    fallbackCta: 'Zu den Releases',
+    installTitle: 'Installation',
     platforms: [
-      { name: 'Windows', text: 'Windows 10 oder neuer, 64-Bit.' },
-      { name: 'macOS', text: 'macOS 12 oder neuer, Apple Silicon und Intel.' },
-      { name: 'Linux', text: '64-Bit-Desktop-Distributionen.' },
+      {
+        key: 'windows',
+        name: 'Windows',
+        requirements: 'Windows 10 oder neuer, 64-Bit (x64).',
+        primary: 'Installer herunterladen',
+        secondary: 'Portable ZIP',
+        install: [
+          'Setup.exe ausführen. MAICENTA wird für den aktuellen Benutzer installiert und aktualisiert sich danach selbst.',
+          'Die Beta ist noch nicht signiert. Zeigt Windows „Der Computer wurde durch Windows geschützt“, auf „Weitere Informationen“ und dann „Trotzdem ausführen“ klicken.',
+          'Ohne Installation: die portable ZIP entpacken und maicenta.exe starten.',
+        ],
+      },
+      {
+        key: 'macos',
+        name: 'macOS',
+        requirements: 'macOS 12 oder neuer, Apple Silicon und Intel.',
+        primary: 'DMG herunterladen',
+        secondary: '',
+        install: [
+          'Die DMG öffnen und MAICENTA in den Ordner „Programme“ ziehen.',
+          'Die Beta ist noch nicht von Apple beglaubigt. MAICENTA einmal starten und den Hinweis mit „Fertig“ schließen, nicht mit „In den Papierkorb legen“.',
+          'Systemeinstellungen → Datenschutz & Sicherheit öffnen, zu „Sicherheit“ scrollen und bei MAICENTA auf „Dennoch öffnen“ klicken. Der Knopf erscheint nur etwa eine Stunde nach dem Startversuch.',
+          'MAICENTA erneut starten und „Dennoch öffnen“ wählen. Nach der Installation einer neuen DMG ist die Freigabe noch einmal nötig.',
+        ],
+      },
+      {
+        key: 'linux',
+        name: 'Linux',
+        requirements: '64-Bit-Distributionen (x86_64) mit aktuellem Grundsystem, etwa Ubuntu 24.04 oder neuer.',
+        primary: 'AppImage herunterladen',
+        secondary: '',
+        install: [
+          'Das AppImage ausführbar machen (chmod +x) und starten. Es aktualisiert sich selbst.',
+          'Benötigt FUSE 2 (libfuse2), GTK 3, WebKitGTK 4.1, libsecret und einen laufenden Secret Service wie GNOME Keyring oder KWallet.',
+        ],
+      },
     ],
-    releaseCta: 'Zu den Releases',
+    allFiles: 'Alle Dateien, Release-Notes und ältere Versionen findest du auf',
+    allFilesLink: 'GitHub Releases',
+    checksums: 'SHA-256-Prüfsummen',
+    updatesTitle: 'Updates',
+    updatesPoints: [
+      'MAICENTA sucht beim Start und einmal täglich nach einer neuen Version und zeigt, was sich geändert hat.',
+      'Unter Windows und Linux lädt, prüft und installiert die App das Update mit einem Klick.',
+      'Unter macOS lädt sie die neue DMG, die du wie beim ersten Mal installierst.',
+      'Die Suche lässt sich unter Datei → Optionen abschalten.',
+    ],
+    stageTitle: 'Was Beta bedeutet',
+    stagePoints: [
+      'E-Mail, Kalender, Aufgaben und Kontakte funktionieren mit echten Konten, auch mit Microsoft 365, CalDAV und CardDAV.',
+      'Einige Abläufe werden noch fertiggestellt. Bitte melde auf GitHub, was nicht funktioniert.',
+      'Profile werden automatisch übernommen, vor jedem Upgrade mit einer verschlüsselten Sicherungskopie. Ein passwortgeschützter Export bleibt die sicherste Sicherung.',
+    ],
     sourceTitle: 'Aus dem Quellcode bauen',
     sourceText:
       'MAICENTA besteht aus einem Rust-Kern und einem Flutter-Desktop-Client. Die README im Repository erklärt Toolchain und Build-Schritte.',
     sourceCta: 'Repository öffnen',
-    alphaTitle: 'Was Alpha bedeutet',
-    alphaPoints: [
-      'Echte IMAP/SMTP- und Microsoft-365-Anbindung mit bewusst begrenzter Synchronisation.',
-      'Einige anbieterspezifische und Wiederherstellungs-Abläufe sind noch nicht vollständig.',
-      'Profilformate können sich zwischen Alpha-Versionen noch ändern. Nutze Export und Backup.',
-    ],
   },
   docs: {
     title: 'Dokumentation',

@@ -52,7 +52,7 @@ Anbieter, die OAuth verlangen, aber noch nicht nativ unterstützt werden, findes
 Stelle sicher, dass MAICENTA noch läuft und keine Firewall die lokale Weiterleitung blockiert. Versuche die Anmeldung erneut.
 
 **Ordner erscheinen, aber es werden keine Nachrichten geladen.**
-Die Synchronisation ist in der Alpha bewusst begrenzt. Öffne einen Ordner, um seine aktuellen Nachrichten zu laden. Ältere Nachrichten werden bei Bedarf nachgeladen.
+MAICENTA lädt zuerst die neuesten Nachrichten jedes Ordners und holt ältere bei den nächsten Synchronisierungen nach; die Statusleiste zeigt, was noch aussteht. Öffne einen Ordner, um seine aktuellen Nachrichten sofort zu laden.
 
 **Ich habe mein Passwort beim Anbieter geändert.**
 Entferne das Konto und füge es erneut hinzu. Vorhandene lokale Daten bleiben erhalten.
