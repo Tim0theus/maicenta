@@ -93,11 +93,13 @@ jobs:
 
       # SQLCipher builds a vendored OpenSSL, whose Configure script needs a
       # full Perl. The bash shell finds Git's MSYS Perl first, which lacks the
-      # required modules, so point openssl-src at the preinstalled Strawberry
-      # Perl instead.
+      # required modules, so put the preinstalled Strawberry Perl ahead of it.
+      # This has to go through PATH: Flutter runs the build hook with only an
+      # allowlist of environment variables, so OPENSSL_SRC_PERL would not
+      # reach openssl-src.
       - name: Use Strawberry Perl for OpenSSL
         if: matrix.target == 'windows'
-        run: echo "OPENSSL_SRC_PERL=C:/Strawberry/perl/bin/perl.exe" >> "${GITHUB_ENV}"
+        run: echo "C:\\Strawberry\\perl\\bin" >> "${GITHUB_PATH}"
 
       # Provides rustup. The Flutter build hook (apps/client_flutter/hook)
       # installs the toolchain and targets pinned in
@@ -224,7 +226,8 @@ jobs:
 
       # Earlier releases on the same channel let vpk build a small delta
       # package. The first Velopack release has none; vpk then packs a full
-      # release only.
+      # release only. Dry runs skip this: they reuse the pubspec version, and
+      # vpk refuses to pack a version that is already released.
       - name: Download the previous Velopack release
         if: matrix.target != 'macos'
         env:
@@ -235,9 +238,13 @@ jobs:
           pre=()
           if [[ "${{ steps.version.outputs.version }}" == *-* ]]; then pre=(--pre); fi
           mkdir -p releases
-          "${VPK}" download github --repoUrl "https://github.com/${GITHUB_REPOSITORY}" \
-            --token "${GITHUB_TOKEN}" --channel "${channel}" "${pre[@]}" --outputDir releases \
-            || echo "::notice::No earlier Velopack release on ${channel}; packing without a delta."
+          if [[ "${GITHUB_REF}" != refs/tags/v* ]]; then
+            echo "::notice::Dry run; packing without a delta."
+          else
+            "${VPK}" download github --repoUrl "https://github.com/${GITHUB_REPOSITORY}" \
+              --token "${GITHUB_TOKEN}" --channel "${channel}" "${pre[@]}" --outputDir releases \
+              || echo "::notice::No earlier Velopack release on ${channel}; packing without a delta."
+          fi
           touch "${RUNNER_TEMP}/before-pack"
 
       - name: Package Windows installer
