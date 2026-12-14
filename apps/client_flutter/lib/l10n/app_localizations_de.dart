@@ -2675,6 +2675,18 @@ class AppLocalizationsDe extends AppLocalizations {
   String get eventDescription => 'Beschreibung';
 
   @override
+  String get eventJoinMeeting => 'Teilnehmen';
+
+  @override
+  String eventJoinMeetingTooltip(String service) {
+    return '$service-Besprechung beitreten';
+  }
+
+  @override
+  String get eventJoinMeetingFailed =>
+      'Der Besprechungslink konnte nicht geöffnet werden.';
+
+  @override
   String get eventRepeat => 'Wiederholung';
 
   @override

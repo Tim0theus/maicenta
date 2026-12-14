@@ -7,6 +7,18 @@ section of the tagged version into the GitHub Release notes.
 
 ## [Unreleased]
 
+### Added
+
+- **Join online meetings from the event window.** When an event's location or
+  description holds a Microsoft Teams, Zoom, Google Meet, Webex, or GoTo join
+  link, the window shows a "Teilnehmen" button that opens it.
+
+### Changed
+
+- **The event window uses the width of the app window.** Up to 1100 pixels
+  wide, it puts start and end, and repetition and reminder, side by side and
+  gives the description more room.
+
 ## [0.1.0-beta.2] - 2026-12-14
 
 Second public beta. Calendar, tasks, and contacts become full modules
