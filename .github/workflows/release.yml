@@ -94,8 +94,7 @@ jobs:
       # Provides rustup. The Flutter build hook (apps/client_flutter/hook)
       # installs the toolchain and targets pinned in
       # core/bridge/rust-toolchain.toml and builds into its own directory, on
-      # Windows below a short temp path because OpenSSL's source tree exceeds
-      # the 260-character limit otherwise.
+      # Windows below the temp directory.
       - uses: dtolnay/rust-toolchain@stable
 
       # flutter-action unpacks the SDK with `unzip`, which the Windows image
@@ -121,17 +120,23 @@ jobs:
       # annual security assessment (CASA) for public apps. Without the
       # client secret, Gmail accounts use IMAP and SMTP with an app password.
       #
-      # On Windows, SQLCipher builds a vendored OpenSSL, whose Configure
-      # script needs a full Perl. Git Bash puts its MSYS Perl, which lacks the
-      # required modules, first in PATH, so the preinstalled Strawberry Perl
-      # goes ahead of it here. OPENSSL_SRC_PERL would not work: Flutter runs
-      # the build hook with an allowlist of environment variables.
+      # On Windows, SQLCipher builds a vendored OpenSSL, which needs two
+      # adjustments. Flutter runs the build hook with an allowlist of
+      # environment variables, so both go through variables on that list:
+      # - Its Configure script needs a full Perl. Git Bash puts its MSYS Perl,
+      #   which lacks the required modules, first in PATH, so the preinstalled
+      #   Strawberry Perl goes ahead of it.
+      # - Its source tree is deep. The hook builds below the temp directory,
+      #   and below C:\Users\RUNNER~1\AppData\Local\Temp the compiler's
+      #   paths exceed the 260-character limit, so TEMP points at D:\t.
       - name: Build release
         working-directory: apps/client_flutter
         run: |
           if [[ "${{ matrix.target }}" == windows ]]; then
             export PATH="/c/Strawberry/perl/bin:${PATH}"
             command -v perl
+            mkdir -p /d/t
+            export TEMP='D:\t' TMP='D:\t'
           fi
           flutter build ${{ matrix.target }} --release
 
