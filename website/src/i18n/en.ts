@@ -35,15 +35,15 @@ export const en = {
   home: {
     title: 'MAICENTA – The open workspace for your digital day',
     description:
-      'Mail, calendar, tasks, contacts, notes and optional AI in one free, local-first desktop app for Windows, macOS and Linux. Open source, no mandatory account.',
-    badge: 'Early alpha · Windows, macOS, Linux',
+      'Mail, calendar, tasks and contacts in one free, local-first desktop app for Windows, macOS and Linux. Open source, no mandatory account.',
+    badge: 'Public beta · Windows, macOS, Linux',
     headline: 'The open workspace for your digital day.',
     subline:
-      'MAICENTA brings email, calendars, tasks, contacts, notes and optional AI assistants together in one desktop app. Local-first, open source, and without a mandatory account.',
-    ctaDownload: 'Download the alpha',
+      'MAICENTA brings email, calendars, tasks and contacts together in one desktop app, with notes and optional AI assistants to follow. Local-first, open source, and without a mandatory account.',
+    ctaDownload: 'Download the beta',
     ctaGithub: 'View on GitHub',
-    alphaNote:
-      'MAICENTA is an early alpha with real IMAP/SMTP and Microsoft 365 connectivity. Try it with a non-critical account first.',
+    stageNote:
+      'MAICENTA is in public beta: mail, calendar, tasks and contacts work with real accounts, and the app updates itself. Keep an export of your profile as a backup.',
     principlesTitle: 'Built on principles, not on lock-in',
     principlesIntro:
       'An open alternative to Outlook, Thunderbird and cloud-only suites. You keep your accounts, your data and your choices.',
@@ -77,11 +77,11 @@ export const en = {
     modulesIntro:
       'Every module can be switched on or off. Disabled modules disappear from navigation and stop background work, but your data stays until you remove it.',
     modules: [
-      { name: 'Mail', text: 'IMAP/SMTP and Microsoft 365 accounts, offline cache, search, identities.', phase: 'Available' },
+      { name: 'Mail', text: 'IMAP/SMTP and Microsoft 365, offline cache, search, rules, conversations and sender aliases.', phase: 'Available' },
+      { name: 'Calendar', text: 'Day, week and month views, recurring appointments and reminders. Syncs with CalDAV and Microsoft 365.', phase: 'Available' },
+      { name: 'Tasks', text: 'Lists, due dates, priorities and reminders. Syncs with CalDAV and Microsoft To Do.', phase: 'Available' },
+      { name: 'Contacts', text: 'Detailed contact cards with several addresses and numbers. Syncs with CardDAV and Microsoft 365.', phase: 'Available' },
       { name: 'Vault', text: 'Encrypted profile export, import and backup. The foundation for sync.', phase: 'Available' },
-      { name: 'Calendar', text: 'Local calendars now, iCalendar and CalDAV later.', phase: 'Phase 2' },
-      { name: 'Tasks', text: 'Local tasks now, VTODO and CalDAV later.', phase: 'Phase 2' },
-      { name: 'Contacts', text: 'Local contacts now, vCard and CardDAV later.', phase: 'Phase 2' },
       { name: 'Notes', text: 'Personal notes inside your workspace.', phase: 'Later' },
       { name: 'Assistant', text: 'Optional local or external AI providers.', phase: 'Later' },
       { name: 'Extensions', text: 'Permission-based third-party plugins.', phase: 'Later' },
@@ -93,6 +93,7 @@ export const en = {
       { name: 'Microsoft 365 and Outlook.com', text: 'Via Microsoft Graph, including tenants where IMAP is disabled.' },
       { name: 'Google Workspace and Gmail', text: 'IMAP and SMTP with an app password from your Google account.' },
       { name: 'Any IMAP/SMTP provider', text: 'Autodiscovery for common providers, manual setup for everything else.' },
+      { name: 'CalDAV and CardDAV', text: 'Calendars, task lists and address books from Nextcloud, iCloud, Posteo, mailbox.org and other standards-based servers.' },
     ],
     syncTitle: 'Your workspace on every device. Optional.',
     syncText:
@@ -126,7 +127,7 @@ export const en = {
     ],
     otherTitle: 'Other ways to help',
     other: [
-      { title: 'Test the alpha', text: 'Run MAICENTA with a non-critical account and report what breaks. Every good bug report saves hours.', cta: 'Open an issue', href: 'issues' },
+      { title: 'Test the beta', text: 'Use MAICENTA with your accounts and report what breaks. Every good bug report saves hours.', cta: 'Open an issue', href: 'issues' },
       { title: 'Improve the docs', text: 'Fix a typo, clarify a step or translate a page. The docs live in the repository next to the code.', cta: 'Read contributing', href: 'contributing' },
       { title: 'Spread the word', text: 'Tell someone who is tired of Outlook. A star on GitHub helps other people find the project.', cta: 'Star on GitHub', href: 'github' },
     ],
@@ -208,26 +209,74 @@ export const en = {
   },
   download: {
     title: 'Download',
-    description: 'Download the MAICENTA alpha for Windows, macOS and Linux or build it from source.',
+    description: 'Download the MAICENTA beta for Windows, macOS and Linux or build it from source.',
     headline: 'Download MAICENTA',
     intro:
-      'MAICENTA is in early alpha. Builds are published on GitHub Releases. Please test with a non-critical account first and report what breaks.',
+      'MAICENTA is in public beta and free for everyone. Pick your platform; the app keeps itself up to date from then on.',
+    betaBadge: 'Beta',
+    stableBadge: 'Stable',
+    versionLabel: 'Version',
+    releaseNotes: "What's new",
+    fallbackCta: 'Go to releases',
+    installTitle: 'Installation',
     platforms: [
-      { name: 'Windows', text: 'Windows 10 or newer, 64-bit.' },
-      { name: 'macOS', text: 'macOS 12 or newer, Apple Silicon and Intel.' },
-      { name: 'Linux', text: '64-bit desktop distributions.' },
+      {
+        key: 'windows',
+        name: 'Windows',
+        requirements: 'Windows 10 or newer, 64-bit (x64).',
+        primary: 'Download installer',
+        secondary: 'Portable ZIP',
+        install: [
+          'Run the Setup.exe. MAICENTA installs for the current user and updates itself from then on.',
+          'The beta is not code-signed yet. If Windows shows "Windows protected your PC", click "More info" and then "Run anyway".',
+          'Prefer no installation? Unpack the portable ZIP and start maicenta.exe.',
+        ],
+      },
+      {
+        key: 'macos',
+        name: 'macOS',
+        requirements: 'macOS 12 or newer, Apple Silicon and Intel.',
+        primary: 'Download DMG',
+        secondary: '',
+        install: [
+          'Open the DMG and drag MAICENTA into the Applications folder.',
+          'The beta is not notarized by Apple yet. Launch MAICENTA once and close the message with "Done", not "Move to Trash".',
+          'Open System Settings → Privacy & Security, scroll to "Security" and click "Open Anyway" next to MAICENTA. The button appears for about an hour after the launch attempt.',
+          'Launch MAICENTA again and choose "Open Anyway". After installing a new DMG this approval is needed once more.',
+        ],
+      },
+      {
+        key: 'linux',
+        name: 'Linux',
+        requirements: '64-bit (x86_64) distributions with a current base system, such as Ubuntu 24.04 or newer.',
+        primary: 'Download AppImage',
+        secondary: '',
+        install: [
+          'Make the AppImage executable (chmod +x) and start it. It updates itself.',
+          'Requires FUSE 2 (libfuse2), GTK 3, WebKitGTK 4.1, libsecret and a running Secret Service such as GNOME Keyring or KWallet.',
+        ],
+      },
     ],
-    releaseCta: 'Go to releases',
+    allFiles: 'All files, release notes and earlier versions are on',
+    allFilesLink: 'GitHub Releases',
+    checksums: 'SHA-256 checksums',
+    updatesTitle: 'Updates',
+    updatesPoints: [
+      'MAICENTA looks for a new version at startup and once a day and shows what changed.',
+      'On Windows and Linux it downloads, verifies and installs the update with one click.',
+      'On macOS it downloads the new DMG, which you install like the first one.',
+      'The check can be turned off under File → Options.',
+    ],
+    stageTitle: 'What beta means',
+    stagePoints: [
+      'Mail, calendar, tasks and contacts work with real accounts, including Microsoft 365, CalDAV and CardDAV.',
+      'Some workflows are still being finished. Please report what breaks on GitHub.',
+      'Profiles are carried over automatically, with an encrypted backup copy before every upgrade. A password-protected export stays the safest backup.',
+    ],
     sourceTitle: 'Build from source',
     sourceText:
       'MAICENTA is a Rust core with a Flutter desktop client. The repository README explains the toolchain and build steps.',
     sourceCta: 'Open the repository',
-    alphaTitle: 'What alpha means',
-    alphaPoints: [
-      'Real IMAP/SMTP and Microsoft 365 connectivity, with bounded synchronization.',
-      'Some provider-specific and recovery workflows are not complete yet.',
-      'Profile formats may still change between alpha releases. Use export and backup.',
-    ],
   },
   docs: {
     title: 'Documentation',

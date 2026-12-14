@@ -2,12 +2,27 @@
 import Base from '../../layouts/Base.astro';
 import { site, type Locale } from '../../config';
 import { getStaticLocalePaths, t } from '../../i18n';
+import { formatSize, latestRelease, type ReleaseAsset } from '../../lib/latestRelease';
 
 export const getStaticPaths = getStaticLocalePaths;
 
 const lang = Astro.params.lang as Locale;
 const ui = t(lang);
 const d = ui.download;
+const locale = lang === 'de' ? 'de-DE' : 'en-GB';
+const release = await latestRelease();
+
+const primaryAsset: Record<string, ReleaseAsset | undefined> = {
+  windows: release?.windowsSetup,
+  macos: release?.macos,
+  linux: release?.linux,
+};
+const secondaryAsset: Record<string, ReleaseAsset | undefined> = {
+  windows: release?.windowsPortable,
+};
+const publishedOn = release
+  ? new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(release.publishedAt)
+  : null;
 ---
 
 <Base lang={lang} title={`${d.title} – MAICENTA`} description={d.description} path="download">
@@ -17,50 +32,157 @@ const d = ui.download;
         <span class="eyebrow">{d.title}</span>
         <h1>{d.headline}</h1>
         <p>{d.intro}</p>
+        {release && (
+          <p class="release-line">
+            <span class:list={['badge', release.prerelease ? 'badge--violet' : 'badge--accent']}>
+              {release.prerelease ? d.betaBadge : d.stableBadge}
+            </span>
+            <span>{d.versionLabel} {release.version} · {publishedOn}</span>
+            <a href={release.url} rel="noopener" target="_blank">{d.releaseNotes} →</a>
+          </p>
+        )}
       </div>
 
       <div class="grid grid--3">
-        {d.platforms.map((p) => (
-          <article class="card platform">
-            <h2>{p.name}</h2>
-            <p class="muted">{p.text}</p>
-            <a class="btn btn--primary" href={site.releases} rel="noopener" target="_blank">{d.releaseCta}</a>
-          </article>
-        ))}
+        {d.platforms.map((platform) => {
+          const primary = primaryAsset[platform.key];
+          const secondary = secondaryAsset[platform.key];
+          return (
+            <article class="card platform" id={platform.key}>
+              <h2>{platform.name}</h2>
+              <p class="muted requirements">{platform.requirements}</p>
+              {primary ? (
+                <a class="btn btn--primary" href={primary.url} download>
+                  {platform.primary}
+                  <span class="size">{formatSize(primary.sizeBytes, locale)}</span>
+                </a>
+              ) : (
+                <a class="btn btn--primary" href={site.releases} rel="noopener" target="_blank">
+                  {d.fallbackCta}
+                </a>
+              )}
+              {secondary && platform.secondary && (
+                <a class="secondary" href={secondary.url} download>
+                  {platform.secondary} · {formatSize(secondary.sizeBytes, locale)}
+                </a>
+              )}
+              <details>
+                <summary>{d.installTitle}</summary>
+                <ol>
+                  {platform.install.map((step) => <li>{step}</li>)}
+                </ol>
+              </details>
+            </article>
+          );
+        })}
       </div>
+
+      <p class="all-files muted">
+        {d.allFiles}{' '}
+        <a href={release?.url ?? site.releases} rel="noopener" target="_blank">{d.allFilesLink}</a>
+        {release?.checksums && (
+          <>
+            {' · '}
+            <a href={release.checksums.url} download>{d.checksums}</a>
+          </>
+        )}
+      </p>
     </div>
   </section>
 
   <section class="section">
-    <div class="container grid grid--2">
+    <div class="container grid grid--3">
       <article class="card">
+        <h2>{d.updatesTitle}</h2>
+        <ul class="checklist">
+          {d.updatesPoints.map((point) => <li>{point}</li>)}
+        </ul>
+      </article>
+      <article class="card">
+        <h2>{d.stageTitle}</h2>
+        <ul class="checklist">
+          {d.stagePoints.map((point) => <li>{point}</li>)}
+        </ul>
+      </article>
+      <article class="card source">
         <h2>{d.sourceTitle}</h2>
         <p class="muted">{d.sourceText}</p>
         <a class="btn btn--ghost" href={site.github} rel="noopener" target="_blank">{d.sourceCta}</a>
-      </article>
-      <article class="card">
-        <h2>{d.alphaTitle}</h2>
-        <ul class="checklist">
-          {d.alphaPoints.map((pt) => <li>{pt}</li>)}
-        </ul>
       </article>
     </div>
   </section>
 </Base>
 
 <style>
+  .release-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 0.9rem;
+    font-size: 0.95rem;
+    color: var(--text-muted);
+  }
+  .release-line a {
+    font-weight: 600;
+  }
   .platform {
     display: flex;
     flex-direction: column;
+    gap: 0.8rem;
   }
   .platform h2 {
     font-size: 1.4rem;
-    margin-bottom: 0.3rem;
+    margin: 0;
   }
-  .platform p {
+  .requirements {
+    margin: 0;
     flex: 1;
   }
+  .platform .btn {
+    justify-content: space-between;
+  }
+  .size {
+    font-weight: 500;
+    opacity: 0.75;
+    font-size: 0.85rem;
+  }
+  .secondary {
+    font-size: 0.9rem;
+  }
+  details {
+    border-top: 1px solid var(--border);
+    padding-top: 0.7rem;
+  }
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: var(--text-muted);
+  }
+  summary:hover {
+    color: var(--text);
+  }
+  details ol {
+    margin: 0.7rem 0 0;
+    padding-left: 1.2rem;
+    display: grid;
+    gap: 0.45rem;
+    color: var(--text-muted);
+    font-size: 0.92rem;
+  }
+  .all-files {
+    margin-top: 1.5rem;
+    font-size: 0.92rem;
+  }
   .card h2 {
-    font-size: 1.4rem;
+    font-size: 1.3rem;
+  }
+  .source {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .source p {
+    flex: 1;
   }
 </style>

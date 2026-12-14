@@ -30,7 +30,7 @@ const principleIcons = [
           <a class="btn btn--primary" href={localePath(lang, 'download')}>{h.ctaDownload}</a>
           <a class="btn btn--ghost" href={site.github} rel="noopener" target="_blank">{h.ctaGithub}</a>
         </div>
-        <p class="alpha muted">{h.alphaNote}</p>
+        <p class="alpha muted">{h.stageNote}</p>
       </div>
       <div class="hero-art" aria-hidden="true">
         <img src="/branding/maicenta-symbol.svg" alt="" width="360" height="317" loading="eager" />
@@ -87,7 +87,7 @@ const principleIcons = [
         <h2>{h.providersTitle}</h2>
         <p>{h.providersIntro}</p>
       </div>
-      <div class="grid grid--3">
+      <div class="grid grid--4">
         {h.providers.map((p) => (
           <article class="card">
             <h3>{p.name}</h3>

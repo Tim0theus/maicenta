@@ -38,6 +38,10 @@ jobs:
         run: npm run check
       - name: Build
         run: npm run build
+        env:
+          # Lets the download page read the newest release without hitting
+          # the anonymous GitHub API rate limit.
+          GITHUB_TOKEN: ${{ github.token }}
 
 # Deployment is handled by Cloudflare's Git integration (Workers Builds) on the
 # `maicenta` project: it builds `website/` on every push and publishes `main`

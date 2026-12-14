@@ -6,9 +6,11 @@ order: 1
 
 ## 1. Installieren
 
-Lade den Build für deine Plattform von [GitHub Releases](https://github.com/Tim0theus/maicenta/releases) herunter und starte die App. MAICENTA läuft auf Windows, macOS und Linux.
+Lade MAICENTA für Windows, macOS oder Linux von der [Download-Seite](/de/download/) herunter und installiere es. Die Beta ist noch nicht signiert, deshalb fragen Windows und macOS einmal nach einer Bestätigung; die Download-Seite zeigt die Schritte.
 
-MAICENTA befindet sich in einer frühen Alpha. Nutze für erste Tests ein unkritisches Mailkonto und behalte die Release-Notes im Blick: Profilformate können sich zwischen Alpha-Versionen noch ändern.
+Danach hält sich MAICENTA selbst aktuell: Unter Windows und Linux installiert sich ein Update mit einem Klick, unter macOS lädt die App die neue DMG für dich.
+
+MAICENTA ist in der öffentlichen Beta. Dein Profil wird zwischen Versionen automatisch übernommen, vor jedem Upgrade mit einer verschlüsselten Sicherungskopie. Bewahre trotzdem einen passwortgeschützten Export auf (Schritt 5) und melde Probleme auf GitHub.
 
 ## 2. Profil anlegen
 

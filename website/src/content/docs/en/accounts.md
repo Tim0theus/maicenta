@@ -52,7 +52,7 @@ Providers that require OAuth but are not yet supported natively are listed in th
 Make sure the MAICENTA app is still running and that no firewall blocks the local redirect. Try the sign-in again.
 
 **Folders appear but no messages load.**
-Synchronization in the alpha is deliberately bounded. Open a folder to fetch its recent messages. Older messages are loaded on demand.
+MAICENTA loads the newest messages of each folder first and fetches older ones over the next synchronizations; the status bar shows what is still pending. Open a folder to load its recent messages right away.
 
 **I changed my password at the provider.**
 Remove and re-add the account. Existing local data is kept.
