@@ -140,6 +140,19 @@ jobs:
           fi
           flutter build ${{ matrix.target }} --release
 
+      # The build hook bundles the Rust bridge as a native code asset. A
+      # bundle without it starts and then fails on the first bridge call, so
+      # stop here instead of packaging it.
+      - name: Check that the Rust bridge is bundled
+        working-directory: apps/client_flutter/build
+        run: |
+          case "${{ matrix.target }}" in
+            macos) library="macos/Build/Products/Release/${APP_NAME}.app/Contents/Frameworks/maicenta_bridge.framework/maicenta_bridge" ;;
+            windows) library="windows/x64/runner/Release/maicenta_bridge.dll" ;;
+            linux) library="linux/x64/release/bundle/lib/libmaicenta_bridge.so" ;;
+          esac
+          ls -l "${library}"
+
       # Flutter only reports that the build hook failed; its output, with the
       # Cargo and OpenSSL errors, stays in the hook runner's directory.
       - name: Show the Rust build hook output
