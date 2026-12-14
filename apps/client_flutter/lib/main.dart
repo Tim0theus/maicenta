@@ -25,6 +25,7 @@ import 'features/mail/account_autodiscovery.dart';
 import 'features/mail/account_setup_detection.dart';
 import 'features/mail/advanced_search.dart';
 import 'features/mail/attachment_viewer.dart';
+import 'features/mail/forward_attachments.dart';
 import 'features/mail/folder_tree.dart';
 import 'features/mail/mail_rules_dialog.dart';
 import 'features/mail/mail_data.dart';
@@ -1519,21 +1520,52 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       );
       return;
     }
-    final result = await showComposeWindow(
-      context,
-      initialSubject: prefixedSubject(message.subject, 'Fwd:'),
-      initialBody: quotedMessage(message),
-      initialAccountId: message.accountId,
-      initialFromAddress: replySenderAddress(
-        accountById(message.accountId),
-        message,
-      ),
-      senders: composeSenders(mailAccounts),
-    );
-    await handleComposeResult(
-      result,
-      answers: MailAnswer(messageId: message.id, forward: true),
-    );
+    // A forward carries the attachments along, as mail clients do. They are
+    // copied out of the profile, or downloaded first, and then sent and
+    // stored like files the user picked.
+    final l10n = context.l10n;
+    var forwarded = ForwardedAttachments.none;
+    if (message.attachments.isNotEmpty) {
+      showNotice(l10n.shellForwardLoadingAttachments);
+      forwarded = await copyForwardedAttachments(
+        message.attachments,
+        widget.mailDataSource.exportAttachment,
+      );
+      if (!mounted) {
+        await forwarded.dispose();
+        return;
+      }
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      if (forwarded.failed.isNotEmpty) {
+        showNotice(
+          l10n.shellForwardAttachmentsMissing(
+            forwarded.failed.length,
+            forwarded.failed.join(', '),
+          ),
+          tone: NoticeTone.warning,
+        );
+      }
+    }
+    try {
+      final result = await showComposeWindow(
+        context,
+        initialSubject: prefixedSubject(message.subject, 'Fwd:'),
+        initialBody: quotedMessage(message),
+        initialAccountId: message.accountId,
+        initialFromAddress: replySenderAddress(
+          accountById(message.accountId),
+          message,
+        ),
+        initialAttachments: forwarded.attachments,
+        senders: composeSenders(mailAccounts),
+      );
+      await handleComposeResult(
+        result,
+        answers: MailAnswer(messageId: message.id, forward: true),
+      );
+    } finally {
+      await forwarded.dispose();
+    }
   }
 
   Future<void> createMail() async {

@@ -1260,6 +1260,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shellDraftCannotBeForwarded => 'A draft can\'t be forwarded.';
 
   @override
+  String get shellForwardLoadingAttachments =>
+      'Loading attachments for the forward …';
+
+  @override
+  String shellForwardAttachmentsMissing(int count, String names) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count attachments could not be added: $names',
+      one: 'One attachment could not be added: $names',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get shellDraftNotEditableTitle => 'Draft can\'t be edited locally';
 
   @override

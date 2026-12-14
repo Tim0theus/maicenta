@@ -1245,6 +1245,21 @@ class AppLocalizationsDe extends AppLocalizations {
       'Ein Entwurf kann nicht weitergeleitet werden.';
 
   @override
+  String get shellForwardLoadingAttachments =>
+      'Anhänge für die Weiterleitung werden geladen …';
+
+  @override
+  String shellForwardAttachmentsMissing(int count, String names) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Anhänge konnten nicht übernommen werden: $names',
+      one: 'Ein Anhang konnte nicht übernommen werden: $names',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get shellDraftNotEditableTitle => 'Entwurf nicht lokal bearbeitbar';
 
   @override

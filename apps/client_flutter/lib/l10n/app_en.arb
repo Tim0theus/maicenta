@@ -519,6 +519,8 @@
   "shellLoadOlderFailed": "Older messages could not be loaded: {error}",
   "shellDraftsOpenWithEdit": "Drafts open with “Edit draft”.",
   "shellDraftCannotBeForwarded": "A draft can't be forwarded.",
+  "shellForwardLoadingAttachments": "Loading attachments for the forward …",
+  "shellForwardAttachmentsMissing": "{count, plural, =1{One attachment could not be added: {names}} other{{count} attachments could not be added: {names}}}",
   "shellDraftNotEditableTitle": "Draft can't be edited locally",
   "shellDraftNotEditableMessage": "This IMAP draft contains parts that are not available locally yet. It stays read-only so that no attachment on the server is lost while editing.",
   "shellOfflineSavedAsDraft": "Offline mode: The message will be saved as a local draft.",

@@ -19,6 +19,12 @@ section of the tagged version into the GitHub Release notes.
   wide, it puts start and end, and repetition and reminder, side by side and
   gives the description more room.
 
+### Fixed
+
+- **Forwarded messages keep their attachments.** A forward now starts with the
+  original's attachments, downloading those that are only on the server; one
+  that cannot be loaded is named in a notice.
+
 ## [0.1.0-beta.2] - 2026-12-14
 
 Second public beta. Calendar, tasks, and contacts become full modules
