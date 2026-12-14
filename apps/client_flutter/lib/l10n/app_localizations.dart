@@ -2136,6 +2136,18 @@ abstract class AppLocalizations {
   /// **'Ein Entwurf kann nicht weitergeleitet werden.'**
   String get shellDraftCannotBeForwarded;
 
+  /// No description provided for @shellForwardLoadingAttachments.
+  ///
+  /// In de, this message translates to:
+  /// **'Anhänge für die Weiterleitung werden geladen …'**
+  String get shellForwardLoadingAttachments;
+
+  /// No description provided for @shellForwardAttachmentsMissing.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{Ein Anhang konnte nicht übernommen werden: {names}} other{{count} Anhänge konnten nicht übernommen werden: {names}}}'**
+  String shellForwardAttachmentsMissing(int count, String names);
+
   /// No description provided for @shellDraftNotEditableTitle.
   ///
   /// In de, this message translates to:

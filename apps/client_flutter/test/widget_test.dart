@@ -19,6 +19,7 @@ import 'package:maicenta/features/about/about_dialog.dart';
 import 'package:maicenta/features/mail/account_autodiscovery.dart';
 import 'package:maicenta/features/mail/account_setup_detection.dart';
 import 'package:maicenta/features/mail/attachment_viewer.dart';
+import 'package:maicenta/features/mail/forward_attachments.dart';
 import 'package:maicenta/features/compose/compose_images.dart';
 import 'package:maicenta/features/compose/compose_window.dart';
 import 'package:maicenta/features/mail/mail_data.dart';
@@ -589,11 +590,14 @@ void main() {
         );
 
     late Directory viewRoot;
+    late Directory forwardRoot;
     late List<Uri> launched;
     setUp(() {
       viewRoot = Directory.systemTemp.createTempSync('maicenta-view-test');
+      forwardRoot = Directory.systemTemp.createTempSync('maicenta-fwd-test');
       launched = [];
       attachmentViewRoot = () async => viewRoot;
+      forwardAttachmentRoot = () async => forwardRoot;
       attachmentLauncher = (uri) async {
         launched.add(uri);
         return true;
@@ -603,6 +607,7 @@ void main() {
       attachmentViewRoot = () async => viewRoot;
       attachmentLauncher = (_) async => false;
       if (viewRoot.existsSync()) viewRoot.deleteSync(recursive: true);
+      if (forwardRoot.existsSync()) forwardRoot.deleteSync(recursive: true);
     });
 
     Future<void> pumpApp(
@@ -650,6 +655,81 @@ void main() {
       expect(exported.destinationPath, startsWith(viewRoot.path));
       expect(exported.destinationPath, endsWith('Rechnung.pdf'));
       expect(launched, [Uri.file(exported.destinationPath)]);
+    });
+
+    testWidgets('a forward carries the attachments along', (tester) async {
+      final source = dataSource([file('Angebot.pdf'), file('Plan.xlsx')]);
+      await pumpApp(tester, source);
+
+      await tester.tap(find.byKey(const Key('ribbon-action-Weiterleiten')));
+      // Copying the attachments writes real folders.
+      for (var i = 0; i < 40; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+        if (find.byKey(const Key('compose-to')).evaluate().isNotEmpty) break;
+      }
+      await tester.pumpAndSettle();
+      expect(source.exportedAttachments.map((export) => export.attachmentId), [
+        'attachment.Angebot.pdf',
+        'attachment.Plan.xlsx',
+      ]);
+      expect(find.text('Angebot.pdf'), findsWidgets);
+      expect(find.text('Plan.xlsx'), findsWidgets);
+
+      await tester.enterText(
+        find.byKey(const Key('compose-to')),
+        'bob@example.org',
+      );
+      await tester.tap(find.byKey(const Key('compose-send')));
+      for (var i = 0; i < 40; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+        if (source.savedMessages.isNotEmpty && forwardRoot.listSync().isEmpty) {
+          break;
+        }
+      }
+      await tester.pumpAndSettle();
+
+      final sent = source.sentEnvelopes.single;
+      expect(sent.attachmentPaths, [
+        for (final export in source.exportedAttachments) export.destinationPath,
+      ]);
+      expect(sent.attachmentPaths.first, startsWith(forwardRoot.path));
+      expect(sent.attachmentPaths.first, endsWith('Angebot.pdf'));
+      expect(sent.storedAttachmentIds, isEmpty);
+      expect(source.savedMessages.single.attachmentPaths, sent.attachmentPaths);
+      expect(source.savedMessages.single.retainedAttachmentIds, isEmpty);
+      expect(source.sentAnswers.single?.forward, isTrue);
+      // The copies are removed once the forward is sent.
+      expect(forwardRoot.listSync(), isEmpty);
+    });
+
+    test('copies attachments with the same name side by side', () async {
+      final copies = await copyForwardedAttachments(
+        [file('Scan.pdf'), file('scan.pdf'), file('Fehlt.docx')],
+        (id, path) async {
+          if (id == 'attachment.Fehlt.docx') throw StateError('offline');
+          File(path).writeAsStringSync(id);
+        },
+      );
+      addTearDown(copies.dispose);
+
+      expect(
+        copies.attachments.map((attachment) => attachment.path.split('/').last),
+        ['Scan.pdf', 'scan (2).pdf'],
+      );
+      expect(copies.attachments.map((attachment) => attachment.name), [
+        'Scan.pdf',
+        'scan.pdf',
+      ]);
+      expect(copies.failed, ['Fehlt.docx']);
+      final folder = File(copies.attachments.first.path).parent;
+      await copies.dispose();
+      expect(folder.existsSync(), isFalse);
     });
 
     testWidgets('a file that could run code is not opened', (tester) async {
