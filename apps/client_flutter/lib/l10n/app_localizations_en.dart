@@ -2199,6 +2199,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get composeRemoveAttachment => 'Remove attachment';
 
   @override
+  String composeOpenAttachment(String fileName) {
+    return 'Open “$fileName”';
+  }
+
+  @override
+  String composeAttachmentNoViewer(String fileName) {
+    return 'No app is set up to open “$fileName”.';
+  }
+
+  @override
+  String composeAttachmentBlocked(String fileName) {
+    return '“$fileName” can run programs when opened, so it is not opened from the mail.';
+  }
+
+  @override
   String get composeHtmlMail => 'HTML email';
 
   @override

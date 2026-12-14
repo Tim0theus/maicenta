@@ -708,6 +708,48 @@ void main() {
       expect(forwardRoot.listSync(), isEmpty);
     });
 
+    testWidgets('an attachment of the mail being written opens as a copy', (
+      tester,
+    ) async {
+      final source = dataSource([file('Angebot.pdf')]);
+      await pumpApp(tester, source);
+
+      await tester.tap(find.byKey(const Key('ribbon-action-Weiterleiten')));
+      for (var i = 0; i < 40; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+        if (find.byKey(const Key('compose-to')).evaluate().isNotEmpty) break;
+      }
+      await tester.pumpAndSettle();
+      final forwarded = source.exportedAttachments.single.destinationPath;
+      File(forwarded).writeAsStringSync('Angebot');
+
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('compose-attachment-0')),
+          matching: find.byKey(const Key('compose-attachment-open')),
+        ),
+      );
+      for (var i = 0; i < 40; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+        if (launched.isNotEmpty) break;
+      }
+      await tester.pumpAndSettle();
+
+      final opened = launched.single.toFilePath();
+      expect(opened, startsWith(viewRoot.path));
+      expect(opened, endsWith('Angebot.pdf'));
+      expect(File(opened).readAsStringSync(), 'Angebot');
+      // The compose window stays open with the attachment in place.
+      expect(find.byKey(const Key('compose-to')), findsOneWidget);
+      expect(find.byKey(const Key('compose-attachment-0')), findsOneWidget);
+    });
+
     test('copies attachments with the same name side by side', () async {
       final copies = await copyForwardedAttachments(
         [file('Scan.pdf'), file('scan.pdf'), file('Fehlt.docx')],

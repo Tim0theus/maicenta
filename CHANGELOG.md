@@ -12,6 +12,9 @@ section of the tagged version into the GitHub Release notes.
 - **Join online meetings from the event window.** When an event's location or
   description holds a Microsoft Teams, Zoom, Google Meet, Webex, or GoTo join
   link, the window shows a "Teilnehmen" button that opens it.
+- **Open attachments while writing a mail.** A click on an attachment in the
+  compose window, such as one carried along by a forward, opens a copy of it
+  in the default app, so changes made there do not alter what is sent.
 
 ### Changed
 

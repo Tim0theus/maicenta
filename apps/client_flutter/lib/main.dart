@@ -1499,6 +1499,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         message,
       ),
       senders: composeSenders(mailAccounts),
+      onOpenAttachment: openComposeAttachment,
     );
     await handleComposeResult(
       result,
@@ -1558,6 +1559,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         ),
         initialAttachments: forwarded.attachments,
         senders: composeSenders(mailAccounts),
+        onOpenAttachment: openComposeAttachment,
       );
       await handleComposeResult(
         result,
@@ -1570,7 +1572,11 @@ class _WorkspaceShellState extends State<WorkspaceShell>
 
   Future<void> createMail() async {
     await handleComposeResult(
-      await showComposeWindow(context, senders: composeSenders(mailAccounts)),
+      await showComposeWindow(
+        context,
+        senders: composeSenders(mailAccounts),
+        onOpenAttachment: openComposeAttachment,
+      ),
     );
   }
 
@@ -1613,6 +1619,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       initialAttachments: initialAttachments,
       initialHighImportance: message.flagged,
       senders: composeSenders(mailAccounts),
+      onOpenAttachment: openComposeAttachment,
     );
     await handleComposeResult(result, replacingDraft: message);
   }
@@ -1883,6 +1890,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         initialTo: to,
         initialSubject: subject ?? '',
         senders: composeSenders(mailAccounts),
+        onOpenAttachment: openComposeAttachment,
       ),
     ),
   );
@@ -3180,6 +3188,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       context,
       initialTo: '${contact.name} <$address>',
       senders: composeSenders(mailAccounts),
+      onOpenAttachment: openComposeAttachment,
     );
     await handleComposeResult(result);
   }
@@ -4039,6 +4048,39 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       if (!offerSignInAgain(error)) {
         showInformation(l10n.attachmentNotOpened, error.toString());
       }
+    }
+  }
+
+  /// Opens an attachment of the mail being written. The viewer gets a copy,
+  /// so changes made there do not alter what is sent.
+  Future<void> openComposeAttachment(ComposeAttachment attachment) async {
+    final l10n = context.l10n;
+    if (attachmentMayRunCode(attachment.name)) {
+      showInformation(
+        l10n.attachmentBlockedTitle,
+        l10n.composeAttachmentBlocked(attachment.name),
+      );
+      return;
+    }
+    try {
+      final path = await attachmentViewPath(attachment.name);
+      final storedId = attachment.storedAttachmentId;
+      if (attachment.path.isNotEmpty) {
+        await File(attachment.path).copy(path);
+      } else if (storedId != null) {
+        await widget.mailDataSource.exportAttachment(storedId, path);
+      } else {
+        return;
+      }
+      final opened = await openAttachmentFile(path);
+      if (!mounted || opened) return;
+      showInformation(
+        l10n.attachmentNotOpened,
+        l10n.composeAttachmentNoViewer(attachment.name),
+      );
+    } on Object catch (error) {
+      if (!mounted) return;
+      showInformation(l10n.attachmentNotOpened, error.toString());
     }
   }
 
