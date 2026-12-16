@@ -2447,5 +2447,53 @@
   },
   "ribbonRules": "Regeln",
   "ribbonGroupMove": "Verschieben",
-  "messageCreateRule": "Regel erstellen…"
+  "messageCreateRule": "Regel erstellen…",
+  "accountsOffline": "Offline verfügbar",
+  "accountsOfflineSummary": "Offline: {period}",
+  "@accountsOfflineSummary": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsOfflineSaved": "Offline-Einstellung gespeichert. Der Download läuft im Hintergrund.",
+  "accountsOfflineNotSavedTitle": "Offline-Einstellung nicht gespeichert",
+  "accountsOfflineNotSavedMessage": "Die Einstellung konnte nicht gespeichert werden: {error}",
+  "@accountsOfflineNotSavedMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "offlineDialogTitle": "Offline verfügbar · {account}",
+  "@offlineDialogTitle": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "offlineDialogIntro": "MAICENTA lädt den Text jeder Mail aus diesem Zeitraum auf dieses Gerät, die neuesten zuerst. So kannst du sie auch ohne Verbindung lesen.",
+  "offlinePeriodOneMonth": "1 Monat",
+  "offlinePeriodThreeMonths": "3 Monate",
+  "offlinePeriodTwelveMonths": "12 Monate",
+  "offlinePeriodAll": "Alle",
+  "offlinePeriodOneMonthTooltip": "Mails der letzten 31 Tage",
+  "offlinePeriodThreeMonthsTooltip": "Mails der letzten drei Monate",
+  "offlinePeriodTwelveMonthsTooltip": "Mails des letzten Jahres",
+  "offlinePeriodAllTooltip": "Jede Mail des Kontos, egal wie alt",
+  "offlineAttachments": "Anhänge ebenfalls herunterladen",
+  "offlineAttachmentsHint": "Braucht deutlich mehr Speicherplatz. Ohne diese Option werden Anhänge erst beim Öffnen geladen.",
+  "offlineMicrosoftHint": "Bei Microsoft-Konten liegt der Text jeder Mail ohnehin auf diesem Gerät; der Zeitraum gilt hier für die Anhänge.",
+  "offlineKeepsDownloads": "Was schon heruntergeladen ist, bleibt gespeichert, auch wenn du den Zeitraum verkürzt.",
+  "statusOfflineDownloadRemaining": "Offline-Download · noch {count} Elemente",
+  "@statusOfflineDownloadRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

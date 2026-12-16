@@ -37,6 +37,7 @@ import 'features/mail/message_attachments.dart';
 import 'features/mail/message_origin.dart';
 import 'features/mail/message_window.dart';
 import 'features/mail/oauth_service.dart';
+import 'features/mail/offline_mail_dialog.dart';
 import 'features/mail/quote_text.dart';
 import 'features/mail/reauthentication.dart';
 import 'features/mail/safe_message_html.dart';
@@ -526,6 +527,13 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   int qresyncMailboxesSynchronized = 0;
   Timer? searchDebounce;
   Timer? automaticSyncTimer;
+
+  /// Starts the next synchronization while mail is still being downloaded
+  /// for offline use.
+  Timer? offlineFollowUpTimer;
+
+  /// Message texts and attachments still to download for offline use.
+  int offlineItemsRemaining = 0;
   Timer? updateCheckTimer;
   bool updateCheckRunning = false;
   int idleWatcherGeneration = 0;
@@ -680,6 +688,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     idleWatcherGeneration += 1;
     searchDebounce?.cancel();
     automaticSyncTimer?.cancel();
+    offlineFollowUpTimer?.cancel();
     updateCheckTimer?.cancel();
     reminderTimer?.cancel();
     widget.notificationTaps?.removeListener(onNotificationTap);
@@ -2620,6 +2629,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           context.l10n.shellSyncCompletedWarnings(otherWarnings.join('\n')),
         );
       }
+      if (signInNeeded.isEmpty) await downloadOfflineMail();
     } on Object catch (error) {
       if (!mounted) return;
       final rejected = reauthenticationAccountId('$error') != null;
@@ -2632,6 +2642,68 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       }
     } finally {
       if (mounted) setState(() => synchronizing = false);
+    }
+  }
+
+  /// How long one synchronization downloads mail for offline use before it
+  /// ends, so newly arrived mail is not held up.
+  static const offlineDownloadBudget = Duration(seconds: 45);
+
+  /// Downloads message texts and, where the account asks for it,
+  /// attachments for offline use, newest first, in short steps until
+  /// nothing is left, nothing moves, or [offlineDownloadBudget] is used up.
+  /// Then the next synchronization continues shortly afterwards.
+  Future<void> downloadOfflineMail() async {
+    offlineFollowUpTimer?.cancel();
+    final elapsed = Stopwatch()..start();
+    WorkspaceDataSnapshot? latest;
+    int? previous;
+    var outOfTime = false;
+    while (mailAccounts.isNotEmpty &&
+        mounted &&
+        !offlineMode &&
+        !stopSynchronizationRequested) {
+      if (elapsed.elapsed >= offlineDownloadBudget) {
+        outOfTime = true;
+        break;
+      }
+      final WorkspaceDataSnapshot snapshot;
+      try {
+        snapshot = await widget.mailDataSource.downloadOfflineMail();
+      } on Object {
+        // The regular synchronization reports connection problems.
+        break;
+      }
+      if (!mounted) return;
+      latest = snapshot;
+      final remaining = snapshot.offlineItemsRemaining;
+      setState(() => offlineItemsRemaining = remaining);
+      if (remaining == 0 || (previous != null && remaining >= previous)) {
+        break;
+      }
+      previous = remaining;
+    }
+    // One refresh at the end shows the downloaded texts without disturbing
+    // a search or the list more often than a synchronization pass does. The
+    // figures of that pass stay.
+    if (latest != null && mounted) {
+      final delta = deltaMailboxesSynchronized;
+      final full = fullMailboxesReconciled;
+      final qresync = qresyncMailboxesSynchronized;
+      replaceWorkspace(latest);
+      setState(() {
+        deltaMailboxesSynchronized = delta;
+        fullMailboxesReconciled = full;
+        qresyncMailboxesSynchronized = qresync;
+      });
+    }
+    if (outOfTime &&
+        mounted &&
+        widget.mailDataSource.automaticSynchronizationEnabled) {
+      offlineFollowUpTimer = Timer(
+        const Duration(seconds: 15),
+        () => unawaited(synchronize(automatic: true)),
+      );
     }
   }
 
@@ -3545,6 +3617,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       await editSenderAliases(action.account!);
       return;
     }
+    if (action.type == AccountManagementActionType.offline) {
+      await editOfflineMail(action.account!);
+      return;
+    }
     if (action.type == AccountManagementActionType.addDav ||
         action.type == AccountManagementActionType.editDav) {
       await setupDavAccount(action.davAccount);
@@ -3738,6 +3814,42 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           ? context.l10n.accountsNoAliasesLeft(account.displayName)
           : context.l10n.accountsAliasesSaved,
     );
+  }
+
+  /// Lets the user choose how much of [account]'s mail is downloaded for
+  /// offline use, saves it, and starts the download.
+  Future<void> editOfflineMail(MailAccountConfig account) async {
+    final choice = await showMaicentaDialog<OfflineMailChoice>(
+      context: context,
+      builder: (_) => OfflineMailDialog(account: account),
+    );
+    if (choice == null || !mounted) return;
+    try {
+      await widget.mailDataSource.saveOfflineMailPolicy(
+        account.id,
+        choice.period,
+        attachments: choice.attachments,
+      );
+    } on Object catch (error) {
+      if (!mounted) return;
+      showInformation(
+        context.l10n.accountsOfflineNotSavedTitle,
+        context.l10n.accountsOfflineNotSavedMessage('$error'),
+      );
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      final index = mailAccounts.indexWhere((item) => item.id == account.id);
+      if (index >= 0) {
+        mailAccounts[index] = mailAccounts[index].copyWith(
+          offlinePeriod: choice.period,
+          offlineAttachments: choice.attachments,
+        );
+      }
+    });
+    showNotice(context.l10n.accountsOfflineSaved, tone: NoticeTone.success);
+    if (!offlineMode) unawaited(synchronize(automatic: true));
   }
 
   /// Removes [account] without making the user wait.
@@ -4706,6 +4818,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
             pendingMailOperations: pendingMailOperations,
             synchronizing: synchronizing,
             catalogMessagesRemaining: catalogMessagesRemaining,
+            offlineItemsRemaining: offlineItemsRemaining,
             offlineMode: offlineMode,
             zoom: readingZoom,
           ),
@@ -5075,6 +5188,7 @@ enum AccountManagementActionType {
   add,
   edit,
   aliases,
+  offline,
   delete,
   addDav,
   editDav,
@@ -5192,7 +5306,8 @@ class AccountManagerDialog extends StatelessWidget {
                     '${account.email}'
                     '${account.aliases.isEmpty ? '' : ' · ${l10n.accountsAliasCount(account.aliases.length)}'}'
                     '\n${account.imapHost} · '
-                    '${account.lastSyncAt == null ? l10n.accountsNotSyncedYet : l10n.accountsLastSynced(formatDateTime(account.lastSyncAt!.toLocal()))}',
+                    '${account.lastSyncAt == null ? l10n.accountsNotSyncedYet : l10n.accountsLastSynced(formatDateTime(account.lastSyncAt!.toLocal()))}'
+                    ' · ${l10n.accountsOfflineSummary(offlinePeriodLabel(l10n, account.offlinePeriod))}',
                   ),
                   isThreeLine: true,
                   trailing: Row(
@@ -5221,6 +5336,22 @@ class AccountManagerDialog extends StatelessWidget {
                           ),
                         ),
                         icon: const Icon(Icons.alternate_email),
+                      ),
+                      IconButton(
+                        key: Key('account-offline-${account.id}'),
+                        tooltip: l10n.accountsOffline,
+                        onPressed: () => Navigator.pop(
+                          context,
+                          AccountManagementAction(
+                            AccountManagementActionType.offline,
+                            account,
+                          ),
+                        ),
+                        icon: Icon(
+                          account.offlineAttachments
+                              ? Icons.offline_pin
+                              : Icons.offline_pin_outlined,
+                        ),
                       ),
                       IconButton(
                         key: Key('account-delete-${account.id}'),
@@ -10673,6 +10804,7 @@ class StatusBar extends StatelessWidget {
     required this.pendingMailOperations,
     this.synchronizing = false,
     this.catalogMessagesRemaining = 0,
+    this.offlineItemsRemaining = 0,
     required this.offlineMode,
     required this.zoom,
   });
@@ -10690,6 +10822,9 @@ class StatusBar extends StatelessWidget {
 
   /// Catalogue entries the running synchronization still has to fetch.
   final int catalogMessagesRemaining;
+
+  /// Message texts and attachments still to download for offline use.
+  final int offlineItemsRemaining;
   final bool offlineMode;
   final double zoom;
 
@@ -10712,6 +10847,8 @@ class StatusBar extends StatelessWidget {
     final syncStatus = synchronizing
         ? catalogMessagesRemaining > 0
               ? l10n.statusSyncRemaining(catalogMessagesRemaining)
+              : offlineItemsRemaining > 0
+              ? l10n.statusOfflineDownloadRemaining(offlineItemsRemaining)
               : l10n.statusSyncRunning
         : offlineMode
         ? l10n.statusOfflineLocalData

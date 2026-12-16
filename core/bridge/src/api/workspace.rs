@@ -7,12 +7,12 @@ use std::{
         Arc, Mutex, OnceLock,
         atomic::{AtomicBool, Ordering},
     },
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use maicenta_application::{
     DavStore, LocalDraftMetadata, LocalDraftStore, MailAccountStore, MailStore, MailSyncStore,
-    MessageThreadStore, PaneWidths, PendingDraftAction, RemoteMailboxSyncState,
+    MessageThreadStore, OfflineAttachment, PaneWidths, PendingDraftAction, RemoteMailboxSyncState,
     RemoteMessageIdentity, RemoteMessageMetadata, ReplyKind, SearchOrder, SearchQuery, SecretStore,
     WorkspaceStore, language::localized,
 };
@@ -25,9 +25,10 @@ use maicenta_domain::{
     AccountId, AttachmentId, CalendarEvent, CollectionId, CollectionKind, Contact, ContactEmail,
     ContactLabel, ContactPhone, DavAccount, DavCollection, MailAccount, MailAddress, MailProvider,
     Mailbox, MailboxId, MailboxRole, MessageAttachment, MessageBody, MessageFlag, MessageId,
-    MessageRecipients, MessageSummary, MessageThreading, PostalAddress, Recurrence,
-    RecurrenceFrequency, RemoteDeletion, SyncMetadata, TaskItem, TaskPriority, TaskStatus,
-    TransportSecurity, WorkspaceItemId, WorkspaceSpace, parse_threading_headers,
+    MessageRecipients, MessageSummary, MessageThreading, OfflineMailPeriod, OfflineMailPolicy,
+    PostalAddress, Recurrence, RecurrenceFrequency, RemoteDeletion, SyncMetadata, TaskItem,
+    TaskPriority, TaskStatus, TransportSecurity, WorkspaceItemId, WorkspaceSpace,
+    parse_threading_headers,
 };
 use maicenta_graph_connector::{
     GraphDraftIdentity, GraphDraftOperation, GraphMailboxCheckpoint, GraphMessage, GraphMutation,
@@ -35,13 +36,14 @@ use maicenta_graph_connector::{
 };
 use maicenta_mail_connector::{
     ConnectorError, KnownRemoteMessage, MailCredential, MissingDetails, OutgoingAttachment,
-    OutgoingMessage, RemoteDraftIdentity, RemoteDraftOperation, RemoteMailboxCheckpoint,
-    RemoteMailboxPurge, RemoteMessage, RemoteMessageDeletion, RemoteMutation,
-    RemoteThreadingHeader, append_sent_copy, apply_draft_operations, apply_mailbox_mutations,
-    delete_legacy_password, delete_messages as delete_imap_messages, download_attachment_part,
-    download_message_content, load_legacy_password, new_message_id, purge_mailboxes,
-    send_message as send_smtp_message, server_files_sent_copies, stable_remote_key,
-    synchronize_mailboxes, test_account, wait_for_mailbox_change,
+    OutgoingMessage, RemoteAttachmentRequest, RemoteBodyRequest, RemoteDraftIdentity,
+    RemoteDraftOperation, RemoteMailboxCheckpoint, RemoteMailboxPurge, RemoteMessage,
+    RemoteMessageDeletion, RemoteMutation, RemoteThreadingHeader, append_sent_copy,
+    apply_draft_operations, apply_mailbox_mutations, delete_legacy_password,
+    delete_messages as delete_imap_messages, download_attachment_part, download_attachment_parts,
+    download_message_bodies, download_message_content, load_legacy_password, new_message_id,
+    purge_mailboxes, send_message as send_smtp_message, server_files_sent_copies,
+    stable_remote_key, synchronize_mailboxes, test_account, wait_for_mailbox_change,
 };
 use maicenta_rendering::{
     MessageRenderer, RenderPolicy, RenderedMessage, decode_attachment_part,
@@ -648,6 +650,9 @@ pub struct WorkspaceSnapshot {
     pub full_mailboxes_reconciled: u32,
     pub qresync_mailboxes_synchronized: u32,
     pub pending_mail_operations: u32,
+    /// Message texts and attachments still to download for offline use,
+    /// counted by [`download_offline_mail`]; zero in every other snapshot.
+    pub offline_items_remaining: u32,
 }
 
 /// Result of pushing the durable draft queue for one account.
@@ -826,6 +831,10 @@ pub struct MailAccountDto {
     /// A Microsoft Graph account signed in before MAICENTA asked for
     /// calendar, contact, and task access; a new sign-in grants it.
     pub calendar_access_missing: bool,
+    /// How far back mail is kept for offline use: `1m`, `3m`, `12m`, `all`.
+    pub offline_period: String,
+    /// Whether attachments are downloaded for offline use as well.
+    pub offline_attachments: bool,
 }
 
 /// User-created local message passed from the composition workflow.
@@ -3349,6 +3358,450 @@ async fn synchronize_mail_accounts_until(
     Ok(snapshot)
 }
 
+/// Stores how much of an account's mail is kept for offline use. `period`
+/// is one of `1m`, `3m`, `12m`, or `all`.
+///
+/// # Errors
+///
+/// Returns an error for an unknown account or period, or when the setting
+/// cannot be saved.
+pub fn save_offline_mail_policy(
+    database_path: String,
+    account_id: String,
+    period: String,
+    attachments: bool,
+) -> Result<(), String> {
+    let account_id = AccountId::parse(account_id).map_err(|error| error.to_string())?;
+    let period = OfflineMailPeriod::parse(&period)
+        .ok_or_else(|| format!("unknown offline period {period}"))?;
+    open_profile_store(&database_path)?
+        .save_offline_mail_policy(
+            &account_id,
+            OfflineMailPolicy {
+                period,
+                attachments,
+            },
+        )
+        .map_err(|error| error.to_string())
+}
+
+/// Message texts one offline download call fetches per account at most.
+const OFFLINE_BODY_BATCH: usize = 100;
+/// Attachments one offline download call fetches per account at most.
+const OFFLINE_ATTACHMENT_BATCH: usize = 10;
+/// How long one offline download call spends on the texts, and then on the
+/// attachments, of one account.
+const OFFLINE_TIME_BUDGET: Duration = Duration::from_secs(8);
+
+/// Attachments that could not be downloaded for offline use. They are not
+/// tried again until the app restarts and stay available on demand.
+static OFFLINE_ATTACHMENT_FAILURES: Mutex<Vec<AttachmentId>> = Mutex::new(Vec::new());
+
+/// Downloads the next part of the mail that each account keeps for offline
+/// use: first the texts of messages catalogued with their header only, then,
+/// when the account's setting asks for it, their attachments. Newest mail
+/// goes first. The work is bounded in time, so the app calls this again
+/// while `offline_items_remaining` of the returned snapshot shrinks.
+///
+/// Accounts are handled one after another over a single connection each, so
+/// a provider's limit on simultaneous connections is not strained.
+///
+/// # Errors
+///
+/// Returns a storage error when the profile cannot be read. Download
+/// failures of an account are listed in `sync_warnings`; its remaining work
+/// is then left out of the count, so the app does not keep retrying it.
+pub async fn download_offline_mail(database_path: String) -> Result<WorkspaceSnapshot, String> {
+    download_offline_mail_until(&database_path, &SYNCHRONIZATION_STOP_REQUESTED).await
+}
+
+async fn download_offline_mail_until(
+    database_path: &str,
+    stop: &AtomicBool,
+) -> Result<WorkspaceSnapshot, String> {
+    let store = open_profile_store(database_path)?;
+    let accounts = store
+        .list_mail_accounts()
+        .map_err(|error| error.to_string())?;
+    let policies = store
+        .offline_mail_policies()
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .collect::<HashMap<_, _>>();
+    drop(store);
+    let now = current_timestamp_ms()?;
+    let mut warnings = Vec::new();
+    let mut remaining = 0_usize;
+    for account in &accounts {
+        if stop.load(Ordering::SeqCst) {
+            break;
+        }
+        let policy = policies.get(&account.id).copied().unwrap_or_default();
+        let since = offline_since(policy.period, now);
+        let downloaded = download_offline_bodies(database_path, account, since, stop).await;
+        let downloaded = match downloaded {
+            Ok(()) if policy.attachments && !stop.load(Ordering::SeqCst) => {
+                download_offline_attachments(database_path, account, since, stop).await
+            }
+            result => result,
+        };
+        match downloaded {
+            Ok(()) => {
+                remaining = remaining.saturating_add(offline_items_remaining(
+                    database_path,
+                    account,
+                    policy,
+                    since,
+                )?);
+            }
+            Err(error) => warnings.push(format!("{}: {error}", account.display_name)),
+        }
+    }
+    let store = open_profile_store(database_path)?;
+    let mut snapshot = load_snapshot(&store)?;
+    snapshot.sync_warnings = warnings;
+    snapshot.offline_items_remaining = u32::try_from(remaining).unwrap_or(u32::MAX);
+    Ok(snapshot)
+}
+
+/// The oldest receive time a period covers; `None` covers every message.
+fn offline_since(period: OfflineMailPeriod, now_ms: i64) -> Option<i64> {
+    period
+        .days()
+        .map(|days| now_ms.saturating_sub(i64::from(days) * 24 * 60 * 60 * 1000))
+}
+
+fn offline_items_remaining(
+    database_path: &str,
+    account: &MailAccount,
+    policy: OfflineMailPolicy,
+    since: Option<i64>,
+) -> Result<usize, String> {
+    let store = open_profile_store(database_path)?;
+    let bodies = if account.provider == MailProvider::ImapSmtp {
+        store
+            .offline_body_backlog(&account.id, since, 0)
+            .map_err(|error| error.to_string())?
+            .remaining
+    } else {
+        0
+    };
+    let attachments = if policy.attachments {
+        store
+            .offline_attachment_backlog(
+                &account.id,
+                since,
+                MAX_ON_DEMAND_ATTACHMENT_BYTES as u64,
+                &offline_attachment_failures(),
+                0,
+            )
+            .map_err(|error| error.to_string())?
+            .remaining
+    } else {
+        0
+    };
+    Ok(bodies.saturating_add(attachments))
+}
+
+fn offline_attachment_failures() -> Vec<AttachmentId> {
+    OFFLINE_ATTACHMENT_FAILURES
+        .lock()
+        .map(|failures| failures.clone())
+        .unwrap_or_default()
+}
+
+/// Downloads the texts of the newest header-only messages of an IMAP
+/// account. Microsoft Graph accounts always receive the text with the
+/// message, so there is nothing to do for them.
+async fn download_offline_bodies(
+    database_path: &str,
+    account: &MailAccount,
+    since: Option<i64>,
+    stop: &AtomicBool,
+) -> Result<(), String> {
+    if account.provider != MailProvider::ImapSmtp {
+        return Ok(());
+    }
+    let backlog = open_profile_store(database_path)?
+        .offline_body_backlog(&account.id, since, OFFLINE_BODY_BATCH)
+        .map_err(|error| error.to_string())?;
+    let mut local_keys = HashMap::<(String, u32, u32), MessageId>::new();
+    let mut requests = Vec::<RemoteBodyRequest>::new();
+    for metadata in backlog.items {
+        let Some((uid_validity, uid)) = metadata.identity.imap_uid() else {
+            continue;
+        };
+        // Folders keep the order of their newest message.
+        match requests.iter_mut().find(|request| {
+            request.remote_mailbox == metadata.remote_mailbox
+                && request.uid_validity == uid_validity
+        }) {
+            Some(request) => request.uids.push(uid),
+            None => requests.push(RemoteBodyRequest {
+                remote_mailbox: metadata.remote_mailbox.clone(),
+                uid_validity,
+                uids: vec![uid],
+            }),
+        }
+        local_keys.insert(
+            (metadata.remote_mailbox, uid_validity, uid),
+            metadata.message_id,
+        );
+    }
+    if requests.is_empty() {
+        return Ok(());
+    }
+    let requests = &requests;
+    let downloaded = with_account_credential(
+        Path::new(database_path),
+        &account.id,
+        |credential| async move {
+            download_message_bodies(
+                account,
+                credential.connector_credential(),
+                requests,
+                stop,
+                OFFLINE_TIME_BUDGET,
+            )
+            .await
+            .map_err(|error| error.to_string())
+        },
+    )
+    .await?;
+    let mut store = open_profile_store(database_path)?;
+    let now = current_timestamp_ms()?;
+    let mut warnings = Vec::new();
+    // Not returned or not storable: the regular synchronization retries or
+    // removes them, so they do not hold up the rest.
+    let mut settled = downloaded
+        .missing
+        .iter()
+        .filter_map(|missing| {
+            local_keys
+                .get(&(
+                    missing.remote_mailbox.clone(),
+                    missing.uid_validity,
+                    missing.uid,
+                ))
+                .cloned()
+        })
+        .collect::<Vec<_>>();
+    for remote in downloaded.messages {
+        let key = (
+            remote.remote_mailbox.clone(),
+            remote.uid_validity,
+            remote.uid,
+        );
+        let Some(message_id) = local_keys.get(&key).cloned() else {
+            continue;
+        };
+        let cached = cache_remote_message(
+            database_path,
+            account,
+            CachedRemoteInput::from(remote),
+            message_id.clone(),
+            now,
+            &mut store,
+            &mut warnings,
+        );
+        if cached.is_err() {
+            settled.push(message_id);
+        }
+    }
+    store
+        .mark_bodies_requested(&settled)
+        .map_err(|error| error.to_string())
+}
+
+/// Downloads attachments that are only on the server and keeps them as
+/// encrypted local objects.
+async fn download_offline_attachments(
+    database_path: &str,
+    account: &MailAccount,
+    since: Option<i64>,
+    stop: &AtomicBool,
+) -> Result<(), String> {
+    let backlog = open_profile_store(database_path)?
+        .offline_attachment_backlog(
+            &account.id,
+            since,
+            MAX_ON_DEMAND_ATTACHMENT_BYTES as u64,
+            &offline_attachment_failures(),
+            OFFLINE_ATTACHMENT_BATCH,
+        )
+        .map_err(|error| error.to_string())?;
+    if backlog.items.is_empty() {
+        return Ok(());
+    }
+    let items = &backlog.items;
+    let results = with_account_credential(
+        Path::new(database_path),
+        &account.id,
+        |credential| async move {
+            match account.provider {
+                MailProvider::ImapSmtp => {
+                    download_imap_attachments(account, &credential, items, stop).await
+                }
+                MailProvider::MicrosoftGraph => {
+                    download_graph_attachments(&credential, items, stop).await
+                }
+            }
+        },
+    )
+    .await?;
+    let mut store = open_profile_store(database_path)?;
+    for (index, result) in results {
+        let item = &items[index];
+        let attachment = &item.attachment;
+        let decoded = result.and_then(|encoded| {
+            let encoding = attachment.transfer_encoding.as_deref().unwrap_or("binary");
+            decode_attachment_part(&encoded, encoding, MAX_ON_DEMAND_ATTACHMENT_BYTES)
+                .map_err(|_| AttachmentFailure::Permanent)
+        });
+        match decoded {
+            Ok(body) => {
+                store_offline_attachment(Path::new(database_path), &mut store, attachment, &body)?;
+            }
+            Err(AttachmentFailure::Permanent) => {
+                if let Ok(mut failures) = OFFLINE_ATTACHMENT_FAILURES.lock() {
+                    failures.push(attachment.id.clone());
+                }
+            }
+            Err(AttachmentFailure::Transient) => {}
+        }
+    }
+    Ok(())
+}
+
+/// Why one attachment was not downloaded.
+enum AttachmentFailure {
+    /// The connection broke; the next call tries again.
+    Transient,
+    /// The attachment itself cannot be fetched or decoded.
+    Permanent,
+}
+
+impl AttachmentFailure {
+    fn from_connector(error: ConnectorError) -> Self {
+        match error {
+            ConnectorError::Connection(_) => Self::Transient,
+            _ => Self::Permanent,
+        }
+    }
+}
+
+type AttachmentDownloads = Vec<(usize, Result<Vec<u8>, AttachmentFailure>)>;
+
+async fn download_imap_attachments(
+    account: &MailAccount,
+    credential: &StoredMailCredential,
+    items: &[OfflineAttachment],
+    stop: &AtomicBool,
+) -> Result<AttachmentDownloads, String> {
+    let mut indexes = Vec::new();
+    let mut requests = Vec::new();
+    for (index, item) in items.iter().enumerate() {
+        let (Some((uid_validity, uid)), Some(section)) = (
+            item.remote.identity.imap_uid(),
+            item.attachment.remote_section.clone(),
+        ) else {
+            continue;
+        };
+        indexes.push(index);
+        requests.push(RemoteAttachmentRequest {
+            remote_mailbox: item.remote.remote_mailbox.clone(),
+            uid_validity,
+            uid,
+            section,
+        });
+    }
+    let results = download_attachment_parts(
+        account,
+        credential.connector_credential(),
+        &requests,
+        stop,
+        OFFLINE_TIME_BUDGET,
+    )
+    .await
+    .map_err(|error| error.to_string())?;
+    Ok(results
+        .into_iter()
+        .map(|(request, result)| {
+            (
+                indexes[request],
+                result.map_err(AttachmentFailure::from_connector),
+            )
+        })
+        .collect())
+}
+
+async fn download_graph_attachments(
+    credential: &StoredMailCredential,
+    items: &[OfflineAttachment],
+    stop: &AtomicBool,
+) -> Result<AttachmentDownloads, String> {
+    let access_token = credential.oauth_access_token()?;
+    let started = std::time::Instant::now();
+    let mut results = Vec::new();
+    for (index, item) in items.iter().enumerate() {
+        if stop.load(Ordering::SeqCst) || started.elapsed() >= OFFLINE_TIME_BUDGET {
+            break;
+        }
+        let (Some(message_id), Some(section)) = (
+            item.remote.identity.provider_id(),
+            item.attachment.remote_section.as_deref(),
+        ) else {
+            continue;
+        };
+        let result = maicenta_graph_connector::download_attachment(
+            access_token,
+            message_id,
+            section,
+            MAX_ON_DEMAND_ATTACHMENT_BYTES,
+        )
+        .await;
+        match result {
+            // A rejected token is handed back, so it can be refreshed.
+            Err(error @ ConnectorError::Authentication(_)) if results.is_empty() => {
+                return Err(error.to_string());
+            }
+            Err(ConnectorError::Connection(_)) => {
+                results.push((index, Err(AttachmentFailure::Transient)));
+                break;
+            }
+            result => results.push((index, result.map_err(AttachmentFailure::from_connector))),
+        }
+    }
+    Ok(results)
+}
+
+/// Saves a downloaded attachment as an encrypted object and records it.
+fn store_offline_attachment(
+    database_path: &Path,
+    store: &mut SqliteMailStore,
+    attachment: &MessageAttachment,
+    body: &[u8],
+) -> Result<(), String> {
+    let object_key = format!("attachments/{}.bin", attachment.id);
+    let path = attachment_object_path(database_path, &object_key)?;
+    profile_vault(database_path)?
+        .write_object(&path, &object_key, body)
+        .map_err(|error| error.to_string())?;
+    let size_bytes = u64::try_from(body.len()).map_err(|error| error.to_string())?;
+    match store.store_attachment_object(&attachment.id, &object_key, size_bytes) {
+        Ok(true) => Ok(()),
+        // The message changed or went away while downloading.
+        Ok(false) => {
+            let _ = fs::remove_file(&path);
+            Ok(())
+        }
+        Err(error) => {
+            let _ = fs::remove_file(&path);
+            Err(error.to_string())
+        }
+    }
+}
+
 /// Runs the account's rules over newly arrived inbox mail. When they moved
 /// or marked mail, a second pass hands those changes to the server right
 /// away instead of with the next synchronization.
@@ -5490,10 +5943,19 @@ fn load_snapshot(store: &SqliteMailStore) -> Result<WorkspaceSnapshot, String> {
     let mail_accounts = store
         .list_mail_accounts()
         .map_err(|error| error.to_string())?;
+    let offline_policies = store
+        .offline_mail_policies()
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .collect::<HashMap<_, _>>();
     let mail_account_dtos = mail_accounts
         .iter()
         .cloned()
         .map(|account| {
+            let offline = offline_policies
+                .get(&account.id)
+                .copied()
+                .unwrap_or_default();
             let provider = store
                 .get(&account.id, OAUTH_PROVIDER_KEY)
                 .map_err(|error| error.to_string())?;
@@ -5501,6 +5963,8 @@ fn load_snapshot(store: &SqliteMailStore) -> Result<WorkspaceSnapshot, String> {
                 && !graph_calendar_access(store, &account.id)?;
             let mut dto = mail_account_dto(account, provider);
             dto.calendar_access_missing = calendar_access_missing;
+            dto.offline_period = offline.period.as_str().into();
+            dto.offline_attachments = offline.attachments;
             Ok(dto)
         })
         .collect::<Result<Vec<_>, String>>()?;
@@ -5644,6 +6108,7 @@ fn load_snapshot(store: &SqliteMailStore) -> Result<WorkspaceSnapshot, String> {
         delta_mailboxes_synchronized: 0,
         full_mailboxes_reconciled: 0,
         qresync_mailboxes_synchronized: 0,
+        offline_items_remaining: 0,
         pending_mail_operations: store
             .pending_mail_mutation_count()
             .map_err(|error| error.to_string())?,
@@ -5937,6 +6402,8 @@ fn mail_account_dto(account: MailAccount, oauth_provider: Option<String>) -> Mai
             .collect(),
         last_sync_at_ms: account.last_sync_at_ms,
         calendar_access_missing: false,
+        offline_period: OfflineMailPeriod::default().as_str().into(),
+        offline_attachments: false,
     }
 }
 
@@ -6155,9 +6622,13 @@ mod tests {
         save_mailbox_order, save_oauth_mail_account, search_profile_messages,
         synchronize_mail_accounts_until, update_local_message,
     };
-    use maicenta_application::{MailAccountStore, MailStore, MessageThreadStore, SecretStore};
+    use super::{download_offline_mail_until, offline_since, save_offline_mail_policy};
+    use maicenta_application::{
+        MailAccountStore, MailStore, MailSyncStore, MessageThreadStore, SecretStore,
+    };
     use maicenta_domain::{
         AccountId, MailAddress, Mailbox, MailboxId, MailboxRole, MessageFlag, MessageId,
+        OfflineMailPeriod,
     };
     use maicenta_graph_connector::GraphMessage;
     use maicenta_mail_connector::{RemoteAttachmentPart, RemoteMessage};
@@ -7273,6 +7744,124 @@ aW5jb21pbmcgYnl0ZXM=
             let _ = fs::remove_file(format!("{}{suffix}", path.display()));
         }
         let _ = fs::remove_dir_all(path.with_extension("objects"));
+    }
+
+    #[test]
+    fn an_account_that_cannot_download_offline_mail_is_not_retried() {
+        let path = temporary_database_path();
+        let database_path = path.to_string_lossy().into_owned();
+        open_workspace(database_path.clone()).expect("workspace");
+        save_mail_account(
+            database_path.clone(),
+            MailAccountInput {
+                id: "offline-account".into(),
+                provider: "imap".into(),
+                display_name: "Offline".into(),
+                email: "offline@example.org".into(),
+                // Nothing listens on port 1, so the download fails fast.
+                imap_host: "127.0.0.1".into(),
+                imap_port: 1,
+                imap_security: "tls".into(),
+                imap_username: "offline@example.org".into(),
+                smtp_host: "127.0.0.1".into(),
+                smtp_port: 1,
+                smtp_security: "tls".into(),
+                smtp_username: "offline@example.org".into(),
+                sender_name: None,
+                aliases: Vec::new(),
+            },
+            "password-marker".into(),
+        )
+        .expect("save account");
+        let mut store = open_profile_store(&path).expect("storage");
+        let account = store.list_mail_accounts().expect("accounts").remove(0);
+        store
+            .save_mailboxes(&[Mailbox {
+                id: remote_mailbox_id(&account, "INBOX").expect("mailbox id"),
+                account_id: account.id.clone(),
+                display_name: "INBOX".into(),
+                remote_name: Some("INBOX".into()),
+                role: MailboxRole::Inbox,
+                unread_count: 0,
+                total_count: 0,
+            }])
+            .expect("save mailbox");
+        let header_only = CachedRemoteInput::from(RemoteMessage {
+            remote_mailbox: "INBOX".into(),
+            mailbox_role: MailboxRole::Inbox,
+            uid_validity: 7,
+            uid: 3,
+            flags: Vec::new(),
+            renderable_message: b"From: anna@example.org\r\nSubject: Frage\r\n\r\n".to_vec(),
+            attachments: Vec::new(),
+            catalog_complete: true,
+            body_requested: false,
+            body_complete: false,
+            size_bytes: Some(200),
+        });
+        let message_id = remote_message_id(&account, &header_only).expect("message id");
+        cache_remote_message(
+            &database_path,
+            &account,
+            header_only,
+            message_id,
+            1_785_830_400_000,
+            &mut store,
+            &mut Vec::new(),
+        )
+        .expect("cache header");
+        drop(store);
+
+        save_offline_mail_policy(
+            database_path.clone(),
+            account.id.to_string(),
+            "all".into(),
+            true,
+        )
+        .expect("save setting");
+        assert!(
+            save_offline_mail_policy(
+                database_path.clone(),
+                account.id.to_string(),
+                "6m".into(),
+                false
+            )
+            .is_err()
+        );
+
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("runtime");
+        let stop = AtomicBool::new(false);
+        let snapshot = runtime
+            .block_on(download_offline_mail_until(&database_path, &stop))
+            .expect("download pass");
+        assert_eq!(snapshot.sync_warnings.len(), 1);
+        assert_eq!(snapshot.offline_items_remaining, 0);
+        let dto = &snapshot.mail_accounts[0];
+        assert_eq!(dto.offline_period, "all");
+        assert!(dto.offline_attachments);
+        let backlog = open_profile_store(&path)
+            .expect("storage")
+            .offline_body_backlog(&account.id, None, 10)
+            .expect("backlog");
+        assert_eq!(backlog.remaining, 1, "the text is still wanted");
+
+        for suffix in ["", "-shm", "-wal"] {
+            let _ = fs::remove_file(format!("{}{suffix}", path.display()));
+        }
+        let _ = fs::remove_dir_all(path.with_extension("objects"));
+    }
+
+    #[test]
+    fn offline_periods_reach_back_from_now() {
+        let day = 24 * 60 * 60 * 1000;
+        assert_eq!(
+            offline_since(OfflineMailPeriod::OneMonth, 100 * day),
+            Some(69 * day)
+        );
+        assert_eq!(offline_since(OfflineMailPeriod::All, 100 * day), None);
     }
 
     #[test]
