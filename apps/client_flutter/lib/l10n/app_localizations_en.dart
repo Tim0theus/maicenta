@@ -3931,4 +3931,85 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get messageCreateRule => 'Create rule…';
+
+  @override
+  String get accountsOffline => 'Available offline';
+
+  @override
+  String accountsOfflineSummary(String period) {
+    return 'Offline: $period';
+  }
+
+  @override
+  String get accountsOfflineSaved =>
+      'Offline setting saved. The download runs in the background.';
+
+  @override
+  String get accountsOfflineNotSavedTitle => 'Offline setting not saved';
+
+  @override
+  String accountsOfflineNotSavedMessage(String error) {
+    return 'The setting could not be saved: $error';
+  }
+
+  @override
+  String offlineDialogTitle(String account) {
+    return 'Available offline · $account';
+  }
+
+  @override
+  String get offlineDialogIntro =>
+      'MAICENTA downloads the text of every mail from this period to this device, newest first, so you can read it without a connection.';
+
+  @override
+  String get offlinePeriodOneMonth => '1 month';
+
+  @override
+  String get offlinePeriodThreeMonths => '3 months';
+
+  @override
+  String get offlinePeriodTwelveMonths => '12 months';
+
+  @override
+  String get offlinePeriodAll => 'All';
+
+  @override
+  String get offlinePeriodOneMonthTooltip => 'Mail from the last 31 days';
+
+  @override
+  String get offlinePeriodThreeMonthsTooltip =>
+      'Mail from the last three months';
+
+  @override
+  String get offlinePeriodTwelveMonthsTooltip => 'Mail from the last year';
+
+  @override
+  String get offlinePeriodAllTooltip =>
+      'Every mail of the account, however old';
+
+  @override
+  String get offlineAttachments => 'Download attachments too';
+
+  @override
+  String get offlineAttachmentsHint =>
+      'Takes considerably more storage. Without it, attachments are downloaded when you open them.';
+
+  @override
+  String get offlineMicrosoftHint =>
+      'Microsoft accounts keep the text of every mail on this device anyway; here the period applies to attachments.';
+
+  @override
+  String get offlineKeepsDownloads =>
+      'What is already downloaded stays stored, even if you shorten the period.';
+
+  @override
+  String statusOfflineDownloadRemaining(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Offline download · $count items left',
+      one: 'Offline download · 1 item left',
+    );
+    return '$_temp0';
+  }
 }

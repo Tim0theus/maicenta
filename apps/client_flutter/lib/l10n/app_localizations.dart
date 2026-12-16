@@ -6400,6 +6400,126 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Regel erstellen…'**
   String get messageCreateRule;
+
+  /// No description provided for @accountsOffline.
+  ///
+  /// In de, this message translates to:
+  /// **'Offline verfügbar'**
+  String get accountsOffline;
+
+  /// No description provided for @accountsOfflineSummary.
+  ///
+  /// In de, this message translates to:
+  /// **'Offline: {period}'**
+  String accountsOfflineSummary(String period);
+
+  /// No description provided for @accountsOfflineSaved.
+  ///
+  /// In de, this message translates to:
+  /// **'Offline-Einstellung gespeichert. Der Download läuft im Hintergrund.'**
+  String get accountsOfflineSaved;
+
+  /// No description provided for @accountsOfflineNotSavedTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Offline-Einstellung nicht gespeichert'**
+  String get accountsOfflineNotSavedTitle;
+
+  /// No description provided for @accountsOfflineNotSavedMessage.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Einstellung konnte nicht gespeichert werden: {error}'**
+  String accountsOfflineNotSavedMessage(String error);
+
+  /// No description provided for @offlineDialogTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Offline verfügbar · {account}'**
+  String offlineDialogTitle(String account);
+
+  /// No description provided for @offlineDialogIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'MAICENTA lädt den Text jeder Mail aus diesem Zeitraum auf dieses Gerät, die neuesten zuerst. So kannst du sie auch ohne Verbindung lesen.'**
+  String get offlineDialogIntro;
+
+  /// No description provided for @offlinePeriodOneMonth.
+  ///
+  /// In de, this message translates to:
+  /// **'1 Monat'**
+  String get offlinePeriodOneMonth;
+
+  /// No description provided for @offlinePeriodThreeMonths.
+  ///
+  /// In de, this message translates to:
+  /// **'3 Monate'**
+  String get offlinePeriodThreeMonths;
+
+  /// No description provided for @offlinePeriodTwelveMonths.
+  ///
+  /// In de, this message translates to:
+  /// **'12 Monate'**
+  String get offlinePeriodTwelveMonths;
+
+  /// No description provided for @offlinePeriodAll.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle'**
+  String get offlinePeriodAll;
+
+  /// No description provided for @offlinePeriodOneMonthTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Mails der letzten 31 Tage'**
+  String get offlinePeriodOneMonthTooltip;
+
+  /// No description provided for @offlinePeriodThreeMonthsTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Mails der letzten drei Monate'**
+  String get offlinePeriodThreeMonthsTooltip;
+
+  /// No description provided for @offlinePeriodTwelveMonthsTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Mails des letzten Jahres'**
+  String get offlinePeriodTwelveMonthsTooltip;
+
+  /// No description provided for @offlinePeriodAllTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Jede Mail des Kontos, egal wie alt'**
+  String get offlinePeriodAllTooltip;
+
+  /// No description provided for @offlineAttachments.
+  ///
+  /// In de, this message translates to:
+  /// **'Anhänge ebenfalls herunterladen'**
+  String get offlineAttachments;
+
+  /// No description provided for @offlineAttachmentsHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Braucht deutlich mehr Speicherplatz. Ohne diese Option werden Anhänge erst beim Öffnen geladen.'**
+  String get offlineAttachmentsHint;
+
+  /// No description provided for @offlineMicrosoftHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Bei Microsoft-Konten liegt der Text jeder Mail ohnehin auf diesem Gerät; der Zeitraum gilt hier für die Anhänge.'**
+  String get offlineMicrosoftHint;
+
+  /// No description provided for @offlineKeepsDownloads.
+  ///
+  /// In de, this message translates to:
+  /// **'Was schon heruntergeladen ist, bleibt gespeichert, auch wenn du den Zeitraum verkürzt.'**
+  String get offlineKeepsDownloads;
+
+  /// No description provided for @statusOfflineDownloadRemaining.
+  ///
+  /// In de, this message translates to:
+  /// **'Offline-Download · noch {count} Elemente'**
+  String statusOfflineDownloadRemaining(int count);
 }
 
 class _AppLocalizationsDelegate

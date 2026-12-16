@@ -684,6 +684,236 @@ pub async fn download_message_content(
     .map_err(|_| ConnectorError::Connection("message download timed out".into()))?
 }
 
+/// Messages of one folder whose displayable parts are wanted, newest first.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RemoteBodyRequest {
+    pub remote_mailbox: String,
+    pub uid_validity: u32,
+    pub uids: Vec<u32>,
+}
+
+/// One server copy of a message that the server no longer returned.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MissingRemoteMessage {
+    pub remote_mailbox: String,
+    pub uid_validity: u32,
+    pub uid: u32,
+}
+
+/// Result of a bounded batch download of message texts.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct DownloadedBodies {
+    pub messages: Vec<RemoteMessage>,
+    /// Requested messages the server did not return, usually because they
+    /// were deleted there in the meantime.
+    pub missing: Vec<MissingRemoteMessage>,
+}
+
+/// How many messages one `UID FETCH` of a batch download asks for.
+const BODY_DOWNLOAD_CHUNK: usize = 25;
+
+/// Downloads the displayable parts of many catalogued messages through one
+/// IMAP connection, for example to keep mail readable offline.
+///
+/// The requests are worked through in order until `stop` is set or
+/// `time_budget` is used up; what was downloaded until then is returned.
+/// A folder that cannot be selected, or whose UIDVALIDITY changed, is
+/// skipped: the regular synchronization takes care of it.
+///
+/// # Errors
+///
+/// Returns a categorized connection, authentication, or protocol error when
+/// nothing could be downloaded.
+pub async fn download_message_bodies(
+    account: &MailAccount,
+    credential: MailCredential<'_>,
+    requests: &[RemoteBodyRequest],
+    stop: &AtomicBool,
+    time_budget: Duration,
+) -> Result<DownloadedBodies, ConnectorError> {
+    validate_account(account)?;
+    if requests.iter().all(|request| request.uids.is_empty()) {
+        return Ok(DownloadedBodies::default());
+    }
+    let deadline = tokio::time::Instant::now() + time_budget;
+    tokio::time::timeout(time_budget.saturating_add(OPERATION_TIMEOUT), async {
+        match account.imap_security {
+            TransportSecurity::Tls => {
+                let mut session = login_imap_tls(account, credential).await?;
+                let result =
+                    download_bodies_in_session(&mut session, requests, stop, deadline).await;
+                let _ = session.logout().await;
+                result
+            }
+            TransportSecurity::StartTls => {
+                let mut session = login_imap_starttls(account, credential).await?;
+                let result =
+                    download_bodies_in_session(&mut session, requests, stop, deadline).await;
+                let _ = session.logout().await;
+                result
+            }
+        }
+    })
+    .await
+    .map_err(|_| ConnectorError::Connection("message download timed out".into()))?
+}
+
+async fn download_bodies_in_session<T>(
+    session: &mut Session<T>,
+    requests: &[RemoteBodyRequest],
+    stop: &AtomicBool,
+    deadline: tokio::time::Instant,
+) -> Result<DownloadedBodies, ConnectorError>
+where
+    T: AsyncRead + AsyncWrite + Unpin + Debug + Send,
+{
+    let mut downloaded = DownloadedBodies::default();
+    let out_of_time = || stop.load(Ordering::Relaxed) || tokio::time::Instant::now() >= deadline;
+    'requests: for request in requests {
+        if out_of_time() {
+            break;
+        }
+        if request.uids.is_empty() {
+            continue;
+        }
+        let Ok(selected) = session.select(&request.remote_mailbox).await else {
+            continue;
+        };
+        if selected.uid_validity.unwrap_or_default() != request.uid_validity {
+            continue;
+        }
+        let mailbox = RemoteMailbox {
+            remote_name: request.remote_mailbox.clone(),
+            role: MailboxRole::Custom,
+        };
+        for chunk in request.uids.chunks(BODY_DOWNLOAD_CHUNK) {
+            if out_of_time() {
+                break 'requests;
+            }
+            let pending = match fetch_pending_message_metadata(session, chunk).await {
+                Ok(pending) => pending,
+                // Keep what arrived so far; the next call continues.
+                Err(_) if !downloaded.messages.is_empty() => break 'requests,
+                Err(error) => return Err(error),
+            };
+            let returned = pending
+                .iter()
+                .map(|message| message.uid)
+                .collect::<HashSet<_>>();
+            downloaded
+                .missing
+                .extend(
+                    chunk
+                        .iter()
+                        .filter(|uid| !returned.contains(uid))
+                        .map(|uid| MissingRemoteMessage {
+                            remote_mailbox: request.remote_mailbox.clone(),
+                            uid_validity: request.uid_validity,
+                            uid: *uid,
+                        }),
+                );
+            for message in pending {
+                downloaded.messages.push(
+                    fetch_selective_message_parts(session, &mailbox, request.uid_validity, message)
+                        .await,
+                );
+            }
+        }
+    }
+    Ok(downloaded)
+}
+
+/// One attachment section of a catalogued message.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RemoteAttachmentRequest {
+    pub remote_mailbox: String,
+    pub uid_validity: u32,
+    pub uid: u32,
+    pub section: String,
+}
+
+/// Downloads several attachment sections through one IMAP connection, in
+/// order, until `stop` is set or `time_budget` is used up.
+///
+/// Each finished request is returned with its index into `requests` and its
+/// own result, so one broken attachment does not hold up the others. The
+/// caller must decode the recorded transfer encoding.
+///
+/// # Errors
+///
+/// Returns a categorized connection or authentication error when no
+/// connection can be established.
+pub async fn download_attachment_parts(
+    account: &MailAccount,
+    credential: MailCredential<'_>,
+    requests: &[RemoteAttachmentRequest],
+    stop: &AtomicBool,
+    time_budget: Duration,
+) -> Result<Vec<(usize, Result<Vec<u8>, ConnectorError>)>, ConnectorError> {
+    validate_account(account)?;
+    if requests.is_empty() {
+        return Ok(Vec::new());
+    }
+    let deadline = tokio::time::Instant::now() + time_budget;
+    tokio::time::timeout(time_budget.saturating_add(OPERATION_TIMEOUT), async {
+        match account.imap_security {
+            TransportSecurity::Tls => {
+                let mut session = login_imap_tls(account, credential).await?;
+                let results =
+                    download_attachments_in_session(&mut session, requests, stop, deadline).await;
+                let _ = session.logout().await;
+                Ok(results)
+            }
+            TransportSecurity::StartTls => {
+                let mut session = login_imap_starttls(account, credential).await?;
+                let results =
+                    download_attachments_in_session(&mut session, requests, stop, deadline).await;
+                let _ = session.logout().await;
+                Ok(results)
+            }
+        }
+    })
+    .await
+    .map_err(|_| ConnectorError::Connection("attachment download timed out".into()))?
+}
+
+async fn download_attachments_in_session<T>(
+    session: &mut Session<T>,
+    requests: &[RemoteAttachmentRequest],
+    stop: &AtomicBool,
+    deadline: tokio::time::Instant,
+) -> Vec<(usize, Result<Vec<u8>, ConnectorError>)>
+where
+    T: AsyncRead + AsyncWrite + Unpin + Debug + Send,
+{
+    let mut results = Vec::with_capacity(requests.len());
+    for (index, request) in requests.iter().enumerate() {
+        if stop.load(Ordering::Relaxed) || tokio::time::Instant::now() >= deadline {
+            break;
+        }
+        let result = match validated_section_path(&request.section) {
+            Ok(section_path) => {
+                download_attachment_in_session(
+                    session,
+                    &request.remote_mailbox,
+                    request.uid_validity,
+                    request.uid,
+                    &request.section,
+                    section_path,
+                )
+                .await
+            }
+            Err(error) => Err(error),
+        };
+        let connection_lost = matches!(result, Err(ConnectorError::Connection(_)));
+        results.push((index, result));
+        if connection_lost {
+            break;
+        }
+    }
+    results
+}
+
 /// Waits for an RFC 2177 IDLE notification on one selected mailbox.
 ///
 /// The connection is deliberately bounded and closed after each result. The

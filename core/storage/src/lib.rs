@@ -16,18 +16,19 @@ use std::{
 
 use maicenta_application::{
     ApplicationError, DavConflict, DavItemKind, DavStore, DeletedMessages, EmptiedMailbox,
-    LocalDraftMetadata, LocalDraftStore, MailAccountStore, MailStore, MailSyncStore, PaneWidths,
-    PendingDraftAction, PendingDraftOperation, PendingMailMutation, PendingMailboxPurge,
-    PendingMessageDeletion, RemoteMailboxSyncState, RemoteMessageIdentity, RemoteMessageMetadata,
-    SearchOrder, SearchQuery, SecretStore, WorkspaceStore,
+    LocalDraftMetadata, LocalDraftStore, MailAccountStore, MailStore, MailSyncStore,
+    OfflineAttachment, OfflineBacklog, PaneWidths, PendingDraftAction, PendingDraftOperation,
+    PendingMailMutation, PendingMailboxPurge, PendingMessageDeletion, RemoteMailboxSyncState,
+    RemoteMessageIdentity, RemoteMessageMetadata, SearchOrder, SearchQuery, SecretStore,
+    WorkspaceStore,
 };
 use maicenta_domain::{
     AccountId, AttachmentId, CalendarEvent, CollectionId, CollectionKind, Contact, ContactEmail,
     ContactLabel, ContactPhone, DavAccount, DavCollection, MailAccount, MailAddress, MailProvider,
     Mailbox, MailboxId, MailboxRole, MessageAttachment, MessageBody, MessageFlag, MessageId,
-    MessageRecipients, MessageSummary, PostalAddress, Recurrence, RecurrenceFrequency,
-    RemoteDeletion, ReplyMarks, SyncMetadata, TaskItem, TaskPriority, TaskStatus,
-    TransportSecurity, WorkspaceItemId, WorkspaceSpace, validate_spaces,
+    MessageRecipients, MessageSummary, OfflineMailPeriod, OfflineMailPolicy, PostalAddress,
+    Recurrence, RecurrenceFrequency, RemoteDeletion, ReplyMarks, SyncMetadata, TaskItem,
+    TaskPriority, TaskStatus, TransportSecurity, WorkspaceItemId, WorkspaceSpace, validate_spaces,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -40,6 +41,7 @@ const DARK_MODE_KEY: &str = "dark_mode_enabled";
 const PANE_WIDTHS_KEY: &str = "pane_widths";
 const SPACES_KEY: &str = "spaces";
 const ACTIVE_SPACE_KEY: &str = "active_space_id";
+const OFFLINE_MAIL_KEY: &str = "offline_mail_policies";
 
 static DATABASE_OPERATION_LOCKS: OnceLock<Mutex<HashMap<PathBuf, Weak<Mutex<()>>>>> =
     OnceLock::new();
@@ -1653,6 +1655,202 @@ impl MailSyncStore for SqliteMailStore {
         transaction.commit().map_err(storage_error)
     }
 
+    fn offline_body_backlog(
+        &self,
+        account_id: &AccountId,
+        received_since_ms: Option<i64>,
+        limit: usize,
+    ) -> Result<OfflineBacklog<RemoteMessageMetadata>, ApplicationError> {
+        // Messages with a local change still on its way keep their old
+        // server identity until the change is applied; they wait.
+        const BACKLOG: &str = "FROM remote_messages r
+             JOIN messages m ON m.id = r.message_id
+             WHERE r.account_id = ?1
+               AND r.body_requested = 0
+               AND r.remote_uid IS NOT NULL
+               AND (?2 IS NULL OR m.received_at_ms >= ?2)
+               AND NOT EXISTS (
+                   SELECT 1 FROM pending_mail_mutations p
+                   WHERE p.message_id = r.message_id
+               )";
+        let connection = self.connection()?;
+        let remaining: i64 = connection
+            .query_row(
+                &format!("SELECT COUNT(*) {BACKLOG}"),
+                params![account_id.as_str(), received_since_ms],
+                |row| row.get(0),
+            )
+            .map_err(storage_error)?;
+        let mut statement = connection
+            .prepare(&format!(
+                "SELECT r.message_id, r.account_id, r.remote_mailbox, r.uid_validity,
+                        r.remote_uid, r.remote_id, r.catalog_complete, r.body_requested,
+                        r.body_complete
+                 {BACKLOG}
+                 ORDER BY m.received_at_ms DESC, r.message_id
+                 LIMIT ?3"
+            ))
+            .map_err(storage_error)?;
+        let rows = statement
+            .query_map(
+                params![
+                    account_id.as_str(),
+                    received_since_ms,
+                    i64::try_from(limit).unwrap_or(i64::MAX)
+                ],
+                remote_metadata_row,
+            )
+            .map_err(storage_error)?;
+        let items = rows
+            .map(|row| {
+                row.map_err(storage_error)
+                    .and_then(RawRemoteMetadata::into_domain)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(OfflineBacklog {
+            items,
+            remaining: usize::try_from(remaining).unwrap_or_default(),
+        })
+    }
+
+    fn mark_bodies_requested(&mut self, message_ids: &[MessageId]) -> Result<(), ApplicationError> {
+        let mut connection = self.connection()?;
+        let transaction = connection.transaction().map_err(storage_error)?;
+        for message_id in message_ids {
+            transaction
+                .execute(
+                    "UPDATE remote_messages SET body_requested = 1, body_complete = 0
+                     WHERE message_id = ?1 AND body_requested = 0",
+                    [message_id.as_str()],
+                )
+                .map_err(storage_error)?;
+        }
+        transaction.commit().map_err(storage_error)
+    }
+
+    fn offline_attachment_backlog(
+        &self,
+        account_id: &AccountId,
+        received_since_ms: Option<i64>,
+        max_size_bytes: u64,
+        exclude: &[AttachmentId],
+        limit: usize,
+    ) -> Result<OfflineBacklog<OfflineAttachment>, ApplicationError> {
+        // Only messages whose text is in: caching the text later replaces
+        // the attachment rows and would drop a copy saved before.
+        const BACKLOG: &str = "FROM message_attachments a
+             JOIN messages m ON m.id = a.message_id
+             JOIN remote_messages r ON r.message_id = a.message_id
+             WHERE r.account_id = ?1
+               AND r.body_requested = 1
+               AND a.object_key IS NULL
+               AND a.remote_section IS NOT NULL
+               AND a.transfer_encoding IS NOT NULL
+               AND a.size_bytes <= ?3
+               AND (?2 IS NULL OR m.received_at_ms >= ?2)
+               AND NOT EXISTS (
+                   SELECT 1 FROM pending_mail_mutations p
+                   WHERE p.message_id = a.message_id
+               )";
+        let max_size = i64::try_from(max_size_bytes).unwrap_or(i64::MAX);
+        let connection = self.connection()?;
+        let total: i64 = connection
+            .query_row(
+                &format!("SELECT COUNT(*) {BACKLOG}"),
+                params![account_id.as_str(), received_since_ms, max_size],
+                |row| row.get(0),
+            )
+            .map_err(storage_error)?;
+        let mut statement = connection
+            .prepare(&format!(
+                "SELECT a.id, a.message_id, a.file_name, a.content_type, a.size_bytes,
+                        a.object_key, a.remote_section, a.transfer_encoding,
+                        r.message_id, r.account_id, r.remote_mailbox, r.uid_validity,
+                        r.remote_uid, r.remote_id, r.catalog_complete, r.body_requested,
+                        r.body_complete
+                 {BACKLOG}
+                 ORDER BY m.received_at_ms DESC, a.id
+                 LIMIT ?4"
+            ))
+            .map_err(storage_error)?;
+        let fetch = limit.saturating_add(exclude.len());
+        let rows = statement
+            .query_map(
+                params![
+                    account_id.as_str(),
+                    received_since_ms,
+                    max_size,
+                    i64::try_from(fetch).unwrap_or(i64::MAX)
+                ],
+                |row| {
+                    Ok((
+                        raw_attachment(row)?,
+                        RawRemoteMetadata {
+                            message_id: row.get(8)?,
+                            account_id: row.get(9)?,
+                            remote_mailbox: row.get(10)?,
+                            uid_validity: row.get(11)?,
+                            remote_uid: row.get(12)?,
+                            provider_id: row.get(13)?,
+                            catalog_complete: row.get(14)?,
+                            body_requested: row.get(15)?,
+                            body_complete: row.get(16)?,
+                        },
+                    ))
+                },
+            )
+            .map_err(storage_error)?;
+        let mut items = Vec::new();
+        for row in rows {
+            let (attachment, remote) = row.map_err(storage_error)?;
+            let attachment = attachment_from_raw(attachment)?;
+            if exclude.contains(&attachment.id) {
+                continue;
+            }
+            if items.len() < limit {
+                items.push(OfflineAttachment {
+                    attachment,
+                    remote: remote.into_domain()?,
+                });
+            }
+        }
+        Ok(OfflineBacklog {
+            items,
+            remaining: usize::try_from(total)
+                .unwrap_or_default()
+                .saturating_sub(exclude.len()),
+        })
+    }
+
+    fn store_attachment_object(
+        &mut self,
+        attachment_id: &AttachmentId,
+        object_key: &str,
+        size_bytes: u64,
+    ) -> Result<bool, ApplicationError> {
+        let mut components = Path::new(object_key).components();
+        let valid = matches!(components.next(), Some(Component::Normal(value)) if value == "attachments")
+            && components.all(|component| matches!(component, Component::Normal(_)));
+        if !valid {
+            return Err(ApplicationError::Storage(
+                "attachment object key is unsafe".into(),
+            ));
+        }
+        let changed = self
+            .connection()?
+            .execute(
+                "UPDATE message_attachments SET object_key = ?2, size_bytes = ?3
+                 WHERE id = ?1 AND object_key IS NULL",
+                params![
+                    attachment_id.as_str(),
+                    object_key,
+                    i64::try_from(size_bytes).map_err(invalid_data)?
+                ],
+            )
+            .map_err(storage_error)?;
+        Ok(changed == 1)
+    }
+
     fn messages_without_size(
         &self,
         account_id: &AccountId,
@@ -2053,6 +2251,53 @@ impl WorkspaceStore for SqliteMailStore {
                 "dark-mode preference contains an invalid value".into(),
             )),
         }
+    }
+
+    fn offline_mail_policies(
+        &self,
+    ) -> Result<Vec<(AccountId, OfflineMailPolicy)>, ApplicationError> {
+        let value = self
+            .workspace_preference(OFFLINE_MAIL_KEY)?
+            .unwrap_or_default();
+        value
+            .lines()
+            .filter(|line| !line.is_empty())
+            .map(decode_offline_mail_policy)
+            .collect()
+    }
+
+    fn save_offline_mail_policy(
+        &mut self,
+        account_id: &AccountId,
+        policy: OfflineMailPolicy,
+    ) -> Result<(), ApplicationError> {
+        let accounts = self
+            .list_mail_accounts()?
+            .into_iter()
+            .map(|account| account.id)
+            .collect::<HashSet<_>>();
+        if !accounts.contains(account_id) {
+            return Err(ApplicationError::NotFound);
+        }
+        // Entries of removed accounts are dropped on the way.
+        let mut policies = self
+            .offline_mail_policies()?
+            .into_iter()
+            .filter(|(id, _)| id != account_id && accounts.contains(id))
+            .collect::<Vec<_>>();
+        policies.push((account_id.clone(), policy));
+        let value = policies
+            .iter()
+            .map(|(id, policy)| {
+                format!(
+                    "{id}\t{}\t{}",
+                    policy.period.as_str(),
+                    u8::from(policy.attachments)
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        self.save_workspace_preference(OFFLINE_MAIL_KEY, &value)
     }
 
     fn save_dark_mode_enabled(&mut self, enabled: bool) -> Result<(), ApplicationError> {
@@ -4423,6 +4668,37 @@ fn encode_space(space: &WorkspaceSpace) -> String {
         space.name.trim(),
         space.account_ids.join(",")
     )
+}
+
+fn decode_offline_mail_policy(
+    line: &str,
+) -> Result<(AccountId, OfflineMailPolicy), ApplicationError> {
+    let mut fields = line.split('\t');
+    let (Some(id), Some(period), Some(attachments), None) =
+        (fields.next(), fields.next(), fields.next(), fields.next())
+    else {
+        return Err(ApplicationError::Storage(
+            "offline mail setting is malformed".into(),
+        ));
+    };
+    let period = OfflineMailPeriod::parse(period)
+        .ok_or_else(|| ApplicationError::Storage("offline mail period is unknown".into()))?;
+    let attachments = match attachments {
+        "0" => false,
+        "1" => true,
+        _ => {
+            return Err(ApplicationError::Storage(
+                "offline mail setting is malformed".into(),
+            ));
+        }
+    };
+    Ok((
+        AccountId::parse(id).map_err(invalid_data)?,
+        OfflineMailPolicy {
+            period,
+            attachments,
+        },
+    ))
 }
 
 fn decode_space(line: &str) -> Result<WorkspaceSpace, ApplicationError> {
@@ -8624,6 +8900,216 @@ mod tests {
         assert_eq!(
             store.list_attachments(&message.id).expect("attachments"),
             vec![stored_attachment]
+        );
+    }
+
+    fn save_header_only(
+        store: &mut SqliteMailStore,
+        id: &str,
+        uid: u32,
+        received_at_ms: i64,
+        attachments: &[MessageAttachment],
+    ) -> MessageId {
+        let message_id = MessageId::parse(id).expect("message id");
+        let mut message = summary();
+        message.id = message_id.clone();
+        message.received_at_ms = received_at_ms;
+        let metadata = RemoteMessageMetadata {
+            identity: RemoteMessageIdentity::ImapUid {
+                uid_validity: 42,
+                uid,
+            },
+            body_requested: false,
+            body_complete: false,
+            ..remote_metadata(message_id.clone())
+        };
+        let body = MessageBody {
+            message_id: message_id.clone(),
+            plain_text: None,
+            sanitized_html: None,
+        };
+        let attachments = attachments
+            .iter()
+            .cloned()
+            .map(|mut attachment| {
+                attachment.message_id = message_id.clone();
+                attachment
+            })
+            .collect::<Vec<_>>();
+        store
+            .save_remote_message(
+                &message,
+                &body,
+                &recipients(message_id.clone()),
+                &metadata,
+                &attachments,
+            )
+            .expect("header-only message");
+        message_id
+    }
+
+    #[test]
+    fn lists_header_only_mail_for_offline_use_newest_first() {
+        let mut store = SqliteMailStore::open_in_memory().expect("profile");
+        store
+            .save_mailboxes(std::slice::from_ref(&mailbox()))
+            .expect("mailbox");
+        let account = AccountId::parse("personal").expect("account id");
+        let old = save_header_only(&mut store, "message-old", 1, 1_000, &[]);
+        let newest = save_header_only(&mut store, "message-newest", 3, 3_000, &[]);
+        let middle = save_header_only(&mut store, "message-middle", 2, 2_000, &[]);
+
+        let backlog = store
+            .offline_body_backlog(&account, None, 2)
+            .expect("backlog");
+        assert_eq!(backlog.remaining, 3);
+        assert_eq!(
+            backlog
+                .items
+                .iter()
+                .map(|item| item.message_id.clone())
+                .collect::<Vec<_>>(),
+            vec![newest.clone(), middle.clone()]
+        );
+
+        // The period leaves older mail out.
+        let recent = store
+            .offline_body_backlog(&account, Some(2_000), 10)
+            .expect("recent backlog");
+        assert_eq!(recent.remaining, 2);
+        assert!(recent.items.iter().all(|item| item.message_id != old));
+
+        store
+            .mark_bodies_requested(std::slice::from_ref(&newest))
+            .expect("mark requested");
+        let metadata = store.remote_message_metadata(&newest).expect("metadata");
+        assert!(metadata.body_requested && !metadata.body_complete);
+        let backlog = store
+            .offline_body_backlog(&account, None, 10)
+            .expect("backlog");
+        assert_eq!(backlog.remaining, 2);
+        assert_eq!(backlog.items[0].message_id, middle);
+    }
+
+    #[test]
+    fn keeps_a_downloaded_attachment_as_a_local_copy() {
+        let mut store = SqliteMailStore::open_in_memory().expect("profile");
+        store
+            .save_mailboxes(std::slice::from_ref(&mailbox()))
+            .expect("mailbox");
+        let account = AccountId::parse("personal").expect("account id");
+        let remote_attachment = |id: &str, size_bytes| MessageAttachment {
+            id: AttachmentId::parse(id).expect("attachment id"),
+            message_id: MessageId::parse("placeholder").expect("message id"),
+            file_name: "Bericht.pdf".into(),
+            content_type: "application/pdf".into(),
+            size_bytes,
+            object_key: None,
+            remote_section: Some("2".into()),
+            transfer_encoding: Some("base64".into()),
+        };
+        save_header_only(
+            &mut store,
+            "message-old",
+            1,
+            1_000,
+            &[remote_attachment("attachment.old", 10)],
+        );
+        save_header_only(
+            &mut store,
+            "message-new",
+            2,
+            2_000,
+            &[
+                remote_attachment("attachment.new", 10),
+                remote_attachment("attachment.huge", 900),
+            ],
+        );
+
+        assert_eq!(
+            store
+                .offline_attachment_backlog(&account, None, 100, &[], 10)
+                .expect("backlog")
+                .remaining,
+            0,
+            "attachments wait for the text of their message"
+        );
+        store
+            .mark_bodies_requested(&[
+                MessageId::parse("message-old").expect("message id"),
+                MessageId::parse("message-new").expect("message id"),
+            ])
+            .expect("texts requested");
+        let backlog = store
+            .offline_attachment_backlog(&account, None, 100, &[], 10)
+            .expect("backlog");
+        assert_eq!(
+            backlog.remaining, 2,
+            "the huge attachment stays on the server"
+        );
+        assert_eq!(backlog.items[0].attachment.id.as_str(), "attachment.new");
+        assert_eq!(backlog.items[0].remote.remote_mailbox, "Posteingang");
+
+        let skipped = [AttachmentId::parse("attachment.new").expect("attachment id")];
+        let backlog = store
+            .offline_attachment_backlog(&account, None, 100, &skipped, 10)
+            .expect("backlog without the skipped attachment");
+        assert_eq!(backlog.remaining, 1);
+        assert_eq!(backlog.items[0].attachment.id.as_str(), "attachment.old");
+
+        assert_eq!(
+            store.store_attachment_object(&skipped[0], "attachments/new.bin", 12),
+            Ok(true)
+        );
+        assert_eq!(
+            store.store_attachment_object(&skipped[0], "attachments/other.bin", 12),
+            Ok(false),
+            "a second copy is not recorded"
+        );
+        assert!(
+            store
+                .store_attachment_object(&skipped[0], "../outside.bin", 12)
+                .is_err()
+        );
+        let stored = store.attachment(&skipped[0]).expect("attachment");
+        assert_eq!(stored.object_key.as_deref(), Some("attachments/new.bin"));
+        assert_eq!(stored.size_bytes, 12);
+        assert_eq!(
+            store
+                .offline_attachment_backlog(&account, Some(2_000), 100, &[], 10)
+                .expect("backlog")
+                .remaining,
+            0
+        );
+    }
+
+    #[test]
+    fn persists_the_offline_setting_of_each_account() {
+        let mut store = SqliteMailStore::open_in_memory().expect("profile");
+        let account = mail_account();
+        store.save_mail_account(&account).expect("account");
+        assert_eq!(store.offline_mail_policies(), Ok(Vec::new()));
+
+        let policy = maicenta_domain::OfflineMailPolicy {
+            period: maicenta_domain::OfflineMailPeriod::All,
+            attachments: true,
+        };
+        store
+            .save_offline_mail_policy(&account.id, policy)
+            .expect("save setting");
+        store
+            .save_offline_mail_policy(&account.id, policy)
+            .expect("save again");
+        assert_eq!(
+            store.offline_mail_policies(),
+            Ok(vec![(account.id.clone(), policy)])
+        );
+        assert_eq!(
+            store.save_offline_mail_policy(
+                &AccountId::parse("unknown").expect("account id"),
+                policy
+            ),
+            Err(ApplicationError::NotFound)
         );
     }
 

@@ -84,6 +84,69 @@ impl MailAccount {
     }
 }
 
+/// How far back the mail of an account is kept on this device in full, so
+/// it can be read without a connection.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+pub enum OfflineMailPeriod {
+    OneMonth,
+    #[default]
+    ThreeMonths,
+    TwelveMonths,
+    /// Every message of the account, however old.
+    All,
+}
+
+impl OfflineMailPeriod {
+    /// Every period, shortest first.
+    pub const ALL: [Self; 4] = [
+        Self::OneMonth,
+        Self::ThreeMonths,
+        Self::TwelveMonths,
+        Self::All,
+    ];
+
+    /// The number of days the period reaches back; `None` for every message.
+    #[must_use]
+    pub const fn days(self) -> Option<u32> {
+        match self {
+            Self::OneMonth => Some(31),
+            Self::ThreeMonths => Some(92),
+            Self::TwelveMonths => Some(366),
+            Self::All => None,
+        }
+    }
+
+    /// The stable stored name: `1m`, `3m`, `12m`, or `all`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::OneMonth => "1m",
+            Self::ThreeMonths => "3m",
+            Self::TwelveMonths => "12m",
+            Self::All => "all",
+        }
+    }
+
+    /// Reads a name written by [`Self::as_str`].
+    #[must_use]
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|period| period.as_str() == value)
+    }
+}
+
+/// What of an account's mail is downloaded for offline use.
+///
+/// The text of every message received within `period` is stored locally.
+/// With `attachments`, their attachments are downloaded as well; otherwise
+/// attachments stay on the server until they are opened.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct OfflineMailPolicy {
+    pub period: OfflineMailPeriod,
+    pub attachments: bool,
+}
+
 /// Where a calendar event, task, or contact lives on a server, if anywhere.
 ///
 /// Local-only records keep every field empty. Synchronized records remember
