@@ -305,6 +305,14 @@
   "autodiscoverySourceKnownProvider": "Bekannter Anbieter",
   "autodiscoverySourceStandardHostNames": "Standard-Hostnamen",
   "autodiscoverySourceMxHint": "DNS-MX-Hinweis",
+  "autodiscoverySourceMailHost": "Mail-Hoster {provider} (MX-Eintrag)",
+  "@autodiscoverySourceMailHost": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
   "mailTitleAppModules": "MAICENTA-Module",
   "mailTitleLogo": "MAICENTA-Logo",
   "mailSyncAllFolders": "Alle Ordner synchronisieren",
