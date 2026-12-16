@@ -971,7 +971,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     // reader waits for, so fetching it starts first, once, and marking the
     // mail read runs alongside.
     final contentLoad =
-        hasDisplayableMessageText(message.body, message.plainText) ||
+        message.contentComplete ||
+            hasDisplayableMessageText(message.body, message.plainText) ||
             hasBlockedRemoteImages(message.body)
         ? null
         : loadMissingContent(message);
@@ -1012,6 +1013,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   /// server had none either, opening it again does not ask again.
   Future<DemoMessage?> loadMissingContent(DemoMessage message) async {
     if (message.accountId == 'personal' ||
+        message.contentComplete ||
         offlineMode ||
         !contentReloadsTried.add(message.id)) {
       return null;
@@ -10151,6 +10153,9 @@ class _ReadingPaneState extends State<ReadingPane> {
 
     final reload = widget.onReloadContent;
     if (reload == null || loadingRemoteContent) return;
+    // Only a reload for images can come back without any to show; a reload
+    // for missing text shows its result in the pane.
+    final forImages = hasUnresolvedMessageImages(current.body);
     setState(() => loadingRemoteContent = true);
     final refreshed = await reload(current);
     if (!mounted) return;
@@ -10159,7 +10164,7 @@ class _ReadingPaneState extends State<ReadingPane> {
       externalImagesAllowed =
           refreshed != null && hasBlockedRemoteImages(refreshed.body);
     });
-    if (refreshed != null && !externalImagesAllowed) {
+    if (refreshed != null && forImages && !externalImagesAllowed) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.l10n.readingNoDisplayableRemoteImages)),
       );
@@ -10200,10 +10205,14 @@ class _ReadingPaneState extends State<ReadingPane> {
       current.body,
       current.plainText,
     );
+    // A message whose complete text is in and empty has nothing to fetch.
+    final withoutText = !hasVisibleText && current.contentComplete;
     final canRequestRemoteContent =
         !current.draft &&
         current.accountId != 'personal' &&
-        (blockedRemoteImages || unresolvedImages || !hasVisibleText);
+        (blockedRemoteImages ||
+            unresolvedImages ||
+            (!hasVisibleText && !current.contentComplete));
     final contentLoading =
         loadingRemoteContent ||
         (widget.contentLoads?.contains(current.id) ?? false);
@@ -10332,8 +10341,14 @@ class _ReadingPaneState extends State<ReadingPane> {
                             : Text(
                                 blockedRemoteImages
                                     ? l10n.readingOnlyRemoteImages
+                                    : withoutText
+                                    ? l10n.readingMessageWithoutText
                                     : l10n.readingNoLocalText,
-                                key: const Key('reading-no-local-text'),
+                                key: Key(
+                                  withoutText && !blockedRemoteImages
+                                      ? 'reading-without-text'
+                                      : 'reading-no-local-text',
+                                ),
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: MaicentaPalette.of(context).mutedText,

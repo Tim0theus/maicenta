@@ -561,6 +561,10 @@ pub struct MessageDto {
     pub attachments: Vec<MessageAttachmentDto>,
     /// Size of the complete message on the server in bytes, when known.
     pub size_bytes: Option<u32>,
+    /// The text of the message is stored as the server has it. When it
+    /// shows nothing, the message has no text and fetching it again does
+    /// not help. False for mail listed with its header only.
+    pub content_complete: bool,
 }
 
 /// Downloadable attachment metadata transferred to Flutter.
@@ -1086,14 +1090,17 @@ pub fn search_profile_messages(
                 .local_draft_metadata(&summary.id)
                 .map_err(|error| error.to_string())?;
             let draft_synchronized = synchronized_drafts.contains(summary.id.as_str());
-            Ok(message_dto(
+            let complete = content_complete(&store, &summary.id)?;
+            let mut dto = message_dto(
                 summary,
                 body,
                 recipients,
                 attachments,
                 draft,
                 draft_synchronized,
-            ))
+            );
+            dto.content_complete = complete;
+            Ok(dto)
         })
         .collect()
 }
@@ -5010,8 +5017,10 @@ fn cache_remote_message(
     let sanitized_html = remote_body_requested
         .then(|| rendered.sanitized_html.clone())
         .flatten();
+    // A message without any text keeps an empty body; `content_complete`
+    // tells the app that there is nothing more to fetch.
     if remote_body_requested && plain_text.is_none() && sanitized_html.is_none() {
-        plain_text = Some("Message without a displayable text body.".into());
+        plain_text = Some(String::new());
     }
     let preview = if remote_body_requested {
         compact_preview(plain_text.as_deref().unwrap_or("HTML message"), 160)
@@ -5171,14 +5180,18 @@ fn cache_remote_message(
     if !reuse_previous_attachments {
         remove_attachment_objects(Path::new(database_path), &previous_attachments);
     }
-    Ok(message_dto(
+    let dto_id = summary.id.clone();
+    let mut dto = message_dto(
         summary,
         body,
         recipients,
         attachments,
         draft_metadata,
         draft_synchronized,
-    ))
+    );
+    // The stored state counts: a header-only refresh keeps an earlier text.
+    dto.content_complete = content_complete(store, &dto_id)?;
+    Ok(dto)
 }
 
 /// Derives the stable local message ID from the provider identity.
@@ -5671,14 +5684,17 @@ fn message_dtos(
                 .local_draft_metadata(&summary.id)
                 .map_err(|error| error.to_string())?;
             let draft_synchronized = synchronized_drafts.contains(summary.id.as_str());
-            Ok(message_dto(
+            let complete = content_complete(store, &summary.id)?;
+            let mut dto = message_dto(
                 summary,
                 body,
                 recipients,
                 attachments,
                 draft,
                 draft_synchronized,
-            ))
+            );
+            dto.content_complete = complete;
+            Ok(dto)
         })
         .collect()
 }
@@ -5725,6 +5741,19 @@ fn mailbox_dto(mailbox: Mailbox) -> MailboxDto {
     }
 }
 
+/// What earlier versions stored as the text of a message without any.
+const LEGACY_NO_TEXT_PLACEHOLDER: &str = "Message without a displayable text body.";
+
+/// Whether the stored text of a message is the server's complete text.
+/// Local messages are always complete.
+fn content_complete(store: &SqliteMailStore, message_id: &MessageId) -> Result<bool, String> {
+    match store.remote_message_metadata(message_id) {
+        Ok(metadata) => Ok(metadata.body_requested && metadata.body_complete),
+        Err(maicenta_application::ApplicationError::NotFound) => Ok(true),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
 fn message_dto(
     summary: MessageSummary,
     body: MessageBody,
@@ -5738,6 +5767,18 @@ fn message_dto(
     let answered = summary.flags.contains(&MessageFlag::Answered);
     let forwarded = summary.flags.contains(&MessageFlag::Forwarded);
     let draft = summary.flags.contains(&MessageFlag::Draft);
+    // Older versions stored this English placeholder for mail without text;
+    // the app now says so in its own language.
+    let mut body = body;
+    if body.sanitized_html.is_none()
+        && body.plain_text.as_deref() == Some(LEGACY_NO_TEXT_PLACEHOLDER)
+    {
+        body.plain_text = Some(String::new());
+    }
+    let mut summary = summary;
+    if summary.preview == LEGACY_NO_TEXT_PLACEHOLDER {
+        summary.preview.clear();
+    }
     let plain_text = body.plain_text.clone().unwrap_or_default();
     let sender = summary
         .from
@@ -5790,6 +5831,7 @@ fn message_dto(
         size_bytes: summary
             .size_bytes
             .map(|size| u32::try_from(size).unwrap_or(u32::MAX)),
+        content_complete: true,
         attachments: attachments
             .into_iter()
             .map(|attachment| {
@@ -7268,6 +7310,97 @@ aW5jb21pbmcgYnl0ZXM=
             .expect("stopped pass");
         assert_eq!(stopped.sync_warnings, Vec::<String>::new());
         assert_eq!(stopped.mail_accounts.len(), 2);
+
+        for suffix in ["", "-shm", "-wal"] {
+            let _ = fs::remove_file(format!("{}{suffix}", path.display()));
+        }
+        let _ = fs::remove_dir_all(path.with_extension("objects"));
+    }
+
+    #[test]
+    fn tells_a_message_without_text_from_one_not_loaded_yet() {
+        let path = temporary_database_path();
+        let database_path = path.to_string_lossy().into_owned();
+        open_workspace(database_path.clone()).expect("workspace");
+        let account = mail_account_from_input(MailAccountInput {
+            id: "text-test".into(),
+            provider: "imap".into(),
+            display_name: "Text".into(),
+            email: "timm@example.org".into(),
+            imap_host: "imap.example.org".into(),
+            imap_port: 993,
+            imap_security: "tls".into(),
+            imap_username: "timm@example.org".into(),
+            smtp_host: "smtp.example.org".into(),
+            smtp_port: 587,
+            smtp_security: "starttls".into(),
+            smtp_username: "timm@example.org".into(),
+            sender_name: None,
+            aliases: Vec::new(),
+        })
+        .expect("account");
+        let mut store = open_profile_store(&path).expect("storage");
+        store.save_mail_account(&account).expect("save account");
+        store
+            .save_mailboxes(&[Mailbox {
+                id: remote_mailbox_id(&account, "INBOX").expect("mailbox id"),
+                account_id: account.id.clone(),
+                display_name: "INBOX".into(),
+                remote_name: Some("INBOX".into()),
+                role: MailboxRole::Inbox,
+                unread_count: 0,
+                total_count: 0,
+            }])
+            .expect("save mailbox");
+        let remote = |uid, body_requested| {
+            CachedRemoteInput::from(RemoteMessage {
+                remote_mailbox: "INBOX".into(),
+                mailbox_role: MailboxRole::Inbox,
+                uid_validity: 7,
+                uid,
+                flags: Vec::new(),
+                renderable_message: b"From: alex@example.org\r\nSubject: Koebeck\r\n\r\n".to_vec(),
+                attachments: Vec::new(),
+                catalog_complete: true,
+                body_requested,
+                body_complete: body_requested,
+                size_bytes: Some(80),
+            })
+        };
+        let mut cache = |input: CachedRemoteInput| {
+            let id = remote_message_id(&account, &input).expect("message id");
+            cache_remote_message(
+                &database_path,
+                &account,
+                input,
+                id,
+                1_785_830_400_000,
+                &mut store,
+                &mut Vec::new(),
+            )
+            .expect("cache message")
+        };
+
+        let header_only = cache(remote(3, false));
+        assert!(!header_only.content_complete);
+
+        let without_text = cache(remote(4, true));
+        assert!(without_text.content_complete);
+        assert_eq!(without_text.plain_text, "");
+        assert_eq!(without_text.preview, "");
+        drop(store);
+
+        let snapshot = open_workspace(database_path.clone()).expect("snapshot");
+        let listed = |id: &str| {
+            snapshot
+                .messages
+                .iter()
+                .find(|message| message.id == id)
+                .expect("listed message")
+                .content_complete
+        };
+        assert!(!listed(&header_only.id));
+        assert!(listed(&without_text.id));
 
         for suffix in ["", "-shm", "-wal"] {
             let _ = fs::remove_file(format!("{}{suffix}", path.display()));

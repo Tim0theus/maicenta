@@ -3197,6 +3197,7 @@ impl SseDecode for crate::api::workspace::MessageDto {
         let mut var_attachments =
             <Vec<crate::api::workspace::MessageAttachmentDto>>::sse_decode(deserializer);
         let mut var_sizeBytes = <Option<u32>>::sse_decode(deserializer);
+        let mut var_contentComplete = <bool>::sse_decode(deserializer);
         return crate::api::workspace::MessageDto {
             id: var_id,
             account_id: var_accountId,
@@ -3225,6 +3226,7 @@ impl SseDecode for crate::api::workspace::MessageDto {
             has_attachment: var_hasAttachment,
             attachments: var_attachments,
             size_bytes: var_sizeBytes,
+            content_complete: var_contentComplete,
         };
     }
 }
@@ -4654,6 +4656,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace::MessageDto {
             self.has_attachment.into_into_dart().into_dart(),
             self.attachments.into_into_dart().into_dart(),
             self.size_bytes.into_into_dart().into_dart(),
+            self.content_complete.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -5580,6 +5583,7 @@ impl SseEncode for crate::api::workspace::MessageDto {
             serializer,
         );
         <Option<u32>>::sse_encode(self.size_bytes, serializer);
+        <bool>::sse_encode(self.content_complete, serializer);
     }
 }
 

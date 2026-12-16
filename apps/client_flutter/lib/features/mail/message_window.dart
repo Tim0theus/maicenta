@@ -121,6 +121,7 @@ class _MessageWindowState extends State<_MessageWindow> {
     final loadMissing = widget.onLoadMissingContent;
     if (loadMissing != null &&
         !message.draft &&
+        !message.contentComplete &&
         !hasBlockedRemoteImages(message.body) &&
         !hasDisplayableMessageText(message.body, message.plainText)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -180,6 +181,9 @@ class _MessageWindowState extends State<_MessageWindow> {
       return;
     }
     if (busy) return;
+    // Only a reload for images can come back without any to show; a reload
+    // for missing text shows its result in the window.
+    final forImages = hasUnresolvedMessageImages(message.body);
     setState(() {
       busy = true;
       loadingContent = true;
@@ -191,7 +195,7 @@ class _MessageWindowState extends State<_MessageWindow> {
         message = refreshed;
         externalImagesAllowed = hasBlockedRemoteImages(refreshed.body);
       });
-      if (!externalImagesAllowed) {
+      if (forImages && !externalImagesAllowed) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -570,10 +574,14 @@ class _MessageWindowState extends State<_MessageWindow> {
       message.plainText,
     );
     final l10n = context.l10n;
+    // A message whose complete text is in and empty has nothing to fetch.
+    final withoutText = !hasVisibleText && message.contentComplete;
     final canRequestRemoteContent =
         !message.draft &&
         message.accountId != 'personal' &&
-        (blockedRemoteImages || unresolvedImages || !hasVisibleText);
+        (blockedRemoteImages ||
+            unresolvedImages ||
+            (!hasVisibleText && !message.contentComplete));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -710,9 +718,13 @@ class _MessageWindowState extends State<_MessageWindow> {
                                 : Text(
                                     blockedRemoteImages
                                         ? l10n.messageWindowOnlyExternalImages
+                                        : withoutText
+                                        ? l10n.readingMessageWithoutText
                                         : l10n.messageWindowNoLocalText,
-                                    key: const Key(
-                                      'message-window-no-local-text',
+                                    key: Key(
+                                      withoutText && !blockedRemoteImages
+                                          ? 'message-window-without-text'
+                                          : 'message-window-no-local-text',
                                     ),
                                     style: TextStyle(
                                       fontSize: 12,

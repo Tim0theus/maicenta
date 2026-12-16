@@ -1089,6 +1089,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get readingReloadContent => 'Inhalt erneut laden';
 
   @override
+  String get readingMessageWithoutText =>
+      'Diese Nachricht enthält keinen Text.';
+
+  @override
   String get readingOnlyRemoteImages =>
       'Diese Nachricht enthält keinen lokal darstellbaren Text. Sie besteht möglicherweise nur aus externen Bildern.';
 

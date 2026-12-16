@@ -34,6 +34,12 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- **A mail without text says so.** A mail that has only a subject was shown
+  with "kein darstellbarer Text lokal gespeichert" and fetched again on every
+  click on "Inhalt erneut laden", without a visible result. Once its complete
+  content is in, the reading pane and the message window now say "Diese
+  Nachricht enthält keinen Text." and no longer offer to reload it. The reload
+  no longer reports missing external images when it was about missing text.
 - **No more sign-in requests after a passing connection problem.** A sign-in
   that fails because the connection dropped, the mail server is busy or
   limits connections, or the OAuth server cannot be reached is now retried
