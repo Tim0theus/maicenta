@@ -378,18 +378,37 @@ async fn load_account_credential_refreshing(
     drop(store);
 
     validate_oauth_token_endpoint(&token_endpoint)?;
-    let response = reqwest::Client::new()
-        .post(&token_endpoint)
-        .form(&oauth_refresh_form(
-            &client_id,
-            client_secret.as_deref(),
-            &refresh_token,
-            &scopes,
-        ))
-        .send()
-        .await
-        .map_err(|error| format!("OAuth token refresh failed: {error}"))?;
+    let form = oauth_refresh_form(
+        &client_id,
+        client_secret.as_deref(),
+        &refresh_token,
+        &scopes,
+    );
+    let client = reqwest::Client::new();
+    // A dropped connection or a busy authorization server says nothing about
+    // the grant: it is retried, and if it persists it is reported as a
+    // passing problem instead of asking the user to sign in again.
+    let mut delays = OAUTH_REFRESH_RETRY_DELAYS.iter();
+    let response = loop {
+        match client.post(&token_endpoint).form(&form).send().await {
+            Ok(response) if !refresh_status_is_temporary(response.status()) => break response,
+            outcome => match (delays.next(), outcome) {
+                (Some(delay), _) => tokio::time::sleep(*delay).await,
+                (None, Ok(response)) => break response,
+                (None, Err(error)) => {
+                    return Err(format!(
+                        "the OAuth authorization server could not be reached: {error}"
+                    ));
+                }
+            },
+        }
+    };
     let status = response.status();
+    if refresh_status_is_temporary(status) {
+        return Err(format!(
+            "the OAuth authorization server is not available right now (HTTP {status})"
+        ));
+    }
     let payload: serde_json::Value = response
         .json()
         .await
@@ -433,6 +452,20 @@ async fn load_account_credential_refreshing(
     Ok(StoredMailCredential::OAuth2(Zeroizing::new(
         refreshed_access_token.to_owned(),
     )))
+}
+
+/// Pauses before the second and third attempt to refresh an OAuth token.
+const OAUTH_REFRESH_RETRY_DELAYS: [std::time::Duration; 2] = [
+    std::time::Duration::from_secs(1),
+    std::time::Duration::from_secs(3),
+];
+
+/// Whether the authorization server answered that it cannot help right now,
+/// which says nothing about whether the grant is still valid.
+fn refresh_status_is_temporary(status: reqwest::StatusCode) -> bool {
+    status.is_server_error()
+        || status == reqwest::StatusCode::TOO_MANY_REQUESTS
+        || status == reqwest::StatusCode::REQUEST_TIMEOUT
 }
 
 /// Form fields of a refresh-token request; the client secret is sent only
@@ -7773,7 +7806,10 @@ aW5jb21pbmcgYnl0ZXM=
 mod reauthentication_tests {
     use maicenta_domain::AccountId;
 
-    use super::{REAUTHENTICATION_REQUIRED, is_rejected_sign_in, reauthentication_required};
+    use super::{
+        REAUTHENTICATION_REQUIRED, is_rejected_sign_in, reauthentication_required,
+        refresh_status_is_temporary,
+    };
 
     #[test]
     fn marks_rejected_sign_ins_for_the_app() {
@@ -7784,6 +7820,25 @@ mod reauthentication_tests {
             "OAuth token refresh failed with HTTP 400: invalid_grant"
         ));
         assert!(!is_rejected_sign_in("connection timed out"));
+        assert!(!is_rejected_sign_in(
+            "mail server connection failed: the server turned the sign-in away for now: x"
+        ));
+        assert!(!is_rejected_sign_in(
+            "the OAuth authorization server could not be reached: error sending request"
+        ));
+        assert!(!is_rejected_sign_in(
+            "the OAuth authorization server is not available right now (HTTP 503)"
+        ));
+        for temporary in [500, 502, 503, 408, 429] {
+            assert!(refresh_status_is_temporary(
+                reqwest::StatusCode::from_u16(temporary).expect("status")
+            ));
+        }
+        for definitive in [400, 401, 403] {
+            assert!(!refresh_status_is_temporary(
+                reqwest::StatusCode::from_u16(definitive).expect("status")
+            ));
+        }
 
         let account = AccountId::parse("account.gmail-1").expect("valid id");
         assert_eq!(

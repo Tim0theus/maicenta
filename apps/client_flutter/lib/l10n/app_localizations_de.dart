@@ -293,6 +293,11 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String reauthenticationPasswordMessage(String account) {
+    return 'Der Mailserver von „$account“ hat das Passwort wiederholt abgelehnt. Falls du es geändert hast oder der Anbieter ein neues App-Passwort verlangt, melde dich erneut an, damit MAICENTA wieder E-Mails abrufen und senden kann.';
+  }
+
+  @override
   String reauthenticationShort(String account) {
     return '„$account“: Bitte erneut anmelden, der Zugriff wurde widerrufen oder ist abgelaufen.';
   }
