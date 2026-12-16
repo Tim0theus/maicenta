@@ -75,6 +75,80 @@ void main() {
     expect(settings.first.smtpSecurity, 'starttls');
   });
 
+  test('recognizes the mail host of an own domain by its MX record', () async {
+    for (final (mx, imap, smtp) in [
+      ('smtpin.rzone.de.', 'imap.strato.de', 'smtp.strato.de'),
+      ('mx00.ionos.de.', 'imap.ionos.de', 'smtp.ionos.de'),
+      ('mx01.kundenserver.de.', 'imap.ionos.de', 'smtp.ionos.de'),
+    ]) {
+      final client = MockClient((request) async {
+        if (request.url.host != 'cloudflare-dns.com') {
+          return http.Response('', 404);
+        }
+        if (request.url.queryParameters['name'] == 'meine-firma.de' &&
+            request.url.queryParameters['type'] == 'MX') {
+          return _dnsResponse(15, '10 $mx');
+        }
+        return http.Response(jsonEncode({'Status': 0}), 200);
+      });
+
+      final settings = await MailAccountAutoDiscovery(
+        client,
+      ).discover('info@meine-firma.de');
+
+      expect(settings.first.imapHost, imap, reason: mx);
+      expect(settings.first.imapPort, 993);
+      expect(settings.first.imapSecurity, 'tls');
+      expect(settings.first.imapUsername, 'info@meine-firma.de');
+      expect(settings.first.smtpHost, smtp);
+      expect(settings.first.source, startsWith('Mail-Hoster'));
+      // The guesses from the own domain come only afterwards.
+      expect(
+        settings.indexWhere((item) => item.imapHost == 'imap.meine-firma.de'),
+        greaterThan(0),
+      );
+    }
+  });
+
+  test(
+    'asks the provider database under the domain of the MX server',
+    () async {
+      final requested = <Uri>[];
+      final client = MockClient((request) async {
+        requested.add(request.url);
+        if (request.url.host == 'autoconfig.thunderbird.net' &&
+            request.url.path == '/v1.1/example-hosting.net') {
+          return http.Response(
+            _autoconfig.replaceAll('%EMAILDOMAIN%', 'example-hosting.net'),
+            200,
+          );
+        }
+        if (request.url.host == 'cloudflare-dns.com' &&
+            request.url.queryParameters['name'] == 'meine-firma.de' &&
+            request.url.queryParameters['type'] == 'MX') {
+          return _dnsResponse(15, '10 mx2.mail.example-hosting.net.');
+        }
+        if (request.url.host == 'cloudflare-dns.com') {
+          return http.Response(jsonEncode({'Status': 0}), 200);
+        }
+        return http.Response('', 404);
+      });
+
+      final settings = await MailAccountAutoDiscovery(
+        client,
+      ).discover('info@meine-firma.de');
+
+      expect(settings.first.source, 'Providerdatenbank');
+      expect(settings.first.imapHost, 'imap.example-hosting.net');
+    },
+  );
+
+  test('finds the registered domain of an MX server', () {
+    expect(mxProviderDomain(['mx1.mail.example.net']), 'example.net');
+    expect(mxProviderDomain(['mx00.ionos.co.uk']), 'ionos.co.uk');
+    expect(mxProviderDomain(const []), isNull);
+  });
+
   test('rejects malformed email domains before network discovery', () async {
     final client = MockClient((_) async => http.Response('', 500));
 

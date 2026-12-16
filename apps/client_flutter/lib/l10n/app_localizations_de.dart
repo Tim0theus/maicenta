@@ -484,6 +484,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get autodiscoverySourceMxHint => 'DNS-MX-Hinweis';
 
   @override
+  String autodiscoverySourceMailHost(String provider) {
+    return 'Mail-Hoster $provider (MX-Eintrag)';
+  }
+
+  @override
   String get mailTitleAppModules => 'MAICENTA-Module';
 
   @override

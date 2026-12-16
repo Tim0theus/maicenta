@@ -864,6 +864,12 @@ abstract class AppLocalizations {
   /// **'DNS-MX-Hinweis'**
   String get autodiscoverySourceMxHint;
 
+  /// No description provided for @autodiscoverySourceMailHost.
+  ///
+  /// In de, this message translates to:
+  /// **'Mail-Hoster {provider} (MX-Eintrag)'**
+  String autodiscoverySourceMailHost(String provider);
+
   /// No description provided for @mailTitleAppModules.
   ///
   /// In de, this message translates to:

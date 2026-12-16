@@ -206,6 +206,7 @@
   "autodiscoverySourceKnownProvider": "Known provider",
   "autodiscoverySourceStandardHostNames": "Standard host names",
   "autodiscoverySourceMxHint": "DNS MX hint",
+  "autodiscoverySourceMailHost": "Mail host {provider} (MX record)",
   "mailTitleAppModules": "MAICENTA modules",
   "mailTitleLogo": "MAICENTA logo",
   "mailSyncAllFolders": "Sync all folders",
