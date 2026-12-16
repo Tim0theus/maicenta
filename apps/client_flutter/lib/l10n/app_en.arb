@@ -157,6 +157,7 @@
   "oauthMailAccessNotGranted": "You did not allow MAICENTA to access your {provider} email. Sign in again and tick the email access box on the sign-in page before you continue.",
   "reauthenticationTitle": "Sign-in required",
   "reauthenticationMessage": "Access to “{account}” was revoked or has expired. Sign in again so MAICENTA can fetch and send mail again.",
+  "reauthenticationPasswordMessage": "The mail server of “{account}” rejected the password several times. If you changed it or the provider asks for a new app password, sign in again so MAICENTA can fetch and send mail again.",
   "reauthenticationShort": "“{account}”: Please sign in again, access was revoked or has expired.",
   "reauthenticationSignIn": "Sign in again",
   "reauthenticationLater": "Later",

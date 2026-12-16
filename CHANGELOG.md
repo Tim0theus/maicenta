@@ -41,6 +41,14 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- **No more sign-in requests after a passing connection problem.** A sign-in
+  that fails because the connection dropped, the mail server is busy or
+  limits connections, or the OAuth server cannot be reached is now retried
+  after one and three seconds and otherwise reported as a connection problem.
+  Only a server that rejects the credentials again asks for a new sign-in,
+  and in the background only when this repeats in the next synchronization.
+  For password accounts the request now says that the server rejected the
+  password instead of speaking of revoked access.
 - **Forwarded messages keep their attachments.** A forward now starts with the
   original's attachments, downloading those that are only on the server; one
   that cannot be loaded is named in a notice.

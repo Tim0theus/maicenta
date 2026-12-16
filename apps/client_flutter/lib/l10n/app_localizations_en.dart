@@ -293,6 +293,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String reauthenticationPasswordMessage(String account) {
+    return 'The mail server of “$account” rejected the password several times. If you changed it or the provider asks for a new app password, sign in again so MAICENTA can fetch and send mail again.';
+  }
+
+  @override
   String reauthenticationShort(String account) {
     return '“$account”: Please sign in again, access was revoked or has expired.';
   }

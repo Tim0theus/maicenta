@@ -2590,8 +2590,21 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       final otherWarnings = warnings
           .where((warning) => reauthenticationAccountId(warning) == null)
           .toList();
-      if (signInNeeded.isNotEmpty) {
-        offerSignInAgain(signInNeeded.first, automatic: automatic);
+      final rejectedByAccount = <String, String>{};
+      for (final warning in signInNeeded) {
+        rejectedByAccount.putIfAbsent(
+          reauthenticationAccountId(warning)!,
+          () => warning,
+        );
+      }
+      signInFailures.removeWhere(
+        (accountId, _) => !rejectedByAccount.containsKey(accountId),
+      );
+      final confirmed = rejectedByAccount.values
+          .where((warning) => signInFailureConfirmed(warning, automatic))
+          .toList();
+      if (confirmed.isNotEmpty) {
+        offerSignInAgain(confirmed.first, automatic: automatic);
       }
       if (!automatic && warnings.isEmpty && catalogMessagesRemaining == 0) {
         final catalogued = folders.fold<int>(
@@ -2619,6 +2632,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       if (signInNeeded.isEmpty) await downloadOfflineMail();
     } on Object catch (error) {
       if (!mounted) return;
+      final rejected = reauthenticationAccountId('$error') != null;
+      if (rejected && !signInFailureConfirmed('$error', automatic)) return;
       if (!offerSignInAgain(error, automatic: automatic) && !automatic) {
         showInformation(
           context.l10n.shellSyncFailedTitle,
@@ -4104,6 +4119,24 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   /// Accounts whose new sign-in the user postponed; automatic
   /// synchronizations do not ask again until the app restarts.
   final Set<String> signInPostponed = {};
+
+  /// Automatic synchronizations in a row in which an account's sign-in was
+  /// rejected. The core already retries a sign-in that fails in passing;
+  /// a rejection in the background still has to repeat in the next
+  /// synchronization before the user is asked to sign in again.
+  final Map<String, int> signInFailures = {};
+
+  /// Counts the rejected sign-in that [warning] reports and says whether it
+  /// is confirmed: at once when the user started the synchronization, or
+  /// when the previous automatic one was rejected as well.
+  bool signInFailureConfirmed(String warning, bool automatic) {
+    final accountId = reauthenticationAccountId(warning);
+    if (accountId == null) return false;
+    final failures = (signInFailures[accountId] ?? 0) + 1;
+    signInFailures[accountId] = failures;
+    return !automatic || failures >= 2;
+  }
+
   bool signInOfferOpen = false;
 
   /// Replaces a "sign in again" error of the core with a readable text.
@@ -4133,7 +4166,13 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         builder: (dialogContext) => AlertDialog(
           title: Text(dialogContext.l10n.reauthenticationTitle),
           content: Text(
-            dialogContext.l10n.reauthenticationMessage(account.displayName),
+            account.authentication == 'password'
+                ? dialogContext.l10n.reauthenticationPasswordMessage(
+                    account.displayName,
+                  )
+                : dialogContext.l10n.reauthenticationMessage(
+                    account.displayName,
+                  ),
           ),
           actions: [
             TextButton(
