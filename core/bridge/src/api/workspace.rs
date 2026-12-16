@@ -3249,9 +3249,24 @@ async fn synchronize_mail_accounts_until(
     database_path: &str,
     stop: &AtomicBool,
 ) -> Result<WorkspaceSnapshot, String> {
-    let accounts = open_profile_store(database_path)?
+    let store = open_profile_store(database_path)?;
+    let mut accounts = store
         .list_mail_accounts()
         .map_err(|error| error.to_string())?;
+    // A newly added account goes first, so its folders and newest mail do not
+    // wait for the other accounts.
+    let mut fresh = HashSet::new();
+    for account in &accounts {
+        if store
+            .list_mailboxes(&account.id)
+            .map_err(|error| error.to_string())?
+            .is_empty()
+        {
+            fresh.insert(account.id.clone());
+        }
+    }
+    drop(store);
+    accounts.sort_by_key(|account| !fresh.contains(&account.id));
     let mut sync_warnings = Vec::new();
     let mut catalog_messages_remaining = 0_u32;
     let mut mailboxes_remaining = 0_u32;
@@ -4300,6 +4315,31 @@ async fn synchronize_graph_account(
     })
 }
 
+/// How many of the newest messages of a folder get their text downloaded in
+/// later passes when they were first catalogued with the header only.
+const BODY_BACKFILL_WINDOW: usize = 200;
+
+/// The newest `window` cached messages of each IMAP folder, by UID.
+fn recent_imap_messages(messages: &[RemoteMessageMetadata], window: usize) -> HashSet<MessageId> {
+    let mut by_mailbox = HashMap::<(&str, u32), Vec<(u32, &MessageId)>>::new();
+    for metadata in messages {
+        if let Some((uid_validity, uid)) = metadata.identity.imap_uid() {
+            by_mailbox
+                .entry((metadata.remote_mailbox.as_str(), uid_validity))
+                .or_default()
+                .push((uid, &metadata.message_id));
+        }
+    }
+    by_mailbox
+        .into_values()
+        .flat_map(|mut uids| {
+            uids.sort_unstable_by_key(|(uid, _)| std::cmp::Reverse(*uid));
+            uids.truncate(window);
+            uids.into_iter().map(|(_, id)| id.clone())
+        })
+        .collect()
+}
+
 #[allow(clippy::too_many_lines)]
 async fn synchronize_imap_account(
     database_path: &str,
@@ -4408,19 +4448,29 @@ async fn synchronize_imap_account(
         .map_err(|error| error.to_string())?
         .into_iter()
         .collect::<HashSet<_>>();
-    let mut known_messages = open_profile_store(database_path)?
+    let remote_messages = open_profile_store(database_path)?
         .remote_messages_for_account(&account.id)
-        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())?;
+    let recent = recent_imap_messages(&remote_messages, BODY_BACKFILL_WINDOW);
+    let mut known_messages = remote_messages
         .into_iter()
         .filter_map(|metadata| {
             let (uid_validity, uid) = metadata.identity.imap_uid()?;
+            // Mail catalogued with its header only gets its text in a later
+            // pass when it is among the newest of its folder, so opening it
+            // rarely has to wait for the server.
+            let needs_body = if metadata.body_requested {
+                !metadata.body_complete
+            } else {
+                recent.contains(&metadata.message_id)
+            };
             Some(KnownRemoteMessage {
                 local_key: metadata.message_id.to_string(),
                 remote_mailbox: metadata.remote_mailbox,
                 uid_validity,
                 uid,
                 needs_catalog_refresh: !metadata.catalog_complete,
-                needs_body_refresh: metadata.body_requested && !metadata.body_complete,
+                needs_body_refresh: needs_body,
                 missing: MissingDetails {
                     size: without_size.contains(&metadata.message_id),
                     threading: without_threading.contains(&metadata.message_id),
@@ -4439,11 +4489,15 @@ async fn synchronize_imap_account(
         needs_body_refresh: false,
         missing: MissingDetails::default(),
     }));
-    // The first pass of a new account fetches only the folder list and the
-    // inbox, so its newest mail appears within seconds; the app starts the
-    // next pass for the other folders right away.
+    // A new account starts with a pass that only lists its folders, so they
+    // show within a second or two. The next pass fetches the inbox, newest
+    // mail first, and the app starts the one for the other folders right away.
     let mailbox_limit = if mailbox_checkpoints.is_empty() {
-        1
+        let has_folders = !open_profile_store(database_path)?
+            .list_mailboxes(&account.id)
+            .map_err(|error| error.to_string())?
+            .is_empty();
+        usize::from(has_folders)
     } else {
         usize::MAX
     };
@@ -7797,5 +7851,44 @@ mod inline_image_tests {
         ] {
             assert!(inline_image_attachments(images).is_err());
         }
+    }
+}
+
+#[cfg(test)]
+mod body_backfill_tests {
+    use maicenta_application::{RemoteMessageIdentity, RemoteMessageMetadata};
+    use maicenta_domain::{AccountId, MessageId};
+
+    use super::recent_imap_messages;
+
+    fn cached(mailbox: &str, uid: u32) -> RemoteMessageMetadata {
+        RemoteMessageMetadata {
+            message_id: MessageId::parse(format!("work.{mailbox}.{uid}")).expect("message id"),
+            account_id: AccountId::parse("work").expect("account id"),
+            remote_mailbox: mailbox.into(),
+            identity: RemoteMessageIdentity::ImapUid {
+                uid_validity: 1,
+                uid,
+            },
+            catalog_complete: true,
+            body_requested: false,
+            body_complete: false,
+        }
+    }
+
+    #[test]
+    fn picks_the_newest_messages_of_each_folder() {
+        let messages = [
+            cached("INBOX", 3),
+            cached("INBOX", 9),
+            cached("INBOX", 5),
+            cached("Archive", 1),
+        ];
+        let mut recent = recent_imap_messages(&messages, 2)
+            .into_iter()
+            .map(|id| id.to_string())
+            .collect::<Vec<_>>();
+        recent.sort();
+        assert_eq!(recent, ["work.Archive.1", "work.INBOX.5", "work.INBOX.9"]);
     }
 }

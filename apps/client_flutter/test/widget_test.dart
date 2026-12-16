@@ -3613,6 +3613,77 @@ void main() {
     expect(dataSource.loadMessageContentCalls, 1);
   });
 
+  testWidgets('shows that the text is loading and keeps the mail read', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const headerOnly = DemoMessage(
+      id: 'message.header-only',
+      accountId: 'account.work',
+      mailboxId: 'personal.inbox',
+      sender: 'Alex',
+      email: 'alex@example.org',
+      subject: 'Besprechung',
+      preview: '',
+      body: '',
+      time: '11:09',
+      unread: true,
+    );
+    final dataSource = RecordingMailDataSource(
+      configuredAccounts: const [
+        MailAccountConfig(
+          id: 'account.work',
+          displayName: 'Arbeit',
+          email: 'user@example.org',
+          imapHost: 'imap.example.org',
+          imapPort: 993,
+          imapSecurity: 'tls',
+          imapUsername: 'user@example.org',
+          smtpHost: 'smtp.example.org',
+          smtpPort: 587,
+          smtpSecurity: 'starttls',
+          smtpUsername: 'user@example.org',
+        ),
+      ],
+      configuredMessages: const [headerOnly],
+      loadedMessage: const DemoMessage(
+        id: 'message.header-only',
+        accountId: 'account.work',
+        mailboxId: 'personal.inbox',
+        sender: 'Alex',
+        email: 'alex@example.org',
+        subject: 'Besprechung',
+        preview: 'Treffen um zehn bei Robert.',
+        body: '<p>Treffen um zehn bei Robert.</p>',
+        plainText: 'Treffen um zehn bei Robert.',
+        time: '11:09',
+        unread: true,
+      ),
+    )..loadMessageContentGate = Completer<void>();
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Elemente: 1 · Ungelesen: 1'), findsOneWidget);
+    await tester.tap(find.text('Besprechung').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(dataSource.loadMessageContentCalls, 1);
+    expect(find.byKey(const Key('reading-content-loading')), findsOneWidget);
+    expect(find.byKey(const Key('reading-no-local-text')), findsNothing);
+
+    dataSource.loadMessageContentGate!.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('reading-content-loading')), findsNothing);
+    expect(find.textContaining('Treffen um zehn bei Robert.'), findsWidgets);
+    expect(dataSource.updatedMessages.single.unread, isFalse);
+    // The server's unread copy does not undo marking the mail read.
+    expect(find.textContaining('Elemente: 1 · Ungelesen: 0'), findsOneWidget);
+  });
+
   testWidgets('removes a catalogue entry whose IMAP UID vanished', (
     tester,
   ) async {
@@ -6771,6 +6842,9 @@ class RecordingMailDataSource implements MailDataSource {
   bool lastSearchNewestFirst = false;
   String? lastSearchQuery;
   int loadMessageContentCalls = 0;
+
+  /// Holds back loaded message content until completed, when set.
+  Completer<void>? loadMessageContentGate;
   int loadMailboxPageCalls = 0;
   final List<int> loadMailboxOffsets = [];
   final largestRequests = <(String, String?, int)>[];
@@ -6999,6 +7073,7 @@ class RecordingMailDataSource implements MailDataSource {
   @override
   Future<DemoMessage?> loadMessageContent(DemoMessage message) async {
     loadMessageContentCalls += 1;
+    await loadMessageContentGate?.future;
     if (messageRemovedOnLoad) return null;
     return loadedMessage ?? message;
   }

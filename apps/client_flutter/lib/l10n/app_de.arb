@@ -645,6 +645,7 @@
   "readingReloadContent": "Inhalt erneut laden",
   "readingOnlyRemoteImages": "Diese Nachricht enthält keinen lokal darstellbaren Text. Sie besteht möglicherweise nur aus externen Bildern.",
   "readingNoLocalText": "Für diese Nachricht ist kein darstellbarer Text lokal gespeichert. Der Inhalt kann erneut vom Mailserver geladen werden.",
+  "readingLoadingContent": "Inhalt wird vom Mailserver geladen …",
   "readingAttachmentDetails": "{type} · {size}",
   "@readingAttachmentDetails": {
     "placeholders": {

@@ -1104,6 +1104,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'No displayable text is stored locally for this message. The content can be reloaded from the mail server.';
 
   @override
+  String get readingLoadingContent =>
+      'Loading the content from the mail server…';
+
+  @override
   String readingAttachmentDetails(String type, String size) {
     return '$type · $size';
   }
