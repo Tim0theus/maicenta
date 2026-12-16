@@ -570,6 +570,12 @@ abstract class AppLocalizations {
   /// **'Der Zugriff auf „{account}“ wurde widerrufen oder ist abgelaufen. Bitte melde dich erneut an, damit MAICENTA wieder E-Mails abrufen und senden kann.'**
   String reauthenticationMessage(String account);
 
+  /// No description provided for @reauthenticationPasswordMessage.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Mailserver von „{account}“ hat das Passwort wiederholt abgelehnt. Falls du es geändert hast oder der Anbieter ein neues App-Passwort verlangt, melde dich erneut an, damit MAICENTA wieder E-Mails abrufen und senden kann.'**
+  String reauthenticationPasswordMessage(String account);
+
   /// No description provided for @reauthenticationShort.
   ///
   /// In de, this message translates to:

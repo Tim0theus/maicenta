@@ -1653,7 +1653,21 @@ fn validate_account(account: &MailAccount) -> Result<(), ConnectorError> {
     }
 }
 
+/// Signs in over implicit TLS. Connection problems and a server that turns
+/// the sign-in away for now are retried after a short pause, and a rejected
+/// sign-in is tried once more, so a passing hiccup is not mistaken for a
+/// wrong password.
 async fn login_imap_tls(
+    account: &MailAccount,
+    credential: MailCredential<'_>,
+) -> Result<Session<async_native_tls::TlsStream<TcpStream>>, ConnectorError> {
+    with_login_retries(&LOGIN_RETRY_DELAYS, || {
+        login_imap_tls_once(account, credential)
+    })
+    .await
+}
+
+async fn login_imap_tls_once(
     account: &MailAccount,
     credential: MailCredential<'_>,
 ) -> Result<Session<async_native_tls::TlsStream<TcpStream>>, ConnectorError> {
@@ -1671,7 +1685,18 @@ async fn login_imap_tls(
     authenticate_imap(client, &account.imap_username, credential).await
 }
 
+/// Signs in with STARTTLS, retrying like [`login_imap_tls`].
 async fn login_imap_starttls(
+    account: &MailAccount,
+    credential: MailCredential<'_>,
+) -> Result<Session<async_native_tls::TlsStream<TcpStream>>, ConnectorError> {
+    with_login_retries(&LOGIN_RETRY_DELAYS, || {
+        login_imap_starttls_once(account, credential)
+    })
+    .await
+}
+
+async fn login_imap_starttls_once(
     account: &MailAccount,
     credential: MailCredential<'_>,
 ) -> Result<Session<async_native_tls::TlsStream<TcpStream>>, ConnectorError> {
@@ -1706,7 +1731,7 @@ where
         MailCredential::Password(password) => client
             .login(username, password)
             .await
-            .map_err(|(error, _)| ConnectorError::Authentication(error.to_string())),
+            .map_err(|(error, _)| sign_in_error(error)),
         MailCredential::OAuth2AccessToken(access_token) => client
             .authenticate(
                 "XOAUTH2",
@@ -1716,8 +1741,76 @@ where
                 },
             )
             .await
-            .map_err(|(error, _)| ConnectorError::Authentication(error.to_string())),
+            .map_err(|(error, _)| sign_in_error(error)),
     }
+}
+
+/// Pauses before the second and third sign-in attempt.
+const LOGIN_RETRY_DELAYS: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(3)];
+
+/// Runs `attempt` until it signs in. A connection problem, including a server
+/// that turns the sign-in away for now, is retried after each of `delays`; a
+/// rejected sign-in only once, so a wrong password is not sent over and over.
+async fn with_login_retries<S, F, Fut>(
+    delays: &[Duration],
+    mut attempt: F,
+) -> Result<S, ConnectorError>
+where
+    F: FnMut() -> Fut,
+    Fut: std::future::Future<Output = Result<S, ConnectorError>>,
+{
+    let mut delays = delays.iter();
+    let mut rejected_before = false;
+    loop {
+        let error = match attempt().await {
+            Ok(session) => return Ok(session),
+            Err(error) => error,
+        };
+        let retry = match error {
+            ConnectorError::Connection(_) => true,
+            ConnectorError::Authentication(_) => !std::mem::replace(&mut rejected_before, true),
+            _ => false,
+        };
+        match delays.next() {
+            Some(delay) if retry => tokio::time::sleep(*delay).await,
+            _ => return Err(error),
+        }
+    }
+}
+
+/// Sorts a failed IMAP sign-in. Only a `NO` that is no temporary refusal
+/// means the server rejected the credentials; everything else, a dropped
+/// connection or a server that is busy, is a connection problem that passes.
+fn sign_in_error(error: async_imap::error::Error) -> ConnectorError {
+    match error {
+        async_imap::error::Error::No(detail) if is_temporary_refusal(&detail) => {
+            ConnectorError::Connection(format!(
+                "the server turned the sign-in away for now: {detail}"
+            ))
+        }
+        async_imap::error::Error::No(detail) => ConnectorError::Authentication(detail),
+        other => ConnectorError::Connection(format!("sign-in was interrupted: {other}")),
+    }
+}
+
+/// Whether a `NO` to a sign-in says to try again later instead of rejecting
+/// the credentials: the RFC 5530 codes `UNAVAILABLE`, `LIMIT`, `INUSE` and
+/// `SERVERBUG`, or wording such as "temporarily" and "too many connections".
+fn is_temporary_refusal(detail: &str) -> bool {
+    const HINTS: [&str; 10] = [
+        "unavailable",
+        "limit",
+        "inuse",
+        "serverbug",
+        "temporar",
+        "try again",
+        "too many",
+        "later",
+        "maintenance",
+        "vorübergehend",
+    ];
+    let detail = detail.to_lowercase();
+    !detail.contains("authenticationfailed") && HINTS.iter().any(|hint| detail.contains(hint))
 }
 
 async fn connect_tcp(host: &str, port: u16) -> Result<TcpStream, ConnectorError> {
@@ -3480,15 +3573,16 @@ mod tests {
     use maicenta_rendering::{MessageRenderer, RenderPolicy};
 
     use super::{
-        KnownRemoteMessage, MailboxSyncPlan, MissingDetails, MoveStrategy, OutgoingAttachment,
-        OutgoingMessage, RemoteMailbox, RemoteMailboxCheckpoint, RemoteMessageDeletion,
-        RenderablePartRole, ValidatedSectionPath, XOAuth2Authenticator, assemble_selective_message,
-        build_content_message, build_draft_message, build_message, delete_in_session,
-        draft_message_id, filter_known_vanished_uids, is_message_id, mailbox_role,
-        mailbox_sync_plan, mailbox_sync_priority, new_message_id, ordered_mailboxes_for_sync,
-        plan_incremental_mailbox_work, protocol_error, remote_attachments_from_bodystructure,
-        renderable_parts_from_bodystructure, safe_move_strategy, select_incremental_uids,
-        stable_remote_key, validated_section_path,
+        ConnectorError, KnownRemoteMessage, MailboxSyncPlan, MissingDetails, MoveStrategy,
+        OutgoingAttachment, OutgoingMessage, RemoteMailbox, RemoteMailboxCheckpoint,
+        RemoteMessageDeletion, RenderablePartRole, ValidatedSectionPath, XOAuth2Authenticator,
+        assemble_selective_message, build_content_message, build_draft_message, build_message,
+        delete_in_session, draft_message_id, filter_known_vanished_uids, is_message_id,
+        mailbox_role, mailbox_sync_plan, mailbox_sync_priority, new_message_id,
+        ordered_mailboxes_for_sync, plan_incremental_mailbox_work, protocol_error,
+        remote_attachments_from_bodystructure, renderable_parts_from_bodystructure,
+        safe_move_strategy, select_incremental_uids, sign_in_error, stable_remote_key,
+        validated_section_path, with_login_retries,
     };
 
     fn mail_account() -> MailAccount {
@@ -3827,6 +3921,82 @@ mod tests {
         assert_eq!(ordered.len(), 21);
         assert_eq!(ordered[0].role, MailboxRole::Inbox);
         assert_eq!(ordered[20].remote_name, "Folder 19");
+    }
+
+    #[test]
+    fn only_a_plain_refusal_counts_as_rejected_credentials() {
+        use async_imap::error::Error;
+        let rejected = |error| matches!(sign_in_error(error), ConnectorError::Authentication(_));
+        assert!(rejected(Error::No(
+            "code: None, info: Some(\"[AUTHENTICATIONFAILED] Invalid credentials\")".into()
+        )));
+        assert!(rejected(Error::No(
+            "code: None, info: Some(\"Login failed\")".into()
+        )));
+        for passing in [
+            "code: None, info: Some(\"[UNAVAILABLE] Temporary authentication failure\")",
+            "code: None, info: Some(\"[LIMIT] Too many connections\")",
+            "code: None, info: Some(\"[INUSE] Mailbox in use\")",
+            "code: None, info: Some(\"Server busy, try again later\")",
+        ] {
+            assert!(
+                matches!(
+                    sign_in_error(Error::No(passing.into())),
+                    ConnectorError::Connection(_)
+                ),
+                "{passing}"
+            );
+        }
+        assert!(matches!(
+            sign_in_error(Error::ConnectionLost),
+            ConnectorError::Connection(_)
+        ));
+        assert!(matches!(
+            sign_in_error(Error::Io(std::io::Error::from(
+                std::io::ErrorKind::ConnectionReset
+            ))),
+            ConnectorError::Connection(_)
+        ));
+    }
+
+    #[test]
+    fn retries_a_sign_in_that_failed_in_passing() {
+        let delays = [std::time::Duration::ZERO; 2];
+        let run = |outcomes: Vec<Result<u8, ConnectorError>>| {
+            let outcomes = std::cell::RefCell::new(outcomes.into_iter());
+            let attempts = std::cell::Cell::new(0);
+            let result = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .expect("test runtime")
+                .block_on(with_login_retries(&delays, || {
+                    attempts.set(attempts.get() + 1);
+                    let next = outcomes.borrow_mut().next().expect("an outcome");
+                    async move { next }
+                }));
+            (result, attempts.get())
+        };
+        let connection = || Err(ConnectorError::Connection("reset".into()));
+        let rejected = || Err(ConnectorError::Authentication("Login failed".into()));
+
+        let (result, attempts) = run(vec![connection(), connection(), Ok(1)]);
+        assert_eq!((result.ok(), attempts), (Some(1), 3));
+
+        let (result, attempts) = run(vec![rejected(), Ok(2)]);
+        assert_eq!((result.ok(), attempts), (Some(2), 2));
+
+        // A wrong password is sent twice at most.
+        let (result, attempts) = run(vec![rejected(), rejected(), Ok(3)]);
+        assert!(matches!(result, Err(ConnectorError::Authentication(_))));
+        assert_eq!(attempts, 2);
+
+        let (result, attempts) = run(vec![connection(), connection(), connection()]);
+        assert!(matches!(result, Err(ConnectorError::Connection(_))));
+        assert_eq!(attempts, 3);
+
+        let (result, attempts) = run(vec![Err(ConnectorError::Protocol("bad".into()))]);
+        assert!(matches!(result, Err(ConnectorError::Protocol(_))));
+        assert_eq!(attempts, 1);
     }
 
     #[test]

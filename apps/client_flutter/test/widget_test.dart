@@ -2995,6 +2995,8 @@ void main() {
           smtpPort: 587,
           smtpSecurity: 'starttls',
           smtpUsername: 'user@example.org',
+          authentication: 'oauth2',
+          oauthProvider: 'google',
         ),
       ],
       syncWarnings: const [
@@ -3021,6 +3023,43 @@ void main() {
     expect(find.byType(AccountSetupDialog), findsOneWidget);
     expect(find.text('user@example.org'), findsWidgets);
   });
+
+  testWidgets(
+    'asks to sign in again only when a background sign-in fails twice',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final dataSource = RecordingMailDataSource(
+        automaticSynchronization: true,
+        configuredAccounts: const [_workAccount],
+        syncWarnings: const [
+          'Arbeit: maicenta:reauthentication-required:account.work:'
+              'mail server authentication failed: Login failed',
+        ],
+      );
+      await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+      await tester.pumpAndSettle();
+
+      // The first rejection in the background may be a passing hiccup.
+      expect(dataSource.synchronizeCalls, 1);
+      expect(find.text('Erneute Anmeldung nötig'), findsNothing);
+
+      await tester.pump(const Duration(minutes: 5));
+      await tester.pumpAndSettle();
+
+      expect(dataSource.synchronizeCalls, 2);
+      expect(find.text('Erneute Anmeldung nötig'), findsOneWidget);
+      expect(
+        find.textContaining('hat das Passwort wiederholt abgelehnt'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('reauthentication-later')));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets('continues right after a pass that left folders out', (
     tester,
