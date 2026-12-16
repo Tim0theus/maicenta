@@ -1896,6 +1896,12 @@ abstract class AppLocalizations {
   /// **'Für diese Nachricht ist kein darstellbarer Text lokal gespeichert. Der Inhalt kann erneut vom Mailserver geladen werden.'**
   String get readingNoLocalText;
 
+  /// No description provided for @readingLoadingContent.
+  ///
+  /// In de, this message translates to:
+  /// **'Inhalt wird vom Mailserver geladen …'**
+  String get readingLoadingContent;
+
   /// No description provided for @readingAttachmentDetails.
   ///
   /// In de, this message translates to:

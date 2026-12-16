@@ -2808,8 +2808,12 @@ fn select_incremental_uids(
     message_limit: usize,
 ) -> Vec<u32> {
     if let Some(highest_known_uid) = highest_known_uid {
+        // Newest first: when more mail arrived than one pass downloads, the
+        // latest gets its text now and the rest follows as header-only
+        // entries that later passes fill in.
         let mut selected = sorted_uids
             .iter()
+            .rev()
             .copied()
             .filter(|uid| *uid > highest_known_uid)
             .collect::<Vec<_>>();
@@ -3525,7 +3529,7 @@ mod tests {
     fn incremental_selection_catches_up_without_redownloading_known_uids() {
         let uids = [1, 2, 3, 4, 5, 6];
         assert_eq!(select_incremental_uids(&uids, None, &[], 3), [4, 5, 6]);
-        assert_eq!(select_incremental_uids(&uids, Some(3), &[], 2), [4, 5]);
+        assert_eq!(select_incremental_uids(&uids, Some(3), &[], 2), [6, 5]);
         assert_eq!(select_incremental_uids(&uids, Some(5), &[2], 2), [6, 2]);
         assert_eq!(select_incremental_uids(&uids, Some(6), &[4], 2), [4]);
     }

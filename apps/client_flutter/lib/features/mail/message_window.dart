@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 
 import '../../app_theme.dart';
 import '../../l10n/l10n.dart';
+import 'content_loads.dart';
 import 'mail_data.dart';
 import 'mail_links.dart';
 import 'mail_text_links.dart';
@@ -26,6 +29,7 @@ Future<void> showMessageWindow(
   required Future<void> Function(MailAttachmentData attachment)
   onSaveAttachment,
   required Future<DemoMessage?> Function(DemoMessage message) onReloadContent,
+  Future<DemoMessage?> Function(DemoMessage message)? onLoadMissingContent,
   Future<void> Function(MailAttachmentData attachment)? onOpenAttachment,
   MailLinkActions? linkActions,
 }) {
@@ -45,6 +49,7 @@ Future<void> showMessageWindow(
         onSaveAttachment: onSaveAttachment,
         onOpenAttachment: onOpenAttachment,
         onReloadContent: onReloadContent,
+        onLoadMissingContent: onLoadMissingContent,
         linkActions: linkActions,
       ),
     ),
@@ -63,6 +68,7 @@ class _MessageWindow extends StatefulWidget {
     required this.onMove,
     required this.onSaveAttachment,
     required this.onReloadContent,
+    this.onLoadMissingContent,
     this.onOpenAttachment,
     this.linkActions,
   });
@@ -77,6 +83,11 @@ class _MessageWindow extends StatefulWidget {
   final Future<bool> Function(DemoMessage message, String mailboxId) onMove;
   final Future<void> Function(MailAttachmentData attachment) onSaveAttachment;
   final Future<DemoMessage?> Function(DemoMessage message) onReloadContent;
+
+  /// Fetches the text of a mail opened without any, unless that was tried
+  /// before; `null` when nothing was loaded.
+  final Future<DemoMessage?> Function(DemoMessage message)?
+  onLoadMissingContent;
   final MailLinkActions? linkActions;
   final Future<void> Function(MailAttachmentData attachment)? onOpenAttachment;
 
@@ -92,6 +103,9 @@ class _MessageWindowState extends State<_MessageWindow> {
   bool busy = false;
   bool externalImagesAllowed = false;
 
+  /// Whether the text of the mail is being fetched from the server.
+  bool loadingContent = false;
+
   /// The user's light or dark background choice for this message.
   bool? lightBodyChoice;
 
@@ -102,6 +116,29 @@ class _MessageWindowState extends State<_MessageWindow> {
   void initState() {
     super.initState();
     message = widget.message;
+    // A mail without cached text fetches it right away instead of waiting
+    // for "Reload content".
+    final loadMissing = widget.onLoadMissingContent;
+    if (loadMissing != null &&
+        !message.draft &&
+        !hasBlockedRemoteImages(message.body) &&
+        !hasDisplayableMessageText(message.body, message.plainText)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(loadMissingContent(loadMissing));
+      });
+    }
+  }
+
+  Future<void> loadMissingContent(
+    Future<DemoMessage?> Function(DemoMessage message) load,
+  ) async {
+    setState(() => loadingContent = true);
+    try {
+      final loaded = await load(message);
+      if (mounted && loaded != null) setState(() => message = loaded);
+    } finally {
+      if (mounted) setState(() => loadingContent = false);
+    }
   }
 
   @override
@@ -143,7 +180,10 @@ class _MessageWindowState extends State<_MessageWindow> {
       return;
     }
     if (busy) return;
-    setState(() => busy = true);
+    setState(() {
+      busy = true;
+      loadingContent = true;
+    });
     try {
       final refreshed = await widget.onReloadContent(message);
       if (!mounted || refreshed == null) return;
@@ -161,7 +201,12 @@ class _MessageWindowState extends State<_MessageWindow> {
         );
       }
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) {
+        setState(() {
+          busy = false;
+          loadingContent = false;
+        });
+      }
     }
   }
 
@@ -653,14 +698,29 @@ class _MessageWindowState extends State<_MessageWindow> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         if (!hasVisibleText && !externalImagesAllowed) ...[
-                          Text(
-                            blockedRemoteImages
-                                ? l10n.messageWindowOnlyExternalImages
-                                : l10n.messageWindowNoLocalText,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: MaicentaPalette.of(context).mutedText,
-                            ),
+                          AnimatedSwitcher(
+                            duration: Motion.of(context, Motion.fast),
+                            child: loadingContent && !blockedRemoteImages
+                                ? ContentLoadingLine(
+                                    key: const Key(
+                                      'message-window-content-loading',
+                                    ),
+                                    label: l10n.readingLoadingContent,
+                                  )
+                                : Text(
+                                    blockedRemoteImages
+                                        ? l10n.messageWindowOnlyExternalImages
+                                        : l10n.messageWindowNoLocalText,
+                                    key: const Key(
+                                      'message-window-no-local-text',
+                                    ),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: MaicentaPalette.of(
+                                        context,
+                                      ).mutedText,
+                                    ),
+                                  ),
                           ),
                           const SizedBox(height: 16),
                         ],

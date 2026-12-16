@@ -1092,6 +1092,9 @@ class AppLocalizationsDe extends AppLocalizations {
       'Für diese Nachricht ist kein darstellbarer Text lokal gespeichert. Der Inhalt kann erneut vom Mailserver geladen werden.';
 
   @override
+  String get readingLoadingContent => 'Inhalt wird vom Mailserver geladen …';
+
+  @override
   String readingAttachmentDetails(String type, String size) {
     return '$type · $size';
   }

@@ -25,6 +25,7 @@ import 'features/mail/account_autodiscovery.dart';
 import 'features/mail/account_setup_detection.dart';
 import 'features/mail/advanced_search.dart';
 import 'features/mail/attachment_viewer.dart';
+import 'features/mail/content_loads.dart';
 import 'features/mail/forward_attachments.dart';
 import 'features/mail/folder_tree.dart';
 import 'features/mail/mail_rules_dialog.dart';
@@ -505,7 +506,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   /// Messages whose missing text was already requested in this session, so
   /// a message that has none is not fetched again on every selection.
   final Set<String> contentReloadsTried = {};
-  final Set<String> loadingMessageContents = <String>{};
+  final ContentLoads loadingMessageContents = ContentLoads();
   final Set<String> markingMessagesRead = <String>{};
   bool loadingMoreMessages = false;
   bool synchronizing = false;
@@ -682,6 +683,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     updateCheckTimer?.cancel();
     reminderTimer?.cancel();
     widget.notificationTaps?.removeListener(onNotificationTap);
+    loadingMessageContents.dispose();
     super.dispose();
   }
 
@@ -955,7 +957,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       setState(() => selectedMessage = index);
       return;
     }
-    var message = visible[index];
+    final message = visible[index];
     setState(() {
       // The mail opened before may leave an unread view now, which moves
       // the chosen one up a row.
@@ -964,33 +966,66 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         (entry) => entry.id == message.id,
       );
     });
+    // Synchronization caches only part of each mailbox's content, and an
+    // older cache entry may hold no readable text. Its text is what the
+    // reader waits for, so fetching it starts first, once, and marking the
+    // mail read runs alongside.
+    final contentLoad =
+        hasDisplayableMessageText(message.body, message.plainText) ||
+            hasBlockedRemoteImages(message.body)
+        ? null
+        : loadMissingContent(message);
     if (message.unread &&
         !message.draft &&
         markingMessagesRead.add(message.id)) {
       try {
-        final updated = await persistMessageUpdate(
-          message.copyWith(unread: false),
-        );
-        if (updated != null) message = updated;
+        await persistMessageUpdate(message.copyWith(unread: false));
       } finally {
         markingMessagesRead.remove(message.id);
       }
       if (!mounted) return;
     }
-    if (message.accountId == 'personal' ||
-        offlineMode ||
-        hasDisplayableMessageText(message.body, message.plainText) ||
-        hasBlockedRemoteImages(message.body) ||
-        !contentReloadsTried.add(message.id)) {
-      return;
-    }
-    // Synchronization caches only part of each mailbox's content, and an
-    // older cache entry may hold no readable text. Load it from the server
-    // once instead of waiting for "Reload content".
-    await reloadMessageContent(message);
+    final loaded = await contentLoad;
+    if (loaded == null || !mounted) return;
+    // Marking the mail read may have finished after the text arrived and put
+    // back the copy without it.
+    final current = messages
+        .where((entry) => entry.id == loaded.id)
+        .firstOrNull;
+    if (current == null || current.body == loaded.body) return;
+    final merged = loaded.copyWith(
+      mailboxId: current.mailboxId,
+      unread: current.unread,
+      flagged: current.flagged,
+    );
+    setState(() {
+      messages = [
+        for (final entry in messages) entry.id == merged.id ? merged : entry,
+      ];
+      profileSearchResults = profileSearchResults
+          ?.map((entry) => entry.id == merged.id ? merged : entry)
+          .toList();
+    });
   }
 
-  Future<DemoMessage?> reloadMessageContent(DemoMessage message) async {
+  /// Fetches the text of a mail opened without any, once per mail: when the
+  /// server had none either, opening it again does not ask again.
+  Future<DemoMessage?> loadMissingContent(DemoMessage message) async {
+    if (message.accountId == 'personal' ||
+        offlineMode ||
+        !contentReloadsTried.add(message.id)) {
+      return null;
+    }
+    return reloadMessageContent(message, automatic: true);
+  }
+
+  /// Fetches the text of [message] from the server. An [automatic] load,
+  /// started by opening the mail, shows its progress in the reading pane
+  /// instead of a notice.
+  Future<DemoMessage?> reloadMessageContent(
+    DemoMessage message, {
+    bool automatic = false,
+  }) async {
     if (message.accountId == 'personal' ||
         loadingMessageContents.contains(message.id)) {
       return null;
@@ -1003,7 +1038,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       return null;
     }
     loadingMessageContents.add(message.id);
-    showNotice(context.l10n.shellLoadingContent);
+    if (!automatic) showNotice(context.l10n.shellLoadingContent);
     try {
       final loadedFromSource = await widget.mailDataSource.loadMessageContent(
         message,
@@ -1029,10 +1064,14 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         );
         return null;
       }
+      // Read and flag changes made while the text was on its way win.
+      final current =
+          messages.where((entry) => entry.id == message.id).firstOrNull ??
+          message;
       final loaded = loadedFromSource.copyWith(
-        mailboxId: message.mailboxId,
-        unread: message.unread,
-        flagged: message.flagged,
+        mailboxId: current.mailboxId,
+        unread: current.unread,
+        flagged: current.flagged,
       );
       setState(() {
         final previous = messages
@@ -1878,6 +1917,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       onSaveAttachment: saveAttachment,
       onOpenAttachment: openAttachment,
       onReloadContent: reloadMessageContent,
+      onLoadMissingContent: loadMissingContent,
       linkActions: mailLinkActions,
     );
   }
@@ -1920,6 +1960,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       onSaveAttachment: saveAttachment,
       onOpenAttachment: openAttachment,
       onReloadContent: reloadMessageContent,
+      onLoadMissingContent: loadMissingContent,
       linkActions: mailLinkActions,
     );
   }
@@ -2022,6 +2063,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       onSaveAttachment: saveAttachment,
       onOpenAttachment: openAttachment,
       onReloadContent: reloadMessageContent,
+      onLoadMissingContent: loadMissingContent,
       linkActions: mailLinkActions,
     );
   }
@@ -4685,6 +4727,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         onSaveAttachment: saveAttachment,
         onOpenAttachment: openAttachment,
         onReloadContent: reloadMessageContent,
+        contentLoads: loadingMessageContents,
         conversationKey: ValueKey(conversationSpace),
         loadConversation: (messageId) async {
           final loaded = await widget.mailDataSource.loadConversation(
@@ -7730,6 +7773,7 @@ class MailWorkspace extends StatelessWidget {
     required this.onSaveAttachment,
     this.onOpenAttachment,
     required this.onReloadContent,
+    this.contentLoads,
     this.loadConversation,
     this.conversationKey,
     this.onOpenConversationMessage,
@@ -7802,6 +7846,9 @@ class MailWorkspace extends StatelessWidget {
   final ValueChanged<MailAttachmentData> onSaveAttachment;
   final Future<void> Function(MailAttachmentData attachment)? onOpenAttachment;
   final Future<DemoMessage?> Function(DemoMessage message) onReloadContent;
+
+  /// Messages whose text is on its way from the server.
+  final ContentLoads? contentLoads;
 
   /// Loads the conversation of a message for the reading pane.
   final Future<List<DemoMessage>> Function(String messageId)? loadConversation;
@@ -7971,6 +8018,7 @@ class MailWorkspace extends StatelessWidget {
                   onSaveAttachment: onSaveAttachment,
                   onOpenAttachment: onOpenAttachment,
                   onReloadContent: onReloadContent,
+                  contentLoads: contentLoads,
                   loadConversation: loadConversation,
                   conversationKey: conversationKey,
                   onOpenConversationMessage: onOpenConversationMessage,
@@ -9969,6 +10017,7 @@ class ReadingPane extends StatefulWidget {
     required this.onSaveAttachment,
     this.onOpenAttachment,
     this.onReloadContent,
+    this.contentLoads,
     this.loadConversation,
     this.conversationKey,
     this.onOpenConversationMessage,
@@ -10003,6 +10052,10 @@ class ReadingPane extends StatefulWidget {
   /// Opens an attachment for viewing; without it, a click saves.
   final Future<void> Function(MailAttachmentData attachment)? onOpenAttachment;
   final Future<DemoMessage?> Function(DemoMessage message)? onReloadContent;
+
+  /// Messages whose text is on its way from the server; the pane shows a
+  /// loading line for them instead of saying there is no text.
+  final ContentLoads? contentLoads;
   final double zoom;
 
   @override
@@ -10017,7 +10070,18 @@ class _ReadingPaneState extends State<ReadingPane> {
   final hoveredLink = HoveredLink();
 
   @override
+  void initState() {
+    super.initState();
+    widget.contentLoads?.addListener(contentLoadsChanged);
+  }
+
+  void contentLoadsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    widget.contentLoads?.removeListener(contentLoadsChanged);
     hoveredLink.dispose();
     super.dispose();
   }
@@ -10028,6 +10092,10 @@ class _ReadingPaneState extends State<ReadingPane> {
   @override
   void didUpdateWidget(covariant ReadingPane oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.contentLoads != widget.contentLoads) {
+      oldWidget.contentLoads?.removeListener(contentLoadsChanged);
+      widget.contentLoads?.addListener(contentLoadsChanged);
+    }
     if (oldWidget.message?.id != widget.message?.id) {
       externalImagesAllowed = false;
       loadingRemoteContent = false;
@@ -10097,6 +10165,9 @@ class _ReadingPaneState extends State<ReadingPane> {
         !current.draft &&
         current.accountId != 'personal' &&
         (blockedRemoteImages || unresolvedImages || !hasVisibleText);
+    final contentLoading =
+        loadingRemoteContent ||
+        (widget.contentLoads?.contains(current.id) ?? false);
     return Container(
       key: const Key('reading-pane'),
       color: MaicentaPalette.of(context).window,
@@ -10182,10 +10253,10 @@ class _ReadingPaneState extends State<ReadingPane> {
                           const SizedBox(width: 8),
                           TextButton.icon(
                             key: const Key('reading-load-external-content'),
-                            onPressed: loadingRemoteContent
+                            onPressed: contentLoading
                                 ? null
                                 : () => showExternalContent(current),
-                            icon: loadingRemoteContent
+                            icon: contentLoading
                                 ? const SizedBox.square(
                                     dimension: 14,
                                     child: CircularProgressIndicator(
@@ -10212,14 +10283,23 @@ class _ReadingPaneState extends State<ReadingPane> {
                   if (!hasVisibleText && !externalImagesAllowed)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(22, 18, 28, 0),
-                      child: Text(
-                        blockedRemoteImages
-                            ? l10n.readingOnlyRemoteImages
-                            : l10n.readingNoLocalText,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: MaicentaPalette.of(context).mutedText,
-                        ),
+                      child: AnimatedSwitcher(
+                        duration: Motion.of(context, Motion.fast),
+                        child: contentLoading && !blockedRemoteImages
+                            ? ContentLoadingLine(
+                                key: const Key('reading-content-loading'),
+                                label: l10n.readingLoadingContent,
+                              )
+                            : Text(
+                                blockedRemoteImages
+                                    ? l10n.readingOnlyRemoteImages
+                                    : l10n.readingNoLocalText,
+                                key: const Key('reading-no-local-text'),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: MaicentaPalette.of(context).mutedText,
+                                ),
+                              ),
                       ),
                     ),
                   MailBodySurface(

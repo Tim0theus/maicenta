@@ -18,6 +18,16 @@ section of the tagged version into the GitHub Release notes.
 
 ### Changed
 
+- **Mail loads newest first and opens without waiting.** When more mail
+  arrived than one synchronization downloads, the newest now gets its text
+  first instead of the oldest, and later passes fill in the text of the newest
+  200 mails of each folder that were listed with their header only. Opening a
+  mail without text fetches it right away, alongside marking it read, and the
+  reading pane and message window show that it is loading instead of saying
+  there is no text.
+- **A new account shows its folders first.** Its first synchronization only
+  lists the folders, the next fetches the inbox, and new accounts go before
+  the others.
 - **The event window uses the width of the app window.** Up to 1100 pixels
   wide, it puts start and end, and repetition and reminder, side by side and
   gives the description more room.
