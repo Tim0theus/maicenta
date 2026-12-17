@@ -306,6 +306,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SentMessageDto dco_decode_sent_message_dto(dynamic raw);
 
   @protected
+  ServerSearchReport dco_decode_server_search_report(dynamic raw);
+
+  @protected
   SpaceDto dco_decode_space_dto(dynamic raw);
 
   @protected
@@ -687,6 +690,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SentMessageDto sse_decode_sent_message_dto(SseDeserializer deserializer);
+
+  @protected
+  ServerSearchReport sse_decode_server_search_report(
+    SseDeserializer deserializer,
+  );
 
   @protected
   SpaceDto sse_decode_space_dto(SseDeserializer deserializer);
@@ -1183,6 +1191,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_sent_message_dto(
     SentMessageDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_server_search_report(
+    ServerSearchReport self,
     SseSerializer serializer,
   );
 

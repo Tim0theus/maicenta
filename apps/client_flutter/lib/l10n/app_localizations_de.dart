@@ -498,19 +498,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get mailSyncAllFolders => 'Alle Ordner synchronisieren';
 
   @override
-  String get mailSearchHintWithContent =>
+  String get mailSearchHint =>
       'Betreff, Personen, Inhalte und Anhänge durchsuchen';
-
-  @override
-  String get mailSearchHint => 'Betreff, Absender oder Empfänger durchsuchen';
-
-  @override
-  String get mailSearchIncludesContent =>
-      'Mailtexte und Anhangsnamen werden durchsucht';
-
-  @override
-  String get mailSearchIncludeContent =>
-      'Auch Mailtexte und Anhangsnamen durchsuchen';
 
   @override
   String get mailNotifications => 'Benachrichtigungen';
@@ -1222,10 +1211,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String shellSearchFailed(String error) {
     return 'Die lokale Profilsuche ist fehlgeschlagen: $error';
   }
-
-  @override
-  String get shellSearchIncludesContent =>
-      'Zusätzlich werden lokal gespeicherte Mailtexte und Anhangsnamen durchsucht.';
 
   @override
   String get shellContentNotAvailableOffline =>
@@ -3960,4 +3945,26 @@ class AppLocalizationsDe extends AppLocalizations {
   String statusOfflineDownloadRemaining(int count) {
     return 'Offline-Download · noch $count Elemente';
   }
+
+  @override
+  String get searchServerRunning =>
+      'Ältere Mails werden auf dem Server durchsucht …';
+
+  @override
+  String searchServerMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count weitere Treffer auf dem Server',
+      one: '1 weiterer Treffer auf dem Server',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get searchServerLoadMore => 'Laden';
+
+  @override
+  String get searchServerLoadMoreTooltip =>
+      'Lädt die nächsten Treffer vom Server, damit sie hier erscheinen';
 }
