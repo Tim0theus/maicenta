@@ -1713,6 +1713,41 @@ impl MailSyncStore for SqliteMailStore {
         })
     }
 
+    fn attachments_named_like(
+        &self,
+        fragment: &str,
+    ) -> Result<Vec<MessageAttachment>, ApplicationError> {
+        let connection = self.connection()?;
+        let mut statement = connection
+            .prepare(
+                "SELECT id, message_id, file_name, content_type, size_bytes, object_key,
+                        remote_section, transfer_encoding
+                 FROM message_attachments
+                 WHERE instr(file_name, ?1) > 0
+                 ORDER BY id",
+            )
+            .map_err(storage_error)?;
+        let rows = statement
+            .query_map([fragment], raw_attachment)
+            .map_err(storage_error)?;
+        rows.map(|row| row.map_err(storage_error).and_then(attachment_from_raw))
+            .collect()
+    }
+
+    fn rename_attachment(
+        &mut self,
+        attachment_id: &AttachmentId,
+        file_name: &str,
+    ) -> Result<(), ApplicationError> {
+        self.connection()?
+            .execute(
+                "UPDATE message_attachments SET file_name = ?2 WHERE id = ?1",
+                params![attachment_id.as_str(), file_name],
+            )
+            .map_err(storage_error)?;
+        Ok(())
+    }
+
     fn mark_bodies_requested(&mut self, message_ids: &[MessageId]) -> Result<(), ApplicationError> {
         let mut connection = self.connection()?;
         let transaction = connection.transaction().map_err(storage_error)?;

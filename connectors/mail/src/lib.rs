@@ -3677,27 +3677,40 @@ fn bodystructure_attachment_name(common: &BodyContentCommon<'_>) -> Option<Strin
     if disposition.is_some_and(|value| value.ty.eq_ignore_ascii_case("inline")) {
         return None;
     }
-    let disposition_name =
-        disposition.and_then(|value| body_parameter(value.params.as_deref(), "filename"));
-    let type_name = body_parameter(common.ty.params.as_deref(), "name");
+    let disposition_parameters =
+        parameter_pairs(disposition.and_then(|value| value.params.as_deref()));
+    let type_parameters = parameter_pairs(common.ty.params.as_deref());
+    let names = |parameters: &[(&str, &str)], name: &str| {
+        parameters.iter().any(|(key, _)| {
+            let key = key.to_ascii_lowercase();
+            key == name || key.starts_with(&format!("{name}*"))
+        })
+    };
     let is_attachment =
         disposition.is_some_and(|value| value.ty.eq_ignore_ascii_case("attachment"));
-    if !is_attachment && disposition_name.is_none() && type_name.is_none() {
+    if !is_attachment
+        && !names(&disposition_parameters, "filename")
+        && !names(&type_parameters, "name")
+    {
         return None;
     }
-    disposition_name
-        .or(type_name)
-        .map(str::to_owned)
-        .or_else(|| Some("attachment.bin".into()))
+    // Names are listed as the sender encoded them, as RFC 2047 words or
+    // RFC 2231 pieces; decoded, they keep their extension.
+    let decoded = maicenta_rendering::decode_attachment_name(
+        &type_parameters,
+        disposition.map(|value| (value.ty.as_ref(), disposition_parameters.as_slice())),
+    );
+    decoded.or_else(|| Some("attachment.bin".into()))
 }
 
-fn body_parameter<'a>(
+fn parameter_pairs<'a>(
     parameters: Option<&'a [(std::borrow::Cow<'a, str>, std::borrow::Cow<'a, str>)]>,
-    name: &str,
-) -> Option<&'a str> {
-    parameters?
+) -> Vec<(&'a str, &'a str)> {
+    parameters
+        .unwrap_or_default()
         .iter()
-        .find_map(|(key, value)| key.eq_ignore_ascii_case(name).then_some(value.as_ref()))
+        .map(|(key, value)| (key.as_ref(), value.as_ref()))
+        .collect()
 }
 
 fn decoded_size_hint(part: &BodyContentSinglePart<'_>) -> u64 {
@@ -4042,6 +4055,44 @@ mod tests {
             response
                 .extend_from_slice(b"\")) NIL) \"MIXED\" (\"BOUNDARY\" \"mixed\") NIL NIL))\r\n");
             let (_, parsed) = Response::parse(&response).expect("FETCH with 8-bit file name");
+            let Response::Fetch(_, attributes) = parsed else {
+                panic!("expected FETCH response");
+            };
+            let bodystructure = attributes
+                .iter()
+                .find_map(|attribute| match attribute {
+                    AttributeValue::BodyStructure(value) => Some(value),
+                    _ => None,
+                })
+                .expect("BODYSTRUCTURE");
+
+            let attachments = remote_attachments_from_bodystructure(bodystructure);
+            assert_eq!(attachments.len(), 1);
+            assert_eq!(attachments[0].file_name, expected);
+        }
+    }
+
+    #[test]
+    fn decodes_encoded_file_names_of_bodystructures() {
+        // As Outlook sends long names: split into encoded words, or as
+        // RFC 2231 pieces.
+        for (parameters, expected) in [
+            (
+                br#""NAME" "=?utf-8?B?TGFuZHdlaHJzdHJhw59lIFs=?= =?utf-8?Q?6].pdf?=""#.as_slice(),
+                "Landwehrstraße [6].pdf",
+            ),
+            (
+                br#""NAME*0*" "utf-8''Gr%C3%BC%C3%9Fe%20" "NAME*1*" "aus%20Augsburg.pdf""#
+                    .as_slice(),
+                "Grüße aus Augsburg.pdf",
+            ),
+        ] {
+            let mut response = b"* 2092 FETCH (UID 12701 RFC822.SIZE 219288 BODY[HEADER]<0> {11}\r\nSubject: x\n BODYSTRUCTURE ((\"TEXT\" \"PLAIN\" (\"CHARSET\" \"UTF-8\") NIL NIL \"7BIT\" 20 1 NIL NIL NIL NIL)(\"APPLICATION\" \"PDF\" (".to_vec();
+            response.extend_from_slice(parameters);
+            response.extend_from_slice(
+                b") NIL NIL \"BASE64\" 400 NIL (\"ATTACHMENT\" NIL) NIL) \"MIXED\" (\"BOUNDARY\" \"mixed\") NIL NIL))\r\n",
+            );
+            let (_, parsed) = Response::parse(&response).expect("FETCH with encoded name");
             let Response::Fetch(_, attributes) = parsed else {
                 panic!("expected FETCH response");
             };

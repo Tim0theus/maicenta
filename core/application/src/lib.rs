@@ -631,6 +631,28 @@ pub trait MailSyncStore: Send + Sync {
         limit: usize,
     ) -> Result<OfflineBacklog<RemoteMessageMetadata>, ApplicationError>;
 
+    /// Lists the attachments whose file name contains `fragment`, for
+    /// example names stored before encoded names were decoded.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the metadata cannot be read.
+    fn attachments_named_like(
+        &self,
+        fragment: &str,
+    ) -> Result<Vec<MessageAttachment>, ApplicationError>;
+
+    /// Gives an attachment a new file name; the search index follows.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the change cannot be committed.
+    fn rename_attachment(
+        &mut self,
+        attachment_id: &AttachmentId,
+        file_name: &str,
+    ) -> Result<(), ApplicationError>;
+
     /// Records that the text of these messages was asked for although the
     /// server did not return it, for example because the message is gone.
     /// The regular synchronization retries or removes them.

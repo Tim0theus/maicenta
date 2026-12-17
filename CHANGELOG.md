@@ -41,6 +41,14 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- **Attachments keep their names.** Names that the sender encoded, as
+  Outlook does with long or non-ASCII names, were shown and forwarded
+  undecoded for mail whose text was not downloaded, such as
+  `=_utf-8_B_…pdf_=`, so a PDF no longer opened as a PDF. They are now
+  decoded, and names stored that way are repaired when the profile opens.
+- **Many attachments wrap onto further rows.** The compose window lists
+  attachments in rows instead of one line that ran past the window's edge;
+  very long names are shortened and shown whole in their tooltip.
 - **No more sign-in requests after a passing connection problem.** A sign-in
   that fails because the connection dropped, the mail server is busy or
   limits connections, or the OAuth server cannot be reached is now retried

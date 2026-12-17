@@ -206,6 +206,7 @@ class _ComposeWindowState extends State<ComposeWindow> {
   final TextEditingController subjectController = TextEditingController();
   final FocusNode editorFocus = FocusNode();
   final ScrollController editorScroll = ScrollController();
+  final ScrollController attachmentScroll = ScrollController();
 
   bool showCc = false;
   bool showBcc = false;
@@ -348,6 +349,7 @@ class _ComposeWindowState extends State<ComposeWindow> {
     subjectController.dispose();
     editorFocus.dispose();
     editorScroll.dispose();
+    attachmentScroll.dispose();
     super.dispose();
   }
 
@@ -388,35 +390,49 @@ class _ComposeWindowState extends State<ComposeWindow> {
                     ),
                   ),
                 _buildEnvelope(),
-                if (attachments.isNotEmpty)
-                  Container(
-                    key: const Key('classic-compose-attachments'),
-                    height: 39,
-                    padding: const EdgeInsets.only(left: 18, right: 12),
-                    alignment: Alignment.centerLeft,
-                    decoration: BoxDecoration(
-                      color: MaicentaPalette.of(context).pane,
-                      border: Border(
-                        bottom: BorderSide(
-                          color: MaicentaPalette.of(context).border,
+                AnimatedSize(
+                  duration: Motion.of(context, Motion.fast),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: attachments.isEmpty
+                      ? const SizedBox(width: double.infinity)
+                      : Container(
+                          key: const Key('classic-compose-attachments'),
+                          width: double.infinity,
+                          // Many attachments wrap onto further rows; beyond
+                          // four rows they scroll, so the text keeps room.
+                          constraints: const BoxConstraints(maxHeight: 142),
+                          decoration: BoxDecoration(
+                            color: MaicentaPalette.of(context).pane,
+                            border: Border(
+                              bottom: BorderSide(
+                                color: MaicentaPalette.of(context).border,
+                              ),
+                            ),
+                          ),
+                          child: Scrollbar(
+                            controller: attachmentScroll,
+                            child: SingleChildScrollView(
+                              controller: attachmentScroll,
+                              padding: const EdgeInsets.fromLTRB(18, 5, 12, 5),
+                              child: Wrap(
+                                spacing: 6,
+                                runSpacing: 5,
+                                children: [
+                                  for (final (index, attachment)
+                                      in attachments.indexed)
+                                    _ComposeAttachmentTile(
+                                      key: Key('compose-attachment-$index'),
+                                      attachment: attachment,
+                                      onOpen: widget.onOpenAttachment,
+                                      onRemove: () => removeAttachment(index),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: attachments.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 6),
-                      itemBuilder: (context, index) {
-                        final attachment = attachments[index];
-                        return _ComposeAttachmentTile(
-                          key: Key('compose-attachment-$index'),
-                          attachment: attachment,
-                          onOpen: widget.onOpenAttachment,
-                          onRemove: () => removeAttachment(index),
-                        );
-                      },
-                    ),
-                  ),
+                ),
                 Expanded(
                   child: Container(
                     key: const Key('classic-compose-editor-area'),
@@ -1357,13 +1373,19 @@ class _ComposeAttachmentTileState extends State<_ComposeAttachmentTile> {
           ),
         ),
         const SizedBox(width: 6),
-        Text(
-          '${attachment.name} · ${formatFileSize(attachment.size)}',
-          style: TextStyle(
-            fontSize: 10.5,
-            color: highlighted ? _outlookBlue : null,
-            decoration: highlighted ? TextDecoration.underline : null,
-            decorationColor: _outlookBlue,
+        // Very long names are cut; the tooltip names the whole file.
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 340),
+          child: Text(
+            '${attachment.name} · ${formatFileSize(attachment.size)}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 10.5,
+              color: highlighted ? _outlookBlue : null,
+              decoration: highlighted ? TextDecoration.underline : null,
+              decorationColor: _outlookBlue,
+            ),
           ),
         ),
         const SizedBox(width: 2),
@@ -1403,7 +1425,13 @@ class _ComposeAttachmentTileState extends State<_ComposeAttachmentTile> {
               ),
             )
           else
-            Padding(padding: const EdgeInsets.only(left: 8), child: label),
+            Tooltip(
+              message: attachment.name,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: label,
+              ),
+            ),
           IconButton(
             tooltip: context.l10n.composeRemoveAttachment,
             visualDensity: VisualDensity.compact,
