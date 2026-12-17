@@ -21,6 +21,7 @@ import 'features/compose/compose_window.dart';
 import 'features/contacts/contact_editor.dart';
 import 'features/contacts/contacts_workspace.dart';
 import 'features/dav/dav_account_dialog.dart';
+import 'features/diagnostics/error_log.dart';
 import 'features/mail/account_autodiscovery.dart';
 import 'features/mail/account_setup_detection.dart';
 import 'features/mail/advanced_search.dart';
@@ -70,9 +71,12 @@ const maicentaSymbolAsset = 'assets/branding/maicenta-symbol.png';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerRustLicenses();
+  ErrorLog? errorLog;
   try {
-    await RustLib.init();
     final supportDirectory = await getApplicationSupportDirectory();
+    errorLog = ErrorLog.inDirectory(supportDirectory)
+      ..install(version: maicentaVersion);
+    await RustLib.init();
     final languageStore = AppLanguageStore(
       File('${supportDirectory.path}/app_language.json'),
     );
@@ -121,7 +125,8 @@ Future<void> main() async {
         ),
       ),
     );
-  } on Object catch (error) {
+  } on Object catch (error, stack) {
+    errorLog?.record('Startup failed: $error', stack);
     runApp(StartupFailureApp(message: error.toString()));
   }
 }

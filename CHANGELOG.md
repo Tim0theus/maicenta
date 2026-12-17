@@ -9,6 +9,11 @@ section of the tagged version into the GitHub Release notes.
 
 ### Added
 
+- **Error log.** Errors the app runs into are written to
+  `logs/errors.log` in its support directory, with the version that ran and
+  the stack of each error, so a failure can be traced after the fact. An
+  error that repeats is written once a minute with how often it occurred;
+  the file stays on this device and is moved aside at 1 MB.
 - **Join online meetings from the event window.** When an event's location or
   description holds a Microsoft Teams, Zoom, Google Meet, Webex, or GoTo join
   link, the window shows a "Teilnehmen" button that opens it.
