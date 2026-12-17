@@ -42,6 +42,7 @@ import 'features/mail/quote_text.dart';
 import 'features/mail/reauthentication.dart';
 import 'features/mail/safe_message_html.dart';
 import 'features/mail/search_scope.dart';
+import 'features/mail/server_search_notice.dart';
 import 'features/mail/sender_aliases_dialog.dart';
 import 'features/mail/trash_button.dart';
 import 'features/reminders/reminder_dialog.dart';
@@ -480,7 +481,22 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   final searchController = TextEditingController();
   List<DemoMessage>? profileSearchResults;
   bool searchInProgress = false;
-  bool searchIncludesContent = false;
+
+  /// The search whose words the mail servers are asked about, with where it
+  /// looks, while it runs and afterwards; `null` without one.
+  String? serverSearchKey;
+  bool serverSearchRunning = false;
+
+  /// Whether the running server search is shown; a quick one, such as for
+  /// accounts that keep all their mail offline, is not worth a flicker.
+  bool serverSearchShown = false;
+
+  /// Matches of the last server search whose text is still on the server.
+  int serverSearchRemaining = 0;
+
+  /// Starts the server search once the user stops typing, as each one
+  /// signs in to the servers.
+  Timer? serverSearchTimer;
 
   /// Where searches look, chosen next to the search field.
   SearchScope searchScope = SearchScope.allMailboxes;
@@ -500,7 +516,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     if (scope == searchScope) return;
     setState(() => searchScope = scope);
     if (query.trim().isNotEmpty) {
-      searchWorkspace(query, includeContent: searchIncludesContent);
+      searchWorkspace(query);
     }
   }
 
@@ -687,6 +703,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     WidgetsBinding.instance.removeObserver(this);
     idleWatcherGeneration += 1;
     searchDebounce?.cancel();
+    serverSearchTimer?.cancel();
     automaticSyncTimer?.cancel();
     offlineFollowUpTimer?.cancel();
     updateCheckTimer?.cancel();
@@ -765,7 +782,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     });
     // A search of the current folder or mailbox follows to the new one.
     if (query.trim().isNotEmpty && searchScope != SearchScope.allMailboxes) {
-      searchWorkspace(query, includeContent: searchIncludesContent);
+      searchWorkspace(query);
     }
     unawaited(loadLargestMessages());
     restartIdleWatcher();
@@ -806,14 +823,12 @@ class _WorkspaceShellState extends State<WorkspaceShell>
               message.draftTo.toLowerCase().contains(normalized) ||
               message.draftCc.toLowerCase().contains(normalized) ||
               message.draftBcc.toLowerCase().contains(normalized) ||
-              searchIncludesContent &&
-                  (message.preview.toLowerCase().contains(normalized) ||
-                      message.plainText.toLowerCase().contains(normalized) ||
-                      message.attachments.any(
-                        (attachment) => attachment.fileName
-                            .toLowerCase()
-                            .contains(normalized),
-                      )),
+              message.preview.toLowerCase().contains(normalized) ||
+              message.plainText.toLowerCase().contains(normalized) ||
+              message.attachments.any(
+                (attachment) =>
+                    attachment.fileName.toLowerCase().contains(normalized),
+              ),
         );
       } else {
         candidates = searchResults;
@@ -899,41 +914,144 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     return result;
   }
 
-  void searchWorkspace(String value, {bool includeContent = false}) {
+  /// Searches the profile for [value]: subject, people, text and
+  /// attachment names, as Outlook does. Unless [searchServer] is `false`,
+  /// the mail servers are then asked about mail whose text is not stored
+  /// locally; the matches they name are downloaded and found as well.
+  void searchWorkspace(String value, {bool searchServer = true}) {
     searchDebounce?.cancel();
     final generation = ++searchGeneration;
     final normalized = value.trim();
+    final stopsServerSearch = searchServer || normalized.isEmpty;
+    if (stopsServerSearch) {
+      serverSearchTimer?.cancel();
+      if (serverSearchRunning) {
+        unawaited(widget.mailDataSource.cancelServerSearch());
+      }
+    }
     setState(() {
       query = value;
       selectedMessage = 0;
       profileSearchResults = null;
-      searchIncludesContent = normalized.isNotEmpty && includeContent;
       searchInProgress = normalized.isNotEmpty;
+      if (stopsServerSearch) {
+        serverSearchKey = null;
+        serverSearchRunning = false;
+        serverSearchShown = false;
+        serverSearchRemaining = 0;
+      }
     });
     if (normalized.isEmpty) return;
     searchDebounce = Timer(const Duration(milliseconds: 250), () async {
-      try {
-        final results = await widget.mailDataSource.searchMessages(
-          normalized,
-          includeContent: includeContent,
-          newestFirst: searchSort == MailSort.received,
-          mailboxIds: searchMailboxIds,
-        );
-        if (!mounted || generation != searchGeneration) return;
-        setState(() {
-          profileSearchResults = results;
-          searchInProgress = false;
-          selectedMessage = 0;
-        });
-      } on Object catch (error) {
-        if (!mounted || generation != searchGeneration) return;
-        setState(() => searchInProgress = false);
-        showNotice(
-          context.l10n.shellSearchFailed('$error'),
-          tone: NoticeTone.warning,
-        );
-      }
+      final shown = await runProfileSearch(normalized, generation);
+      if (!shown || !searchServer || !mounted) return;
+      serverSearchTimer?.cancel();
+      serverSearchTimer = Timer(
+        const Duration(milliseconds: 700),
+        () => unawaited(searchServers(normalized)),
+      );
     });
+  }
+
+  /// Runs the profile search and shows its results; `false` when it failed
+  /// or a newer search replaced it. With [keepSelection] the selected mail
+  /// stays selected, for results that only grew.
+  Future<bool> runProfileSearch(
+    String normalized,
+    int generation, {
+    bool keepSelection = false,
+  }) async {
+    try {
+      final results = await widget.mailDataSource.searchMessages(
+        normalized,
+        includeContent: true,
+        newestFirst: searchSort == MailSort.received,
+        mailboxIds: searchMailboxIds,
+      );
+      if (!mounted || generation != searchGeneration) return false;
+      final selectedId = keepSelection ? selectedMail?.id : null;
+      setState(() {
+        profileSearchResults = results;
+        searchInProgress = false;
+        final kept = selectedId == null
+            ? -1
+            : filteredMessages.indexWhere(
+                (message) => message.id == selectedId,
+              );
+        selectedMessage = kept < 0 ? 0 : kept;
+      });
+      return true;
+    } on Object catch (error) {
+      if (!mounted || generation != searchGeneration) return false;
+      setState(() => searchInProgress = false);
+      showNotice(
+        context.l10n.shellSearchFailed('$error'),
+        tone: NoticeTone.warning,
+      );
+      return false;
+    }
+  }
+
+  /// Which search a server search belongs to: its words and where it looks.
+  String serverSearchKeyFor(String normalized) {
+    final mailboxIds = searchMailboxIds?.toList()?..sort();
+    return '$normalized\u0000${mailboxIds?.join('\u0000') ?? '*'}';
+  }
+
+  /// Asks the mail servers about mail whose text is not stored locally and,
+  /// when they downloaded matches, searches the profile again.
+  Future<void> searchServers(String normalized) async {
+    final key = serverSearchKeyFor(normalized);
+    setState(() {
+      serverSearchKey = key;
+      serverSearchRunning = true;
+      serverSearchShown = false;
+      serverSearchRemaining = 0;
+    });
+    serverSearchTimer?.cancel();
+    serverSearchTimer = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted || serverSearchKey != key || !serverSearchRunning) return;
+      setState(() => serverSearchShown = true);
+    });
+    var outcome = ServerSearchOutcome.none;
+    try {
+      outcome = await widget.mailDataSource.searchServerMessages(
+        normalized,
+        mailboxIds: searchMailboxIds,
+      );
+    } on Object {
+      // The local results stand on their own; a server that cannot be
+      // searched is retried with the next search.
+    }
+    if (!mounted || serverSearchKey != key) return;
+    serverSearchTimer?.cancel();
+    setState(() {
+      serverSearchRunning = false;
+      serverSearchShown = false;
+      serverSearchRemaining = outcome.remaining;
+    });
+    if (outcome.downloaded > 0 && query.trim() == normalized) {
+      searchDebounce?.cancel();
+      await runProfileSearch(
+        normalized,
+        ++searchGeneration,
+        keepSelection: true,
+      );
+    }
+  }
+
+  /// What the message list says about the server search, if anything.
+  Widget? get serverSearchNotice {
+    if (query.trim().isEmpty || serverSearchKey == null) return null;
+    final running = serverSearchRunning && serverSearchShown;
+    if (!running && (serverSearchRunning || serverSearchRemaining == 0)) {
+      return null;
+    }
+    return ServerSearchNotice(
+      running: running,
+      remaining: serverSearchRemaining,
+      onLoadMore: () => unawaited(searchServers(query.trim())),
+    );
   }
 
   /// Opens the advanced search with the current search and runs the
@@ -950,14 +1068,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       text: text,
       selection: TextSelection.collapsed(offset: text.length),
     );
-    searchWorkspace(text, includeContent: searchIncludesContent);
-  }
-
-  void includeMessageContentInSearch() {
-    final activeQuery = query.trim();
-    if (activeQuery.isEmpty || searchIncludesContent) return;
-    searchWorkspace(query, includeContent: true);
-    showNotice(context.l10n.shellSearchIncludesContent);
+    searchWorkspace(text);
   }
 
   Future<void> selectMessage(int index) async {
@@ -1421,7 +1532,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         selectedMessage = 0;
       });
       if (newestFirstChanged) {
-        searchWorkspace(query, includeContent: searchIncludesContent);
+        // The order does not change what the servers find.
+        searchWorkspace(query, searchServer: false);
       }
       return;
     }
@@ -3977,7 +4089,6 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     final previouslySelectedId = selectedMail?.id;
     final previouslySelectedFolder = selectedFolder;
     final activeQuery = query;
-    final includeContent = searchIncludesContent;
     final shouldAdoptTheme =
         snapshot.darkModeEnabled != widget.darkModeEnabled &&
         widget.onDarkModeChanged != null;
@@ -4020,7 +4131,6 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       qresyncMailboxesSynchronized = snapshot.qresyncMailboxesSynchronized;
       profileSearchResults = null;
       searchInProgress = false;
-      searchIncludesContent = false;
       final largestAccount = largestAccountId;
       final keepsLargestView =
           largestAccount != null &&
@@ -4051,7 +4161,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     if (selectedFolder != previouslySelectedFolder) restartIdleWatcher();
     unawaited(loadLargestMessages());
     if (activeQuery.trim().isNotEmpty) {
-      searchWorkspace(activeQuery, includeContent: includeContent);
+      // A refresh keeps the server search of the same words.
+      searchWorkspace(activeQuery, searchServer: false);
     }
   }
 
@@ -4717,9 +4828,6 @@ class _WorkspaceShellState extends State<WorkspaceShell>
             searchController: searchController,
             onAdvancedSearch: () => unawaited(openAdvancedSearch()),
             searching: searchInProgress,
-            searchActive: query.trim().isNotEmpty,
-            includesContent: searchIncludesContent,
-            onIncludeContent: includeMessageContentInSearch,
             searchScope: searchScope,
             onSearchScope: module == WorkspaceModule.mail
                 ? selectSearchScope
@@ -4831,6 +4939,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     final conversationSpace = activeSpace;
     return switch (module) {
       WorkspaceModule.mail => MailWorkspace(
+        listNotice: serverSearchNotice,
         firstSyncRunning:
             synchronizing &&
             mailAccounts.any((account) => account.lastSyncAt == null),
@@ -6679,9 +6788,6 @@ class AppTitleBar extends StatelessWidget {
     this.searchController,
     this.onAdvancedSearch,
     required this.searching,
-    required this.searchActive,
-    required this.includesContent,
-    required this.onIncludeContent,
     this.searchScope = SearchScope.allMailboxes,
     this.onSearchScope,
     required this.onSynchronize,
@@ -6704,9 +6810,6 @@ class AppTitleBar extends StatelessWidget {
   /// Opens the advanced search; without it the button is hidden.
   final VoidCallback? onAdvancedSearch;
   final bool searching;
-  final bool searchActive;
-  final bool includesContent;
-  final VoidCallback onIncludeContent;
 
   /// Where searches look; the choice is offered when [onSearchScope] is set.
   final SearchScope searchScope;
@@ -6817,9 +6920,7 @@ class AppTitleBar extends StatelessWidget {
                             onChanged: onSearch,
                             style: const TextStyle(fontSize: 12),
                             decoration: InputDecoration(
-                              hintText: includesContent
-                                  ? l10n.mailSearchHintWithContent
-                                  : l10n.mailSearchHint,
+                              hintText: l10n.mailSearchHint,
                               prefixIcon: const Icon(Icons.search, size: 17),
                               prefixIconConstraints: const BoxConstraints(
                                 minWidth: 34,
@@ -6832,24 +6933,6 @@ class AppTitleBar extends StatelessWidget {
                                         child: CircularProgressIndicator(
                                           strokeWidth: 2,
                                         ),
-                                      ),
-                                    )
-                                  : searchActive
-                                  ? IconButton(
-                                      key: const Key(
-                                        'include-message-content-search',
-                                      ),
-                                      tooltip: includesContent
-                                          ? l10n.mailSearchIncludesContent
-                                          : l10n.mailSearchIncludeContent,
-                                      onPressed: includesContent
-                                          ? null
-                                          : onIncludeContent,
-                                      icon: Icon(
-                                        includesContent
-                                            ? Icons.manage_search
-                                            : Icons.description_outlined,
-                                        size: 17,
                                       ),
                                     )
                                   : null,
@@ -7930,6 +8013,7 @@ class MailWorkspace extends StatelessWidget {
     required this.onFavoriteFolderOrderChanged,
     required this.totalMessageCount,
     this.firstSyncRunning = false,
+    this.listNotice,
     this.flaggedMessageCount = 0,
     this.showLocalArea = true,
     this.showMessageOrigin = false,
@@ -7993,6 +8077,9 @@ class MailWorkspace extends StatelessWidget {
   /// Whether a new account is fetching its mail for the first time, so an
   /// empty list means "not loaded yet" rather than "no mail".
   final bool firstSyncRunning;
+
+  /// A strip shown above the messages, such as the server search's state.
+  final Widget? listNotice;
 
   /// Number of flagged mails, shown next to the For Follow Up favorite.
   final int flaggedMessageCount;
@@ -8141,6 +8228,7 @@ class MailWorkspace extends StatelessWidget {
                             : 0),
               child: MessageList(
                 firstSyncRunning: firstSyncRunning,
+                notice: listNotice,
                 messages: messages,
                 folders: folders,
                 selectedIndex: selectedMessage,
@@ -9072,6 +9160,7 @@ class MessageList extends StatelessWidget {
   const MessageList({
     super.key,
     this.firstSyncRunning = false,
+    this.notice,
     required this.messages,
     required this.folders,
     required this.selectedIndex,
@@ -9099,6 +9188,10 @@ class MessageList extends StatelessWidget {
   /// Shows a loading hint instead of "no messages" while a new account
   /// fetches its mail for the first time.
   final bool firstSyncRunning;
+
+  /// A strip between the filters and the messages, such as the state of a
+  /// server search; it slides in and out.
+  final Widget? notice;
   final List<DemoMessage> messages;
   final List<MailFolder> folders;
   final int selectedIndex;
@@ -9233,6 +9326,15 @@ class MessageList extends StatelessWidget {
                 ],
               ),
             ],
+          ),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            child: notice ?? const SizedBox(width: double.infinity),
           ),
         ),
         if (messages.isEmpty && firstSyncRunning)

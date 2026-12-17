@@ -13,8 +13,8 @@ use std::{
 use maicenta_application::{
     DavStore, LocalDraftMetadata, LocalDraftStore, MailAccountStore, MailStore, MailSyncStore,
     MessageThreadStore, OfflineAttachment, PaneWidths, PendingDraftAction, RemoteMailboxSyncState,
-    RemoteMessageIdentity, RemoteMessageMetadata, ReplyKind, SearchOrder, SearchQuery, SecretStore,
-    WorkspaceStore, language::localized,
+    RemoteMessageIdentity, RemoteMessageMetadata, RemoteUids, ReplyKind, SearchOrder, SearchQuery,
+    SecretStore, WorkspaceStore, language::localized,
 };
 use maicenta_dav_connector::{
     DavClient, DiscoveredCollection,
@@ -38,12 +38,13 @@ use maicenta_mail_connector::{
     ConnectorError, KnownRemoteMessage, MailCredential, MissingDetails, OutgoingAttachment,
     OutgoingMessage, RemoteAttachmentRequest, RemoteBodyRequest, RemoteDraftIdentity,
     RemoteDraftOperation, RemoteMailboxCheckpoint, RemoteMailboxPurge, RemoteMessage,
-    RemoteMessageDeletion, RemoteMutation, RemoteThreadingHeader, append_sent_copy,
-    apply_draft_operations, apply_mailbox_mutations, delete_legacy_password,
-    delete_messages as delete_imap_messages, download_attachment_part, download_attachment_parts,
-    download_message_bodies, download_message_content, load_legacy_password, new_message_id,
-    purge_mailboxes, send_message as send_smtp_message, server_files_sent_copies,
-    stable_remote_key, synchronize_mailboxes, test_account, wait_for_mailbox_change,
+    RemoteMessageDeletion, RemoteMutation, RemoteSearchCriteria, RemoteSearchFolder,
+    RemoteThreadingHeader, append_sent_copy, apply_draft_operations, apply_mailbox_mutations,
+    delete_legacy_password, delete_messages as delete_imap_messages, download_attachment_part,
+    download_attachment_parts, download_message_bodies, download_message_content,
+    load_legacy_password, new_message_id, purge_mailboxes, search_remote_messages,
+    send_message as send_smtp_message, server_files_sent_copies, stable_remote_key,
+    synchronize_mailboxes, test_account, wait_for_mailbox_change,
 };
 use maicenta_rendering::{
     MessageRenderer, RenderPolicy, RenderedMessage, decode_attachment_part,
@@ -3525,9 +3526,32 @@ async fn download_offline_bodies(
     let backlog = open_profile_store(database_path)?
         .offline_body_backlog(&account.id, since, OFFLINE_BODY_BATCH)
         .map_err(|error| error.to_string())?;
+    download_message_texts(
+        database_path,
+        account,
+        backlog.items,
+        stop,
+        OFFLINE_TIME_BUDGET,
+    )
+    .await
+    .map(|_| ())
+}
+
+/// Downloads and stores the texts of header-only messages of an IMAP
+/// account through one connection, in the given order, and returns how many
+/// were stored. Messages the server did not return, or that could not be
+/// stored, are marked as requested, so they do not hold up the rest; the
+/// regular synchronization retries or removes them.
+async fn download_message_texts(
+    database_path: &str,
+    account: &MailAccount,
+    items: Vec<RemoteMessageMetadata>,
+    stop: &AtomicBool,
+    time_budget: Duration,
+) -> Result<usize, String> {
     let mut local_keys = HashMap::<(String, u32, u32), MessageId>::new();
     let mut requests = Vec::<RemoteBodyRequest>::new();
-    for metadata in backlog.items {
+    for metadata in items {
         let Some((uid_validity, uid)) = metadata.identity.imap_uid() else {
             continue;
         };
@@ -3549,7 +3573,7 @@ async fn download_offline_bodies(
         );
     }
     if requests.is_empty() {
-        return Ok(());
+        return Ok(0);
     }
     let requests = &requests;
     let downloaded = with_account_credential(
@@ -3561,7 +3585,7 @@ async fn download_offline_bodies(
                 credential.connector_credential(),
                 requests,
                 stop,
-                OFFLINE_TIME_BUDGET,
+                time_budget,
             )
             .await
             .map_err(|error| error.to_string())
@@ -3571,6 +3595,7 @@ async fn download_offline_bodies(
     let mut store = open_profile_store(database_path)?;
     let now = current_timestamp_ms()?;
     let mut warnings = Vec::new();
+    let mut stored = 0;
     // Not returned or not storable: the regular synchronization retries or
     // removes them, so they do not hold up the rest.
     let mut settled = downloaded
@@ -3606,11 +3631,199 @@ async fn download_offline_bodies(
         );
         if cached.is_err() {
             settled.push(message_id);
+        } else {
+            stored += 1;
         }
     }
     store
         .mark_bodies_requested(&settled)
-        .map_err(|error| error.to_string())
+        .map_err(|error| error.to_string())?;
+    Ok(stored)
+}
+
+/// What a search on the mail servers added to the local search.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ServerSearchReport {
+    /// Matching messages whose text was downloaded, so the local search now
+    /// finds them.
+    pub downloaded: u32,
+    /// Further matching messages whose text is still only on the server; a
+    /// repeated server search downloads the next of them.
+    pub remaining: u32,
+    /// Accounts whose servers could not be searched, with the reason.
+    pub warnings: Vec<String>,
+}
+
+/// How long the search of one account's folders may take.
+const SERVER_SEARCH_TIME_BUDGET: Duration = Duration::from_secs(20);
+/// How long downloading the texts of one account's hits may take.
+const SERVER_SEARCH_DOWNLOAD_BUDGET: Duration = Duration::from_secs(15);
+/// Texts of hits one server search downloads per account at most.
+const SERVER_SEARCH_BODY_BATCH: usize = 50;
+
+/// The stop signal of the running server search; a new search or
+/// [`cancel_server_search`] sets it.
+static SERVER_SEARCH_STOP: Mutex<Option<Arc<AtomicBool>>> = Mutex::new(None);
+
+/// Searches the servers for mail whose text is not stored locally, because
+/// it lies outside the period an account keeps offline, and downloads the
+/// texts of the newest hits. Searching the profile again then finds them,
+/// ranked like every other match; the server only narrows down which texts
+/// are worth downloading.
+///
+/// Only searches that look at the text of messages need this: headers are
+/// catalogued for all mail. `query`, `utc_offset_minutes` and `mailbox_ids`
+/// mean the same as for [`search_profile_messages`]. A new server search
+/// stops the one still running, which then reports what it got so far.
+///
+/// # Errors
+///
+/// Returns an error when the profile cannot be read. A server that cannot
+/// be searched is listed in `warnings` instead.
+pub async fn search_server_messages(
+    database_path: String,
+    query: String,
+    utc_offset_minutes: i32,
+    mailbox_ids: Vec<String>,
+) -> Result<ServerSearchReport, String> {
+    let stop = Arc::new(AtomicBool::new(false));
+    if let Ok(mut running) = SERVER_SEARCH_STOP.lock()
+        && let Some(previous) = running.replace(Arc::clone(&stop))
+    {
+        previous.store(true, Ordering::SeqCst);
+    }
+    let query = SearchQuery::parse(&query, utc_offset_minutes);
+    search_server_messages_until(&database_path, &query, &mailbox_ids, &stop).await
+}
+
+/// Stops the running server search, for example when the search is cleared.
+pub fn cancel_server_search() {
+    if let Ok(mut running) = SERVER_SEARCH_STOP.lock()
+        && let Some(previous) = running.take()
+    {
+        previous.store(true, Ordering::SeqCst);
+    }
+}
+
+async fn search_server_messages_until(
+    database_path: &str,
+    query: &SearchQuery,
+    mailbox_ids: &[String],
+    stop: &AtomicBool,
+) -> Result<ServerSearchReport, String> {
+    let criteria = RemoteSearchCriteria {
+        words: query.words(),
+        from: query.from.clone(),
+        to: query.to.clone(),
+        subject: query.subject.clone(),
+        body: query.body.clone(),
+        since_ms: query.since_ms,
+        before_ms: query.until_ms,
+    };
+    let mut report = ServerSearchReport::default();
+    if !criteria.searches_text() {
+        return Ok(report);
+    }
+    let accounts = open_profile_store(database_path)?
+        .list_mail_accounts()
+        .map_err(|error| error.to_string())?;
+    let scope = mailbox_ids
+        .iter()
+        .map(String::as_str)
+        .collect::<HashSet<_>>();
+    for account in accounts
+        .iter()
+        .filter(|account| account.provider == MailProvider::ImapSmtp)
+    {
+        if stop.load(Ordering::SeqCst) {
+            break;
+        }
+        match search_account_server(database_path, account, &criteria, &scope, stop).await {
+            Ok((downloaded, remaining)) => {
+                report.downloaded = report
+                    .downloaded
+                    .saturating_add(u32::try_from(downloaded).unwrap_or(u32::MAX));
+                report.remaining = report
+                    .remaining
+                    .saturating_add(u32::try_from(remaining).unwrap_or(u32::MAX));
+            }
+            Err(error) => report
+                .warnings
+                .push(format!("{}: {error}", account.display_name)),
+        }
+    }
+    Ok(report)
+}
+
+/// Searches one account's folders that hold header-only mail, within
+/// `scope` when it is not empty, and downloads the texts of the newest hits.
+/// Returns how many texts were stored and how many hits are left.
+async fn search_account_server(
+    database_path: &str,
+    account: &MailAccount,
+    criteria: &RemoteSearchCriteria,
+    scope: &HashSet<&str>,
+    stop: &AtomicBool,
+) -> Result<(usize, usize), String> {
+    let folders = open_profile_store(database_path)?
+        .header_only_folders(&account.id)
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .filter(|folder| scope.is_empty() || scope.contains(folder.mailbox_id.as_str()))
+        .map(|folder| RemoteSearchFolder {
+            remote_mailbox: folder.remote_mailbox,
+            uid_validity: folder.uid_validity,
+        })
+        .collect::<Vec<_>>();
+    if folders.is_empty() {
+        return Ok((0, 0));
+    }
+    let folders = &folders;
+    let hits = with_account_credential(
+        Path::new(database_path),
+        &account.id,
+        |credential| async move {
+            search_remote_messages(
+                account,
+                credential.connector_credential(),
+                folders,
+                criteria,
+                stop,
+                SERVER_SEARCH_TIME_BUDGET,
+            )
+            .await
+            .map_err(|error| error.to_string())
+        },
+    )
+    .await?;
+    let found = hits
+        .into_iter()
+        .map(|hits| RemoteUids {
+            remote_mailbox: hits.remote_mailbox,
+            uid_validity: hits.uid_validity,
+            uids: hits.uids,
+        })
+        .collect::<Vec<_>>();
+    let matches = open_profile_store(database_path)?
+        .header_only_messages(&account.id, &found, SERVER_SEARCH_BODY_BATCH)
+        .map_err(|error| error.to_string())?;
+    if matches.items.is_empty() || stop.load(Ordering::SeqCst) {
+        return Ok((0, matches.remaining));
+    }
+    let stored = download_message_texts(
+        database_path,
+        account,
+        matches.items,
+        stop,
+        SERVER_SEARCH_DOWNLOAD_BUDGET,
+    )
+    .await?;
+    // Texts left out when time ran out still count as remaining.
+    let remaining = open_profile_store(database_path)?
+        .header_only_messages(&account.id, &found, 0)
+        .map_err(|error| error.to_string())?
+        .remaining;
+    Ok((stored, remaining))
 }
 
 /// Downloads attachments that are only on the server and keeps them as
@@ -6622,9 +6835,12 @@ mod tests {
         save_mailbox_order, save_oauth_mail_account, search_profile_messages,
         synchronize_mail_accounts_until, update_local_message,
     };
-    use super::{download_offline_mail_until, offline_since, save_offline_mail_policy};
+    use super::{
+        ServerSearchReport, cancel_server_search, download_offline_mail_until, offline_since,
+        save_offline_mail_policy, search_server_messages_until,
+    };
     use maicenta_application::{
-        MailAccountStore, MailStore, MailSyncStore, MessageThreadStore, SecretStore,
+        MailAccountStore, MailStore, MailSyncStore, MessageThreadStore, SearchQuery, SecretStore,
     };
     use maicenta_domain::{
         AccountId, MailAddress, Mailbox, MailboxId, MailboxRole, MessageFlag, MessageId,
@@ -7847,6 +8063,111 @@ aW5jb21pbmcgYnl0ZXM=
             .offline_body_backlog(&account.id, None, 10)
             .expect("backlog");
         assert_eq!(backlog.remaining, 1, "the text is still wanted");
+
+        for suffix in ["", "-shm", "-wal"] {
+            let _ = fs::remove_file(format!("{}{suffix}", path.display()));
+        }
+        let _ = fs::remove_dir_all(path.with_extension("objects"));
+    }
+
+    #[test]
+    fn asks_the_server_only_for_text_that_is_not_stored() {
+        let path = temporary_database_path();
+        let database_path = path.to_string_lossy().into_owned();
+        open_workspace(database_path.clone()).expect("workspace");
+        save_mail_account(
+            database_path.clone(),
+            MailAccountInput {
+                id: "search-account".into(),
+                provider: "imap".into(),
+                display_name: "Archiv".into(),
+                email: "archiv@example.org".into(),
+                // Nothing listens on port 1, so a server search fails fast.
+                imap_host: "127.0.0.1".into(),
+                imap_port: 1,
+                imap_security: "tls".into(),
+                imap_username: "archiv@example.org".into(),
+                smtp_host: "127.0.0.1".into(),
+                smtp_port: 1,
+                smtp_security: "tls".into(),
+                smtp_username: "archiv@example.org".into(),
+                sender_name: None,
+                aliases: Vec::new(),
+            },
+            "password-marker".into(),
+        )
+        .expect("save account");
+        let mut store = open_profile_store(&path).expect("storage");
+        let account = store.list_mail_accounts().expect("accounts").remove(0);
+        let inbox = remote_mailbox_id(&account, "INBOX").expect("mailbox id");
+        store
+            .save_mailboxes(&[Mailbox {
+                id: inbox.clone(),
+                account_id: account.id.clone(),
+                display_name: "INBOX".into(),
+                remote_name: Some("INBOX".into()),
+                role: MailboxRole::Inbox,
+                unread_count: 0,
+                total_count: 0,
+            }])
+            .expect("save mailbox");
+        let header_only = CachedRemoteInput::from(RemoteMessage {
+            remote_mailbox: "INBOX".into(),
+            mailbox_role: MailboxRole::Inbox,
+            uid_validity: 7,
+            uid: 3,
+            flags: Vec::new(),
+            renderable_message: b"From: glasfaser@telekom.de\r\nSubject: Bestellung\r\n\r\n"
+                .to_vec(),
+            attachments: Vec::new(),
+            catalog_complete: true,
+            body_requested: false,
+            body_complete: false,
+            size_bytes: Some(200),
+        });
+        let message_id = remote_message_id(&account, &header_only).expect("message id");
+        cache_remote_message(
+            &database_path,
+            &account,
+            header_only,
+            message_id,
+            1_758_153_600_000,
+            &mut store,
+            &mut Vec::new(),
+        )
+        .expect("cache header");
+        drop(store);
+
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("runtime");
+        let search = |text: &str, scope: &[String]| {
+            let stop = AtomicBool::new(false);
+            runtime
+                .block_on(search_server_messages_until(
+                    &database_path,
+                    &SearchQuery::parse(text, 60),
+                    scope,
+                    &stop,
+                ))
+                .expect("server search")
+        };
+        assert_eq!(
+            search("von:telekom betreff:Bestellung", &[]),
+            ServerSearchReport::default(),
+            "headers are searched locally"
+        );
+        assert_eq!(
+            search("telekom mittelstr", &["elsewhere".to_owned()]),
+            ServerSearchReport::default(),
+            "folders outside the search are left alone"
+        );
+        let report = search("telekom mittelstr", &[inbox.to_string()]);
+        assert_eq!(report.downloaded, 0);
+        assert_eq!(report.warnings.len(), 1, "the unreachable server is named");
+        assert!(report.warnings[0].starts_with("Archiv: "));
+        cancel_server_search();
 
         for suffix in ["", "-shm", "-wal"] {
             let _ = fs::remove_file(format!("{}{suffix}", path.display()));

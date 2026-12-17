@@ -210,10 +210,7 @@
   "mailTitleAppModules": "MAICENTA modules",
   "mailTitleLogo": "MAICENTA logo",
   "mailSyncAllFolders": "Sync all folders",
-  "mailSearchHintWithContent": "Search subjects, people, content, and attachments",
-  "mailSearchHint": "Search subject, sender, or recipient",
-  "mailSearchIncludesContent": "Message text and attachment names are searched",
-  "mailSearchIncludeContent": "Also search message text and attachment names",
+  "mailSearchHint": "Search subjects, people, content, and attachments",
   "mailNotifications": "Notifications",
   "mailSettings": "Settings",
   "mailLocalProfile": "Local profile",
@@ -513,7 +510,6 @@
   "startupFailedExplanation": "The local profile database or the Rust core could not be opened.",
   "startupDownloadCurrentVersion": "Download current version",
   "shellSearchFailed": "The local profile search failed: {error}",
-  "shellSearchIncludesContent": "Locally stored message text and attachment names are now searched as well.",
   "shellContentNotAvailableOffline": "The content of this cataloged message is not available locally yet.",
   "shellLoadingContent": "Securely loading message content from the IMAP server…",
   "shellMessageRemovedOnServer": "The message has since been removed from the IMAP server and was deleted from the local catalog.",
@@ -1969,5 +1965,9 @@
   "offlineAttachmentsHint": "Takes considerably more storage. Without it, attachments are downloaded when you open them.",
   "offlineMicrosoftHint": "Microsoft accounts keep the text of every mail on this device anyway; here the period applies to attachments.",
   "offlineKeepsDownloads": "What is already downloaded stays stored, even if you shorten the period.",
-  "statusOfflineDownloadRemaining": "{count, plural, one{Offline download · 1 item left} other{Offline download · {count} items left}}"
+  "statusOfflineDownloadRemaining": "{count, plural, one{Offline download · 1 item left} other{Offline download · {count} items left}}",
+  "searchServerRunning": "Searching older mail on the server…",
+  "searchServerMore": "{count, plural, =1{1 more match on the server} other{{count} more matches on the server}}",
+  "searchServerLoadMore": "Load",
+  "searchServerLoadMoreTooltip": "Downloads the next matches from the server so they appear here"
 }

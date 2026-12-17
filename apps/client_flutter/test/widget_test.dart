@@ -3356,15 +3356,89 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(dataSource.searchCalls, 1);
-    expect(dataSource.lastSearchIncludedContent, isFalse);
+    expect(
+      dataSource.lastSearchIncludedContent,
+      isTrue,
+      reason: 'like Outlook, the text of messages is searched too',
+    );
     expect(find.text('Treffer aus dem verschlüsselten Index'), findsWidgets);
+    expect(
+      find.byKey(const Key('include-message-content-search')),
+      findsNothing,
+    );
+  });
 
-    await tester.tap(find.byKey(const Key('include-message-content-search')));
+  testWidgets('finds older mail whose text is only on the server', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const olderMail = DemoMessage(
+      id: 'message.telekom',
+      mailboxId: 'personal.inbox',
+      sender: 'Telekom',
+      email: 'glasfaser@telekom.de',
+      subject: 'Bestätigung Ihrer Glasfaser-Bestellung',
+      preview: 'Mittelstr. 19, 86153 Augsburg',
+      body: '<p>Mittelstr. 19, 86153 Augsburg</p>',
+      plainText: 'Mittelstr. 19, 86153 Augsburg',
+      time: '18.09.2025',
+    );
+    final gate = Completer<void>();
+    final dataSource =
+        RecordingMailDataSource(configuredSearchResults: const [])
+          ..searchResultsAfterServerSearch = const [olderMail]
+          ..serverSearchOutcome = const ServerSearchOutcome(
+            downloaded: 1,
+            remaining: 3,
+          )
+          ..serverSearchGate = gate;
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+
+    // Typing on: only the finished words go to the servers.
+    await tester.enterText(find.byKey(const Key('global-search')), 'telekom');
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('global-search')),
+      'telekom mittelstr',
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(dataSource.serverSearchQueries, isEmpty);
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(dataSource.serverSearchQueries, ['telekom mittelstr']);
+    expect(find.text('Keine Nachrichten gefunden'), findsOneWidget);
+    expect(
+      find.byKey(const Key('server-search-running')),
+      findsNothing,
+      reason: 'a quick server search does not flicker',
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('server-search-running')), findsOneWidget);
 
-    expect(dataSource.searchCalls, 2);
-    expect(dataSource.lastSearchIncludedContent, isTrue);
+    gate.complete();
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Bestätigung Ihrer Glasfaser-Bestellung'), findsWidgets);
+    expect(find.byKey(const Key('server-search-running')), findsNothing);
+    expect(find.text('3 weitere Treffer auf dem Server'), findsOneWidget);
+
+    dataSource.serverSearchOutcome = ServerSearchOutcome.none;
+    await tester.tap(find.byKey(const Key('server-search-load-more')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(dataSource.serverSearchQueries, [
+      'telekom mittelstr',
+      'telekom mittelstr',
+    ]);
+    expect(find.byKey(const Key('server-search-more')), findsNothing);
+
+    // Clearing the search ends it.
+    await tester.enterText(find.byKey(const Key('global-search')), '');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('server-search-more')), findsNothing);
   });
 
   testWidgets('searches only where the user chooses', (tester) async {
@@ -6982,6 +7056,16 @@ class RecordingMailDataSource implements MailDataSource {
   bool lastSearchIncludedContent = false;
   bool lastSearchNewestFirst = false;
   String? lastSearchQuery;
+
+  /// Results of the profile search once a server search downloaded mail.
+  List<DemoMessage>? searchResultsAfterServerSearch;
+
+  /// What each server search reports; it waits for [serverSearchGate].
+  ServerSearchOutcome serverSearchOutcome = ServerSearchOutcome.none;
+  Completer<void>? serverSearchGate;
+  final List<String> serverSearchQueries = [];
+  int serverSearchCancels = 0;
+  bool serverSearchDownloaded = false;
   int loadMessageContentCalls = 0;
 
   /// Holds back loaded message content until completed, when set.
@@ -7201,6 +7285,10 @@ class RecordingMailDataSource implements MailDataSource {
     lastSearchIncludedContent = includeContent;
     lastSearchNewestFirst = newestFirst;
     lastSearchQuery = query;
+    final afterServerSearch = searchResultsAfterServerSearch;
+    if (serverSearchDownloaded && afterServerSearch != null) {
+      return afterServerSearch;
+    }
     final configured = configuredSearchResults;
     if (configured != null) return configured;
     final normalized = query.toLowerCase();
@@ -7224,6 +7312,20 @@ class RecordingMailDataSource implements MailDataSource {
         )
         .toList(growable: false);
   }
+
+  @override
+  Future<ServerSearchOutcome> searchServerMessages(
+    String query, {
+    Set<String>? mailboxIds,
+  }) async {
+    serverSearchQueries.add(query);
+    await serverSearchGate?.future;
+    if (serverSearchOutcome.downloaded > 0) serverSearchDownloaded = true;
+    return serverSearchOutcome;
+  }
+
+  @override
+  Future<void> cancelServerSearch() async => serverSearchCancels += 1;
 
   @override
   Future<DemoMessage?> loadMessageContent(DemoMessage message) async {
