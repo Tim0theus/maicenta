@@ -6628,6 +6628,102 @@ Licensed under the Apache License, Version 2.0.
     ]);
   });
 
+  testWidgets('chooses how much mail an account keeps offline', (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const account = MailAccountConfig(
+      id: 'account.webde',
+      displayName: 'WEB.DE',
+      email: 'timm@example.org',
+      imapHost: 'imap.web.de',
+      imapPort: 993,
+      imapSecurity: 'tls',
+      imapUsername: 'timm@example.org',
+      smtpHost: 'smtp.web.de',
+      smtpPort: 587,
+      smtpSecurity: 'starttls',
+      smtpUsername: 'timm@example.org',
+    );
+    final dataSource = RecordingMailDataSource(
+      configuredAccounts: const [account],
+    );
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    await tester.tap(find.byKey(const Key('ribbon-tab-Datei')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('ribbon-action-Kontoeinstellungen')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Offline: 3 Monate'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('account-offline-account.webde')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('offline-period-all')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('offline-attachments')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('offline-save')));
+    await tester.pumpAndSettle();
+
+    expect(dataSource.savedOfflinePolicies, [
+      ('account.webde', OfflineMailPeriod.all, true),
+    ]);
+    // Saving starts the download right away.
+    expect(dataSource.downloadOfflineCalls, 1);
+
+    await tester.tap(find.byKey(const Key('ribbon-tab-Datei')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('ribbon-action-Kontoeinstellungen')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Offline: Alle'), findsOneWidget);
+  });
+
+  testWidgets('downloads offline mail until nothing is left or it stalls', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const account = MailAccountConfig(
+      id: 'account.work',
+      displayName: 'Arbeit',
+      email: 'user@example.org',
+      imapHost: 'imap.example.org',
+      imapPort: 993,
+      imapSecurity: 'tls',
+      imapUsername: 'user@example.org',
+      smtpHost: 'smtp.example.org',
+      smtpPort: 587,
+      smtpSecurity: 'starttls',
+      smtpUsername: 'user@example.org',
+    );
+    final dataSource = RecordingMailDataSource(
+      configuredAccounts: const [account],
+      offlineRemaining: const [300, 200, 0],
+    );
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    await tester.tap(find.byKey(const Key('ribbon-tab-Senden/Empfangen')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('ribbon-action-Alle Ordner')));
+    await tester.pumpAndSettle();
+    expect(dataSource.downloadOfflineCalls, 3);
+
+    // A call that makes no progress ends the download for this pass.
+    final stalled = RecordingMailDataSource(
+      configuredAccounts: const [account],
+      offlineRemaining: const [300, 300, 0],
+    );
+    await tester.pumpWidget(MaicentaApp(mailDataSource: stalled));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ribbon-tab-Senden/Empfangen')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('ribbon-action-Alle Ordner')));
+    await tester.pumpAndSettle();
+    expect(stalled.downloadOfflineCalls, 2);
+  });
+
   testWidgets('sends from a selected alias and keeps it on the saved copy', (
     tester,
   ) async {
@@ -6852,6 +6948,7 @@ class RecordingMailDataSource implements MailDataSource {
     this.syncDeltaMailboxes = 0,
     this.syncFullMailboxes = 0,
     this.syncQresyncMailboxes = 0,
+    this.offlineRemaining = const [],
     this.syncWarnings = const [],
     this.syncMailboxesRemaining = const [],
     this.pendingOperations = 0,
@@ -6912,6 +7009,11 @@ class RecordingMailDataSource implements MailDataSource {
   final int syncDeltaMailboxes;
   final int syncFullMailboxes;
   final int syncQresyncMailboxes;
+
+  /// What each offline download call reports as still to do.
+  final List<int> offlineRemaining;
+  int downloadOfflineCalls = 0;
+  final List<(String, OfflineMailPeriod, bool)> savedOfflinePolicies = [];
   final DraftSyncOutcome draftSyncOutcome;
   int pendingOperations;
   int synchronizeCalls = 0;
@@ -7031,7 +7133,21 @@ class RecordingMailDataSource implements MailDataSource {
   List<LocalContactItem> get contacts => configuredContacts;
 
   @override
-  List<MailAccountConfig> get mailAccounts => configuredAccounts;
+  List<MailAccountConfig> get mailAccounts => [
+    for (final account in configuredAccounts) withSavedOfflinePolicy(account),
+  ];
+
+  MailAccountConfig withSavedOfflinePolicy(MailAccountConfig account) {
+    for (final (id, period, attachments) in savedOfflinePolicies.reversed) {
+      if (id == account.id) {
+        return account.copyWith(
+          offlinePeriod: period,
+          offlineAttachments: attachments,
+        );
+      }
+    }
+    return account;
+  }
 
   @override
   List<DavAccountConfig> get davAccounts => configuredDavAccounts;
@@ -7456,6 +7572,37 @@ class RecordingMailDataSource implements MailDataSource {
       deltaMailboxesSynchronized: syncDeltaMailboxes,
       fullMailboxesReconciled: syncFullMailboxes,
       qresyncMailboxesSynchronized: syncQresyncMailboxes,
+    );
+  }
+
+  @override
+  Future<void> saveOfflineMailPolicy(
+    String accountId,
+    OfflineMailPeriod period, {
+    required bool attachments,
+  }) async {
+    savedOfflinePolicies.add((accountId, period, attachments));
+  }
+
+  @override
+  Future<WorkspaceDataSnapshot> downloadOfflineMail() async {
+    downloadOfflineCalls += 1;
+    final index = downloadOfflineCalls - 1;
+    return WorkspaceDataSnapshot(
+      folders: folders,
+      favoriteFolderIds: favoriteFolderIds,
+      darkModeEnabled: darkModeEnabled,
+      messages: messages,
+      calendarEvents: calendarEvents,
+      tasks: tasks,
+      contacts: contacts,
+      mailAccounts: mailAccounts,
+      davAccounts: [...configuredDavAccounts, ...savedDavAccounts],
+      collections: configuredCollections,
+      pendingMailOperations: pendingOperations,
+      offlineItemsRemaining: index < offlineRemaining.length
+          ? offlineRemaining[index]
+          : 0,
     );
   }
 

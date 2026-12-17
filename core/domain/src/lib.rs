@@ -28,6 +28,6 @@ pub use modules::{ModuleState, WorkspaceModule};
 pub use spaces::{WorkspaceSpace, validate_spaces};
 pub use workspace::{
     CalendarEvent, Contact, ContactEmail, ContactLabel, ContactPhone, MailAccount, MailProvider,
-    PostalAddress, Recurrence, RecurrenceFrequency, SyncMetadata, TaskItem, TaskPriority,
-    TaskStatus, TransportSecurity,
+    OfflineMailPeriod, OfflineMailPolicy, PostalAddress, Recurrence, RecurrenceFrequency,
+    SyncMetadata, TaskItem, TaskPriority, TaskStatus, TransportSecurity,
 };

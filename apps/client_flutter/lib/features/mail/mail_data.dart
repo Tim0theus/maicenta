@@ -278,6 +278,25 @@ class MailSenderIdentity {
       displayName.trim().isEmpty ? address : '$displayName <$address>';
 }
 
+/// How far back an account keeps its mail on this device in full, so it can
+/// be read without a connection.
+enum OfflineMailPeriod {
+  oneMonth('1m'),
+  threeMonths('3m'),
+  twelveMonths('12m'),
+  all('all');
+
+  const OfflineMailPeriod(this.key);
+
+  /// The name the profile stores.
+  final String key;
+
+  static OfflineMailPeriod fromKey(String key) => values.firstWhere(
+    (period) => period.key == key,
+    orElse: () => OfflineMailPeriod.threeMonths,
+  );
+}
+
 class MailAccountConfig {
   const MailAccountConfig({
     required this.id,
@@ -298,6 +317,8 @@ class MailAccountConfig {
     this.aliases = const [],
     this.lastSyncAt,
     this.calendarAccessMissing = false,
+    this.offlinePeriod = OfflineMailPeriod.threeMonths,
+    this.offlineAttachments = false,
   });
 
   final String id;
@@ -330,6 +351,12 @@ class MailAccountConfig {
   /// contact, and task access. Signing in again grants it.
   final bool calendarAccessMissing;
 
+  /// How far back the text of every message is kept for offline use.
+  final OfflineMailPeriod offlinePeriod;
+
+  /// Whether attachments are kept for offline use as well.
+  final bool offlineAttachments;
+
   /// Microsoft accounts bring their calendars, contacts, and To Do lists.
   bool get bringsCalendars => provider == 'microsoft_graph';
 
@@ -356,7 +383,11 @@ class MailAccountConfig {
     return null;
   }
 
-  MailAccountConfig copyWith({List<MailSenderAlias>? aliases}) {
+  MailAccountConfig copyWith({
+    List<MailSenderAlias>? aliases,
+    OfflineMailPeriod? offlinePeriod,
+    bool? offlineAttachments,
+  }) {
     return MailAccountConfig(
       id: id,
       provider: provider,
@@ -376,6 +407,8 @@ class MailAccountConfig {
       aliases: aliases ?? this.aliases,
       lastSyncAt: lastSyncAt,
       calendarAccessMissing: calendarAccessMissing,
+      offlinePeriod: offlinePeriod ?? this.offlinePeriod,
+      offlineAttachments: offlineAttachments ?? this.offlineAttachments,
     );
   }
 }
@@ -412,6 +445,7 @@ class WorkspaceDataSnapshot {
     this.deltaMailboxesSynchronized = 0,
     this.fullMailboxesReconciled = 0,
     this.qresyncMailboxesSynchronized = 0,
+    this.offlineItemsRemaining = 0,
   });
 
   final List<MailFolder> folders;
@@ -453,6 +487,10 @@ class WorkspaceDataSnapshot {
   final int deltaMailboxesSynchronized;
   final int fullMailboxesReconciled;
   final int qresyncMailboxesSynchronized;
+
+  /// Message texts and attachments still to download for offline use; only
+  /// [MailDataSource.downloadOfflineMail] counts them.
+  final int offlineItemsRemaining;
 }
 
 class DraftSyncOutcome {
@@ -660,6 +698,18 @@ abstract interface class MailDataSource {
     List<MailSenderAlias> aliases,
   );
   Future<WorkspaceDataSnapshot> synchronizeAccounts();
+
+  /// Stores how much of an account's mail is kept for offline use.
+  Future<void> saveOfflineMailPolicy(
+    String accountId,
+    OfflineMailPeriod period, {
+    required bool attachments,
+  });
+
+  /// Downloads the next part of the mail the accounts keep for offline use,
+  /// newest first. Call it again while
+  /// [WorkspaceDataSnapshot.offlineItemsRemaining] shrinks.
+  Future<WorkspaceDataSnapshot> downloadOfflineMail();
 
   /// Asks a running mail, calendar, or contacts synchronization to stop at
   /// its next safe point: before the next account or IMAP folder.
@@ -1018,6 +1068,16 @@ class DemoMailDataSource implements MailDataSource {
 
   @override
   void resetSynchronizationStop() {}
+
+  @override
+  Future<void> saveOfflineMailPolicy(
+    String accountId,
+    OfflineMailPeriod period, {
+    required bool attachments,
+  }) async {}
+
+  @override
+  Future<WorkspaceDataSnapshot> downloadOfflineMail() => synchronizeAccounts();
 
   @override
   Future<WorkspaceDataSnapshot> synchronizeAccounts() async {
@@ -1764,6 +1824,26 @@ class RustMailDataSource implements MailDataSource {
   }
 
   @override
+  Future<void> saveOfflineMailPolicy(
+    String accountId,
+    OfflineMailPeriod period, {
+    required bool attachments,
+  }) {
+    return rust.saveOfflineMailPolicy(
+      databasePath: databasePath,
+      accountId: accountId,
+      period: period.key,
+      attachments: attachments,
+    );
+  }
+
+  @override
+  Future<WorkspaceDataSnapshot> downloadOfflineMail() async {
+    final snapshot = await rust.downloadOfflineMail(databasePath: databasePath);
+    return _workspaceData(snapshot);
+  }
+
+  @override
   void requestSynchronizationStop() => rust.requestSynchronizationStop();
 
   @override
@@ -2012,6 +2092,8 @@ WorkspaceDataSnapshot _workspaceData(rust.WorkspaceSnapshot snapshot) {
                 )
                 .toList(growable: false),
             calendarAccessMissing: account.calendarAccessMissing,
+            offlinePeriod: OfflineMailPeriod.fromKey(account.offlinePeriod),
+            offlineAttachments: account.offlineAttachments,
             lastSyncAt: account.lastSyncAtMs == null
                 ? null
                 : DateTime.fromMillisecondsSinceEpoch(
@@ -2027,6 +2109,7 @@ WorkspaceDataSnapshot _workspaceData(rust.WorkspaceSnapshot snapshot) {
     deltaMailboxesSynchronized: snapshot.deltaMailboxesSynchronized,
     fullMailboxesReconciled: snapshot.fullMailboxesReconciled,
     qresyncMailboxesSynchronized: snapshot.qresyncMailboxesSynchronized,
+    offlineItemsRemaining: snapshot.offlineItemsRemaining,
   );
 }
 

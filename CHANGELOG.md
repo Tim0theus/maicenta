@@ -15,6 +15,13 @@ section of the tagged version into the GitHub Release notes.
 - **Open attachments while writing a mail.** A click on an attachment in the
   compose window, such as one carried along by a forward, opens a copy of it
   in the default app, so changes made there do not alter what is sent.
+- **Keep mail available offline.** Each mail account has an "Offline
+  verfügbar" setting in the account settings: the text of every mail from the
+  last month, three months (the default), twelve months, or of all mail is
+  downloaded to this device, newest first, and optionally the attachments as
+  well. The download runs in short steps after each synchronization over the
+  account's single connection, the status bar shows how much is left, and
+  attachments larger than 100 MiB stay on the server until opened.
 
 ### Changed
 
@@ -48,6 +55,12 @@ section of the tagged version into the GitHub Release notes.
   and in the background only when this repeats in the next synchronization.
   For password accounts the request now says that the server rejected the
   password instead of speaking of revoked access.
+- **Own domains get the right mail server.** Setting up an address on an own
+  domain hosted at STRATO, IONOS, mailbox.org, Google Workspace, iCloud+,
+  Fastmail, Zoho, Infomaniak, one.com, Hostinger, or GoDaddy now finds the
+  host's servers, such as `imap.strato.de`, from the domain's MX record
+  instead of guessing `imap.<domain>`. Other hosts are looked up in the
+  Thunderbird provider database under the domain of their MX server.
 - **Forwarded messages keep their attachments.** A forward now starts with the
   original's attachments, downloading those that are only on the server; one
   that cannot be loaded is named in a notice.

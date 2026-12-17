@@ -50,8 +50,8 @@ pub mod language {
 use maicenta_domain::{
     AccountId, AttachmentId, CalendarEvent, CollectionId, Contact, DavAccount, DavCollection,
     MailAccount, MailRule, Mailbox, MailboxId, MessageAttachment, MessageBody, MessageFlag,
-    MessageId, MessageRecipients, MessageSummary, MessageThreading, RemoteDeletion, ReplyMarks,
-    TaskItem, WorkspaceItemId, WorkspaceSpace,
+    MessageId, MessageRecipients, MessageSummary, MessageThreading, OfflineMailPolicy,
+    RemoteDeletion, ReplyMarks, TaskItem, WorkspaceItemId, WorkspaceSpace,
 };
 
 /// How search results are ordered.
@@ -127,6 +127,21 @@ pub struct RemoteMessageMetadata {
     /// every routine synchronization.
     pub body_requested: bool,
     pub body_complete: bool,
+}
+
+/// The first part of the work left for offline use, and its full size.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct OfflineBacklog<T> {
+    pub items: Vec<T>,
+    pub remaining: usize,
+}
+
+/// An attachment that is only on the server, with the server identity of
+/// its message.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct OfflineAttachment {
+    pub attachment: MessageAttachment,
+    pub remote: RemoteMessageMetadata,
 }
 
 /// Persistent incremental state for one remote mailbox.
@@ -599,6 +614,67 @@ pub trait MailSyncStore: Send + Sync {
         account_id: &AccountId,
     ) -> Result<Vec<RemoteMessageMetadata>, ApplicationError>;
 
+    /// Lists the newest messages of one account that were catalogued with
+    /// their header only, so their text can be downloaded for offline use.
+    ///
+    /// Only messages received at or after `received_since_ms` count; `None`
+    /// takes every message. At most `limit` are returned, newest first, and
+    /// `remaining` counts all of them.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the metadata cannot be read.
+    fn offline_body_backlog(
+        &self,
+        account_id: &AccountId,
+        received_since_ms: Option<i64>,
+        limit: usize,
+    ) -> Result<OfflineBacklog<RemoteMessageMetadata>, ApplicationError>;
+
+    /// Records that the text of these messages was asked for although the
+    /// server did not return it, for example because the message is gone.
+    /// The regular synchronization retries or removes them.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the change cannot be committed.
+    fn mark_bodies_requested(&mut self, message_ids: &[MessageId]) -> Result<(), ApplicationError>;
+
+    /// Lists attachments of one account that are only on the server, newest
+    /// message first, for offline download.
+    ///
+    /// Only messages received at or after `received_since_ms` count; `None`
+    /// takes every message. Attachments larger than `max_size_bytes` and
+    /// those in `exclude` are left out. At most `limit` are returned and
+    /// `remaining` counts all of them.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the attachments cannot be read.
+    fn offline_attachment_backlog(
+        &self,
+        account_id: &AccountId,
+        received_since_ms: Option<i64>,
+        max_size_bytes: u64,
+        exclude: &[AttachmentId],
+        limit: usize,
+    ) -> Result<OfflineBacklog<OfflineAttachment>, ApplicationError>;
+
+    /// Records the locally stored copy of an attachment that was only on the
+    /// server. Returns `false` when the attachment is gone or already has a
+    /// local copy; the caller then removes the object it wrote.
+    ///
+    /// # Errors
+    ///
+    /// Returns a validation or storage error when the change cannot be
+    /// committed.
+    fn store_attachment_object(
+        &mut self,
+        attachment_id: &AttachmentId,
+        object_key: &str,
+        size_bytes: u64,
+    ) -> Result<bool, ApplicationError>;
+
     /// Loads the stable server identity recorded for one cached message.
     ///
     /// # Errors
@@ -848,6 +924,28 @@ pub trait WorkspaceStore: Send + Sync {
     ///
     /// Returns a storage error when the preference cannot be committed.
     fn save_dark_mode_enabled(&mut self, enabled: bool) -> Result<(), ApplicationError>;
+
+    /// Loads the offline settings of the mail accounts that have one. An
+    /// account without an entry uses [`OfflineMailPolicy::default`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the preference cannot be read or decoded.
+    fn offline_mail_policies(
+        &self,
+    ) -> Result<Vec<(AccountId, OfflineMailPolicy)>, ApplicationError>;
+
+    /// Persists the offline setting of one mail account.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ApplicationError::NotFound`] for an unknown account, or a
+    /// storage error when the preference cannot be committed.
+    fn save_offline_mail_policy(
+        &mut self,
+        account_id: &AccountId,
+        policy: OfflineMailPolicy,
+    ) -> Result<(), ApplicationError>;
 
     /// Loads the widths the user dragged the folder pane and the message
     /// list to; `None` keeps the default layout.

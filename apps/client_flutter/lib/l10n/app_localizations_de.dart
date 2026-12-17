@@ -484,6 +484,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get autodiscoverySourceMxHint => 'DNS-MX-Hinweis';
 
   @override
+  String autodiscoverySourceMailHost(String provider) {
+    return 'Mail-Hoster $provider (MX-Eintrag)';
+  }
+
+  @override
   String get mailTitleAppModules => 'MAICENTA-Module';
 
   @override
@@ -3881,4 +3886,78 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get messageCreateRule => 'Regel erstellen…';
+
+  @override
+  String get accountsOffline => 'Offline verfügbar';
+
+  @override
+  String accountsOfflineSummary(String period) {
+    return 'Offline: $period';
+  }
+
+  @override
+  String get accountsOfflineSaved =>
+      'Offline-Einstellung gespeichert. Der Download läuft im Hintergrund.';
+
+  @override
+  String get accountsOfflineNotSavedTitle =>
+      'Offline-Einstellung nicht gespeichert';
+
+  @override
+  String accountsOfflineNotSavedMessage(String error) {
+    return 'Die Einstellung konnte nicht gespeichert werden: $error';
+  }
+
+  @override
+  String offlineDialogTitle(String account) {
+    return 'Offline verfügbar · $account';
+  }
+
+  @override
+  String get offlineDialogIntro =>
+      'MAICENTA lädt den Text jeder Mail aus diesem Zeitraum auf dieses Gerät, die neuesten zuerst. So kannst du sie auch ohne Verbindung lesen.';
+
+  @override
+  String get offlinePeriodOneMonth => '1 Monat';
+
+  @override
+  String get offlinePeriodThreeMonths => '3 Monate';
+
+  @override
+  String get offlinePeriodTwelveMonths => '12 Monate';
+
+  @override
+  String get offlinePeriodAll => 'Alle';
+
+  @override
+  String get offlinePeriodOneMonthTooltip => 'Mails der letzten 31 Tage';
+
+  @override
+  String get offlinePeriodThreeMonthsTooltip => 'Mails der letzten drei Monate';
+
+  @override
+  String get offlinePeriodTwelveMonthsTooltip => 'Mails des letzten Jahres';
+
+  @override
+  String get offlinePeriodAllTooltip => 'Jede Mail des Kontos, egal wie alt';
+
+  @override
+  String get offlineAttachments => 'Anhänge ebenfalls herunterladen';
+
+  @override
+  String get offlineAttachmentsHint =>
+      'Braucht deutlich mehr Speicherplatz. Ohne diese Option werden Anhänge erst beim Öffnen geladen.';
+
+  @override
+  String get offlineMicrosoftHint =>
+      'Bei Microsoft-Konten liegt der Text jeder Mail ohnehin auf diesem Gerät; der Zeitraum gilt hier für die Anhänge.';
+
+  @override
+  String get offlineKeepsDownloads =>
+      'Was schon heruntergeladen ist, bleibt gespeichert, auch wenn du den Zeitraum verkürzt.';
+
+  @override
+  String statusOfflineDownloadRemaining(int count) {
+    return 'Offline-Download · noch $count Elemente';
+  }
 }

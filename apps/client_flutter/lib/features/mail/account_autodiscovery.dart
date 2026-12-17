@@ -80,9 +80,8 @@ class MailAccountAutoDiscovery {
     final email = emailAddress.trim();
     final domain = _domainFromEmail(email);
 
-    final dnsFuture = _discoverDns(email, domain);
     final l10n = appL10n;
-    final configResults = await Future.wait([
+    final configFuture = Future.wait([
       _discoverFromConfig(
         Uri.https(domain, '/.well-known/autoconfig/mail/config-v1.1.xml', {
           'emailaddress': email,
@@ -103,12 +102,29 @@ class MailAccountAutoDiscovery {
         l10n.autodiscoverySourceProviderDatabase,
       ),
     ]);
-    final dns = await dnsFuture;
+    final dns = await _discoverDns(email, domain);
+    // Own domains usually have no configuration of their own; the MX record
+    // tells which mail host serves them, such as STRATO or IONOS. A host
+    // that is not in the list may still be in the provider database under
+    // the domain of its MX server.
+    final hosted = hostedMailSettings(email, dns.mxHosts);
+    final mxDomain = hosted.isEmpty ? mxProviderDomain(dns.mxHosts) : null;
+    final mxDatabaseFuture = mxDomain == null || mxDomain == domain
+        ? Future.value(const <DiscoveredMailSettings>[])
+        : _discoverFromConfig(
+            Uri.https('autoconfig.thunderbird.net', '/v1.1/$mxDomain'),
+            email,
+            l10n.autodiscoverySourceProviderDatabase,
+          );
+    final configResults = await configFuture;
+    final mxDatabase = await mxDatabaseFuture;
 
     final discovered = <DiscoveredMailSettings>[
       ...configResults[0],
       ...configResults[1],
       ...dns.settings,
+      ...hosted,
+      ...mxDatabase,
       ...configResults[2],
       ..._knownProviderSettings(email, domain),
       ..._fallbackSettings(email, domain, dns.mxHosts),
@@ -455,6 +471,200 @@ class MailAccountAutoDiscovery {
     }
     return !RegExp(r'^\d+(?:\.\d+){3}$').hasMatch(value);
   }
+}
+
+/// A mail host that serves other people's domains. Its MX servers end in
+/// one of [mxSuffixes]; mailboxes sign in with the full address.
+class _MailHost {
+  const _MailHost(
+    this.name,
+    this.mxSuffixes, {
+    required this.imapHost,
+    required this.smtpHost,
+    this.smtpPort = 587,
+    this.smtpSecurity = 'starttls',
+  });
+
+  final String name;
+  final List<String> mxSuffixes;
+  final String imapHost;
+  final String smtpHost;
+  final int smtpPort;
+  final String smtpSecurity;
+
+  bool serves(String mxHost) => mxSuffixes.any(
+    (suffix) => mxHost == suffix || mxHost.endsWith('.$suffix'),
+  );
+}
+
+const _mailHosts = [
+  _MailHost(
+    'STRATO',
+    ['rzone.de', 'strato.de'],
+    imapHost: 'imap.strato.de',
+    smtpHost: 'smtp.strato.de',
+  ),
+  _MailHost(
+    'IONOS',
+    ['ionos.de', 'kundenserver.de'],
+    imapHost: 'imap.ionos.de',
+    smtpHost: 'smtp.ionos.de',
+  ),
+  _MailHost(
+    'IONOS',
+    ['ionos.com', '1and1.com'],
+    imapHost: 'imap.ionos.com',
+    smtpHost: 'smtp.ionos.com',
+  ),
+  _MailHost(
+    'IONOS',
+    ['ionos.co.uk', '1and1.co.uk'],
+    imapHost: 'imap.ionos.co.uk',
+    smtpHost: 'smtp.ionos.co.uk',
+  ),
+  _MailHost(
+    'IONOS',
+    ['ionos.es', '1and1.es'],
+    imapHost: 'imap.ionos.es',
+    smtpHost: 'smtp.ionos.es',
+  ),
+  _MailHost(
+    'IONOS',
+    ['ionos.fr', '1and1.fr'],
+    imapHost: 'imap.ionos.fr',
+    smtpHost: 'smtp.ionos.fr',
+  ),
+  _MailHost(
+    'IONOS',
+    ['ionos.it', '1and1.it'],
+    imapHost: 'imap.ionos.it',
+    smtpHost: 'smtp.ionos.it',
+  ),
+  _MailHost(
+    'mailbox.org',
+    ['mailbox.org'],
+    imapHost: 'imap.mailbox.org',
+    smtpHost: 'smtp.mailbox.org',
+  ),
+  _MailHost(
+    'Google Workspace',
+    ['google.com', 'googlemail.com'],
+    imapHost: 'imap.gmail.com',
+    smtpHost: 'smtp.gmail.com',
+  ),
+  _MailHost(
+    'Microsoft 365',
+    ['mail.protection.outlook.com'],
+    imapHost: 'outlook.office365.com',
+    smtpHost: 'smtp.office365.com',
+  ),
+  _MailHost(
+    'iCloud+',
+    ['mail.icloud.com'],
+    imapHost: 'imap.mail.me.com',
+    smtpHost: 'smtp.mail.me.com',
+  ),
+  _MailHost(
+    'Fastmail',
+    ['messagingengine.com'],
+    imapHost: 'imap.fastmail.com',
+    smtpHost: 'smtp.fastmail.com',
+    smtpPort: 465,
+    smtpSecurity: 'tls',
+  ),
+  _MailHost(
+    'Zoho Mail',
+    ['zoho.eu'],
+    imapHost: 'imap.zoho.eu',
+    smtpHost: 'smtp.zoho.eu',
+    smtpPort: 465,
+    smtpSecurity: 'tls',
+  ),
+  _MailHost(
+    'Zoho Mail',
+    ['zoho.com'],
+    imapHost: 'imap.zoho.com',
+    smtpHost: 'smtp.zoho.com',
+    smtpPort: 465,
+    smtpSecurity: 'tls',
+  ),
+  _MailHost(
+    'Infomaniak',
+    ['infomaniak.ch'],
+    imapHost: 'mail.infomaniak.com',
+    smtpHost: 'mail.infomaniak.com',
+    smtpPort: 465,
+    smtpSecurity: 'tls',
+  ),
+  _MailHost(
+    'one.com',
+    ['one.com'],
+    imapHost: 'imap.one.com',
+    smtpHost: 'send.one.com',
+    smtpPort: 465,
+    smtpSecurity: 'tls',
+  ),
+  _MailHost(
+    'Hostinger',
+    ['hostinger.com'],
+    imapHost: 'imap.hostinger.com',
+    smtpHost: 'smtp.hostinger.com',
+    smtpPort: 465,
+    smtpSecurity: 'tls',
+  ),
+  _MailHost(
+    'GoDaddy',
+    ['secureserver.net'],
+    imapHost: 'imap.secureserver.net',
+    smtpHost: 'smtpout.secureserver.net',
+    smtpPort: 465,
+    smtpSecurity: 'tls',
+  ),
+];
+
+/// Server settings of the mail host the [mxHosts] of a domain point to, for
+/// example `imap.strato.de` for a domain whose mail STRATO receives at
+/// `smtpin.rzone.de`.
+List<DiscoveredMailSettings> hostedMailSettings(
+  String email,
+  List<String> mxHosts,
+) {
+  for (final mxHost in mxHosts) {
+    for (final host in _mailHosts) {
+      if (!host.serves(mxHost)) continue;
+      return [
+        DiscoveredMailSettings(
+          imapHost: host.imapHost,
+          imapPort: 993,
+          imapSecurity: 'tls',
+          imapUsername: email,
+          smtpHost: host.smtpHost,
+          smtpPort: host.smtpPort,
+          smtpSecurity: host.smtpSecurity,
+          smtpUsername: email,
+          source: appL10n.autodiscoverySourceMailHost(host.name),
+        ),
+      ];
+    }
+  }
+  return const [];
+}
+
+/// The registered domain of the first MX server, such as `example.net` for
+/// `mx1.mail.example.net`, under which a provider database may list the
+/// mail host. `null` without MX servers.
+String? mxProviderDomain(List<String> mxHosts) {
+  if (mxHosts.isEmpty) return null;
+  final labels = mxHosts.first.split('.');
+  if (labels.length < 2) return null;
+  // Second-level registries such as `co.uk` take one label more.
+  final secondLevel = labels[labels.length - 2];
+  final take =
+      labels.length > 2 &&
+          const {'co', 'com', 'net', 'org', 'ac', 'gov'}.contains(secondLevel)
+      ? 3
+      : 2;
+  return labels.skip(labels.length - take).join('.');
 }
 
 List<DiscoveredMailSettings> parseAutoconfig(
