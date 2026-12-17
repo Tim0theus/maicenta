@@ -40,11 +40,11 @@ use maicenta_mail_connector::{
     RemoteDraftOperation, RemoteMailboxCheckpoint, RemoteMailboxPurge, RemoteMessage,
     RemoteMessageDeletion, RemoteMutation, RemoteSearchCriteria, RemoteSearchFolder,
     RemoteThreadingHeader, append_sent_copy, apply_draft_operations, apply_mailbox_mutations,
-    delete_legacy_password, delete_messages as delete_imap_messages, download_attachment_part,
-    download_attachment_parts, download_message_bodies, download_message_content,
-    load_legacy_password, new_message_id, purge_mailboxes, search_remote_messages,
-    send_message as send_smtp_message, server_files_sent_copies, stable_remote_key,
-    synchronize_mailboxes, test_account, wait_for_mailbox_change,
+    decode_mailbox_name, delete_legacy_password, delete_messages as delete_imap_messages,
+    download_attachment_part, download_attachment_parts, download_message_bodies,
+    download_message_content, load_legacy_password, new_message_id, purge_mailboxes,
+    search_remote_messages, send_message as send_smtp_message, server_files_sent_copies,
+    stable_remote_key, synchronize_mailboxes, test_account, wait_for_mailbox_change,
 };
 use maicenta_rendering::{
     MessageRenderer, RenderPolicy, RenderedMessage, decode_attachment_part,
@@ -5268,7 +5268,7 @@ async fn synchronize_imap_account(
             Ok(Mailbox {
                 id,
                 account_id: account.id.clone(),
-                display_name: remote.remote_name.clone(),
+                display_name: decode_mailbox_name(&remote.remote_name),
                 remote_name: Some(remote.remote_name.clone()),
                 role: remote.role,
                 unread_count,
@@ -5424,7 +5424,10 @@ async fn purge_imap_mailboxes(
         }
     }
     match report.failed.first() {
-        Some(failure) => Err(purge_failed(&failure.local_key, &failure.error)),
+        Some(failure) => Err(purge_failed(
+            &decode_mailbox_name(&failure.local_key),
+            &failure.error,
+        )),
         None => Ok(()),
     }
 }

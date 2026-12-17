@@ -48,6 +48,11 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- **Folder names with umlauts read correctly.** IMAP servers such as WEB.DE
+  send folder names with umlauts and other non-ASCII letters encoded, so
+  "Entwürfe" appeared as "Entw&APw-rfe". The folder pane now shows the
+  decoded names; existing folders are corrected with the next
+  synchronization.
 - **Attachments keep their names.** Names that the sender encoded, as
   Outlook does with long or non-ASCII names, were shown and forwarded
   undecoded for mail whose text was not downloaded, such as
