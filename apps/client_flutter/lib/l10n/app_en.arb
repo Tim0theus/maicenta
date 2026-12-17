@@ -415,6 +415,7 @@
   "readingSafeHtmlContentBlocked": "Safe HTML view · Scripts and external content are blocked",
   "readingLoadImages": "Load images",
   "readingReloadContent": "Reload content",
+  "readingMessageWithoutText": "This message has no text.",
   "readingOnlyRemoteImages": "This message contains no text that can be displayed locally. It may consist only of external images.",
   "readingNoLocalText": "No displayable text is stored locally for this message. The content can be reloaded from the mail server.",
   "readingLoadingContent": "Loading the content from the mail server…",
