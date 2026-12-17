@@ -16,11 +16,11 @@ use std::{
 
 use maicenta_application::{
     ApplicationError, DavConflict, DavItemKind, DavStore, DeletedMessages, EmptiedMailbox,
-    LocalDraftMetadata, LocalDraftStore, MailAccountStore, MailStore, MailSyncStore,
-    OfflineAttachment, OfflineBacklog, PaneWidths, PendingDraftAction, PendingDraftOperation,
-    PendingMailMutation, PendingMailboxPurge, PendingMessageDeletion, RemoteMailboxSyncState,
-    RemoteMessageIdentity, RemoteMessageMetadata, SearchOrder, SearchQuery, SecretStore,
-    WorkspaceStore,
+    HeaderOnlyFolder, LocalDraftMetadata, LocalDraftStore, MailAccountStore, MailStore,
+    MailSyncStore, OfflineAttachment, OfflineBacklog, PaneWidths, PendingDraftAction,
+    PendingDraftOperation, PendingMailMutation, PendingMailboxPurge, PendingMessageDeletion,
+    RemoteMailboxSyncState, RemoteMessageIdentity, RemoteMessageMetadata, RemoteUids, SearchOrder,
+    SearchQuery, SecretStore, WorkspaceStore, search_words,
 };
 use maicenta_domain::{
     AccountId, AttachmentId, CalendarEvent, CollectionId, CollectionKind, Contact, ContactEmail,
@@ -1710,6 +1710,165 @@ impl MailSyncStore for SqliteMailStore {
         Ok(OfflineBacklog {
             items,
             remaining: usize::try_from(remaining).unwrap_or_default(),
+        })
+    }
+
+    fn attachments_named_like(
+        &self,
+        fragment: &str,
+    ) -> Result<Vec<MessageAttachment>, ApplicationError> {
+        let connection = self.connection()?;
+        let mut statement = connection
+            .prepare(
+                "SELECT id, message_id, file_name, content_type, size_bytes, object_key,
+                        remote_section, transfer_encoding
+                 FROM message_attachments
+                 WHERE instr(file_name, ?1) > 0
+                 ORDER BY id",
+            )
+            .map_err(storage_error)?;
+        let rows = statement
+            .query_map([fragment], raw_attachment)
+            .map_err(storage_error)?;
+        rows.map(|row| row.map_err(storage_error).and_then(attachment_from_raw))
+            .collect()
+    }
+
+    fn rename_attachment(
+        &mut self,
+        attachment_id: &AttachmentId,
+        file_name: &str,
+    ) -> Result<(), ApplicationError> {
+        self.connection()?
+            .execute(
+                "UPDATE message_attachments SET file_name = ?2 WHERE id = ?1",
+                params![attachment_id.as_str(), file_name],
+            )
+            .map_err(storage_error)?;
+        Ok(())
+    }
+
+    fn header_only_folders(
+        &self,
+        account_id: &AccountId,
+    ) -> Result<Vec<HeaderOnlyFolder>, ApplicationError> {
+        let connection = self.connection()?;
+        let mut statement = connection
+            .prepare(
+                "SELECT m.mailbox_id, r.remote_mailbox, r.uid_validity
+                 FROM remote_messages r
+                 JOIN messages m ON m.id = r.message_id
+                 WHERE r.account_id = ?1
+                   AND r.body_requested = 0
+                   AND r.remote_uid IS NOT NULL
+                 GROUP BY m.mailbox_id, r.remote_mailbox, r.uid_validity
+                 ORDER BY MAX(m.received_at_ms) DESC",
+            )
+            .map_err(storage_error)?;
+        let rows = statement
+            .query_map([account_id.as_str()], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, u32>(2)?,
+                ))
+            })
+            .map_err(storage_error)?;
+        rows.map(|row| {
+            let (mailbox_id, remote_mailbox, uid_validity) = row.map_err(storage_error)?;
+            Ok(HeaderOnlyFolder {
+                mailbox_id: MailboxId::parse(mailbox_id).map_err(invalid_data)?,
+                remote_mailbox,
+                uid_validity,
+            })
+        })
+        .collect()
+    }
+
+    fn header_only_messages(
+        &self,
+        account_id: &AccountId,
+        found: &[RemoteUids],
+        limit: usize,
+    ) -> Result<OfflineBacklog<RemoteMessageMetadata>, ApplicationError> {
+        // Same rules as the offline backlog: a message with a local change
+        // on its way keeps its old server identity until it is applied.
+        const MATCHES: &str = "SELECT m.received_at_ms, r.message_id, r.account_id,
+                    r.remote_mailbox, r.uid_validity, r.remote_uid, r.remote_id,
+                    r.catalog_complete, r.body_requested, r.body_complete
+             FROM remote_messages r
+             JOIN messages m ON m.id = r.message_id
+             WHERE r.account_id = ?1
+               AND r.remote_mailbox = ?2
+               AND r.uid_validity = ?3
+               AND r.body_requested = 0
+               AND r.remote_uid IN (SELECT value FROM json_each(?4))
+               AND NOT EXISTS (
+                   SELECT 1 FROM pending_mail_mutations p
+                   WHERE p.message_id = r.message_id
+               )";
+        let connection = self.connection()?;
+        let mut statement = connection.prepare(MATCHES).map_err(storage_error)?;
+        let mut matches = Vec::new();
+        for folder in found {
+            if folder.uids.is_empty() {
+                continue;
+            }
+            let uids = format!(
+                "[{}]",
+                folder
+                    .uids
+                    .iter()
+                    .map(u32::to_string)
+                    .collect::<Vec<_>>()
+                    .join(",")
+            );
+            let rows = statement
+                .query_map(
+                    params![
+                        account_id.as_str(),
+                        folder.remote_mailbox,
+                        folder.uid_validity,
+                        uids
+                    ],
+                    |row| {
+                        let received: i64 = row.get(0)?;
+                        Ok((
+                            received,
+                            RawRemoteMetadata {
+                                message_id: row.get(1)?,
+                                account_id: row.get(2)?,
+                                remote_mailbox: row.get(3)?,
+                                uid_validity: row.get(4)?,
+                                remote_uid: row.get(5)?,
+                                provider_id: row.get(6)?,
+                                catalog_complete: row.get(7)?,
+                                body_requested: row.get(8)?,
+                                body_complete: row.get(9)?,
+                            },
+                        ))
+                    },
+                )
+                .map_err(storage_error)?;
+            for row in rows {
+                let (received, raw) = row.map_err(storage_error)?;
+                matches.push((received, raw.into_domain()?));
+            }
+        }
+        matches.sort_by(|left, right| {
+            right
+                .0
+                .cmp(&left.0)
+                .then_with(|| left.1.message_id.as_str().cmp(right.1.message_id.as_str()))
+        });
+        let remaining = matches.len();
+        Ok(OfflineBacklog {
+            items: matches
+                .into_iter()
+                .take(limit)
+                .map(|(_, metadata)| metadata)
+                .collect(),
+            remaining,
         })
     }
 
@@ -6536,7 +6695,7 @@ impl SearchPlan {
             sql: String::new(),
             parameters: Vec::new(),
         };
-        let words = search_tokens(&query.text);
+        let words = search_words(&query.text);
         let mut matches = Vec::new();
         if !words.is_empty() {
             let columns = if include_content {
@@ -6675,15 +6834,6 @@ impl SearchPlan {
     }
 }
 
-/// The words of a search as the full-text index splits them.
-fn search_tokens(text: &str) -> Vec<String> {
-    text.split(|character: char| !character.is_alphanumeric())
-        .filter(|token| !token.is_empty())
-        .take(16)
-        .map(|token| token.chars().take(64).collect::<String>())
-        .collect()
-}
-
 /// All `words`, each also as the start of a longer word.
 fn search_terms(words: &[String]) -> String {
     words
@@ -6696,7 +6846,7 @@ fn search_terms(words: &[String]) -> String {
 /// A full-text match of `value` in `columns`: as one phrase when `exact`,
 /// such as an address, otherwise word by word.
 fn column_match(columns: &str, value: &str, exact: bool) -> Option<String> {
-    let words = search_tokens(value);
+    let words = search_words(value);
     if words.is_empty() {
         return None;
     }
@@ -7063,10 +7213,10 @@ mod tests {
     };
 
     use maicenta_application::{
-        ApplicationError, DavStore, LocalDraftMetadata, LocalDraftStore, MailAccountStore,
-        MailStore, MailSyncStore, PaneWidths, PendingDraftAction, PendingMailboxPurge,
-        PendingMessageDeletion, RemoteMailboxSyncState, RemoteMessageIdentity,
-        RemoteMessageMetadata, SearchOrder, SearchQuery, SecretStore, WorkspaceStore,
+        ApplicationError, DavStore, HeaderOnlyFolder, LocalDraftMetadata, LocalDraftStore,
+        MailAccountStore, MailStore, MailSyncStore, PaneWidths, PendingDraftAction,
+        PendingMailboxPurge, PendingMessageDeletion, RemoteMailboxSyncState, RemoteMessageIdentity,
+        RemoteMessageMetadata, RemoteUids, SearchOrder, SearchQuery, SecretStore, WorkspaceStore,
     };
     use maicenta_domain::{
         AccountId, AttachmentId, CalendarEvent, CollectionId, CollectionKind, Contact,
@@ -8989,6 +9139,58 @@ mod tests {
             .expect("backlog");
         assert_eq!(backlog.remaining, 2);
         assert_eq!(backlog.items[0].message_id, middle);
+    }
+
+    #[test]
+    fn picks_the_server_hits_whose_text_is_not_stored_yet() {
+        let mut store = SqliteMailStore::open_in_memory().expect("profile");
+        store
+            .save_mailboxes(std::slice::from_ref(&mailbox()))
+            .expect("mailbox");
+        let account = AccountId::parse("personal").expect("account id");
+        assert_eq!(store.header_only_folders(&account).expect("folders"), []);
+        save_header_only(&mut store, "message-old", 1, 1_000, &[]);
+        let newest = save_header_only(&mut store, "message-newest", 3, 3_000, &[]);
+        let middle = save_header_only(&mut store, "message-middle", 2, 2_000, &[]);
+        store
+            .mark_bodies_requested(std::slice::from_ref(&middle))
+            .expect("text requested");
+
+        let folders = store.header_only_folders(&account).expect("folders");
+        assert_eq!(
+            folders,
+            vec![HeaderOnlyFolder {
+                mailbox_id: mailbox().id,
+                remote_mailbox: "Posteingang".into(),
+                uid_validity: 42,
+            }]
+        );
+
+        let found = |uid_validity, uids: &[u32]| RemoteUids {
+            remote_mailbox: "Posteingang".into(),
+            uid_validity,
+            uids: uids.to_vec(),
+        };
+        let matches = store
+            .header_only_messages(&account, &[found(42, &[1, 2, 3, 99])], 1)
+            .expect("matches");
+        assert_eq!(matches.remaining, 2, "the text of uid 2 is already stored");
+        assert_eq!(
+            matches
+                .items
+                .iter()
+                .map(|item| item.message_id.clone())
+                .collect::<Vec<_>>(),
+            vec![newest]
+        );
+        assert_eq!(
+            store
+                .header_only_messages(&account, &[found(7, &[1, 3])], 10)
+                .expect("other generation")
+                .remaining,
+            0,
+            "a changed UIDVALIDITY names other messages"
+        );
     }
 
     #[test]

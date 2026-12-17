@@ -61,6 +61,13 @@ impl SearchQuery {
             && self.until_ms.is_none()
     }
 
+    /// The searched words as the full-text index splits them: runs of
+    /// letters and digits, so `Mittelstr.` searches for `Mittelstr`.
+    #[must_use]
+    pub fn words(&self) -> Vec<String> {
+        search_words(&self.text)
+    }
+
     /// Applies `token` if it is a filter, such as `von:anna`.
     fn apply_filter(&mut self, token: &str, offset_ms: i64) -> bool {
         let Some((name, value)) = token.split_once(':') else {
@@ -96,6 +103,17 @@ impl SearchQuery {
         }
         true
     }
+}
+
+/// The words of `text` as the full-text index splits them, at most 16 of
+/// at most 64 characters each.
+#[must_use]
+pub fn search_words(text: &str) -> Vec<String> {
+    text.split(|character: char| !character.is_alphanumeric())
+        .filter(|token| !token.is_empty())
+        .take(16)
+        .map(|token| token.chars().take(64).collect::<String>())
+        .collect()
 }
 
 /// Splits at spaces outside quotes, so `von:"Anna Schmidt"` stays one token.
@@ -166,7 +184,7 @@ const fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{DAY_MS, SearchQuery, calendar_day};
+    use super::{DAY_MS, SearchQuery, calendar_day, search_words};
 
     #[test]
     fn splits_words_and_filters() {
@@ -206,6 +224,19 @@ mod tests {
             SearchQuery::parse("anhang:vielleicht", 0).text,
             "anhang:vielleicht"
         );
+    }
+
+    #[test]
+    fn splits_words_like_the_index() {
+        assert_eq!(
+            SearchQuery::parse("telekom Mittelstr. 19", 0).words(),
+            ["telekom", "Mittelstr", "19"]
+        );
+        assert_eq!(
+            search_words("Müller-Lüdenscheidt"),
+            ["Müller", "Lüdenscheidt"]
+        );
+        assert_eq!(search_words(" .,; "), Vec::<String>::new());
     }
 
     #[test]

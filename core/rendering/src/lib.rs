@@ -3,6 +3,7 @@
 use std::{
     borrow::Cow,
     collections::{HashMap, HashSet},
+    fmt::Write as _,
     panic::{AssertUnwindSafe, catch_unwind},
     sync::Arc,
     sync::atomic::{AtomicUsize, Ordering},
@@ -303,6 +304,198 @@ fn valid_mime_token(value: &str) -> bool {
         })
 }
 
+/// The file name a MIME part declares in its parameters, as an IMAP server
+/// lists them in a BODYSTRUCTURE: still encoded, either as RFC 2047 encoded
+/// words such as `=?utf-8?B?…?=` or as RFC 2231 values such as
+/// `filename*0*=utf-8''…` split into numbered pieces. The disposition's
+/// `filename` wins over the content type's `name`.
+#[must_use]
+pub fn decode_attachment_name(
+    content_type_parameters: &[(&str, &str)],
+    disposition: Option<(&str, &[(&str, &str)])>,
+) -> Option<String> {
+    let mut header = String::from("Content-Type: application/octet-stream");
+    append_mime_parameters(&mut header, content_type_parameters);
+    if let Some((kind, parameters)) = disposition {
+        header.push_str("\r\nContent-Disposition: ");
+        header.push_str(if valid_mime_token(kind) {
+            kind
+        } else {
+            "attachment"
+        });
+        append_mime_parameters(&mut header, parameters);
+    }
+    header.push_str("\r\n\r\n");
+    let message = MessageParser::default().parse(header.as_bytes())?;
+    let name = message.parts.first()?.attachment_name()?;
+    let name = name.trim();
+    (!name.is_empty()).then(|| name.to_owned())
+}
+
+/// Appends `parameters` to a header line: as tokens where they are, so
+/// RFC 2231 values stay recognizable, and quoted otherwise.
+fn append_mime_parameters(header: &mut String, parameters: &[(&str, &str)]) {
+    for (name, value) in parameters {
+        if !valid_mime_parameter_name(name) {
+            continue;
+        }
+        let value = join_encoded_words(
+            &value
+                .chars()
+                .map(|character| {
+                    if character.is_control() {
+                        ' '
+                    } else {
+                        character
+                    }
+                })
+                .collect::<String>(),
+        );
+        header.push_str("; ");
+        header.push_str(name);
+        header.push('=');
+        if !value.is_empty() && value.bytes().all(mime_token_byte) {
+            header.push_str(&value);
+        } else {
+            header.push('"');
+            header.push_str(&value.replace('\\', "\\\\").replace('"', "\\\""));
+            header.push('"');
+        }
+    }
+}
+
+/// Drops the white space between adjacent encoded words, which RFC 2047
+/// says is not part of the text; inside a quoted value it would be kept.
+fn join_encoded_words(value: &str) -> String {
+    let mut joined = String::with_capacity(value.len());
+    let mut rest = value;
+    while let Some(end) = rest.find("?=") {
+        let (word, after) = rest.split_at(end + 2);
+        joined.push_str(word);
+        let trimmed = after.trim_start_matches([' ', '\t']);
+        rest = if trimmed.len() < after.len() && trimmed.starts_with("=?") {
+            trimmed
+        } else {
+            after
+        };
+    }
+    joined.push_str(rest);
+    joined
+}
+
+fn valid_mime_parameter_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'*'))
+}
+
+/// A byte allowed in a MIME token (RFC 2045), so the value needs no quotes.
+fn mime_token_byte(byte: u8) -> bool {
+    byte.is_ascii_graphic()
+        && !matches!(
+            byte,
+            b'(' | b')'
+                | b'<'
+                | b'>'
+                | b'@'
+                | b','
+                | b';'
+                | b':'
+                | b'\\'
+                | b'"'
+                | b'/'
+                | b'['
+                | b']'
+                | b'?'
+                | b'='
+        )
+}
+
+/// Repairs a file name that was stored before encoded names were decoded:
+/// the sanitizer had turned the `?` of its encoded words into `_`, which
+/// left names such as `=_utf-8_B_UmVjaG51bmcucGRm_=`, and cut long ones off.
+/// Returns the decoded, portable name, with the extension of `content_type`
+/// when the cut took it, or `None` when `name` holds no such word.
+#[must_use]
+pub fn repair_undecoded_file_name(name: &str, content_type: &str) -> Option<String> {
+    let restored = restore_encoded_words(name)?;
+    let decoded = decode_attachment_name(&[("name", &restored)], None)?;
+    if decoded == restored {
+        return None;
+    }
+    let mut repaired = safe_attachment_file_name(Some(&decoded), 1, content_type);
+    if let Some(extension) = file_extension(content_type) {
+        let suffix = format!(".{extension}");
+        let has_extension = repaired.rsplit_once('.').is_some_and(|(stem, found)| {
+            !stem.is_empty() && found.len() <= 5 && !found.contains(' ')
+        });
+        if !has_extension {
+            repaired.push_str(&suffix);
+        }
+    }
+    Some(repaired)
+}
+
+/// Turns each `=_charset_B_payload_=` back into `=?charset?B?payload?=`.
+fn restore_encoded_words(name: &str) -> Option<String> {
+    let mut restored = String::with_capacity(name.len());
+    let mut rest = name;
+    let mut found = false;
+    while let Some(start) = rest.find("=_") {
+        restored.push_str(&rest[..start]);
+        let word = &rest[start + 2..];
+        let Some((charset, after_charset)) = word.split_once('_') else {
+            break;
+        };
+        let mut encoding = after_charset.chars();
+        let valid_charset = !charset.is_empty()
+            && charset
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'*'));
+        let (Some(kind @ ('B' | 'b' | 'Q' | 'q')), Some('_')) = (encoding.next(), encoding.next())
+        else {
+            restored.push_str("=_");
+            rest = word;
+            continue;
+        };
+        if !valid_charset {
+            restored.push_str("=_");
+            rest = word;
+            continue;
+        }
+        let payload = &after_charset[2..];
+        // The word ends at `_=` that is not a quoted-printable `=XX`.
+        let end = payload.match_indices("_=").map(|(index, _)| index).find(|index| {
+            let following = &payload[index + 2..];
+            let mut hex = following.chars().take(2);
+            !matches!(
+                (hex.next(), hex.next()),
+                (Some(first), Some(second)) if first.is_ascii_hexdigit() && second.is_ascii_hexdigit()
+            ) || !matches!(kind, 'Q' | 'q')
+        });
+        let Some(end) = end else {
+            // Cut off when it was stored: decode what is complete.
+            let complete = if matches!(kind, 'B' | 'b') {
+                &payload[..payload.len() - payload.len() % 4]
+            } else {
+                payload.trim_end_matches('=')
+            };
+            if !complete.is_empty() {
+                let _ = write!(restored, "=?{charset}?{kind}?{complete}?=");
+                found = true;
+            }
+            rest = "";
+            break;
+        };
+        let _ = write!(restored, "=?{charset}?{kind}?{}?=", &payload[..end]);
+        rest = &payload[end + 2..];
+        found = true;
+    }
+    restored.push_str(rest);
+    found.then_some(restored)
+}
+
 /// Converts sender-controlled MIME names into a portable display/save name.
 #[must_use]
 pub fn safe_attachment_file_name(
@@ -334,7 +527,13 @@ pub fn safe_attachment_file_name(
         return sanitized.to_owned();
     }
 
-    let extension = match content_type {
+    let extension = file_extension(content_type).unwrap_or("bin");
+    format!("attachment-{position}.{extension}")
+}
+
+/// The usual file extension of a content type, where there is one.
+fn file_extension(content_type: &str) -> Option<&'static str> {
+    Some(match content_type {
         "application/pdf" => "pdf",
         "message/rfc822" => "eml",
         "text/calendar" => "ics",
@@ -346,9 +545,8 @@ pub fn safe_attachment_file_name(
         "image/png" => "png",
         "image/webp" => "webp",
         "application/zip" => "zip",
-        _ => "bin",
-    };
-    format!("attachment-{position}.{extension}")
+        _ => return None,
+    })
 }
 
 /// Sanitizes HTML created by the local rich-text composer before it is stored
@@ -697,6 +895,7 @@ mod tests {
         has_safe_raster_dimensions, sanitize_composed_html, sanitize_composed_html_showing_images,
         sanitize_composed_html_with_images, without_panics,
     };
+    use super::{decode_attachment_name, repair_undecoded_file_name};
 
     #[test]
     fn a_soft_line_break_right_before_the_boundary_still_renders() {
@@ -1011,6 +1210,83 @@ iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAA
         assert_eq!(
             decode_attachment_part(b"abcd", "x-custom", 10),
             Err(AttachmentDecodeError::UnsupportedEncoding)
+        );
+    }
+
+    #[test]
+    fn decodes_encoded_file_names_of_a_bodystructure() {
+        assert_eq!(
+            decode_attachment_name(
+                &[("name", "=?utf-8?B?UmVjaG51bmcgTcO8bGxlci5wZGY=?=")],
+                None
+            )
+            .as_deref(),
+            Some("Rechnung Müller.pdf")
+        );
+        // Outlook splits long names into several words.
+        assert_eq!(
+            decode_attachment_name(
+                &[],
+                Some((
+                    "attachment",
+                    &[(
+                        "filename",
+                        "=?utf-8?B?TGFuZHdlaHJzdHJhw59lIFs=?= =?utf-8?Q?6].pdf?="
+                    )]
+                ))
+            )
+            .as_deref(),
+            Some("Landwehrstraße [6].pdf")
+        );
+        // RFC 2231, in pieces.
+        assert_eq!(
+            decode_attachment_name(
+                &[("name", "fallback.pdf")],
+                Some((
+                    "attachment",
+                    &[
+                        ("filename*0*", "utf-8''Gr%C3%BC%C3%9Fe%20"),
+                        ("filename*1*", "aus%20Augsburg.pdf"),
+                    ]
+                ))
+            )
+            .as_deref(),
+            Some("Grüße aus Augsburg.pdf")
+        );
+        assert_eq!(
+            decode_attachment_name(&[("name", "plain \"quoted\".pdf")], None).as_deref(),
+            Some("plain \"quoted\".pdf")
+        );
+        assert_eq!(decode_attachment_name(&[("charset", "utf-8")], None), None);
+    }
+
+    #[test]
+    fn repairs_names_stored_before_they_were_decoded() {
+        assert_eq!(
+            repair_undecoded_file_name(
+                "=_utf-8_B_TGFuZHdlaHJzdHJhw59lIFs=_= =_utf-8_Q_6].pdf_=",
+                "application/pdf"
+            )
+            .as_deref(),
+            Some("Landwehrstraße [6].pdf")
+        );
+        assert_eq!(
+            repair_undecoded_file_name("=_utf-8_Q_Gr=C3=BC=C3=9Fe_=", "text/plain").as_deref(),
+            Some("Grüße.txt")
+        );
+        // Cut off at 180 characters: the extension comes from the type.
+        assert_eq!(
+            repair_undecoded_file_name("=_utf-8_B_TGFuZHdlaHJzdHJhw59lIFs", "application/pdf")
+                .as_deref(),
+            Some("Landwehrstraße.pdf")
+        );
+        assert_eq!(
+            repair_undecoded_file_name("Rechnung_=_2025.pdf", "application/pdf"),
+            None
+        );
+        assert_eq!(
+            repair_undecoded_file_name("2026106-1 Rechnung.pdf", "application/pdf"),
+            None
         );
     }
 }
