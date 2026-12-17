@@ -48,7 +48,7 @@ use maicenta_mail_connector::{
 };
 use maicenta_rendering::{
     MessageRenderer, RenderPolicy, RenderedMessage, decode_attachment_part,
-    safe_attachment_file_name, sanitize_composed_html_showing_images,
+    repair_undecoded_file_name, safe_attachment_file_name, sanitize_composed_html_showing_images,
     sanitize_composed_html_with_images,
 };
 use maicenta_storage::SqliteMailStore;
@@ -1024,6 +1024,8 @@ pub fn open_workspace(database_path: String) -> Result<WorkspaceSnapshot, String
     let database_path = PathBuf::from(database_path);
     let mut store = open_profile_store(&database_path)?;
     migrate_legacy_credentials(&mut store)?;
+    // Best effort: a name that cannot be repaired stays as it was.
+    let _ = repair_attachment_names(&mut store);
     profile_vault(&database_path)?
         .migrate_plaintext_objects(&profile_object_root(&database_path))
         .map_err(|error| error.to_string())?;
@@ -1037,6 +1039,27 @@ pub fn open_workspace(database_path: String) -> Result<WorkspaceSnapshot, String
     }
 
     load_snapshot(&store)
+}
+
+/// Decodes attachment names stored before the encoded names of a
+/// BODYSTRUCTURE were decoded, such as `=_utf-8_B_…_=` ending in `.pdf_=`,
+/// so they open with the right app again and are forwarded intact.
+fn repair_attachment_names(store: &mut impl MailSyncStore) -> Result<usize, String> {
+    let mut repaired = 0;
+    for attachment in store
+        .attachments_named_like("=_")
+        .map_err(|error| error.to_string())?
+    {
+        if let Some(file_name) =
+            repair_undecoded_file_name(&attachment.file_name, &attachment.content_type)
+        {
+            store
+                .rename_attachment(&attachment.id, &file_name)
+                .map_err(|error| error.to_string())?;
+            repaired += 1;
+        }
+    }
+    Ok(repaired)
 }
 
 /// Searches mail metadata or the broader locally cached content inside the
@@ -7828,13 +7851,23 @@ aW5jb21pbmcgYnl0ZXM=
             uid: 10,
             flags: Vec::new(),
             renderable_message: b"From: Anna <anna@example.org>\r\nSubject: Selective attachment\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nBody only\r\n".to_vec(),
-            attachments: vec![RemoteAttachmentPart {
-                section: "2".into(),
-                file_name: "../../server.pdf".into(),
-                content_type: "application/pdf".into(),
-                decoded_size_hint: 321,
-                transfer_encoding: "base64".into(),
-            }],
+            attachments: vec![
+                RemoteAttachmentPart {
+                    section: "2".into(),
+                    file_name: "../../server.pdf".into(),
+                    content_type: "application/pdf".into(),
+                    decoded_size_hint: 321,
+                    transfer_encoding: "base64".into(),
+                },
+                // As names were stored before their encoding was decoded.
+                RemoteAttachmentPart {
+                    section: "3".into(),
+                    file_name: "=?utf-8?B?TGFuZHdlaHJzdHJhw59lIFs=?= =?utf-8?Q?6].pdf?=".into(),
+                    content_type: "application/pdf".into(),
+                    decoded_size_hint: 654,
+                    transfer_encoding: "base64".into(),
+                },
+            ],
             catalog_complete: true,
             body_requested: true,
             body_complete: true,
@@ -7870,12 +7903,21 @@ aW5jb21pbmcgYnl0ZXM=
 
         assert!(warnings.is_empty());
         let snapshot = open_workspace(database_path).expect("reload workspace");
-        let attachment = &snapshot
+        let attachments = &snapshot
             .messages
             .iter()
             .find(|message| message.id == message_id.as_str())
             .expect("cached message")
-            .attachments[0];
+            .attachments;
+        let attachment = attachments
+            .iter()
+            .find(|attachment| attachment.size_bytes == 321)
+            .expect("server attachment");
+        let repaired = attachments
+            .iter()
+            .find(|attachment| attachment.size_bytes == 654)
+            .expect("encoded attachment");
+        assert_eq!(repaired.file_name, "Landwehrstraße [6].pdf");
         assert_eq!(attachment.file_name, "server.pdf");
         assert_eq!(attachment.size_bytes, 321);
         assert!(!attachment.available_locally);

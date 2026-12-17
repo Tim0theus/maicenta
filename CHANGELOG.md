@@ -48,6 +48,14 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- **Attachments keep their names.** Names that the sender encoded, as
+  Outlook does with long or non-ASCII names, were shown and forwarded
+  undecoded for mail whose text was not downloaded, such as
+  `=_utf-8_B_…pdf_=`, so a PDF no longer opened as a PDF. They are now
+  decoded, and names stored that way are repaired when the profile opens.
+- **Many attachments wrap onto further rows.** The compose window lists
+  attachments in rows instead of one line that ran past the window's edge;
+  very long names are shortened and shown whole in their tooltip.
 - **A mail without text says so.** A mail that has only a subject was shown
   with "kein darstellbarer Text lokal gespeichert" and fetched again on every
   click on "Inhalt erneut laden", without a visible result. Once its complete

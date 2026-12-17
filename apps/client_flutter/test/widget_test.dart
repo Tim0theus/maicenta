@@ -4123,6 +4123,53 @@ void main() {
     expect(find.byKey(const Key('compose-file-drop-overlay')), findsNothing);
   });
 
+  testWidgets('wraps many attachments onto further rows', (tester) async {
+    tester.view.physicalSize = const Size(1100, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaicentaApp());
+    await tester.tap(find.byKey(const Key('new-item-button')));
+    await tester.pumpAndSettle();
+
+    final target = tester.widget<DropTarget>(
+      find.byKey(const Key('compose-file-drop-target')),
+    );
+    target.onDragDone?.call(
+      DropDoneDetails(
+        files: [
+          for (var index = 0; index < 10; index++)
+            DropItemFile.fromData(
+              Uint8List(42),
+              path: '/tmp/Rechnung-$index.pdf',
+              name: index == 3
+                  ? 'Ein sehr langer Dateiname, der allein schon breiter wäre '
+                        'als die halbe Zeile des Fensters und deshalb gekürzt '
+                        'wird.pdf'
+                  : 'Rechnung-$index.pdf',
+            ),
+        ],
+        localPosition: Offset.zero,
+        globalPosition: Offset.zero,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pumpAndSettle();
+
+    final area = tester.getRect(
+      find.byKey(const Key('classic-compose-attachments')),
+    );
+    final first = tester.getRect(find.byKey(const Key('compose-attachment-0')));
+    final last = tester.getRect(find.byKey(const Key('compose-attachment-9')));
+    expect(last.top, greaterThan(first.bottom), reason: 'a further row');
+    for (var index = 0; index < 10; index++) {
+      final tile = tester.getRect(find.byKey(Key('compose-attachment-$index')));
+      expect(tile.right, lessThanOrEqualTo(area.right), reason: 'tile $index');
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('saves a compose window directly as a local draft', (
     tester,
   ) async {
