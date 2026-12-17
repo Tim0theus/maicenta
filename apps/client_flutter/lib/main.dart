@@ -520,7 +520,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   void selectSearchScope(SearchScope scope) {
     if (scope == searchScope) return;
     setState(() => searchScope = scope);
-    if (query.trim().isNotEmpty) {
+    if (query.trim().isNotEmpty && !typedSearchPending) {
       searchWorkspace(query);
     }
   }
@@ -786,7 +786,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       openedMessageId = null;
     });
     // A search of the current folder or mailbox follows to the new one.
-    if (query.trim().isNotEmpty && searchScope != SearchScope.allMailboxes) {
+    if (query.trim().isNotEmpty &&
+        searchScope != SearchScope.allMailboxes &&
+        !typedSearchPending) {
       searchWorkspace(query);
     }
     unawaited(loadLargestMessages());
@@ -820,6 +822,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         // Filters need the index; its results follow in a moment.
         candidates = const [];
       } else if (searchResults == null) {
+        // Until the index answers, a quick look at what the list shows;
+        // the text of every mail is left to the index.
         candidates = messages.where(
           (message) =>
               message.sender.toLowerCase().contains(normalized) ||
@@ -829,7 +833,6 @@ class _WorkspaceShellState extends State<WorkspaceShell>
               message.draftCc.toLowerCase().contains(normalized) ||
               message.draftBcc.toLowerCase().contains(normalized) ||
               message.preview.toLowerCase().contains(normalized) ||
-              message.plainText.toLowerCase().contains(normalized) ||
               message.attachments.any(
                 (attachment) =>
                     attachment.fileName.toLowerCase().contains(normalized),
@@ -937,7 +940,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     setState(() {
       query = value;
       selectedMessage = 0;
-      profileSearchResults = null;
+      // The previous results stay until the new ones are in, so the list
+      // does not fall back to scanning every mail in between.
+      if (normalized.isEmpty) profileSearchResults = null;
       searchInProgress = normalized.isNotEmpty;
       if (stopsServerSearch) {
         serverSearchKey = null;
@@ -947,7 +952,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       }
     });
     if (normalized.isEmpty) return;
-    searchDebounce = Timer(const Duration(milliseconds: 250), () async {
+    unawaited(() async {
       final shown = await runProfileSearch(normalized, generation);
       if (!shown || !searchServer || !mounted) return;
       serverSearchTimer?.cancel();
@@ -955,8 +960,30 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         const Duration(milliseconds: 700),
         () => unawaited(searchServers(normalized)),
       );
+    }());
+  }
+
+  /// How long typing in the search field pauses before the search runs.
+  static const searchTypingPause = Duration(milliseconds: 400);
+
+  /// Searches for what is typed in the search field once typing pauses for
+  /// [searchTypingPause], so not every keystroke searches the text of every
+  /// mail. Until then the current results stay; clearing the field shows
+  /// all mail at once.
+  void searchAsTyped(String value) {
+    searchDebounce?.cancel();
+    if (value.trim().isEmpty) {
+      searchWorkspace(value);
+      return;
+    }
+    if (!searchInProgress) setState(() => searchInProgress = true);
+    searchDebounce = Timer(searchTypingPause, () {
+      if (mounted) searchWorkspace(value);
     });
   }
+
+  /// Whether typed words still wait for [searchTypingPause].
+  bool get typedSearchPending => searchDebounce?.isActive ?? false;
 
   /// Runs the profile search and shows its results; `false` when it failed
   /// or a newer search replaced it. With [keepSelection] the selected mail
@@ -988,7 +1015,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       return true;
     } on Object catch (error) {
       if (!mounted || generation != searchGeneration) return false;
-      setState(() => searchInProgress = false);
+      setState(() {
+        searchInProgress = false;
+        profileSearchResults = null;
+      });
       showNotice(
         context.l10n.shellSearchFailed('$error'),
         tone: NoticeTone.warning,
@@ -1035,8 +1065,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       serverSearchShown = false;
       serverSearchRemaining = outcome.remaining;
     });
-    if (outcome.downloaded > 0 && query.trim() == normalized) {
-      searchDebounce?.cancel();
+    if (outcome.downloaded > 0 &&
+        query.trim() == normalized &&
+        !typedSearchPending) {
       await runProfileSearch(
         normalized,
         ++searchGeneration,
@@ -1538,7 +1569,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         searchSort = value;
         selectedMessage = 0;
       });
-      if (newestFirstChanged) {
+      if (newestFirstChanged && !typedSearchPending) {
         // The order does not change what the servers find.
         searchWorkspace(query, searchServer: false);
       }
@@ -4091,7 +4122,6 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   }
 
   void replaceWorkspace(WorkspaceDataSnapshot snapshot) {
-    searchDebounce?.cancel();
     searchGeneration += 1;
     final previouslySelectedId = selectedMail?.id;
     final previouslySelectedFolder = selectedFolder;
@@ -4167,7 +4197,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     }
     if (selectedFolder != previouslySelectedFolder) restartIdleWatcher();
     unawaited(loadLargestMessages());
-    if (activeQuery.trim().isNotEmpty) {
+    // Words still being typed are searched once typing pauses.
+    if (activeQuery.trim().isNotEmpty && !typedSearchPending) {
       // A refresh keeps the server search of the same words.
       searchWorkspace(activeQuery, searchServer: false);
     }
@@ -4831,7 +4862,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
               onSelected: (id) => unawaited(selectSpace(id)),
               onManage: () => unawaited(manageSpaces()),
             ),
-            onSearch: searchWorkspace,
+            onSearch: searchAsTyped,
+            onSearchSubmitted: searchWorkspace,
             searchController: searchController,
             onAdvancedSearch: () => unawaited(openAdvancedSearch()),
             searching: searchInProgress,
@@ -6792,6 +6824,7 @@ class AppTitleBar extends StatelessWidget {
     this.moduleLabel,
     this.spaceSwitcher,
     required this.onSearch,
+    this.onSearchSubmitted,
     this.searchController,
     this.onAdvancedSearch,
     required this.searching,
@@ -6812,6 +6845,9 @@ class AppTitleBar extends StatelessWidget {
   /// Switcher for the active space, shown after the module name.
   final Widget? spaceSwitcher;
   final ValueChanged<String> onSearch;
+
+  /// Searches at once when Enter is pressed in the search field.
+  final ValueChanged<String>? onSearchSubmitted;
   final TextEditingController? searchController;
 
   /// Opens the advanced search; without it the button is hidden.
@@ -6925,6 +6961,7 @@ class AppTitleBar extends StatelessWidget {
                             key: const Key('global-search'),
                             controller: searchController,
                             onChanged: onSearch,
+                            onSubmitted: onSearchSubmitted,
                             style: const TextStyle(fontSize: 12),
                             decoration: InputDecoration(
                               hintText: l10n.mailSearchHint,
@@ -10460,144 +10497,163 @@ class _ReadingPaneState extends State<ReadingPane> {
       child: Stack(
         children: [
           Positioned.fill(
-            child: SingleChildScrollView(
-              key: const Key('reading-pane-scroll'),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 16, 11),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          current.subject,
-                          style: TextStyle(
-                            fontSize: 19 * zoom,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        const SizedBox(height: 13),
-                        _ReadingMessageHeader(
-                          message: current,
-                          account: widget.account,
-                          onReply: onReply,
-                          onForward: onForward,
-                          onEditDraft: onEditDraft,
-                        ),
-                        MessageAttachments(
-                          message: current,
-                          onSave: onSaveAttachment,
-                          onOpen: widget.onOpenAttachment,
-                        ),
-                        if (widget.loadConversation case final load?)
-                          ConversationPanel(
-                            key: widget.conversationKey,
-                            message: current,
-                            folders: widget.folders,
-                            load: load,
-                            onOpen: widget.onOpenConversationMessage,
-                          ),
-                      ],
-                    ),
-                  ),
-                  const Divider(height: 1),
-                  Container(
-                    color: MaicentaPalette.of(context).chrome,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 5,
-                    ),
-                    constraints: const BoxConstraints(minHeight: 27),
-                    child: Row(
-                      children: [
-                        Icon(
-                          current.draft
-                              ? Icons.edit_note_outlined
-                              : Icons.shield_outlined,
-                          size: 16,
-                          color: MaicentaApp.primaryBlue,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            current.draft
-                                ? current.editableDraft
-                                      ? current.draftSynchronized
-                                            ? l10n.readingImapDraftSynced
-                                            : l10n.readingLocalDraftPending
-                                      : l10n.readingServerDraft
-                                : externalImagesAllowed
-                                ? l10n.readingSafeHtmlImagesLoaded
-                                : blockedRemoteImages
-                                ? l10n.readingSafeHtmlImagesBlocked
-                                : l10n.readingSafeHtmlContentBlocked,
-                            style: const TextStyle(fontSize: 11),
-                          ),
-                        ),
-                        if (canRequestRemoteContent) ...[
-                          const SizedBox(width: 8),
-                          TextButton.icon(
-                            key: const Key('reading-load-external-content'),
-                            onPressed: contentLoading
-                                ? null
-                                : () => showExternalContent(current),
-                            icon: contentLoading
-                                ? const SizedBox.square(
-                                    dimension: 14,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Icon(Icons.image_outlined, size: 16),
-                            label: Text(
-                              blockedRemoteImages || unresolvedImages
-                                  ? l10n.readingLoadImages
-                                  : l10n.readingReloadContent,
-                              style: const TextStyle(fontSize: 11),
+            // Above the scroll view, so that selecting text scrolls along
+            // when the pointer reaches the edge or the wheel turns.
+            child: SelectionArea(
+              child: SingleChildScrollView(
+                key: const Key('reading-pane-scroll'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Only the text of the mail is selectable.
+                    SelectionContainer.disabled(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 16, 16, 11),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  current.subject,
+                                  style: TextStyle(
+                                    fontSize: 19 * zoom,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                const SizedBox(height: 13),
+                                _ReadingMessageHeader(
+                                  message: current,
+                                  account: widget.account,
+                                  onReply: onReply,
+                                  onForward: onForward,
+                                  onEditDraft: onEditDraft,
+                                ),
+                                MessageAttachments(
+                                  message: current,
+                                  onSave: onSaveAttachment,
+                                  onOpen: widget.onOpenAttachment,
+                                ),
+                                if (widget.loadConversation case final load?)
+                                  ConversationPanel(
+                                    key: widget.conversationKey,
+                                    message: current,
+                                    folders: widget.folders,
+                                    load: load,
+                                    onOpen: widget.onOpenConversationMessage,
+                                  ),
+                              ],
                             ),
                           ),
-                        ],
-                        MailBodyAppearanceToggle(
-                          light: lightBody,
-                          onChanged: (light) =>
-                              setState(() => lightBodyChoice = light),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (!hasVisibleText && !externalImagesAllowed)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(22, 18, 28, 0),
-                      child: AnimatedSwitcher(
-                        duration: Motion.of(context, Motion.fast),
-                        child: contentLoading && !blockedRemoteImages
-                            ? ContentLoadingLine(
-                                key: const Key('reading-content-loading'),
-                                label: l10n.readingLoadingContent,
-                              )
-                            : Text(
-                                blockedRemoteImages
-                                    ? l10n.readingOnlyRemoteImages
-                                    : withoutText
-                                    ? l10n.readingMessageWithoutText
-                                    : l10n.readingNoLocalText,
-                                key: Key(
-                                  withoutText && !blockedRemoteImages
-                                      ? 'reading-without-text'
-                                      : 'reading-no-local-text',
+                          const Divider(height: 1),
+                          Container(
+                            color: MaicentaPalette.of(context).chrome,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 5,
+                            ),
+                            constraints: const BoxConstraints(minHeight: 27),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  current.draft
+                                      ? Icons.edit_note_outlined
+                                      : Icons.shield_outlined,
+                                  size: 16,
+                                  color: MaicentaApp.primaryBlue,
                                 ),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: MaicentaPalette.of(context).mutedText,
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    current.draft
+                                        ? current.editableDraft
+                                              ? current.draftSynchronized
+                                                    ? l10n.readingImapDraftSynced
+                                                    : l10n.readingLocalDraftPending
+                                              : l10n.readingServerDraft
+                                        : externalImagesAllowed
+                                        ? l10n.readingSafeHtmlImagesLoaded
+                                        : blockedRemoteImages
+                                        ? l10n.readingSafeHtmlImagesBlocked
+                                        : l10n.readingSafeHtmlContentBlocked,
+                                    style: const TextStyle(fontSize: 11),
+                                  ),
                                 ),
+                                if (canRequestRemoteContent) ...[
+                                  const SizedBox(width: 8),
+                                  TextButton.icon(
+                                    key: const Key(
+                                      'reading-load-external-content',
+                                    ),
+                                    onPressed: contentLoading
+                                        ? null
+                                        : () => showExternalContent(current),
+                                    icon: contentLoading
+                                        ? const SizedBox.square(
+                                            dimension: 14,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                        : const Icon(
+                                            Icons.image_outlined,
+                                            size: 16,
+                                          ),
+                                    label: Text(
+                                      blockedRemoteImages || unresolvedImages
+                                          ? l10n.readingLoadImages
+                                          : l10n.readingReloadContent,
+                                      style: const TextStyle(fontSize: 11),
+                                    ),
+                                  ),
+                                ],
+                                MailBodyAppearanceToggle(
+                                  light: lightBody,
+                                  onChanged: (light) =>
+                                      setState(() => lightBodyChoice = light),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (!hasVisibleText && !externalImagesAllowed)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(22, 18, 28, 0),
+                              child: AnimatedSwitcher(
+                                duration: Motion.of(context, Motion.fast),
+                                child: contentLoading && !blockedRemoteImages
+                                    ? ContentLoadingLine(
+                                        key: const Key(
+                                          'reading-content-loading',
+                                        ),
+                                        label: l10n.readingLoadingContent,
+                                      )
+                                    : Text(
+                                        blockedRemoteImages
+                                            ? l10n.readingOnlyRemoteImages
+                                            : withoutText
+                                            ? l10n.readingMessageWithoutText
+                                            : l10n.readingNoLocalText,
+                                        key: Key(
+                                          withoutText && !blockedRemoteImages
+                                              ? 'reading-without-text'
+                                              : 'reading-no-local-text',
+                                        ),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: MaicentaPalette.of(
+                                            context,
+                                          ).mutedText,
+                                        ),
+                                      ),
                               ),
+                            ),
+                        ],
                       ),
                     ),
-                  MailBodySurface(
-                    light: lightBody,
-                    padding: const EdgeInsets.fromLTRB(22, 22, 28, 28),
-                    child: SelectionArea(
+                    MailBodySurface(
+                      light: lightBody,
+                      padding: const EdgeInsets.fromLTRB(22, 22, 28, 28),
                       child: HtmlWidget(
                         key: const Key('sanitized-html-body'),
                         linkifyMailText(
@@ -10627,8 +10683,8 @@ class _ReadingPaneState extends State<ReadingPane> {
                             openMailLink(context, url, widget.linkActions),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

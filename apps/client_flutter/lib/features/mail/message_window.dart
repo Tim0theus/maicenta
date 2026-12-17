@@ -698,46 +698,52 @@ class _MessageWindowState extends State<_MessageWindow> {
           child: Stack(
             children: [
               Positioned.fill(
-                child: SingleChildScrollView(
-                  child: MailBodySurface(
-                    light: lightBody,
-                    padding: const EdgeInsets.fromLTRB(28, 24, 36, 32),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (!hasVisibleText && !externalImagesAllowed) ...[
-                          AnimatedSwitcher(
-                            duration: Motion.of(context, Motion.fast),
-                            child: loadingContent && !blockedRemoteImages
-                                ? ContentLoadingLine(
-                                    key: const Key(
-                                      'message-window-content-loading',
-                                    ),
-                                    label: l10n.readingLoadingContent,
-                                  )
-                                : Text(
-                                    blockedRemoteImages
-                                        ? l10n.messageWindowOnlyExternalImages
-                                        : withoutText
-                                        ? l10n.readingMessageWithoutText
-                                        : l10n.messageWindowNoLocalText,
-                                    key: Key(
-                                      withoutText && !blockedRemoteImages
-                                          ? 'message-window-without-text'
-                                          : 'message-window-no-local-text',
-                                    ),
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: MaicentaPalette.of(
-                                        context,
-                                      ).mutedText,
-                                    ),
-                                  ),
-                          ),
-                          const SizedBox(height: 16),
-                        ],
-                        SelectionArea(
-                          child: HtmlWidget(
+                // Above the scroll view, so that selecting text scrolls
+                // along when the pointer reaches the edge or the wheel
+                // turns.
+                child: SelectionArea(
+                  child: SingleChildScrollView(
+                    child: MailBodySurface(
+                      light: lightBody,
+                      padding: const EdgeInsets.fromLTRB(28, 24, 36, 32),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (!hasVisibleText && !externalImagesAllowed) ...[
+                            // Only the text of the mail is selectable.
+                            SelectionContainer.disabled(
+                              child: AnimatedSwitcher(
+                                duration: Motion.of(context, Motion.fast),
+                                child: loadingContent && !blockedRemoteImages
+                                    ? ContentLoadingLine(
+                                        key: const Key(
+                                          'message-window-content-loading',
+                                        ),
+                                        label: l10n.readingLoadingContent,
+                                      )
+                                    : Text(
+                                        blockedRemoteImages
+                                            ? l10n.messageWindowOnlyExternalImages
+                                            : withoutText
+                                            ? l10n.readingMessageWithoutText
+                                            : l10n.messageWindowNoLocalText,
+                                        key: Key(
+                                          withoutText && !blockedRemoteImages
+                                              ? 'message-window-without-text'
+                                              : 'message-window-no-local-text',
+                                        ),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: MaicentaPalette.of(
+                                            context,
+                                          ).mutedText,
+                                        ),
+                                      ),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                          ],
+                          HtmlWidget(
                             key: const Key('message-window-html-body'),
                             linkifyMailText(
                               relaxMailTableSizing(
@@ -768,8 +774,8 @@ class _MessageWindowState extends State<_MessageWindow> {
                             onTapUrl: (url) =>
                                 openMailLink(context, url, widget.linkActions),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
