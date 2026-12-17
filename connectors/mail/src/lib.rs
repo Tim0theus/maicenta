@@ -3732,6 +3732,65 @@ const fn mailbox_sync_priority(role: MailboxRole) -> u8 {
     }
 }
 
+/// Decodes an IMAP mailbox name from modified UTF-7 (RFC 3501, section
+/// 5.1.3) for display, such as `Entw&APw-rfe` to `Entwürfe`. The server name
+/// itself stays encoded, as the server expects it. A name that is not valid
+/// modified UTF-7 is shown as the server sent it.
+#[must_use]
+pub fn decode_mailbox_name(name: &str) -> String {
+    let mut decoded = String::with_capacity(name.len());
+    let mut rest = name;
+    while let Some(start) = rest.find('&') {
+        decoded.push_str(&rest[..start]);
+        let shifted = &rest[start + 1..];
+        let Some(end) = shifted.find('-') else {
+            return name.to_owned();
+        };
+        let encoded = &shifted[..end];
+        if encoded.is_empty() {
+            decoded.push('&');
+        } else {
+            let Some(text) = decode_modified_base64(encoded) else {
+                return name.to_owned();
+            };
+            decoded.push_str(&text);
+        }
+        rest = &shifted[end + 1..];
+    }
+    decoded.push_str(rest);
+    decoded
+}
+
+/// Decodes the UTF-16 text of one `&…-` section, written in base64 with `,`
+/// in place of `/` and without padding.
+fn decode_modified_base64(encoded: &str) -> Option<String> {
+    let mut bits = 0_u32;
+    let mut bit_count = 0_u32;
+    let mut units = Vec::with_capacity(encoded.len() * 6 / 16);
+    for byte in encoded.bytes() {
+        let value = match byte {
+            b'A'..=b'Z' => byte - b'A',
+            b'a'..=b'z' => byte - b'a' + 26,
+            b'0'..=b'9' => byte - b'0' + 52,
+            b'+' => 62,
+            b',' => 63,
+            _ => return None,
+        };
+        bits = (bits << 6) | u32::from(value);
+        bit_count += 6;
+        if bit_count >= 16 {
+            bit_count -= 16;
+            units.push(u16::try_from(bits >> bit_count).ok()?);
+            bits &= (1 << bit_count) - 1;
+        }
+    }
+    // What is left are fewer than six zero bits that fill the last character.
+    if bit_count >= 6 || bits != 0 {
+        return None;
+    }
+    String::from_utf16(&units).ok()
+}
+
 fn mailbox_role(name: &str, attributes: &[NameAttribute<'_>]) -> MailboxRole {
     for attribute in attributes {
         match attribute {
@@ -3807,8 +3866,8 @@ mod tests {
         OutgoingAttachment, OutgoingMessage, RemoteMailbox, RemoteMailboxCheckpoint,
         RemoteMessageDeletion, RenderablePartRole, ValidatedSectionPath, XOAuth2Authenticator,
         assemble_selective_message, build_content_message, build_draft_message, build_message,
-        delete_in_session, draft_message_id, filter_known_vanished_uids, is_message_id,
-        mailbox_role, mailbox_sync_plan, mailbox_sync_priority, new_message_id,
+        decode_mailbox_name, delete_in_session, draft_message_id, filter_known_vanished_uids,
+        is_message_id, mailbox_role, mailbox_sync_plan, mailbox_sync_priority, new_message_id,
         ordered_mailboxes_for_sync, plan_incremental_mailbox_work, protocol_error,
         remote_attachments_from_bodystructure, renderable_parts_from_bodystructure,
         safe_move_strategy, select_incremental_uids, sign_in_error, stable_remote_key,
@@ -3835,6 +3894,24 @@ mod tests {
                     .expect("alias"),
             ],
             last_sync_at_ms: None,
+        }
+    }
+
+    #[test]
+    fn decodes_mailbox_names_written_in_modified_utf7() {
+        assert_eq!(decode_mailbox_name("Entw&APw-rfe"), "Entwürfe");
+        assert_eq!(decode_mailbox_name("H&APY-ller"), "Höller");
+        assert_eq!(decode_mailbox_name("INBOX/Gel&APY-scht"), "INBOX/Gelöscht");
+        assert_eq!(
+            decode_mailbox_name("~peter/mail/&U,BTFw-/&ZeVnLIqe-"),
+            "~peter/mail/台北/日本語"
+        );
+        assert_eq!(decode_mailbox_name("Tom &- Jerry"), "Tom & Jerry");
+        assert_eq!(decode_mailbox_name("&2D3eAA-"), "😀");
+        assert_eq!(decode_mailbox_name("Archiv"), "Archiv");
+        // Names that are not modified UTF-7 are shown as they are.
+        for raw in ["Foo&bar", "&APw", "&AP-", "&A!w-", "&2D0-"] {
+            assert_eq!(decode_mailbox_name(raw), raw);
         }
     }
 

@@ -41,6 +41,11 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- **Folder names with umlauts read correctly.** IMAP servers such as WEB.DE
+  send folder names with umlauts and other non-ASCII letters encoded, so
+  "Entwürfe" appeared as "Entw&APw-rfe". The folder pane now shows the
+  decoded names; existing folders are corrected with the next
+  synchronization.
 - **A mail without text says so.** A mail that has only a subject was shown
   with "kein darstellbarer Text lokal gespeichert" and fetched again on every
   click on "Inhalt erneut laden", without a visible result. Once its complete
