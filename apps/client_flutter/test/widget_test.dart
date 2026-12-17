@@ -3797,6 +3797,56 @@ void main() {
     expect(find.textContaining('Elemente: 1 · Ungelesen: 0'), findsOneWidget);
   });
 
+  testWidgets('says that a mail has no text instead of fetching it again', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final dataSource = RecordingMailDataSource(
+      configuredAccounts: const [
+        MailAccountConfig(
+          id: 'account.work',
+          displayName: 'Arbeit',
+          email: 'user@example.org',
+          imapHost: 'imap.example.org',
+          imapPort: 993,
+          imapSecurity: 'tls',
+          imapUsername: 'user@example.org',
+          smtpHost: 'smtp.example.org',
+          smtpPort: 587,
+          smtpSecurity: 'starttls',
+          smtpUsername: 'user@example.org',
+        ),
+      ],
+      configuredMessages: const [
+        DemoMessage(
+          id: 'message.subject-only',
+          accountId: 'account.work',
+          mailboxId: 'personal.inbox',
+          sender: 'Alexander',
+          email: 'alex@example.org',
+          subject: 'Köbeck',
+          preview: '',
+          body: '',
+          time: '17:39',
+          contentComplete: true,
+        ),
+      ],
+    );
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Köbeck').first);
+    await tester.pumpAndSettle();
+
+    expect(dataSource.loadMessageContentCalls, 0);
+    expect(find.byKey(const Key('reading-without-text')), findsOneWidget);
+    expect(find.text('Diese Nachricht enthält keinen Text.'), findsOneWidget);
+    expect(find.byKey(const Key('reading-no-local-text')), findsNothing);
+    expect(find.text('Inhalt erneut laden'), findsNothing);
+  });
+
   testWidgets('removes a catalogue entry whose IMAP UID vanished', (
     tester,
   ) async {

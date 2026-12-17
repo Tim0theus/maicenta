@@ -1878,6 +1878,12 @@ abstract class AppLocalizations {
   /// **'Inhalt erneut laden'**
   String get readingReloadContent;
 
+  /// No description provided for @readingMessageWithoutText.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Nachricht enthält keinen Text.'**
+  String get readingMessageWithoutText;
+
   /// No description provided for @readingOnlyRemoteImages.
   ///
   /// In de, this message translates to:

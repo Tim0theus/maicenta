@@ -3328,8 +3328,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MessageDto dco_decode_message_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 27)
-      throw Exception('unexpected arr length: expect 27 but see ${arr.length}');
+    if (arr.length != 28)
+      throw Exception('unexpected arr length: expect 28 but see ${arr.length}');
     return MessageDto(
       id: dco_decode_String(arr[0]),
       accountId: dco_decode_String(arr[1]),
@@ -3358,6 +3358,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       hasAttachment: dco_decode_bool(arr[24]),
       attachments: dco_decode_list_message_attachment_dto(arr[25]),
       sizeBytes: dco_decode_opt_box_autoadd_u_32(arr[26]),
+      contentComplete: dco_decode_bool(arr[27]),
     );
   }
 
@@ -4721,6 +4722,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_hasAttachment = sse_decode_bool(deserializer);
     var var_attachments = sse_decode_list_message_attachment_dto(deserializer);
     var var_sizeBytes = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_contentComplete = sse_decode_bool(deserializer);
     return MessageDto(
       id: var_id,
       accountId: var_accountId,
@@ -4749,6 +4751,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       hasAttachment: var_hasAttachment,
       attachments: var_attachments,
       sizeBytes: var_sizeBytes,
+      contentComplete: var_contentComplete,
     );
   }
 
@@ -6020,6 +6023,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self.hasAttachment, serializer);
     sse_encode_list_message_attachment_dto(self.attachments, serializer);
     sse_encode_opt_box_autoadd_u_32(self.sizeBytes, serializer);
+    sse_encode_bool(self.contentComplete, serializer);
   }
 
   @protected

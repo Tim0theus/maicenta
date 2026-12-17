@@ -656,6 +656,7 @@
   "readingSafeHtmlContentBlocked": "Sichere HTML-Ansicht · Skripte und externe Inhalte sind blockiert",
   "readingLoadImages": "Bilder laden",
   "readingReloadContent": "Inhalt erneut laden",
+  "readingMessageWithoutText": "Diese Nachricht enthält keinen Text.",
   "readingOnlyRemoteImages": "Diese Nachricht enthält keinen lokal darstellbaren Text. Sie besteht möglicherweise nur aus externen Bildern.",
   "readingNoLocalText": "Für diese Nachricht ist kein darstellbarer Text lokal gespeichert. Der Inhalt kann erneut vom Mailserver geladen werden.",
   "readingLoadingContent": "Inhalt wird vom Mailserver geladen …",

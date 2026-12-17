@@ -85,6 +85,7 @@ class DemoMessage {
     this.sizeBytes,
     this.receivedAtMs,
     this.loadedOutOfOrder = false,
+    this.contentComplete = false,
   });
 
   final String id;
@@ -129,6 +130,10 @@ class DemoMessage {
   /// of its folder; paging through the folder must not count it.
   final bool loadedOutOfOrder;
 
+  /// The text is stored as the server has it: a message that still shows
+  /// none has no text, and fetching it again does not help.
+  final bool contentComplete;
+
   DemoMessage copyWith({
     String? mailboxId,
     bool? unread,
@@ -168,6 +173,7 @@ class DemoMessage {
       sizeBytes: sizeBytes,
       receivedAtMs: receivedAtMs,
       loadedOutOfOrder: loadedOutOfOrder ?? this.loadedOutOfOrder,
+      contentComplete: contentComplete,
     );
   }
 }
@@ -2190,6 +2196,7 @@ DemoMessage _messageData(rust.MessageDto message) {
     editorDeltaJson: message.editorDeltaJson,
     hasAttachment: message.hasAttachment,
     sizeBytes: message.sizeBytes,
+    contentComplete: message.contentComplete,
     attachments: message.attachments
         .map(
           (attachment) => MailAttachmentData(
