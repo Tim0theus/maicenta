@@ -25,6 +25,13 @@ section of the tagged version into the GitHub Release notes.
 
 ### Changed
 
+- **Search finds mail by its text, as Outlook does.** The search field now
+  looks at the text and attachment names of every mail right away, not only
+  at subject, sender, and recipients; the extra button for that is gone.
+  Mail older than an account keeps offline has only its header on this
+  device, so the search then asks the mail servers about it: their newest
+  matches are downloaded and listed with the others, and a strip above the
+  results offers to load further ones.
 - **Mail loads newest first and opens without waiting.** When more mail
   arrived than one synchronization downloads, the newest now gets its text
   first instead of the oldest, and later passes fill in the text of the newest
@@ -49,6 +56,12 @@ section of the tagged version into the GitHub Release notes.
 - **Many attachments wrap onto further rows.** The compose window lists
   attachments in rows instead of one line that ran past the window's edge;
   very long names are shortened and shown whole in their tooltip.
+- **A mail without text says so.** A mail that has only a subject was shown
+  with "kein darstellbarer Text lokal gespeichert" and fetched again on every
+  click on "Inhalt erneut laden", without a visible result. Once its complete
+  content is in, the reading pane and the message window now say "Diese
+  Nachricht enthält keinen Text." and no longer offer to reload it. The reload
+  no longer reports missing external images when it was about missing text.
 - **No more sign-in requests after a passing connection problem.** A sign-in
   that fails because the connection dropped, the mail server is busy or
   limits connections, or the OAuth server cannot be reached is now retried

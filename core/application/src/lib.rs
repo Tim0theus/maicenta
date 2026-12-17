@@ -4,7 +4,7 @@ use std::{error::Error, fmt, future::Future};
 
 mod search;
 
-pub use search::SearchQuery;
+pub use search::{SearchQuery, search_words};
 
 pub mod language {
     //! Language of the texts the core produces for the user, such as
@@ -134,6 +134,23 @@ pub struct RemoteMessageMetadata {
 pub struct OfflineBacklog<T> {
     pub items: Vec<T>,
     pub remaining: usize,
+}
+
+/// A server folder holding messages whose text is not stored locally, so a
+/// search of their text needs the server.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct HeaderOnlyFolder {
+    pub mailbox_id: MailboxId,
+    pub remote_mailbox: String,
+    pub uid_validity: u32,
+}
+
+/// Messages of one server folder, by IMAP UID.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RemoteUids {
+    pub remote_mailbox: String,
+    pub uid_validity: u32,
+    pub uids: Vec<u32>,
 }
 
 /// An attachment that is only on the server, with the server identity of
@@ -661,6 +678,31 @@ pub trait MailSyncStore: Send + Sync {
     ///
     /// Returns a storage error when the change cannot be committed.
     fn mark_bodies_requested(&mut self, message_ids: &[MessageId]) -> Result<(), ApplicationError>;
+
+    /// Lists the folders of one account that hold messages catalogued with
+    /// their header only, newest such message first.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the metadata cannot be read.
+    fn header_only_folders(
+        &self,
+        account_id: &AccountId,
+    ) -> Result<Vec<HeaderOnlyFolder>, ApplicationError>;
+
+    /// Picks the messages catalogued with their header only among `found`,
+    /// for example the server's hits of a search, newest first. At most
+    /// `limit` are returned and `remaining` counts all of them.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the metadata cannot be read.
+    fn header_only_messages(
+        &self,
+        account_id: &AccountId,
+        found: &[RemoteUids],
+        limit: usize,
+    ) -> Result<OfflineBacklog<RemoteMessageMetadata>, ApplicationError>;
 
     /// Lists attachments of one account that are only on the server, newest
     /// message first, for offline download.

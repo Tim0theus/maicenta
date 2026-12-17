@@ -498,19 +498,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mailSyncAllFolders => 'Sync all folders';
 
   @override
-  String get mailSearchHintWithContent =>
+  String get mailSearchHint =>
       'Search subjects, people, content, and attachments';
-
-  @override
-  String get mailSearchHint => 'Search subject, sender, or recipient';
-
-  @override
-  String get mailSearchIncludesContent =>
-      'Message text and attachment names are searched';
-
-  @override
-  String get mailSearchIncludeContent =>
-      'Also search message text and attachment names';
 
   @override
   String get mailNotifications => 'Notifications';
@@ -1106,6 +1095,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readingReloadContent => 'Reload content';
 
   @override
+  String get readingMessageWithoutText => 'This message has no text.';
+
+  @override
   String get readingOnlyRemoteImages =>
       'This message contains no text that can be displayed locally. It may consist only of external images.';
 
@@ -1237,10 +1229,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String shellSearchFailed(String error) {
     return 'The local profile search failed: $error';
   }
-
-  @override
-  String get shellSearchIncludesContent =>
-      'Locally stored message text and attachment names are now searched as well.';
 
   @override
   String get shellContentNotAvailableOffline =>
@@ -4022,4 +4010,25 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get searchServerRunning => 'Searching older mail on the server…';
+
+  @override
+  String searchServerMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more matches on the server',
+      one: '1 more match on the server',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get searchServerLoadMore => 'Load';
+
+  @override
+  String get searchServerLoadMoreTooltip =>
+      'Downloads the next matches from the server so they appear here';
 }

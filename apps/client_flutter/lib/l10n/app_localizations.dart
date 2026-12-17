@@ -888,29 +888,11 @@ abstract class AppLocalizations {
   /// **'Alle Ordner synchronisieren'**
   String get mailSyncAllFolders;
 
-  /// No description provided for @mailSearchHintWithContent.
-  ///
-  /// In de, this message translates to:
-  /// **'Betreff, Personen, Inhalte und Anhänge durchsuchen'**
-  String get mailSearchHintWithContent;
-
   /// No description provided for @mailSearchHint.
   ///
   /// In de, this message translates to:
-  /// **'Betreff, Absender oder Empfänger durchsuchen'**
+  /// **'Betreff, Personen, Inhalte und Anhänge durchsuchen'**
   String get mailSearchHint;
-
-  /// No description provided for @mailSearchIncludesContent.
-  ///
-  /// In de, this message translates to:
-  /// **'Mailtexte und Anhangsnamen werden durchsucht'**
-  String get mailSearchIncludesContent;
-
-  /// No description provided for @mailSearchIncludeContent.
-  ///
-  /// In de, this message translates to:
-  /// **'Auch Mailtexte und Anhangsnamen durchsuchen'**
-  String get mailSearchIncludeContent;
 
   /// No description provided for @mailNotifications.
   ///
@@ -1896,6 +1878,12 @@ abstract class AppLocalizations {
   /// **'Inhalt erneut laden'**
   String get readingReloadContent;
 
+  /// No description provided for @readingMessageWithoutText.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Nachricht enthält keinen Text.'**
+  String get readingMessageWithoutText;
+
   /// No description provided for @readingOnlyRemoteImages.
   ///
   /// In de, this message translates to:
@@ -2099,12 +2087,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Die lokale Profilsuche ist fehlgeschlagen: {error}'**
   String shellSearchFailed(String error);
-
-  /// No description provided for @shellSearchIncludesContent.
-  ///
-  /// In de, this message translates to:
-  /// **'Zusätzlich werden lokal gespeicherte Mailtexte und Anhangsnamen durchsucht.'**
-  String get shellSearchIncludesContent;
 
   /// No description provided for @shellContentNotAvailableOffline.
   ///
@@ -6532,6 +6514,30 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Offline-Download · noch {count} Elemente'**
   String statusOfflineDownloadRemaining(int count);
+
+  /// No description provided for @searchServerRunning.
+  ///
+  /// In de, this message translates to:
+  /// **'Ältere Mails werden auf dem Server durchsucht …'**
+  String get searchServerRunning;
+
+  /// No description provided for @searchServerMore.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 weiterer Treffer auf dem Server} other{{count} weitere Treffer auf dem Server}}'**
+  String searchServerMore(int count);
+
+  /// No description provided for @searchServerLoadMore.
+  ///
+  /// In de, this message translates to:
+  /// **'Laden'**
+  String get searchServerLoadMore;
+
+  /// No description provided for @searchServerLoadMoreTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Lädt die nächsten Treffer vom Server, damit sie hier erscheinen'**
+  String get searchServerLoadMoreTooltip;
 }
 
 class _AppLocalizationsDelegate

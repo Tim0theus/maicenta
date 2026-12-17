@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show immutable, visibleForTesting;
 
 import '../../l10n/l10n.dart';
 import '../../src/rust/api/mail_rules.dart' as rust_rules;
@@ -85,6 +85,7 @@ class DemoMessage {
     this.sizeBytes,
     this.receivedAtMs,
     this.loadedOutOfOrder = false,
+    this.contentComplete = false,
   });
 
   final String id;
@@ -129,6 +130,10 @@ class DemoMessage {
   /// of its folder; paging through the folder must not count it.
   final bool loadedOutOfOrder;
 
+  /// The text is stored as the server has it: a message that still shows
+  /// none has no text, and fetching it again does not help.
+  final bool contentComplete;
+
   DemoMessage copyWith({
     String? mailboxId,
     bool? unread,
@@ -168,6 +173,7 @@ class DemoMessage {
       sizeBytes: sizeBytes,
       receivedAtMs: receivedAtMs,
       loadedOutOfOrder: loadedOutOfOrder ?? this.loadedOutOfOrder,
+      contentComplete: contentComplete,
     );
   }
 }
@@ -537,6 +543,20 @@ class EmptiedFolder {
   final int kept;
 }
 
+/// What a search on the mail servers added to the local search.
+@immutable
+class ServerSearchOutcome {
+  const ServerSearchOutcome({this.downloaded = 0, this.remaining = 0});
+
+  /// Matches whose text was downloaded; the local search now finds them.
+  final int downloaded;
+
+  /// Further matches whose text is still only on the server.
+  final int remaining;
+
+  static const none = ServerSearchOutcome();
+}
+
 abstract interface class MailDataSource {
   const MailDataSource();
 
@@ -602,6 +622,17 @@ abstract interface class MailDataSource {
     bool newestFirst = false,
     Set<String>? mailboxIds,
   });
+
+  /// Searches the mail servers for mail whose text is not stored locally
+  /// and downloads the texts of the newest hits, so that [searchMessages]
+  /// finds them afterwards. A new server search stops the running one.
+  Future<ServerSearchOutcome> searchServerMessages(
+    String query, {
+    Set<String>? mailboxIds,
+  });
+
+  /// Stops the running server search, for example when the search is cleared.
+  Future<void> cancelServerSearch();
 
   /// Returns `null` when the exact IMAP UID was removed from the server and
   /// the stale local catalogue entry was deleted as part of the request.
@@ -864,6 +895,15 @@ class DemoMailDataSource implements MailDataSource {
         )
         .toList(growable: false);
   }
+
+  @override
+  Future<ServerSearchOutcome> searchServerMessages(
+    String query, {
+    Set<String>? mailboxIds,
+  }) async => ServerSearchOutcome.none;
+
+  @override
+  Future<void> cancelServerSearch() async {}
 
   @override
   Future<DemoMessage?> loadMessageContent(DemoMessage message) async => message;
@@ -1352,6 +1392,26 @@ class RustMailDataSource implements MailDataSource {
     );
     return results.map(_messageData).toList(growable: false);
   }
+
+  @override
+  Future<ServerSearchOutcome> searchServerMessages(
+    String query, {
+    Set<String>? mailboxIds,
+  }) async {
+    final report = await rust.searchServerMessages(
+      databasePath: databasePath,
+      query: query,
+      utcOffsetMinutes: DateTime.now().timeZoneOffset.inMinutes,
+      mailboxIds: mailboxIds?.toList() ?? const [],
+    );
+    return ServerSearchOutcome(
+      downloaded: report.downloaded,
+      remaining: report.remaining,
+    );
+  }
+
+  @override
+  Future<void> cancelServerSearch() => rust.cancelServerSearch();
 
   @override
   Future<DemoMessage?> loadMessageContent(DemoMessage message) async {
@@ -2136,6 +2196,7 @@ DemoMessage _messageData(rust.MessageDto message) {
     editorDeltaJson: message.editorDeltaJson,
     hasAttachment: message.hasAttachment,
     sizeBytes: message.sizeBytes,
+    contentComplete: message.contentComplete,
     attachments: message.attachments
         .map(
           (attachment) => MailAttachmentData(

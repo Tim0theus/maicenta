@@ -316,10 +316,7 @@
   "mailTitleAppModules": "MAICENTA-Module",
   "mailTitleLogo": "MAICENTA-Logo",
   "mailSyncAllFolders": "Alle Ordner synchronisieren",
-  "mailSearchHintWithContent": "Betreff, Personen, Inhalte und Anhänge durchsuchen",
-  "mailSearchHint": "Betreff, Absender oder Empfänger durchsuchen",
-  "mailSearchIncludesContent": "Mailtexte und Anhangsnamen werden durchsucht",
-  "mailSearchIncludeContent": "Auch Mailtexte und Anhangsnamen durchsuchen",
+  "mailSearchHint": "Betreff, Personen, Inhalte und Anhänge durchsuchen",
   "mailNotifications": "Benachrichtigungen",
   "mailSettings": "Einstellungen",
   "mailLocalProfile": "Lokales Profil",
@@ -659,6 +656,7 @@
   "readingSafeHtmlContentBlocked": "Sichere HTML-Ansicht · Skripte und externe Inhalte sind blockiert",
   "readingLoadImages": "Bilder laden",
   "readingReloadContent": "Inhalt erneut laden",
+  "readingMessageWithoutText": "Diese Nachricht enthält keinen Text.",
   "readingOnlyRemoteImages": "Diese Nachricht enthält keinen lokal darstellbaren Text. Sie besteht möglicherweise nur aus externen Bildern.",
   "readingNoLocalText": "Für diese Nachricht ist kein darstellbarer Text lokal gespeichert. Der Inhalt kann erneut vom Mailserver geladen werden.",
   "readingLoadingContent": "Inhalt wird vom Mailserver geladen …",
@@ -781,7 +779,6 @@
       }
     }
   },
-  "shellSearchIncludesContent": "Zusätzlich werden lokal gespeicherte Mailtexte und Anhangsnamen durchsucht.",
   "shellContentNotAvailableOffline": "Der Inhalt dieser katalogisierten Nachricht ist noch nicht lokal verfügbar.",
   "shellLoadingContent": "Nachrichteninhalt wird sicher vom IMAP-Server geladen …",
   "shellMessageRemovedOnServer": "Die Nachricht wurde inzwischen auf dem IMAP-Server entfernt und lokal aus dem Katalog gelöscht.",
@@ -2503,5 +2500,16 @@
         "type": "int"
       }
     }
-  }
+  },
+  "searchServerRunning": "Ältere Mails werden auf dem Server durchsucht …",
+  "searchServerMore": "{count, plural, =1{1 weiterer Treffer auf dem Server} other{{count} weitere Treffer auf dem Server}}",
+  "@searchServerMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "searchServerLoadMore": "Laden",
+  "searchServerLoadMoreTooltip": "Lädt die nächsten Treffer vom Server, damit sie hier erscheinen"
 }
