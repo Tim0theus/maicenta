@@ -25,6 +25,13 @@ section of the tagged version into the GitHub Release notes.
 
 ### Changed
 
+- **Search finds mail by its text, as Outlook does.** The search field now
+  looks at the text and attachment names of every mail right away, not only
+  at subject, sender, and recipients; the extra button for that is gone.
+  Mail older than an account keeps offline has only its header on this
+  device, so the search then asks the mail servers about it: their newest
+  matches are downloaded and listed with the others, and a strip above the
+  results offers to load further ones.
 - **Mail loads newest first and opens without waiting.** When more mail
   arrived than one synchronization downloads, the newest now gets its text
   first instead of the oldest, and later passes fill in the text of the newest
@@ -46,6 +53,14 @@ section of the tagged version into the GitHub Release notes.
   "Entwürfe" appeared as "Entw&APw-rfe". The folder pane now shows the
   decoded names; existing folders are corrected with the next
   synchronization.
+- **Attachments keep their names.** Names that the sender encoded, as
+  Outlook does with long or non-ASCII names, were shown and forwarded
+  undecoded for mail whose text was not downloaded, such as
+  `=_utf-8_B_…pdf_=`, so a PDF no longer opened as a PDF. They are now
+  decoded, and names stored that way are repaired when the profile opens.
+- **Many attachments wrap onto further rows.** The compose window lists
+  attachments in rows instead of one line that ran past the window's edge;
+  very long names are shortened and shown whole in their tooltip.
 - **A mail without text says so.** A mail that has only a subject was shown
   with "kein darstellbarer Text lokal gespeichert" and fetched again on every
   click on "Inhalt erneut laden", without a visible result. Once its complete

@@ -823,6 +823,271 @@ where
     Ok(downloaded)
 }
 
+/// What a server search looks for. Every part must match; each value is
+/// searched as a substring, as IMAP `SEARCH` does.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct RemoteSearchCriteria {
+    /// Words searched in the header and the text of a message.
+    pub words: Vec<String>,
+    pub from: Vec<String>,
+    /// Searched among the recipients and the copies.
+    pub to: Vec<String>,
+    pub subject: Vec<String>,
+    /// Searched in the text of a message only.
+    pub body: Vec<String>,
+    /// Only messages received at or after this time, rounded down to its day.
+    pub since_ms: Option<i64>,
+    /// Only messages received before this time, rounded up to the next day.
+    pub before_ms: Option<i64>,
+}
+
+impl RemoteSearchCriteria {
+    /// Whether the search looks at the text of messages, which only the
+    /// server has for mail that was catalogued with its header only.
+    #[must_use]
+    pub fn searches_text(&self) -> bool {
+        !self.words.is_empty() || !self.body.is_empty()
+    }
+}
+
+/// One folder to search on the server, as it was catalogued.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RemoteSearchFolder {
+    pub remote_mailbox: String,
+    pub uid_validity: u32,
+}
+
+/// The messages of one folder that match a server search.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RemoteSearchHits {
+    pub remote_mailbox: String,
+    pub uid_validity: u32,
+    pub uids: Vec<u32>,
+}
+
+/// Searches `folders` on the server through one IMAP connection, in order,
+/// until `stop` is set or `time_budget` is used up.
+///
+/// Values the server cannot search for, such as words with umlauts on a
+/// server without UTF-8 search, are left out of that folder's search, so
+/// the hits may include more than asked for but never less. A folder that
+/// cannot be opened, or whose UIDVALIDITY changed, is skipped.
+///
+/// # Errors
+///
+/// Returns a categorized connection, authentication, or protocol error when
+/// no folder could be searched.
+pub async fn search_remote_messages(
+    account: &MailAccount,
+    credential: MailCredential<'_>,
+    folders: &[RemoteSearchFolder],
+    criteria: &RemoteSearchCriteria,
+    stop: &AtomicBool,
+    time_budget: Duration,
+) -> Result<Vec<RemoteSearchHits>, ConnectorError> {
+    validate_account(account)?;
+    let Some(query) = imap_search_query(criteria, false) else {
+        return Ok(Vec::new());
+    };
+    let ascii_query = imap_search_query(criteria, true);
+    if folders.is_empty() {
+        return Ok(Vec::new());
+    }
+    let deadline = tokio::time::Instant::now() + time_budget;
+    tokio::time::timeout(time_budget.saturating_add(OPERATION_TIMEOUT), async {
+        match account.imap_security {
+            TransportSecurity::Tls => {
+                let mut session = login_imap_tls(account, credential).await?;
+                let result = search_in_session(
+                    &mut session,
+                    folders,
+                    &query,
+                    ascii_query.as_deref(),
+                    stop,
+                    deadline,
+                )
+                .await;
+                let _ = session.logout().await;
+                result
+            }
+            TransportSecurity::StartTls => {
+                let mut session = login_imap_starttls(account, credential).await?;
+                let result = search_in_session(
+                    &mut session,
+                    folders,
+                    &query,
+                    ascii_query.as_deref(),
+                    stop,
+                    deadline,
+                )
+                .await;
+                let _ = session.logout().await;
+                result
+            }
+        }
+    })
+    .await
+    .map_err(|_| ConnectorError::Connection("server search timed out".into()))?
+}
+
+async fn search_in_session<T>(
+    session: &mut Session<T>,
+    folders: &[RemoteSearchFolder],
+    query: &str,
+    ascii_query: Option<&str>,
+    stop: &AtomicBool,
+    deadline: tokio::time::Instant,
+) -> Result<Vec<RemoteSearchHits>, ConnectorError>
+where
+    T: AsyncRead + AsyncWrite + Unpin + Debug + Send,
+{
+    let mut hits = Vec::new();
+    let mut last_error = None;
+    // Once a server rejected UTF-8, its other folders use the fallback too.
+    let mut query = Some(query);
+    for folder in folders {
+        if stop.load(Ordering::Relaxed) || tokio::time::Instant::now() >= deadline {
+            break;
+        }
+        let Ok(selected) = session.examine(&folder.remote_mailbox).await else {
+            continue;
+        };
+        if selected.uid_validity.unwrap_or_default() != folder.uid_validity {
+            continue;
+        }
+        let mut found = None;
+        for attempt in [query, ascii_query].into_iter().flatten() {
+            match session.uid_search(attempt).await {
+                Ok(uids) => {
+                    found = Some(uids);
+                    break;
+                }
+                Err(error) => {
+                    last_error = Some(protocol_error(error));
+                    if query == Some(attempt) && ascii_query.is_some_and(|ascii| ascii != attempt) {
+                        query = ascii_query;
+                    } else {
+                        break;
+                    }
+                }
+            }
+        }
+        if let Some(uids) = found {
+            let mut uids = uids.into_iter().collect::<Vec<_>>();
+            uids.sort_unstable_by(|left, right| right.cmp(left));
+            hits.push(RemoteSearchHits {
+                remote_mailbox: folder.remote_mailbox.clone(),
+                uid_validity: folder.uid_validity,
+                uids,
+            });
+        }
+    }
+    match last_error {
+        Some(error) if hits.is_empty() => Err(error),
+        _ => Ok(hits),
+    }
+}
+
+/// The IMAP `SEARCH` criteria for `criteria`, or `None` when nothing is
+/// searched for. Values with other than ASCII letters ask for UTF-8; with
+/// `ascii_only` they are left out instead, for servers that refuse it.
+fn imap_search_query(criteria: &RemoteSearchCriteria, ascii_only: bool) -> Option<String> {
+    let mut parts = Vec::new();
+    let mut utf8 = false;
+    let mut add = |key: &str, values: &[String]| {
+        for value in values {
+            let Some(quoted) = imap_search_string(value) else {
+                continue;
+            };
+            if !value.is_ascii() {
+                if ascii_only {
+                    continue;
+                }
+                utf8 = true;
+            }
+            parts.push(match key {
+                "TO" => format!("OR TO {quoted} CC {quoted}"),
+                key => format!("{key} {quoted}"),
+            });
+        }
+    };
+    add("TEXT", &criteria.words);
+    add("FROM", &criteria.from);
+    add("TO", &criteria.to);
+    add("SUBJECT", &criteria.subject);
+    add("BODY", &criteria.body);
+    if parts.is_empty() {
+        return None;
+    }
+    if let Some(since) = criteria.since_ms {
+        parts.push(format!(
+            "SINCE {}",
+            imap_search_date(since.div_euclid(DAY_MS))
+        ));
+    }
+    if let Some(before) = criteria.before_ms {
+        // A day later, so a message late on the last day in another time
+        // zone is still found; the local search narrows it down exactly.
+        let day = before.div_euclid(DAY_MS) + i64::from(before.rem_euclid(DAY_MS) != 0) + 1;
+        parts.push(format!("BEFORE {}", imap_search_date(day)));
+    }
+    let charset = if utf8 { "CHARSET UTF-8 " } else { "" };
+    Some(format!("{charset}{}", parts.join(" ")))
+}
+
+const DAY_MS: i64 = 86_400_000;
+
+/// `value` as an IMAP quoted string, or `None` when it has nothing to search
+/// for. Line breaks and other control characters cannot be quoted.
+fn imap_search_string(value: &str) -> Option<String> {
+    let cleaned = value
+        .chars()
+        .map(|character| {
+            if character.is_control() {
+                ' '
+            } else {
+                character
+            }
+        })
+        .collect::<String>();
+    let cleaned = cleaned.trim();
+    if cleaned.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "\"{}\"",
+        cleaned.replace('\\', "\\\\").replace('"', "\\\"")
+    ))
+}
+
+/// The IMAP date, such as `1-Mar-2025`, of a day counted from 1970-01-01.
+fn imap_search_date(days: i64) -> String {
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    // Howard Hinnant's civil_from_days.
+    let shifted = days + 719_468;
+    let era = shifted.div_euclid(146_097);
+    let day_of_era = shifted - era * 146_097;
+    let year_of_era =
+        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let month_index = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * month_index + 2) / 5 + 1;
+    let month = if month_index < 10 {
+        month_index + 3
+    } else {
+        month_index - 9
+    };
+    let year = year_of_era + era * 400 + i64::from(month <= 2);
+    let month_name = usize::try_from(month - 1)
+        .ok()
+        .and_then(|index| MONTHS.get(index))
+        .copied()
+        .unwrap_or("Jan");
+    format!("{day}-{month_name}-{year}")
+}
+
 /// One attachment section of a catalogued message.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RemoteAttachmentRequest {
@@ -3677,27 +3942,40 @@ fn bodystructure_attachment_name(common: &BodyContentCommon<'_>) -> Option<Strin
     if disposition.is_some_and(|value| value.ty.eq_ignore_ascii_case("inline")) {
         return None;
     }
-    let disposition_name =
-        disposition.and_then(|value| body_parameter(value.params.as_deref(), "filename"));
-    let type_name = body_parameter(common.ty.params.as_deref(), "name");
+    let disposition_parameters =
+        parameter_pairs(disposition.and_then(|value| value.params.as_deref()));
+    let type_parameters = parameter_pairs(common.ty.params.as_deref());
+    let names = |parameters: &[(&str, &str)], name: &str| {
+        parameters.iter().any(|(key, _)| {
+            let key = key.to_ascii_lowercase();
+            key == name || key.starts_with(&format!("{name}*"))
+        })
+    };
     let is_attachment =
         disposition.is_some_and(|value| value.ty.eq_ignore_ascii_case("attachment"));
-    if !is_attachment && disposition_name.is_none() && type_name.is_none() {
+    if !is_attachment
+        && !names(&disposition_parameters, "filename")
+        && !names(&type_parameters, "name")
+    {
         return None;
     }
-    disposition_name
-        .or(type_name)
-        .map(str::to_owned)
-        .or_else(|| Some("attachment.bin".into()))
+    // Names are listed as the sender encoded them, as RFC 2047 words or
+    // RFC 2231 pieces; decoded, they keep their extension.
+    let decoded = maicenta_rendering::decode_attachment_name(
+        &type_parameters,
+        disposition.map(|value| (value.ty.as_ref(), disposition_parameters.as_slice())),
+    );
+    decoded.or_else(|| Some("attachment.bin".into()))
 }
 
-fn body_parameter<'a>(
+fn parameter_pairs<'a>(
     parameters: Option<&'a [(std::borrow::Cow<'a, str>, std::borrow::Cow<'a, str>)]>,
-    name: &str,
-) -> Option<&'a str> {
-    parameters?
+) -> Vec<(&'a str, &'a str)> {
+    parameters
+        .unwrap_or_default()
         .iter()
-        .find_map(|(key, value)| key.eq_ignore_ascii_case(name).then_some(value.as_ref()))
+        .map(|(key, value)| (key.as_ref(), value.as_ref()))
+        .collect()
 }
 
 fn decoded_size_hint(part: &BodyContentSinglePart<'_>) -> u64 {
@@ -3873,6 +4151,7 @@ mod tests {
         safe_move_strategy, select_incremental_uids, sign_in_error, stable_remote_key,
         validated_section_path, with_login_retries,
     };
+    use super::{RemoteSearchCriteria, imap_search_date, imap_search_query};
 
     fn mail_account() -> MailAccount {
         MailAccount {
@@ -4119,6 +4398,44 @@ mod tests {
             response
                 .extend_from_slice(b"\")) NIL) \"MIXED\" (\"BOUNDARY\" \"mixed\") NIL NIL))\r\n");
             let (_, parsed) = Response::parse(&response).expect("FETCH with 8-bit file name");
+            let Response::Fetch(_, attributes) = parsed else {
+                panic!("expected FETCH response");
+            };
+            let bodystructure = attributes
+                .iter()
+                .find_map(|attribute| match attribute {
+                    AttributeValue::BodyStructure(value) => Some(value),
+                    _ => None,
+                })
+                .expect("BODYSTRUCTURE");
+
+            let attachments = remote_attachments_from_bodystructure(bodystructure);
+            assert_eq!(attachments.len(), 1);
+            assert_eq!(attachments[0].file_name, expected);
+        }
+    }
+
+    #[test]
+    fn decodes_encoded_file_names_of_bodystructures() {
+        // As Outlook sends long names: split into encoded words, or as
+        // RFC 2231 pieces.
+        for (parameters, expected) in [
+            (
+                br#""NAME" "=?utf-8?B?TGFuZHdlaHJzdHJhw59lIFs=?= =?utf-8?Q?6].pdf?=""#.as_slice(),
+                "Landwehrstraße [6].pdf",
+            ),
+            (
+                br#""NAME*0*" "utf-8''Gr%C3%BC%C3%9Fe%20" "NAME*1*" "aus%20Augsburg.pdf""#
+                    .as_slice(),
+                "Grüße aus Augsburg.pdf",
+            ),
+        ] {
+            let mut response = b"* 2092 FETCH (UID 12701 RFC822.SIZE 219288 BODY[HEADER]<0> {11}\r\nSubject: x\n BODYSTRUCTURE ((\"TEXT\" \"PLAIN\" (\"CHARSET\" \"UTF-8\") NIL NIL \"7BIT\" 20 1 NIL NIL NIL NIL)(\"APPLICATION\" \"PDF\" (".to_vec();
+            response.extend_from_slice(parameters);
+            response.extend_from_slice(
+                b") NIL NIL \"BASE64\" 400 NIL (\"ATTACHMENT\" NIL) NIL) \"MIXED\" (\"BOUNDARY\" \"mixed\") NIL NIL))\r\n",
+            );
+            let (_, parsed) = Response::parse(&response).expect("FETCH with encoded name");
             let Response::Fetch(_, attributes) = parsed else {
                 panic!("expected FETCH response");
             };
@@ -4670,5 +4987,59 @@ mod tests {
             response,
             b"user=alex@example.org\x01auth=Bearer short-lived-token\x01\x01"
         );
+    }
+
+    #[test]
+    fn writes_a_server_search_that_finds_at_least_the_local_matches() {
+        let criteria = RemoteSearchCriteria {
+            words: vec!["telekom".into(), "Mittelstr".into()],
+            to: vec!["anna@example.org".into()],
+            subject: vec!["Say \"hi\"\r\n".into()],
+            ..RemoteSearchCriteria::default()
+        };
+        assert_eq!(
+            imap_search_query(&criteria, false).as_deref(),
+            Some(
+                r#"TEXT "telekom" TEXT "Mittelstr" OR TO "anna@example.org" CC "anna@example.org" SUBJECT "Say \"hi\"""#
+            )
+        );
+        assert!(criteria.searches_text());
+
+        let umlauts = RemoteSearchCriteria {
+            words: vec!["Müller".into(), "Rechnung".into()],
+            since_ms: Some(20_148 * 86_400_000 - 3_600_000),
+            before_ms: Some(20_149 * 86_400_000 - 3_600_000),
+            ..RemoteSearchCriteria::default()
+        };
+        assert_eq!(
+            imap_search_query(&umlauts, false).as_deref(),
+            Some(
+                r#"CHARSET UTF-8 TEXT "Müller" TEXT "Rechnung" SINCE 28-Feb-2025 BEFORE 3-Mar-2025"#
+            )
+        );
+        assert_eq!(
+            imap_search_query(&umlauts, true).as_deref(),
+            Some(r#"TEXT "Rechnung" SINCE 28-Feb-2025 BEFORE 3-Mar-2025"#),
+            "without UTF-8 the server finds more, never less"
+        );
+        assert_eq!(
+            imap_search_query(&RemoteSearchCriteria::default(), false),
+            None
+        );
+        assert!(
+            !RemoteSearchCriteria {
+                from: vec!["anna".into()],
+                ..RemoteSearchCriteria::default()
+            }
+            .searches_text()
+        );
+    }
+
+    #[test]
+    fn writes_imap_dates() {
+        assert_eq!(imap_search_date(0), "1-Jan-1970");
+        assert_eq!(imap_search_date(20_148), "1-Mar-2025");
+        assert_eq!(imap_search_date(19_782), "29-Feb-2024");
+        assert_eq!(imap_search_date(-1), "31-Dec-1969");
     }
 }
