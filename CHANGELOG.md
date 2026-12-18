@@ -59,6 +59,11 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- **Unread counts match the unread list.** Folder counters also counted
+  drafts that carry no seen flag, which the list of unread mail leaves out, so
+  "Ungelesene E-Mails" could show more mail than the view listed. Drafts are
+  no longer counted, and the counters of an existing profile are recounted
+  once on start.
 - **Picking a folder ends the search.** A click on a folder or mailbox
   clears the search field and shows that folder's mail instead of keeping
   the search results.
