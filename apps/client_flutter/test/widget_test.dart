@@ -2794,6 +2794,20 @@ void main() {
     expect(find.byKey(const Key('classic-message-ribbon')), findsOneWidget);
     expect(find.byKey(const Key('classic-message-header')), findsOneWidget);
     expect(find.byKey(const Key('message-window-html-body')), findsOneWidget);
+    // Selecting text scrolls the window along: the selection spans its
+    // scroll view instead of sitting inside it.
+    expect(
+      find.ancestor(
+        of: find
+            .ancestor(
+              of: find.byKey(const Key('message-window-html-body')),
+              matching: find.byType(SingleChildScrollView),
+            )
+            .first,
+        matching: find.byType(SelectionArea),
+      ),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('message-window-reply')), findsOneWidget);
     expect(find.byKey(const Key('message-window-reply-all')), findsOneWidget);
     expect(find.byKey(const Key('message-window-forward')), findsOneWidget);
@@ -3320,10 +3334,47 @@ void main() {
 
     await tester.pumpWidget(const MaicentaApp());
     await tester.enterText(find.byKey(const Key('global-search')), 'Anna');
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
 
     expect(find.text('Anna Schneider'), findsWidgets);
     expect(find.text('Open Source Weekly'), findsNothing);
+  });
+
+  testWidgets('searches once typing pauses', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final dataSource = RecordingMailDataSource(
+      configuredSearchResults: const [],
+    );
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    for (final typed in ['T', 'Te', 'Tel', 'Tele', 'Telekom']) {
+      await tester.enterText(find.byKey(const Key('global-search')), typed);
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+    expect(dataSource.searchCalls, 0, reason: 'no search while typing');
+    expect(
+      find.text('Keine Nachrichten gefunden'),
+      findsNothing,
+      reason: 'the list stays as it was',
+    );
+
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(dataSource.searchCalls, 1);
+    expect(dataSource.lastSearchQuery, 'Telekom');
+    expect(find.text('Keine Nachrichten gefunden'), findsOneWidget);
+
+    // Enter searches at once.
+    await tester.enterText(find.byKey(const Key('global-search')), 'Glasfaser');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(dataSource.searchCalls, 2);
+    expect(dataSource.lastSearchQuery, 'Glasfaser');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(dataSource.searchCalls, 2, reason: 'Enter replaced the wait');
   });
 
   testWidgets('shows asynchronous encrypted-profile search results', (
@@ -3404,7 +3455,7 @@ void main() {
       find.byKey(const Key('global-search')),
       'telekom mittelstr',
     );
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(dataSource.serverSearchQueries, isEmpty);
     await tester.pump(const Duration(milliseconds: 700));
     expect(dataSource.serverSearchQueries, ['telekom mittelstr']);
@@ -4689,6 +4740,95 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Fünf.pdf'), findsOneWidget);
+  });
+
+  testWidgets('selecting text scrolls the mail along', (tester) async {
+    tester.view.physicalSize = const Size(900, 500);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final paragraphs = [
+      for (var index = 0; index < 60; index++)
+        '<p>Absatz $index mit etwas Text zum Markieren.</p>',
+    ].join();
+    final message = DemoMessage(
+      id: 'message.long',
+      mailboxId: 'personal.inbox',
+      sender: 'Anna',
+      email: 'anna@example.org',
+      subject: 'Lange Mail',
+      preview: 'Absatz 0',
+      body: paragraphs,
+      plainText: 'Absatz 0',
+      time: 'Heute',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ReadingPane(
+            message: message,
+            onReply: () {},
+            onForward: () {},
+            onEditDraft: () {},
+            onSaveAttachment: (_) {},
+            zoom: 1,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final position = tester
+        .state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byKey(const Key('reading-pane-scroll')),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        )
+        .position;
+    expect(position.pixels, 0);
+
+    final start = tester.getTopLeft(
+      find.textContaining('Absatz 0 ', findRichText: true),
+    );
+    final bottom = tester
+        .getBottomLeft(find.byKey(const Key('reading-pane-scroll')))
+        .dy;
+    final gesture = await tester.startGesture(
+      start + const Offset(2, 6),
+      kind: PointerDeviceKind.mouse,
+      buttons: kPrimaryMouseButton,
+    );
+    await tester.pump();
+    for (var step = 1; step <= 10; step++) {
+      await gesture.moveTo(
+        Offset(start.dx + 40, start.dy + (bottom + 30 - start.dy) * step / 10),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    // Held below the edge, the mail keeps scrolling.
+    for (var frame = 0; frame < 40; frame++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    final scrolled = position.pixels;
+    expect(scrolled, greaterThan(100));
+
+    // Turning the wheel while selecting moves on and stays there.
+    await gesture.moveTo(Offset(start.dx + 40, bottom - 40));
+    await tester.pump();
+    final wheel = TestPointer(2, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(
+      wheel.hover(Offset(start.dx + 40, bottom - 40)),
+    );
+    await tester.sendEventToBinding(wheel.scroll(const Offset(0, 120)));
+    for (var frame = 0; frame < 10; frame++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(position.pixels, greaterThanOrEqualTo(scrolled));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('marks a server-backed attachment for on-demand download', (

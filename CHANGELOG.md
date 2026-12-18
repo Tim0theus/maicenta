@@ -53,6 +53,16 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- **Typing in the search field stays smooth.** The search waited a quarter
+  second after each keystroke, but the list meanwhile filtered every mail's
+  text on its own, so typing lagged with much mail. The search now runs once
+  typing pauses for 0.4 seconds or at once on Enter, the current results
+  stay until the new ones are in, and the text of the mails is left to the
+  search index.
+- **Selecting text scrolls along.** Selecting text with the mouse beyond
+  the visible part of a mail did not scroll the reading pane or the message
+  window: the view jumped back to the top and juddered. Dragging past the
+  edge now scrolls on, as does turning the mouse wheel while selecting.
 - **Folder names with umlauts read correctly.** IMAP servers such as WEB.DE
   send folder names with umlauts and other non-ASCII letters encoded, so
   "Entwürfe" appeared as "Entw&APw-rfe". The folder pane now shows the
