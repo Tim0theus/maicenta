@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Ink well that reports a single click immediately and recognizes a
 /// double click on top of it, the way desktop list rows behave.

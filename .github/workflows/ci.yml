@@ -41,7 +41,8 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           # Keep CI on the SDK validated for this client; upgrade UI APIs separately.
-          flutter-version: '3.47.2'
+          # 3.50 is the first stable SDK the client is migrated to material_ui for.
+          flutter-version: '3.50.3'
           channel: stable
           cache: true
       - name: Resolve dependencies

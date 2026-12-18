@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Account id of the local area (local folders, personal calendar, local
 /// tasks and contacts) inside a space.
