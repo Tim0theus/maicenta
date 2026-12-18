@@ -3343,6 +3343,38 @@ void main() {
     expect(find.text('Open Source Weekly'), findsNothing);
   });
 
+  testWidgets('clears the search when a folder is picked', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final dataSource = RecordingMailDataSource(
+      configuredSearchResults: const [],
+    );
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    await tester.enterText(find.byKey(const Key('global-search')), 'Telekom');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(find.text('Keine Nachrichten gefunden'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('folder-personal.inbox')));
+    await tester.pump();
+
+    final search = tester.widget<TextField>(
+      find.byKey(const Key('global-search')),
+    );
+    expect(search.controller?.text, isEmpty);
+    expect(find.text('Keine Nachrichten gefunden'), findsNothing);
+    expect(find.text('Willkommen bei MAICENTA'), findsWidgets);
+
+    // Also a search still being typed ends there.
+    await tester.enterText(find.byKey(const Key('global-search')), 'Tele');
+    await tester.tap(find.byKey(const Key('folder-personal.sent')));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(dataSource.searchCalls, 1);
+    expect(search.controller?.text, isEmpty);
+  });
+
   testWidgets('searches once typing pauses', (tester) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1;

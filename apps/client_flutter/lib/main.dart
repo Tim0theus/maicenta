@@ -799,12 +799,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       selectedMessage = 0;
       openedMessageId = null;
     });
-    // A search of the current folder or mailbox follows to the new one.
-    if (query.trim().isNotEmpty &&
-        searchScope != SearchScope.allMailboxes &&
-        !typedSearchPending) {
-      searchWorkspace(query);
-    }
+    // Picking a folder means looking at its mail: a search, also one still
+    // being typed, ends and the field is cleared.
+    clearSearch();
     unawaited(loadLargestMessages());
     restartIdleWatcher();
   }
@@ -975,6 +972,15 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         () => unawaited(searchServers(normalized)),
       );
     }());
+  }
+
+  /// Empties the search field and shows the mail of the folder again.
+  void clearSearch() {
+    if (query.isEmpty && searchController.text.isEmpty && !typedSearchPending) {
+      return;
+    }
+    searchController.clear();
+    searchWorkspace('');
   }
 
   /// How long typing in the search field pauses before the search runs.

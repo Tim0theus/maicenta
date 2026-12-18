@@ -59,6 +59,9 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- **Picking a folder ends the search.** A click on a folder or mailbox
+  clears the search field and shows that folder's mail instead of keeping
+  the search results.
 - **Typing in the search field stays smooth.** The search waited a quarter
   second after each keystroke, but the list meanwhile filtered every mail's
   text on its own, so typing lagged with much mail. The search now runs once
