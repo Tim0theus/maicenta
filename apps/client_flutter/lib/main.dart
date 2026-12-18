@@ -7072,49 +7072,66 @@ class AppTitleBar extends StatelessWidget {
                           compact: constraints.maxWidth < 440,
                         ),
                       Expanded(
-                        child: SizedBox(
-                          height: 31,
-                          child: TextField(
-                            key: const Key('global-search'),
-                            controller: searchController,
-                            onChanged: onSearch,
-                            onSubmitted: onSearchSubmitted,
-                            style: const TextStyle(fontSize: 12),
-                            decoration: InputDecoration(
-                              hintText: l10n.mailSearchHint,
-                              prefixIcon: const Icon(Icons.search, size: 17),
-                              prefixIconConstraints: const BoxConstraints(
-                                minWidth: 34,
-                              ),
-                              suffixIcon: searching
-                                  ? const Padding(
-                                      padding: EdgeInsets.all(8),
-                                      child: SizedBox.square(
-                                        dimension: 13,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      ),
-                                    )
-                                  : null,
-                              filled: true,
-                              fillColor: MaicentaPalette.of(context).input,
-                              contentPadding: const EdgeInsets.symmetric(
-                                vertical: 5,
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.zero,
-                                borderSide: BorderSide(
-                                  color: MaicentaPalette.of(context).border,
+                        // Draws its own frame, as tall as the scope button
+                        // beside it: an input border only wraps the text and
+                        // ended a few pixels above the button's.
+                        child: Focus(
+                          canRequestFocus: false,
+                          skipTraversal: true,
+                          child: Builder(
+                            builder: (context) {
+                              final palette = MaicentaPalette.of(context);
+                              final focused = Focus.of(context).hasFocus;
+                              return AnimatedContainer(
+                                key: const Key('global-search-frame'),
+                                duration: Motion.of(context, Motion.fast),
+                                height: 31,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: palette.input,
+                                  border: Border.all(
+                                    color: focused
+                                        ? MaicentaApp.primaryBlue
+                                        : palette.border,
+                                  ),
                                 ),
-                              ),
-                              focusedBorder: const OutlineInputBorder(
-                                borderRadius: BorderRadius.zero,
-                                borderSide: BorderSide(
-                                  color: MaicentaApp.primaryBlue,
+                                child: TextField(
+                                  key: const Key('global-search'),
+                                  controller: searchController,
+                                  onChanged: onSearch,
+                                  onSubmitted: onSearchSubmitted,
+                                  textAlignVertical: TextAlignVertical.center,
+                                  style: const TextStyle(fontSize: 12),
+                                  decoration: InputDecoration(
+                                    isDense: true,
+                                    filled: false,
+                                    border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    contentPadding: EdgeInsets.zero,
+                                    hintText: l10n.mailSearchHint,
+                                    prefixIcon: const Icon(
+                                      Icons.search,
+                                      size: 17,
+                                    ),
+                                    prefixIconConstraints: const BoxConstraints(
+                                      minWidth: 34,
+                                    ),
+                                    suffixIcon: searching
+                                        ? const Padding(
+                                            padding: EdgeInsets.all(8),
+                                            child: SizedBox.square(
+                                              dimension: 13,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                            ),
+                                          )
+                                        : null,
+                                  ),
                                 ),
-                              ),
-                            ),
+                              );
+                            },
                           ),
                         ),
                       ),
