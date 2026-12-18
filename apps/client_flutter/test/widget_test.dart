@@ -2470,6 +2470,35 @@ void main() {
     expect(find.byKey(const Key('notice-icon-success')), findsOneWidget);
   });
 
+  testWidgets('the search field is as tall as the scope button beside it', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaicentaApp());
+    await tester.pumpAndSettle();
+
+    final frame = find.byKey(const Key('global-search-frame'));
+    final scope = tester.getRect(find.byKey(const Key('search-scope')));
+    expect(tester.getRect(frame).top, scope.top);
+    expect(tester.getRect(frame).height, scope.height);
+    expect(tester.getRect(frame).left, scope.right);
+
+    Color borderColor() =>
+        ((tester.widget<AnimatedContainer>(frame).decoration! as BoxDecoration)
+                    .border!
+                as Border)
+            .top
+            .color;
+    expect(borderColor(), isNot(MaicentaApp.primaryBlue));
+    await tester.tap(find.byKey(const Key('global-search')));
+    await tester.pump();
+    expect(borderColor(), MaicentaApp.primaryBlue);
+  });
+
   testWidgets('keyboard shortcuts act on the selected mail', (tester) async {
     tester.view.physicalSize = const Size(1600, 1000);
     tester.view.devicePixelRatio = 1;

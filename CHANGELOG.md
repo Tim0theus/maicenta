@@ -64,6 +64,9 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- **Search field height.** The frame of the search field in the title bar
+  ended a few pixels above the scope button beside it. Both are now equally
+  tall, and the frame still turns blue while the field has the focus.
 - **Unread counts match the unread list.** Folder counters also counted
   drafts that carry no seen flag, which the list of unread mail leaves out, so
   "Ungelesene E-Mails" could show more mail than the view listed. Drafts are
