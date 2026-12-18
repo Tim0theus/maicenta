@@ -36,6 +36,11 @@ section of the tagged version into the GitHub Release notes.
 
 ### Changed
 
+- **Flutter 3.50 and material_ui.** The client builds with Flutter 3.50.3
+  and takes its Material widgets, theme and localizations from the
+  `material_ui` package, which replaces the deprecated
+  `package:flutter/material.dart`. The compose editor and the mail view keep
+  the app's colors, also in dark mode.
 - **Search finds mail by its text, as Outlook does.** The search field now
   looks at the text and attachment names of every mail right away, not only
   at subject, sender, and recipients; the extra button for that is gone.

@@ -4,8 +4,7 @@ import 'dart:math' as math;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:path_provider/path_provider.dart';
@@ -315,15 +314,24 @@ class _MaicentaAppState extends State<MaicentaApp> {
       locale: locale,
       localizationsDelegates: const [
         AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        // Widgets, Material and Cupertino texts in every supported language.
+        ...GlobalMaterialLocalizations.delegates,
         FlutterQuillLocalizations.delegate,
       ],
       supportedLocales: AppLocalizations.supportedLocales,
       theme: buildMaicentaTheme(Brightness.light),
       darkTheme: buildMaicentaTheme(Brightness.dark),
       themeMode: darkModeEnabled ? ThemeMode.dark : ThemeMode.light,
+      // flutter_quill (compose editor and toolbar) and
+      // flutter_widget_from_html_core still build on package:flutter's
+      // Material, which reads its own Theme; without this they fall back to
+      // a light default and show dark icons in dark mode. The bridge passes
+      // our colors and text styles on until those packages move to
+      // material_ui; it is itself marked as a temporary migration aid.
+      // ignore: deprecated_member_use
+      builder: (context, child) => MaterialUiCompatibilityBridge(
+        child: child ?? const SizedBox.shrink(),
+      ),
       home: WorkspaceShell(
         mailDataSource: widget.mailDataSource,
         darkModeEnabled: darkModeEnabled,
