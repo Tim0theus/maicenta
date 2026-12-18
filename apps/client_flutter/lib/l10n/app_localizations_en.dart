@@ -2076,6 +2076,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get composeBccHint => 'Add Bcc recipients';
 
   @override
+  String get composeSuggestionRemove => 'Remove from suggestions';
+
+  @override
+  String get composeSuggestionContact => 'From your contacts';
+
+  @override
+  String get composeSuggestionRecent => 'You wrote to this address before';
+
+  @override
+  String get composeSuggestionsLabel => 'Recipient suggestions';
+
+  @override
   String get composeSubject => 'Subject';
 
   @override

@@ -2020,6 +2020,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get composeBccHint => 'Blindkopieempfänger hinzufügen';
 
   @override
+  String get composeSuggestionRemove => 'Aus den Vorschlägen entfernen';
+
+  @override
+  String get composeSuggestionContact => 'Aus deinen Kontakten';
+
+  @override
+  String get composeSuggestionRecent =>
+      'Du hast schon an diese Adresse geschrieben';
+
+  @override
+  String get composeSuggestionsLabel => 'Vorschläge für Empfänger';
+
+  @override
   String get composeSubject => 'Betreff';
 
   @override

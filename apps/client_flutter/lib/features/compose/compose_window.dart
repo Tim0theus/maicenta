@@ -12,6 +12,8 @@ import '../../app_theme.dart';
 import '../../l10n/l10n.dart';
 import '../workspace/motion.dart';
 import 'compose_images.dart';
+import 'recipient_field.dart';
+import 'recipient_suggestions.dart';
 
 const _outlookBlue = Color(0xFF0F6CBD);
 
@@ -132,6 +134,8 @@ Future<ComposeResult?> showComposeWindow(
   bool initialHighImportance = false,
   List<ComposeSender> senders = const [],
   Future<void> Function(ComposeAttachment attachment)? onOpenAttachment,
+  List<RecipientSuggestion> recipientSuggestions = const [],
+  ValueChanged<RecipientSuggestion>? onForgetRecipient,
 }) async {
   return showMaicentaDialog<ComposeResult>(
     context: context,
@@ -150,6 +154,8 @@ Future<ComposeResult?> showComposeWindow(
         initialHighImportance: initialHighImportance,
         senders: senders,
         onOpenAttachment: onOpenAttachment,
+        recipientSuggestions: recipientSuggestions,
+        onForgetRecipient: onForgetRecipient,
       ),
     ),
   );
@@ -170,6 +176,8 @@ class ComposeWindow extends StatefulWidget {
     this.initialHighImportance = false,
     this.senders = const [],
     this.onOpenAttachment,
+    this.recipientSuggestions = const [],
+    this.onForgetRecipient,
   });
 
   final String initialTo;
@@ -193,6 +201,12 @@ class ComposeWindow extends StatefulWidget {
   /// Opens an attachment for viewing; without it, the cards only list the
   /// files.
   final Future<void> Function(ComposeAttachment attachment)? onOpenAttachment;
+
+  /// Addresses offered while typing in the To, Cc and Bcc fields.
+  final List<RecipientSuggestion> recipientSuggestions;
+
+  /// Removes an address the user wrote to before from the suggestions.
+  final ValueChanged<RecipientSuggestion>? onForgetRecipient;
 
   @override
   State<ComposeWindow> createState() => _ComposeWindowState();
@@ -219,6 +233,8 @@ class _ComposeWindowState extends State<ComposeWindow> {
       ? _personalComposeSenders()
       : widget.senders;
   String? validationMessage;
+  late List<RecipientSuggestion> recipientSuggestions =
+      widget.recipientSuggestions;
   bool draggingFiles = false;
   bool handedOffSecurityScopes = false;
 
@@ -568,13 +584,15 @@ class _ComposeWindowState extends State<ComposeWindow> {
                     child: Row(
                       children: [
                         Expanded(
-                          child: TextField(
-                            key: const Key('compose-to'),
+                          child: RecipientField(
+                            fieldKey: const Key('compose-to'),
                             controller: toController,
                             autofocus: true,
-                            decoration: InputDecoration(
-                              hintText: l10n.composeToHint,
-                            ),
+                            hintText: l10n.composeToHint,
+                            suggestions: recipientSuggestions,
+                            onForget: widget.onForgetRecipient == null
+                                ? null
+                                : forgetRecipient,
                           ),
                         ),
                         TextButton(
@@ -593,23 +611,27 @@ class _ComposeWindowState extends State<ComposeWindow> {
                   if (showCc)
                     _AddressRow(
                       label: 'Cc',
-                      child: TextField(
-                        key: const Key('compose-cc'),
+                      child: RecipientField(
+                        fieldKey: const Key('compose-cc'),
                         controller: ccController,
-                        decoration: InputDecoration(
-                          hintText: l10n.composeCcHint,
-                        ),
+                        hintText: l10n.composeCcHint,
+                        suggestions: recipientSuggestions,
+                        onForget: widget.onForgetRecipient == null
+                            ? null
+                            : forgetRecipient,
                       ),
                     ),
                   if (showBcc)
                     _AddressRow(
                       label: 'Bcc',
-                      child: TextField(
-                        key: const Key('compose-bcc'),
+                      child: RecipientField(
+                        fieldKey: const Key('compose-bcc'),
                         controller: bccController,
-                        decoration: InputDecoration(
-                          hintText: l10n.composeBccHint,
-                        ),
+                        hintText: l10n.composeBccHint,
+                        suggestions: recipientSuggestions,
+                        onForget: widget.onForgetRecipient == null
+                            ? null
+                            : forgetRecipient,
                       ),
                     ),
                   _AddressRow(
@@ -1041,6 +1063,18 @@ class _ComposeWindowState extends State<ComposeWindow> {
 
   void saveDraft() {
     Navigator.pop(context, composeResult(ComposeDisposition.draft));
+  }
+
+  void forgetRecipient(RecipientSuggestion suggestion) {
+    final forget = widget.onForgetRecipient;
+    if (forget == null) return;
+    setState(() {
+      recipientSuggestions = [
+        for (final item in recipientSuggestions)
+          if (item.key != suggestion.key) item,
+      ];
+    });
+    forget(suggestion);
   }
 
   void sendMessage() {

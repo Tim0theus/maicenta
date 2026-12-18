@@ -18,6 +18,7 @@ import 'features/calendar/calendar_workspace.dart';
 import 'features/calendar/event_editor.dart';
 import 'features/calendar/recurrence.dart';
 import 'features/compose/compose_window.dart';
+import 'features/compose/recipient_suggestions.dart';
 import 'features/contacts/contact_editor.dart';
 import 'features/contacts/contacts_workspace.dart';
 import 'features/dav/dav_account_dialog.dart';
@@ -40,6 +41,7 @@ import 'features/mail/message_window.dart';
 import 'features/mail/oauth_service.dart';
 import 'features/mail/offline_mail_dialog.dart';
 import 'features/mail/quote_text.dart';
+import 'features/mail/recipients.dart';
 import 'features/mail/reauthentication.dart';
 import 'features/mail/safe_message_html.dart';
 import 'features/mail/search_scope.dart';
@@ -615,6 +617,17 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   late List<LocalCalendarItem> calendarItems;
   late List<LocalTaskItem> tasks;
   late List<LocalContactItem> contacts;
+
+  /// Addresses mail went to, offered again in the composer's address fields.
+  List<RecipientSuggestion> rememberedRecipients = const [];
+
+  /// Bumped whenever [rememberedRecipients] changes, so a slow load does not
+  /// overwrite what a send or a removal changed in the meantime.
+  int rememberedRecipientsVersion = 0;
+
+  /// The running load of [rememberedRecipients]; changes wait for it so they
+  /// build on the stored list instead of replacing it.
+  Future<void> rememberedRecipientsLoad = Future.value();
   late List<MailAccountConfig> mailAccounts;
   late int pendingMailOperations;
 
@@ -652,6 +665,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       planSystemNotifications();
       unawaited(checkReminders());
     });
+    rememberedRecipientsLoad = loadRememberedRecipients();
     if (widget.appUpdates?.supported ?? false) {
       // Hourly ticks; the service decides whether a daily check is due.
       updateCheckTimer = Timer.periodic(
@@ -1698,6 +1712,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       ),
       senders: composeSenders(mailAccounts),
       onOpenAttachment: openComposeAttachment,
+      recipientSuggestions: composeRecipientSuggestions,
+      onForgetRecipient: forgetRememberedRecipient,
     );
     await handleComposeResult(
       result,
@@ -1758,6 +1774,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         initialAttachments: forwarded.attachments,
         senders: composeSenders(mailAccounts),
         onOpenAttachment: openComposeAttachment,
+        recipientSuggestions: composeRecipientSuggestions,
+        onForgetRecipient: forgetRememberedRecipient,
       );
       await handleComposeResult(
         result,
@@ -1774,6 +1792,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         context,
         senders: composeSenders(mailAccounts),
         onOpenAttachment: openComposeAttachment,
+        recipientSuggestions: composeRecipientSuggestions,
+        onForgetRecipient: forgetRememberedRecipient,
       ),
     );
   }
@@ -1818,8 +1838,83 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       initialHighImportance: message.flagged,
       senders: composeSenders(mailAccounts),
       onOpenAttachment: openComposeAttachment,
+      recipientSuggestions: composeRecipientSuggestions,
+      onForgetRecipient: forgetRememberedRecipient,
     );
     await handleComposeResult(result, replacingDraft: message);
+  }
+
+  /// Loads the addresses mail went to for the composer's suggestions.
+  Future<void> loadRememberedRecipients() async {
+    final version = rememberedRecipientsVersion;
+    try {
+      final loaded = await widget.mailDataSource.loadRecipientSuggestions();
+      if (!mounted || version != rememberedRecipientsVersion) return;
+      setState(() => rememberedRecipients = loaded);
+    } on Object catch (error, stack) {
+      // Suggestions are a convenience; writing mail works without them.
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'maicenta',
+          context: ErrorDescription('while loading recipient suggestions'),
+        ),
+      );
+    }
+  }
+
+  /// Everything the composer suggests: addresses mail went to and the
+  /// email addresses of the contacts.
+  List<RecipientSuggestion> get composeRecipientSuggestions =>
+      combineRecipientSuggestions(rememberedRecipients, [
+        for (final contact in contacts)
+          for (final email in contact.emails)
+            (name: contact.name, address: email.address),
+      ]);
+
+  void rememberSentRecipients(ComposeResult result) {
+    final recipients = [
+      ...parseRecipientList(result.to),
+      ...parseRecipientList(result.cc),
+      ...parseRecipientList(result.bcc),
+    ];
+    if (recipients.isEmpty) return;
+    final sentAtMs = DateTime.now().millisecondsSinceEpoch;
+    updateRememberedRecipients(
+      (remembered) => rememberRecipients(remembered, recipients, sentAtMs),
+    );
+  }
+
+  void forgetRememberedRecipient(RecipientSuggestion suggestion) {
+    updateRememberedRecipients(
+      (remembered) => forgetRecipient(remembered, suggestion.address),
+    );
+  }
+
+  /// Changes the addresses mail went to once they are loaded, and stores
+  /// the result.
+  void updateRememberedRecipients(
+    List<RecipientSuggestion> Function(List<RecipientSuggestion>) change,
+  ) {
+    unawaited(() async {
+      await rememberedRecipientsLoad;
+      final next = change(rememberedRecipients);
+      rememberedRecipientsVersion += 1;
+      if (mounted) setState(() => rememberedRecipients = next);
+      try {
+        await widget.mailDataSource.saveRecipientSuggestions(next);
+      } on Object catch (error, stack) {
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: error,
+            stack: stack,
+            library: 'maicenta',
+            context: ErrorDescription('while saving recipient suggestions'),
+          ),
+        );
+      }
+    }());
   }
 
   Future<void> handleComposeResult(
@@ -1880,6 +1975,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
             return;
           }
         }
+      }
+      if (effectiveDisposition == ComposeDisposition.sent) {
+        rememberSentRecipients(result);
       }
       final mailboxRole = effectiveDisposition == ComposeDisposition.sent
           ? 'sent'
@@ -2090,6 +2188,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         initialSubject: subject ?? '',
         senders: composeSenders(mailAccounts),
         onOpenAttachment: openComposeAttachment,
+        recipientSuggestions: composeRecipientSuggestions,
+        onForgetRecipient: forgetRememberedRecipient,
       ),
     ),
   );
@@ -3468,6 +3568,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       initialTo: '${contact.name} <$address>',
       senders: composeSenders(mailAccounts),
       onOpenAttachment: openComposeAttachment,
+      recipientSuggestions: composeRecipientSuggestions,
+      onForgetRecipient: forgetRememberedRecipient,
     );
     await handleComposeResult(result);
   }
@@ -4558,6 +4660,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       );
       if (!mounted) return;
       replaceWorkspace(snapshot);
+      rememberedRecipientsLoad = loadRememberedRecipients();
       setState(() {
         // An imported profile brings its own spaces; a sync never changes
         // them, so they are adopted only here.
@@ -11159,48 +11262,6 @@ String replySenderAddress(MailAccountConfig? account, DemoMessage message) {
     if (identity != null) return identity.address;
   }
   return '';
-}
-
-/// Extracts the bare address from `Name <address>` or returns the input.
-String recipientAddress(String recipient) {
-  final match = RegExp(r'<([^<>]+)>').firstMatch(recipient);
-  return (match?.group(1) ?? recipient).trim();
-}
-
-/// Splits a header or input list of recipients at commas and semicolons.
-///
-/// Display names may contain a comma themselves
-/// (`Beckmann, Timm <timm@example.org>`); a part without an address is
-/// joined with the following `Name <address>` part instead of becoming a
-/// recipient of its own.
-List<String> parseRecipientList(String value) {
-  final parts = value
-      .split(RegExp(r'[,;]'))
-      .map((recipient) => recipient.trim())
-      .where((recipient) => recipient.isNotEmpty)
-      .toList();
-  final namedAddress = RegExp(r'^[^<@]+<[^<>]+>$');
-  final recipients = <String>[];
-  for (var index = 0; index < parts.length; index++) {
-    final part = parts[index];
-    final next = index + 1 < parts.length ? parts[index + 1] : null;
-    if (!part.contains('@') &&
-        !part.contains('<') &&
-        next != null &&
-        namedAddress.hasMatch(next)) {
-      parts[index + 1] = '$part, $next';
-      continue;
-    }
-    recipients.add(part);
-  }
-  return List.unmodifiable(recipients);
-}
-
-/// The display name of a `Name <address>` recipient, without quotes.
-String recipientName(String recipient) {
-  final bracket = recipient.indexOf('<');
-  if (bracket <= 0) return '';
-  return recipient.substring(0, bracket).trim().replaceAll('"', '').trim();
 }
 
 /// A short list of a received message's recipients for its header: the

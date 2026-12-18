@@ -8,7 +8,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `apply_mail_rules`, `attachment_content_type`, `attachment_object_path`, `bounded_line`, `cache_remote_message`, `calendar_event_dto`, `cleanup_import_backups`, `collection_dto`, `compact_preview`, `connector_credential`, `contact_dto`, `contact_label_key`, `content_complete`, `copy_local_attachment`, `current_timestamp_ms`, `dav_account_dto`, `dav_account_from_input`, `delete_graph_messages`, `delete_messages_on_imap_server`, `deletion_failed`, `discovered_collection_dto`, `download_graph_attachments`, `download_imap_attachments`, `download_message_texts`, `download_offline_attachments`, `download_offline_bodies`, `download_offline_mail_until`, `draft_recipient_list`, `fill_graph_message_sizes`, `from_connector`, `graph_calendar_access`, `imap_identities`, `import_backup_path`, `inline_image_attachments`, `install_staged_profile`, `is_inline_content_id`, `is_iso_calendar_date`, `is_rejected_sign_in`, `keeps_reminders_locally`, `load_account_credential_refreshing`, `load_account_credential`, `load_outgoing_attachments`, `load_snapshot`, `load_stored_outgoing_attachments`, `local_mailbox`, `mail_account_dto`, `mail_account_from_input`, `mail_provider_name`, `mailbox_dto`, `mailbox_role_name`, `message_dto`, `message_dtos`, `migrate_legacy_credentials`, `next_sync_metadata`, `oauth_access_token`, `oauth_refresh_form`, `offline_attachment_failures`, `offline_items_remaining`, `offline_since`, `open_profile_store`, `optional_text`, `parse_contact_label`, `parse_mail_provider`, `parse_task_priority`, `parse_task_status`, `parse_transport_security`, `persist_attachment_objects`, `plain_text_as_html`, `profile_object_root`, `profile_vault`, `purge_failed`, `purge_graph_folders`, `purge_imap_mailboxes`, `reauthentication_required`, `recent_imap_messages`, `record_threading_headers`, `recurrence_dto`, `recurrence_from_dto`, `refresh_status_is_temporary`, `remote_mailbox_id`, `remote_message_id`, `remove_attachment_objects`, `remove_oauth_secrets`, `repair_attachment_names`, `replace_cached_vault`, `required_secret`, `rollback_imported_profile`, `search_account_server`, `search_server_messages_until`, `seed_local_area`, `send_outgoing_message`, `sender_aliases_from_input`, `sent_mailbox_name`, `sniff_inline_image`, `store_offline_attachment`, `synchronize_account`, `synchronize_graph_account`, `synchronize_graph_collections`, `synchronize_imap_account`, `synchronize_mail_accounts_until`, `synchronize_pending_drafts`, `synchronized_draft_ids`, `task_dto`, `task_priority_key`, `task_status_key`, `transport_security_name`, `validate_combined_outgoing_attachments`, `validate_draft_metadata`, `validate_oauth_provider_for_account`, `validate_oauth_token_endpoint`, `validate_oauth_token_input`, `validate_outgoing_attachment_set`, `validate_outgoing_byte_total`, `validated_display_name`, `validated_server_name`, `validated_text`, `welcome_message`, `with_account_credential`, `write_exported_attachment`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AccountSyncReport`, `AttachmentFailure`, `CachedRemoteInput`, `PendingDraftUpload`, `RemoteAttachmentDescriptor`, `SentMessage`, `StoredMailCredential`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`
 
 /// Opens the local profile database and returns its mail workspace snapshot.
 ///
@@ -427,6 +427,44 @@ Future<void> savePaneWidths({
   databasePath: databasePath,
   folderPane: folderPane,
   messageList: messageList,
+);
+
+/// Loads the addresses the composer suggests; `None` until the client saved
+/// them the first time.
+///
+/// # Errors
+///
+/// Returns an encrypted-profile storage error.
+Future<String?> loadRecipientSuggestions({required String databasePath}) =>
+    RustLib.instance.api.crateApiWorkspaceLoadRecipientSuggestions(
+      databasePath: databasePath,
+    );
+
+/// Replaces the addresses the composer suggests.
+///
+/// # Errors
+///
+/// Returns an error when the value is too long or cannot be committed.
+Future<void> saveRecipientSuggestions({
+  required String databasePath,
+  required String value,
+}) => RustLib.instance.api.crateApiWorkspaceSaveRecipientSuggestions(
+  databasePath: databasePath,
+  value: value,
+);
+
+/// The recipients of the newest `limit` mails in sent folders, newest first,
+/// to start the composer's suggestions from.
+///
+/// # Errors
+///
+/// Returns an encrypted-profile storage error.
+Future<List<SentRecipientsDto>> loadSentRecipients({
+  required String databasePath,
+  required int limit,
+}) => RustLib.instance.api.crateApiWorkspaceLoadSentRecipients(
+  databasePath: databasePath,
+  limit: limit,
 );
 
 /// Creates or updates a local calendar event.
@@ -2226,6 +2264,28 @@ class SentMessageDto {
           inReplyTo == other.inReplyTo &&
           references == other.references &&
           notice == other.notice;
+}
+
+/// The recipients of one sent mail, as stored with it.
+class SentRecipientsDto {
+  /// To, Cc and Bcc recipients, comma separated.
+  final String recipients;
+
+  /// When the mail was sent, in Unix milliseconds.
+  final PlatformInt64 sentAtMs;
+
+  const SentRecipientsDto({required this.recipients, required this.sentAtMs});
+
+  @override
+  int get hashCode => recipients.hashCode ^ sentAtMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SentRecipientsDto &&
+          runtimeType == other.runtimeType &&
+          recipients == other.recipients &&
+          sentAtMs == other.sentAtMs;
 }
 
 /// What a search on the mail servers added to the local search.

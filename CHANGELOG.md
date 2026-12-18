@@ -9,6 +9,12 @@ section of the tagged version into the GitHub Release notes.
 
 ### Added
 
+- **Recipient suggestions.** Typing a name or address into To, Cc or Bcc
+  suggests addresses mail went to before and the addresses of contacts;
+  arrow keys, Enter or Tab and a click pick one. Sent mail adds its
+  recipients to the suggestions, which start from the mail already in the
+  sent folders and stay in the encrypted profile. The X next to an address
+  removes it until mail goes to it again.
 - **Error log.** Errors the app runs into are written to
   `logs/errors.log` in its support directory, with the version that ran and
   the stack of each error, so a failure can be traced after the fact. An
