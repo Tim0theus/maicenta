@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:maicenta/features/mail/recipients.dart';
 import 'package:maicenta/main.dart';
 import 'package:maicenta/features/settings/app_language.dart';
 import 'package:maicenta/l10n/l10n.dart';
@@ -22,6 +23,7 @@ import 'package:maicenta/features/mail/attachment_viewer.dart';
 import 'package:maicenta/features/mail/forward_attachments.dart';
 import 'package:maicenta/features/compose/compose_images.dart';
 import 'package:maicenta/features/compose/compose_window.dart';
+import 'package:maicenta/features/compose/recipient_suggestions.dart';
 import 'package:maicenta/features/mail/mail_data.dart';
 import 'package:maicenta/features/mail/mail_links.dart';
 import 'package:maicenta/features/mail/message_origin.dart';
@@ -5002,6 +5004,86 @@ void main() {
     expect(dataSource.savedMessages.single.draft, isFalse);
   });
 
+  testWidgets('suggests addresses mail went to and forgets them on X', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final dataSource = RecordingMailDataSource()
+      ..storedRecipientSuggestions = [
+        const RecipientSuggestion(
+          address: 'olga@example.net',
+          name: 'Olga Alt',
+          lastUsedMs: 1,
+          uses: 1,
+        ),
+      ];
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('new-item-button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('compose-to')),
+      'Clara Neu <clara@example.net>',
+    );
+    await tester.enterText(
+      find.byKey(const Key('compose-subject')),
+      'Hallo Clara',
+    );
+    await tester.tap(find.byKey(const Key('compose-send')));
+    await tester.pumpAndSettle();
+
+    expect(dataSource.storedRecipientSuggestions.map((item) => item.address), [
+      'clara@example.net',
+      'olga@example.net',
+    ]);
+
+    await tester.tap(find.byKey(const Key('new-item-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('compose-to')));
+    await tester.enterText(find.byKey(const Key('compose-to')), 'cl');
+    await tester.pumpAndSettle();
+    expect(find.text('Clara Neu'), findsOneWidget);
+
+    await tester.tap(
+      find.byKey(const Key('recipient-forget-clara@example.net')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Clara Neu'), findsNothing);
+    expect(dataSource.storedRecipientSuggestions.map((item) => item.address), [
+      'olga@example.net',
+    ]);
+
+    // Contacts are suggested as well, without an X.
+    await tester.enterText(find.byKey(const Key('compose-to')), 'jon');
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('recipient-suggestion-jonas@example.org')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('recipient-forget-jonas@example.org')),
+      findsNothing,
+    );
+
+    await tester.enterText(find.byKey(const Key('compose-to')), 'alt');
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const Key('recipient-suggestion-olga@example.net')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('compose-to')))
+          .controller
+          ?.text,
+      'Olga Alt <olga@example.net>; ',
+    );
+  });
+
   testWidgets('passes To, Cc and Bcc to the configured SMTP account', (
     tester,
   ) async {
@@ -7676,6 +7758,23 @@ class RecordingMailDataSource implements MailDataSource {
   List<MailRule> storedRules = [];
   final ruleRuns = <(String, List<String>, bool)>[];
   MailRuleRunResult ruleRunResult = const MailRuleRunResult();
+
+  /// Addresses mail went to, as the composer suggests them.
+  List<RecipientSuggestion> storedRecipientSuggestions = [];
+  final List<List<RecipientSuggestion>> recipientSuggestionSaves = [];
+
+  @override
+  Future<List<RecipientSuggestion>> loadRecipientSuggestions() async => [
+    ...storedRecipientSuggestions,
+  ];
+
+  @override
+  Future<void> saveRecipientSuggestions(
+    List<RecipientSuggestion> suggestions,
+  ) async {
+    storedRecipientSuggestions = [...suggestions];
+    recipientSuggestionSaves.add([...suggestions]);
+  }
 
   @override
   Future<List<MailRule>> loadMailRules() async => [...storedRules];

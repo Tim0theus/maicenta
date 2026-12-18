@@ -20,7 +20,7 @@ use maicenta_application::{
     MailSyncStore, OfflineAttachment, OfflineBacklog, PaneWidths, PendingDraftAction,
     PendingDraftOperation, PendingMailMutation, PendingMailboxPurge, PendingMessageDeletion,
     RemoteMailboxSyncState, RemoteMessageIdentity, RemoteMessageMetadata, RemoteUids, SearchOrder,
-    SearchQuery, SecretStore, WorkspaceStore, search_words,
+    SearchQuery, SecretStore, SentRecipients, WorkspaceStore, search_words,
 };
 use maicenta_domain::{
     AccountId, AttachmentId, CalendarEvent, CollectionId, CollectionKind, Contact, ContactEmail,
@@ -42,6 +42,9 @@ const PANE_WIDTHS_KEY: &str = "pane_widths";
 const SPACES_KEY: &str = "spaces";
 const ACTIVE_SPACE_KEY: &str = "active_space_id";
 const OFFLINE_MAIL_KEY: &str = "offline_mail_policies";
+const RECIPIENT_SUGGESTIONS_KEY: &str = "recipient_suggestions";
+/// The longest value `workspace_preferences` accepts.
+const MAX_PREFERENCE_CHARS: usize = 20_000;
 
 static DATABASE_OPERATION_LOCKS: OnceLock<Mutex<HashMap<PathBuf, Weak<Mutex<()>>>>> =
     OnceLock::new();
@@ -2532,6 +2535,48 @@ impl WorkspaceStore for SqliteMailStore {
             return Err(ApplicationError::Storage("invalid space id".into()));
         }
         self.save_workspace_preference(ACTIVE_SPACE_KEY, space_id.unwrap_or_default())
+    }
+
+    fn recipient_suggestions(&self) -> Result<Option<String>, ApplicationError> {
+        self.workspace_preference(RECIPIENT_SUGGESTIONS_KEY)
+    }
+
+    fn save_recipient_suggestions(&mut self, value: &str) -> Result<(), ApplicationError> {
+        if value.chars().count() > MAX_PREFERENCE_CHARS || value.contains('\0') {
+            return Err(ApplicationError::Storage(
+                "recipient suggestions are too long".into(),
+            ));
+        }
+        self.save_workspace_preference(RECIPIENT_SUGGESTIONS_KEY, value)
+    }
+
+    fn sent_recipient_lists(&self, limit: u32) -> Result<Vec<SentRecipients>, ApplicationError> {
+        let connection = self.connection()?;
+        let mut statement = connection
+            .prepare(
+                "SELECT
+                    message_recipients.to_recipients || ', ' ||
+                    message_recipients.cc_recipients || ', ' ||
+                    message_recipients.bcc_recipients,
+                    messages.received_at_ms
+                 FROM messages
+                 JOIN mailboxes ON mailboxes.id = messages.mailbox_id
+                 JOIN message_recipients ON message_recipients.message_id = messages.id
+                 WHERE mailboxes.role = 'sent'
+                 ORDER BY messages.received_at_ms DESC, messages.id
+                 LIMIT ?1",
+            )
+            .map_err(storage_error)?;
+        statement
+            .query_map([limit], |row| {
+                Ok(SentRecipients {
+                    recipients: row.get(0)?,
+                    sent_at_ms: row.get(1)?,
+                })
+            })
+            .map_err(storage_error)?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(storage_error)
     }
 
     fn favorite_mailbox_ids(&self) -> Result<Option<Vec<MailboxId>>, ApplicationError> {
@@ -7216,7 +7261,8 @@ mod tests {
         ApplicationError, DavStore, HeaderOnlyFolder, LocalDraftMetadata, LocalDraftStore,
         MailAccountStore, MailStore, MailSyncStore, PaneWidths, PendingDraftAction,
         PendingMailboxPurge, PendingMessageDeletion, RemoteMailboxSyncState, RemoteMessageIdentity,
-        RemoteMessageMetadata, RemoteUids, SearchOrder, SearchQuery, SecretStore, WorkspaceStore,
+        RemoteMessageMetadata, RemoteUids, SearchOrder, SearchQuery, SecretStore, SentRecipients,
+        WorkspaceStore,
     };
     use maicenta_domain::{
         AccountId, AttachmentId, CalendarEvent, CollectionId, CollectionKind, Contact,
@@ -7230,13 +7276,13 @@ mod tests {
     use rusqlite::Connection;
 
     use super::{
-        CURRENT_SCHEMA_VERSION, SQLITE_HEADER, SqliteMailStore, apply_migration_v1,
-        apply_migration_v2, apply_migration_v3, apply_migration_v4, apply_migration_v5,
-        apply_migration_v6, apply_migration_v7, apply_migration_v8, apply_migration_v9,
-        apply_migration_v10, apply_migration_v11, apply_migration_v12, apply_migration_v13,
-        apply_migration_v14, apply_migration_v15, apply_migration_v16, open_keyed_connection,
-        path_with_suffix, pre_migration_backup_path, prune_pre_migration_backups,
-        valid_attachment_section,
+        CURRENT_SCHEMA_VERSION, MAX_PREFERENCE_CHARS, SQLITE_HEADER, SqliteMailStore,
+        apply_migration_v1, apply_migration_v2, apply_migration_v3, apply_migration_v4,
+        apply_migration_v5, apply_migration_v6, apply_migration_v7, apply_migration_v8,
+        apply_migration_v9, apply_migration_v10, apply_migration_v11, apply_migration_v12,
+        apply_migration_v13, apply_migration_v14, apply_migration_v15, apply_migration_v16,
+        open_keyed_connection, path_with_suffix, pre_migration_backup_path,
+        prune_pre_migration_backups, valid_attachment_section,
     };
 
     static NEXT_DATABASE_ID: AtomicU64 = AtomicU64::new(0);
@@ -10311,6 +10357,88 @@ mod tests {
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .expect("user version");
         assert_eq!(version, newer);
+    }
+
+    #[test]
+    fn keeps_recipient_suggestions_and_lists_the_recipients_of_sent_mail() {
+        let mut store = SqliteMailStore::open_in_memory().expect("profile");
+        assert_eq!(store.recipient_suggestions(), Ok(None));
+        store
+            .save_recipient_suggestions("anna@example.org")
+            .expect("suggestions");
+        assert_eq!(
+            store.recipient_suggestions(),
+            Ok(Some("anna@example.org".into()))
+        );
+        assert!(
+            store
+                .save_recipient_suggestions(&"x".repeat(MAX_PREFERENCE_CHARS + 1))
+                .is_err()
+        );
+
+        let account = mail_account();
+        store.save_mail_account(&account).expect("account");
+        let mailbox = |id: &str, role| Mailbox {
+            id: MailboxId::parse(id).expect("mailbox id"),
+            account_id: account.id.clone(),
+            display_name: id.into(),
+            remote_name: None,
+            role,
+            unread_count: 0,
+            total_count: 0,
+        };
+        store
+            .save_mailboxes(&[
+                mailbox("work.inbox", MailboxRole::Inbox),
+                mailbox("work.sent", MailboxRole::Sent),
+            ])
+            .expect("mailboxes");
+        for (id, mailbox_id, received_at_ms, to) in [
+            ("sent-old", "work.sent", 1_000, "Anna <anna@example.org>"),
+            ("sent-new", "work.sent", 2_000, "ben@example.org"),
+            ("received", "work.inbox", 3_000, "me@example.org"),
+        ] {
+            let mut message = summary();
+            message.id = MessageId::parse(id).expect("message id");
+            message.account_id = account.id.clone();
+            message.mailbox_id = MailboxId::parse(mailbox_id).expect("mailbox id");
+            message.received_at_ms = received_at_ms;
+            message.has_attachments = false;
+            let body = MessageBody {
+                message_id: message.id.clone(),
+                plain_text: Some("Text".into()),
+                sanitized_html: None,
+            };
+            let recipients = MessageRecipients {
+                message_id: message.id.clone(),
+                to: to.into(),
+                cc: if id == "sent-new" {
+                    "cara@example.org".into()
+                } else {
+                    String::new()
+                },
+                bcc: String::new(),
+            };
+            store
+                .save_local_message(&message, &body, &recipients, &[], None)
+                .expect("message");
+        }
+
+        let sent = store.sent_recipient_lists(10).expect("sent recipients");
+        assert_eq!(
+            sent,
+            vec![
+                SentRecipients {
+                    recipients: "ben@example.org, cara@example.org, ".into(),
+                    sent_at_ms: 2_000,
+                },
+                SentRecipients {
+                    recipients: "Anna <anna@example.org>, , ".into(),
+                    sent_at_ms: 1_000,
+                },
+            ]
+        );
+        assert_eq!(store.sent_recipient_lists(1).expect("newest").len(), 1);
     }
 
     #[test]

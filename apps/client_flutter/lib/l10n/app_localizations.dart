@@ -3336,6 +3336,30 @@ abstract class AppLocalizations {
   /// **'Blindkopieempfänger hinzufügen'**
   String get composeBccHint;
 
+  /// No description provided for @composeSuggestionRemove.
+  ///
+  /// In de, this message translates to:
+  /// **'Aus den Vorschlägen entfernen'**
+  String get composeSuggestionRemove;
+
+  /// No description provided for @composeSuggestionContact.
+  ///
+  /// In de, this message translates to:
+  /// **'Aus deinen Kontakten'**
+  String get composeSuggestionContact;
+
+  /// No description provided for @composeSuggestionRecent.
+  ///
+  /// In de, this message translates to:
+  /// **'Du hast schon an diese Adresse geschrieben'**
+  String get composeSuggestionRecent;
+
+  /// No description provided for @composeSuggestionsLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorschläge für Empfänger'**
+  String get composeSuggestionsLabel;
+
   /// No description provided for @composeSubject.
   ///
   /// In de, this message translates to:

@@ -2292,6 +2292,60 @@ pub fn save_pane_widths(
         .map_err(|error| error.to_string())
 }
 
+/// The recipients of one sent mail, as stored with it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SentRecipientsDto {
+    /// To, Cc and Bcc recipients, comma separated.
+    pub recipients: String,
+    /// When the mail was sent, in Unix milliseconds.
+    pub sent_at_ms: i64,
+}
+
+/// Loads the addresses the composer suggests; `None` until the client saved
+/// them the first time.
+///
+/// # Errors
+///
+/// Returns an encrypted-profile storage error.
+pub fn load_recipient_suggestions(database_path: String) -> Result<Option<String>, String> {
+    open_profile_store(Path::new(&database_path))?
+        .recipient_suggestions()
+        .map_err(|error| error.to_string())
+}
+
+/// Replaces the addresses the composer suggests.
+///
+/// # Errors
+///
+/// Returns an error when the value is too long or cannot be committed.
+pub fn save_recipient_suggestions(database_path: String, value: String) -> Result<(), String> {
+    open_profile_store(Path::new(&database_path))?
+        .save_recipient_suggestions(&value)
+        .map_err(|error| error.to_string())
+}
+
+/// The recipients of the newest `limit` mails in sent folders, newest first,
+/// to start the composer's suggestions from.
+///
+/// # Errors
+///
+/// Returns an encrypted-profile storage error.
+pub fn load_sent_recipients(
+    database_path: String,
+    limit: u32,
+) -> Result<Vec<SentRecipientsDto>, String> {
+    let sent = open_profile_store(Path::new(&database_path))?
+        .sent_recipient_lists(limit)
+        .map_err(|error| error.to_string())?;
+    Ok(sent
+        .into_iter()
+        .map(|sent| SentRecipientsDto {
+            recipients: sent.recipients,
+            sent_at_ms: sent.sent_at_ms,
+        })
+        .collect())
+}
+
 /// Creates or updates a local calendar event.
 ///
 /// # Errors

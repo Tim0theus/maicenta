@@ -973,6 +973,15 @@ pub struct PaneWidths {
     pub message_list: u16,
 }
 
+/// The recipients of one sent mail.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SentRecipients {
+    /// To, Cc and Bcc recipients, comma separated as stored.
+    pub recipients: String,
+    /// When the mail was sent, in Unix milliseconds.
+    pub sent_at_ms: i64,
+}
+
 /// Local persistence contract for the personal workspace modules.
 pub trait WorkspaceStore: Send + Sync {
     /// Loads whether the profile explicitly uses the dark color scheme.
@@ -1108,6 +1117,30 @@ pub trait WorkspaceStore: Send + Sync {
     ///
     /// Returns a storage error when the preference cannot be committed.
     fn save_active_space_id(&mut self, space_id: Option<&str>) -> Result<(), ApplicationError>;
+
+    /// Loads the addresses the composer suggests, in the form the client
+    /// stored them; `None` until they were saved the first time.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the preference cannot be read.
+    fn recipient_suggestions(&self) -> Result<Option<String>, ApplicationError>;
+
+    /// Replaces the addresses the composer suggests.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the value is too long or cannot be
+    /// committed.
+    fn save_recipient_suggestions(&mut self, value: &str) -> Result<(), ApplicationError>;
+
+    /// The recipients (To, Cc and Bcc) of the newest mail in sent folders,
+    /// newest first, with the time each mail was sent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the messages cannot be read.
+    fn sent_recipient_lists(&self, limit: u32) -> Result<Vec<SentRecipients>, ApplicationError>;
 
     /// Loads calendar events ordered by their start time.
     ///

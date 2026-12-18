@@ -206,6 +206,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<SenderAliasDto> dco_decode_list_sender_alias_dto(dynamic raw);
 
   @protected
+  List<SentRecipientsDto> dco_decode_list_sent_recipients_dto(dynamic raw);
+
+  @protected
   List<SpaceDto> dco_decode_list_space_dto(dynamic raw);
 
   @protected
@@ -304,6 +307,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SentMessageDto dco_decode_sent_message_dto(dynamic raw);
+
+  @protected
+  SentRecipientsDto dco_decode_sent_recipients_dto(dynamic raw);
 
   @protected
   ServerSearchReport dco_decode_server_search_report(dynamic raw);
@@ -570,6 +576,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<SentRecipientsDto> sse_decode_list_sent_recipients_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<SpaceDto> sse_decode_list_space_dto(SseDeserializer deserializer);
 
   @protected
@@ -690,6 +701,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SentMessageDto sse_decode_sent_message_dto(SseDeserializer deserializer);
+
+  @protected
+  SentRecipientsDto sse_decode_sent_recipients_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   ServerSearchReport sse_decode_server_search_report(
@@ -1030,6 +1046,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_sent_recipients_dto(
+    List<SentRecipientsDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_space_dto(List<SpaceDto> self, SseSerializer serializer);
 
   @protected
@@ -1191,6 +1213,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_sent_message_dto(
     SentMessageDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_sent_recipients_dto(
+    SentRecipientsDto self,
     SseSerializer serializer,
   );
 

@@ -6,6 +6,7 @@ import '../../l10n/l10n.dart';
 import '../../src/rust/api/mail_rules.dart' as rust_rules;
 import '../../src/rust/api/workspace.dart' as rust;
 import '../compose/compose_images.dart';
+import '../compose/recipient_suggestions.dart';
 import 'advanced_search.dart';
 import 'mail_rules.dart';
 import '../workspace/german_dates.dart';
@@ -672,6 +673,13 @@ abstract interface class MailDataSource {
   Future<void> saveSpaces(List<WorkspaceSpace> spaces);
   Future<void> saveActiveSpace(String? spaceId);
 
+  /// The addresses mail went to, for the composer's suggestions. A profile
+  /// without any yet starts them from the recipients of its sent mail.
+  Future<List<RecipientSuggestion>> loadRecipientSuggestions();
+
+  /// Replaces the stored addresses mail went to.
+  Future<void> saveRecipientSuggestions(List<RecipientSuggestion> suggestions);
+
   /// The mail rules in the order they run.
   Future<List<MailRule>> loadMailRules();
 
@@ -986,6 +994,19 @@ class DemoMailDataSource implements MailDataSource {
   /// Rules kept for the lifetime of the demo source; the constructor is
   /// const, so they cannot live in a field.
   static final _mailRules = Expando<List<MailRule>>();
+  static final _recipientSuggestions = Expando<List<RecipientSuggestion>>();
+
+  @override
+  Future<List<RecipientSuggestion>> loadRecipientSuggestions() async => [
+    ...?_recipientSuggestions[this],
+  ];
+
+  @override
+  Future<void> saveRecipientSuggestions(
+    List<RecipientSuggestion> suggestions,
+  ) async {
+    _recipientSuggestions[this] = [...suggestions];
+  }
 
   @override
   Future<List<MailRule>> loadMailRules() async => [...?_mailRules[this]];
@@ -1531,6 +1552,32 @@ class RustMailDataSource implements MailDataSource {
   @override
   Future<void> saveActiveSpace(String? spaceId) {
     return rust.saveActiveSpace(databasePath: databasePath, spaceId: spaceId);
+  }
+
+  @override
+  Future<List<RecipientSuggestion>> loadRecipientSuggestions() async {
+    final stored = await rust.loadRecipientSuggestions(
+      databasePath: databasePath,
+    );
+    if (stored != null) return decodeRecipientSuggestions(stored);
+    final sent = await rust.loadSentRecipients(
+      databasePath: databasePath,
+      limit: sentMailsForRecipientSuggestions,
+    );
+    final suggestions = rememberSentRecipients([
+      for (final mail in sent)
+        (recipients: mail.recipients, sentAtMs: mail.sentAtMs.toInt()),
+    ]);
+    await saveRecipientSuggestions(suggestions);
+    return suggestions;
+  }
+
+  @override
+  Future<void> saveRecipientSuggestions(List<RecipientSuggestion> suggestions) {
+    return rust.saveRecipientSuggestions(
+      databasePath: databasePath,
+      value: encodeRecipientSuggestions(suggestions),
+    );
   }
 
   @override
