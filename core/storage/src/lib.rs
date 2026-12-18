@@ -32,7 +32,7 @@ use maicenta_domain::{
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
-const CURRENT_SCHEMA_VERSION: u32 = 28;
+const CURRENT_SCHEMA_VERSION: u32 = 29;
 const SQLITE_HEADER: &[u8; 16] = b"SQLite format 3\0";
 const FAVORITE_MAILBOXES_KEY: &str = "favorite_mailbox_ids";
 const COLLAPSED_MAILBOXES_KEY: &str = "collapsed_mailbox_ids";
@@ -4793,6 +4793,9 @@ fn valid_attachment_section(value: &str) -> bool {
     imap_section || provider_id
 }
 
+/// Recounts every mailbox. A draft is not unread mail, even without the
+/// seen flag: the app neither lists it as unread nor counts it when it
+/// changes a counter itself.
 fn refresh_mailbox_counts(transaction: &rusqlite::Transaction<'_>) -> Result<(), ApplicationError> {
     transaction
         .execute(
@@ -4809,7 +4812,7 @@ fn refresh_mailbox_counts(transaction: &rusqlite::Transaction<'_>) -> Result<(),
                       AND (messages.flags & ?1) = 0
                 )
             ",
-            [flag_bit(MessageFlag::Seen)],
+            [flag_bit(MessageFlag::Seen) | flag_bit(MessageFlag::Draft)],
         )
         .map(|_| ())
         .map_err(storage_error)
@@ -4853,9 +4856,11 @@ fn refresh_counts_of(
              WHERE id = ?2",
         )
         .map_err(storage_error)?;
+    // Like refresh_mailbox_counts: neither seen mail nor drafts are unread.
+    let not_unread = flag_bit(MessageFlag::Seen) | flag_bit(MessageFlag::Draft);
     for mailbox_id in mailbox_ids {
         statement
-            .execute(params![flag_bit(MessageFlag::Seen), mailbox_id])
+            .execute(params![not_unread, mailbox_id])
             .map_err(storage_error)?;
     }
     Ok(())
@@ -5076,6 +5081,15 @@ fn apply_mail_migrations(
     if version < 28 {
         let transaction = connection.transaction().map_err(storage_error)?;
         threading::migrate_v28(&transaction)?;
+        transaction.commit().map_err(storage_error)?;
+    }
+    if version < 29 {
+        // Unread counters stop counting drafts; recount what was stored.
+        let transaction = connection.transaction().map_err(storage_error)?;
+        refresh_mailbox_counts(&transaction)?;
+        transaction
+            .execute_batch("PRAGMA user_version = 29;")
+            .map_err(storage_error)?;
         transaction.commit().map_err(storage_error)?;
     }
     Ok(())
@@ -8075,9 +8089,15 @@ mod tests {
                 CREATE TABLE mailboxes (
                     id TEXT PRIMARY KEY NOT NULL,
                     account_id TEXT NOT NULL,
-                    display_name TEXT NOT NULL
+                    display_name TEXT NOT NULL,
+                    unread_count INTEGER NOT NULL DEFAULT 0,
+                    total_count INTEGER NOT NULL DEFAULT 0
                 ) STRICT;
-                CREATE TABLE messages (id TEXT PRIMARY KEY NOT NULL) STRICT;
+                CREATE TABLE messages (
+                    id TEXT PRIMARY KEY NOT NULL,
+                    mailbox_id TEXT NOT NULL,
+                    flags INTEGER NOT NULL DEFAULT 0
+                ) STRICT;
                 CREATE TABLE message_bodies (
                     message_id TEXT PRIMARY KEY NOT NULL,
                     plain_text TEXT,
@@ -8448,6 +8468,50 @@ mod tests {
         store
             .save_remote_message(&summary, &body, &recipients, &metadata, &[])
             .expect("remote message");
+    }
+
+    #[test]
+    fn counts_unseen_drafts_as_not_unread() {
+        let database = TemporaryDatabase::new();
+        let mailbox_id = mailbox().id;
+        {
+            let mut store = SqliteMailStore::open(&database.path).expect("profile");
+            store.save_mailboxes(&[mailbox()]).expect("mailbox");
+            let mut unread = summary();
+            unread.id = MessageId::parse("unread").expect("id");
+            unread.flags = Vec::new();
+            let mut draft = summary();
+            draft.id = MessageId::parse("draft").expect("id");
+            draft.flags = vec![MessageFlag::Draft];
+            store.save_summaries(&[unread, draft]).expect("messages");
+            let stored = store
+                .list_mailboxes(&mailbox().account_id)
+                .expect("mailboxes")
+                .into_iter()
+                .find(|mailbox| mailbox.id == mailbox_id)
+                .expect("mailbox");
+            assert_eq!((stored.total_count, stored.unread_count), (2, 1));
+
+            // A profile counted before drafts were left out is recounted.
+            let connection = store.connection().expect("connection");
+            connection
+                .execute(
+                    "UPDATE mailboxes SET unread_count = 2 WHERE id = ?1",
+                    [mailbox_id.as_str()],
+                )
+                .expect("old counter");
+            connection
+                .execute_batch("PRAGMA user_version = 28;")
+                .expect("old schema");
+        }
+        let reopened = SqliteMailStore::open(&database.path).expect("reopen");
+        let stored = reopened
+            .list_mailboxes(&mailbox().account_id)
+            .expect("mailboxes")
+            .into_iter()
+            .find(|mailbox| mailbox.id == mailbox_id)
+            .expect("mailbox");
+        assert_eq!(stored.unread_count, 1);
     }
 
     #[test]
