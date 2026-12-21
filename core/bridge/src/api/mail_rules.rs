@@ -569,7 +569,7 @@ fn split_recipients(list: &str) -> Vec<&str> {
 
 /// Readable text of sanitized HTML for matching: tags dropped, line breaks
 /// kept, common entities decoded.
-fn html_to_text(html: &str) -> String {
+pub(crate) fn html_to_text(html: &str) -> String {
     let mut text = String::with_capacity(html.len());
     let mut rest = html;
     while let Some(start) = rest.find('<') {

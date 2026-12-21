@@ -10,6 +10,7 @@ crate-type = ["cdylib", "staticlib"]
 
 [dependencies]
 flutter_rust_bridge = "=2.13.0"
+getrandom = "0.4.3"
 maicenta-application = { path = "../application" }
 maicenta-dav-connector = { path = "../../connectors/dav" }
 maicenta-domain = { path = "../domain" }

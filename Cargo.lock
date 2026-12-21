@@ -1702,6 +1702,7 @@ name = "maicenta_bridge"
 version = "0.1.0-beta.2"
 dependencies = [
  "flutter_rust_bridge",
+ "getrandom 0.4.3",
  "maicenta-application",
  "maicenta-dav-connector",
  "maicenta-domain",

@@ -43,8 +43,24 @@ const SPACES_KEY: &str = "spaces";
 const ACTIVE_SPACE_KEY: &str = "active_space_id";
 const OFFLINE_MAIL_KEY: &str = "offline_mail_policies";
 const RECIPIENT_SUGGESTIONS_KEY: &str = "recipient_suggestions";
+const AI_ACCESS_SETTINGS_KEY: &str = "ai_access";
+const AI_ACCESS_LOG_KEY: &str = "ai_access_log";
 /// The longest value `workspace_preferences` accepts.
 const MAX_PREFERENCE_CHARS: usize = 20_000;
+
+/// Saves a preference the client or bridge composes, refusing values the
+/// table would not take.
+fn save_bounded_preference(
+    store: &SqliteMailStore,
+    key: &str,
+    value: &str,
+    what: &str,
+) -> Result<(), ApplicationError> {
+    if value.chars().count() > MAX_PREFERENCE_CHARS || value.contains('\0') {
+        return Err(ApplicationError::Storage(format!("{what} is too long")));
+    }
+    store.save_workspace_preference(key, value)
+}
 
 static DATABASE_OPERATION_LOCKS: OnceLock<Mutex<HashMap<PathBuf, Weak<Mutex<()>>>>> =
     OnceLock::new();
@@ -2542,12 +2558,28 @@ impl WorkspaceStore for SqliteMailStore {
     }
 
     fn save_recipient_suggestions(&mut self, value: &str) -> Result<(), ApplicationError> {
-        if value.chars().count() > MAX_PREFERENCE_CHARS || value.contains('\0') {
-            return Err(ApplicationError::Storage(
-                "recipient suggestions are too long".into(),
-            ));
-        }
-        self.save_workspace_preference(RECIPIENT_SUGGESTIONS_KEY, value)
+        save_bounded_preference(
+            self,
+            RECIPIENT_SUGGESTIONS_KEY,
+            value,
+            "the list of recipient suggestions",
+        )
+    }
+
+    fn ai_access_settings(&self) -> Result<Option<String>, ApplicationError> {
+        self.workspace_preference(AI_ACCESS_SETTINGS_KEY)
+    }
+
+    fn save_ai_access_settings(&mut self, value: &str) -> Result<(), ApplicationError> {
+        save_bounded_preference(self, AI_ACCESS_SETTINGS_KEY, value, "AI access settings")
+    }
+
+    fn ai_access_log(&self) -> Result<Option<String>, ApplicationError> {
+        self.workspace_preference(AI_ACCESS_LOG_KEY)
+    }
+
+    fn save_ai_access_log(&mut self, value: &str) -> Result<(), ApplicationError> {
+        save_bounded_preference(self, AI_ACCESS_LOG_KEY, value, "the AI access log")
     }
 
     fn sent_recipient_lists(&self, limit: u32) -> Result<Vec<SentRecipients>, ApplicationError> {
@@ -10421,6 +10453,27 @@ mod tests {
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .expect("user version");
         assert_eq!(version, newer);
+    }
+
+    #[test]
+    fn keeps_the_ai_access_settings_and_log_apart() {
+        let mut store = SqliteMailStore::open_in_memory().expect("profile");
+        assert_eq!(store.ai_access_settings(), Ok(None));
+        assert_eq!(store.ai_access_log(), Ok(None));
+        store
+            .save_ai_access_settings(r#"{"enabled":true}"#)
+            .expect("settings");
+        store.save_ai_access_log("[]").expect("log");
+        assert_eq!(
+            store.ai_access_settings(),
+            Ok(Some(r#"{"enabled":true}"#.into()))
+        );
+        assert_eq!(store.ai_access_log(), Ok(Some("[]".into())));
+        assert!(
+            store
+                .save_ai_access_log(&"x".repeat(MAX_PREFERENCE_CHARS + 1))
+                .is_err()
+        );
     }
 
     #[test]
