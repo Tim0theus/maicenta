@@ -1134,6 +1134,37 @@ pub trait WorkspaceStore: Send + Sync {
     /// committed.
     fn save_recipient_suggestions(&mut self, value: &str) -> Result<(), ApplicationError>;
 
+    /// Loads the settings of the AI access, in the form the bridge stored
+    /// them; `None` until they were saved the first time.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the preference cannot be read.
+    fn ai_access_settings(&self) -> Result<Option<String>, ApplicationError>;
+
+    /// Replaces the settings of the AI access.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the value is too long or cannot be
+    /// committed.
+    fn save_ai_access_settings(&mut self, value: &str) -> Result<(), ApplicationError>;
+
+    /// Loads the log of what AI clients accessed; `None` while it is empty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the preference cannot be read.
+    fn ai_access_log(&self) -> Result<Option<String>, ApplicationError>;
+
+    /// Replaces the log of what AI clients accessed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the value is too long or cannot be
+    /// committed.
+    fn save_ai_access_log(&mut self, value: &str) -> Result<(), ApplicationError>;
+
     /// The recipients (To, Cc and Bcc) of the newest mail in sent folders,
     /// newest first, with the time each mail was sent.
     ///

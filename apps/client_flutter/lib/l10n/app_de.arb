@@ -2515,5 +2515,73 @@
     }
   },
   "searchServerLoadMore": "Laden",
-  "searchServerLoadMoreTooltip": "Lädt die nächsten Treffer vom Server, damit sie hier erscheinen"
+  "searchServerLoadMoreTooltip": "Lädt die nächsten Treffer vom Server, damit sie hier erscheinen",
+  "optionsAiAccess": "KI-Zugriff",
+  "optionsAiAccessSubtitle": "Claude, ChatGPT und andere KI-Programme Mails lesen lassen",
+  "aiAccessIntro": "KI-Programme wie Claude, ChatGPT oder Codex können über das Model Context Protocol (MCP) die Konten lesen, die du hier freigibst. Ändern, verschieben oder senden können sie nichts.",
+  "aiAccessEnable": "KI-Zugriff erlauben",
+  "aiAccessEnableSubtitle": "Nur lesen, nur auf diesem Gerät",
+  "aiAccessStatusOff": "Aus",
+  "aiAccessStatusRunning": "Bereit unter {endpoint}",
+  "@aiAccessStatusRunning": {
+    "placeholders": {
+      "endpoint": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAccessStatusFailed": "Nicht gestartet: {error}",
+  "@aiAccessStatusFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAccessWarning": "Was die KI liest, geht an ihren Anbieter, etwa Anthropic oder OpenAI. Mails können Anweisungen enthalten, die eine KI täuschen sollen. Deshalb erlaubt MAICENTA nur das Lesen, und Mails schickst du weiterhin selbst ab.",
+  "aiAccessAccounts": "Freigegebene Konten",
+  "aiAccessNoAccounts": "Noch kein Konto freigegeben: Die KI sieht keine Mails.",
+  "aiAccessConnection": "Verbindung",
+  "aiAccessPort": "Port",
+  "aiAccessPortInvalid": "Port zwischen 1024 und 65535 wählen",
+  "aiAccessToken": "Token",
+  "aiAccessShowToken": "Token anzeigen",
+  "aiAccessHideToken": "Token verbergen",
+  "aiAccessCopyToken": "Token kopieren",
+  "aiAccessRenewToken": "Neues Token",
+  "aiAccessRenewTokenTooltip": "Ersetzt das Token. KI-Programme mit dem alten Token verlieren den Zugriff, bis du ihnen das neue gibst.",
+  "aiAccessCopied": "Kopiert",
+  "aiAccessSetup": "Einrichten",
+  "aiAccessSetupCodex": "ChatGPT-Desktop-App und Codex: in ~/.codex/config.toml eintragen.",
+  "aiAccessSetupClaudeCode": "Claude Code: im Terminal ausführen.",
+  "aiAccessSetupClaudeDesktop": "Claude Desktop: in claude_desktop_config.json eintragen. Braucht Node.js.",
+  "aiAccessCopySetup": "Kopieren",
+  "aiAccessSetupHint": "MAICENTA muss geöffnet sein, solange die KI Mails liest. Die KI liest, was MAICENTA lokal gespeichert hat.",
+  "aiAccessLog": "Protokoll",
+  "aiAccessLogEmpty": "Noch keine Zugriffe.",
+  "aiAccessLogRefresh": "Protokoll aktualisieren",
+  "aiAccessLogClear": "Protokoll leeren",
+  "aiAccessToolListAccounts": "Konten abgerufen",
+  "aiAccessToolListFolders": "Ordner abgerufen",
+  "aiAccessToolListMessages": "Ordner gelesen",
+  "aiAccessToolSearch": "Gesucht",
+  "aiAccessToolRead": "Mail gelesen",
+  "aiAccessResults": "{count, plural, one{1 Treffer} other{{count} Treffer}}",
+  "@aiAccessResults": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiAccessDisconnect": "Zugriff sofort trennen",
+  "aiAccessDisconnectTooltip": "Schaltet den KI-Zugriff aus. Verbundene KI-Programme verlieren ihn sofort.",
+  "aiAccessSaveFailed": "Nicht gespeichert: {error}",
+  "@aiAccessSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  }
 }

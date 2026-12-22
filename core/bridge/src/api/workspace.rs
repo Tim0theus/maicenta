@@ -6504,7 +6504,10 @@ const LEGACY_NO_TEXT_PLACEHOLDER: &str = "Message without a displayable text bod
 
 /// Whether the stored text of a message is the server's complete text.
 /// Local messages are always complete.
-fn content_complete(store: &SqliteMailStore, message_id: &MessageId) -> Result<bool, String> {
+pub(crate) fn content_complete(
+    store: &SqliteMailStore,
+    message_id: &MessageId,
+) -> Result<bool, String> {
     match store.remote_message_metadata(message_id) {
         Ok(metadata) => Ok(metadata.body_requested && metadata.body_complete),
         Err(maicenta_application::ApplicationError::NotFound) => Ok(true),
@@ -6919,7 +6922,7 @@ fn plain_text_as_html(text: &str) -> String {
     format!("<div style=\"font-family:Arial;font-size:14px;line-height:1.55\">{escaped}</div>")
 }
 
-const fn mailbox_role_name(role: MailboxRole) -> &'static str {
+pub(crate) const fn mailbox_role_name(role: MailboxRole) -> &'static str {
     match role {
         MailboxRole::Inbox => "inbox",
         MailboxRole::Drafts => "drafts",

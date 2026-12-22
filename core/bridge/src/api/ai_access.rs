@@ -1,0 +1,201 @@
+//! Settings, state and log of the AI access: the local MCP endpoint through
+//! which AI clients read the mail accounts the user shared.
+
+use std::path::Path;
+
+use maicenta_application::{MailAccountStore, language::localized};
+
+use super::workspace::open_profile_store;
+use crate::ai_access::{self, LOCAL_ACCOUNT_ID, MIN_PORT, Settings};
+
+/// An account the user can share with AI clients.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AiAccessAccountDto {
+    pub id: String,
+    pub name: String,
+    /// Empty for the local folders.
+    pub address: String,
+}
+
+/// The settings of the AI access and whether its endpoint runs.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AiAccessStateDto {
+    pub enabled: bool,
+    pub port: u16,
+    pub token: String,
+    /// The accounts the user shared.
+    pub account_ids: Vec<String>,
+    /// Every account that can be shared.
+    pub accounts: Vec<AiAccessAccountDto>,
+    pub running: bool,
+    /// Why the endpoint does not run although it is enabled.
+    pub error: Option<String>,
+}
+
+/// One access of an AI client.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AiAccessLogEntryDto {
+    pub at_ms: i64,
+    /// The tool the client used, such as `read_message`.
+    pub tool: String,
+    /// What it asked for: a folder, a search, the subject of a mail.
+    pub detail: String,
+    pub count: Option<u32>,
+    /// Why the tool failed; `None` when it succeeded.
+    pub error: Option<String>,
+}
+
+/// Loads the settings without starting or stopping anything.
+///
+/// # Errors
+///
+/// Returns an error when the profile cannot be read.
+pub fn load_ai_access(database_path: String) -> Result<AiAccessStateDto, String> {
+    let store = open_profile_store(&database_path)?;
+    let settings = Settings::load(&store)?;
+    state(Path::new(&database_path), &store, settings, None)
+}
+
+/// Starts or stops the endpoint as the stored settings say; the app calls
+/// it after opening a profile. A port that is taken is reported in
+/// `error`, not as a failure.
+///
+/// # Errors
+///
+/// Returns an error when the profile cannot be read.
+pub fn apply_ai_access(
+    database_path: String,
+    utc_offset_minutes: i32,
+) -> Result<AiAccessStateDto, String> {
+    let store = open_profile_store(&database_path)?;
+    let settings = Settings::load(&store)?;
+    let error = ai_access::apply(Path::new(&database_path), &settings, utc_offset_minutes).err();
+    state(Path::new(&database_path), &store, settings, error)
+}
+
+/// Saves what the user allowed and starts, restarts or stops the endpoint
+/// to match. Enabling the access the first time creates its token.
+///
+/// # Errors
+///
+/// Returns an error for a port below 1024 or when the settings cannot be
+/// saved.
+pub fn save_ai_access(
+    database_path: String,
+    enabled: bool,
+    port: u16,
+    account_ids: Vec<String>,
+    utc_offset_minutes: i32,
+) -> Result<AiAccessStateDto, String> {
+    if port < MIN_PORT {
+        return Err(format!("the port must be {MIN_PORT} or higher"));
+    }
+    let mut store = open_profile_store(&database_path)?;
+    let shareable = shareable_accounts(&store)?;
+    let mut settings = Settings::load(&store)?;
+    settings.enabled = enabled;
+    settings.port = port;
+    settings.account_ids = shareable
+        .iter()
+        .filter(|account| account_ids.contains(&account.id))
+        .map(|account| account.id.clone())
+        .collect();
+    if settings.token.is_empty() && enabled {
+        settings.token = ai_access::new_token()?;
+    }
+    settings.save(&mut store)?;
+    let error = ai_access::apply(Path::new(&database_path), &settings, utc_offset_minutes).err();
+    state(Path::new(&database_path), &store, settings, error)
+}
+
+/// Replaces the token, which disconnects every client that has the old
+/// one until it is given the new one.
+///
+/// # Errors
+///
+/// Returns an error when the settings cannot be saved.
+pub fn renew_ai_access_token(
+    database_path: String,
+    utc_offset_minutes: i32,
+) -> Result<AiAccessStateDto, String> {
+    let mut store = open_profile_store(&database_path)?;
+    let mut settings = Settings::load(&store)?;
+    settings.token = ai_access::new_token()?;
+    settings.save(&mut store)?;
+    let error = ai_access::apply(Path::new(&database_path), &settings, utc_offset_minutes).err();
+    state(Path::new(&database_path), &store, settings, error)
+}
+
+/// Stops the endpoint, for example before another profile is opened.
+pub fn stop_ai_access() {
+    ai_access::stop();
+}
+
+/// The logged accesses, newest first.
+///
+/// # Errors
+///
+/// Returns an error when the profile cannot be read.
+pub fn load_ai_access_log(database_path: String) -> Result<Vec<AiAccessLogEntryDto>, String> {
+    let store = open_profile_store(&database_path)?;
+    Ok(ai_access::load_log(&store)?
+        .into_iter()
+        .map(|entry| AiAccessLogEntryDto {
+            at_ms: entry.at_ms,
+            tool: entry.tool,
+            detail: entry.detail,
+            count: entry.count,
+            error: entry.error,
+        })
+        .collect())
+}
+
+/// Empties the log.
+///
+/// # Errors
+///
+/// Returns an error when the profile cannot be written.
+pub fn clear_ai_access_log(database_path: String) -> Result<(), String> {
+    ai_access::clear_log(Path::new(&database_path))
+}
+
+fn shareable_accounts(store: &impl MailAccountStore) -> Result<Vec<AiAccessAccountDto>, String> {
+    let mut accounts: Vec<AiAccessAccountDto> = store
+        .list_mail_accounts()
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .map(|account| AiAccessAccountDto {
+            id: account.id.as_str().to_owned(),
+            name: account.display_name,
+            address: account.email.address().to_owned(),
+        })
+        .collect();
+    accounts.push(AiAccessAccountDto {
+        id: LOCAL_ACCOUNT_ID.to_owned(),
+        name: localized("Lokale Ordner", "Local folders").to_owned(),
+        address: String::new(),
+    });
+    Ok(accounts)
+}
+
+fn state(
+    database_path: &Path,
+    store: &impl MailAccountStore,
+    settings: Settings,
+    error: Option<String>,
+) -> Result<AiAccessStateDto, String> {
+    let accounts = shareable_accounts(store)?;
+    Ok(AiAccessStateDto {
+        enabled: settings.enabled,
+        port: settings.port,
+        token: settings.token,
+        account_ids: settings
+            .account_ids
+            .into_iter()
+            .filter(|id| accounts.iter().any(|account| &account.id == id))
+            .collect(),
+        accounts,
+        running: settings.enabled && ai_access::is_running(database_path),
+        error: if settings.enabled { error } else { None },
+    })
+}

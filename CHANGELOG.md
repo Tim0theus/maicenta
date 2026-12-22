@@ -9,6 +9,15 @@ section of the tagged version into the GitHub Release notes.
 
 ### Added
 
+- **AI access (read only).** In Options → "KI-Zugriff", AI apps such as
+  Claude, ChatGPT or Codex can be allowed to read chosen mail accounts
+  through the Model Context Protocol. MAICENTA serves them on
+  `127.0.0.1` only and asks for a token that can be copied, shown and
+  replaced. Clients can list accounts and folders, list and search mail and
+  read a mail's text and attachment names, from what MAICENTA holds
+  locally; they cannot change, move or send anything. The dialog gives the
+  setup for the ChatGPT desktop app and Codex, Claude Code and Claude
+  Desktop, logs every access, and "Zugriff sofort trennen" turns it off.
 - **Recipient suggestions.** Typing a name or address into To, Cc or Bcc
   suggests addresses mail went to before and the addresses of contacts;
   arrow keys, Enter or Tab and a click pick one. Sent mail adds its

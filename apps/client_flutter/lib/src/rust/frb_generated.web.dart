@@ -6,6 +6,7 @@
 // Static analysis wrongly picks the IO variant, thus ignore this
 // ignore_for_file: argument_type_not_assignable
 
+import 'api/ai_access.dart';
 import 'api/mail_rules.dart';
 import 'api/updates.dart';
 import 'api/workspace.dart';
@@ -30,6 +31,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   String dco_decode_String(dynamic raw);
+
+  @protected
+  AiAccessAccountDto dco_decode_ai_access_account_dto(dynamic raw);
+
+  @protected
+  AiAccessLogEntryDto dco_decode_ai_access_log_entry_dto(dynamic raw);
+
+  @protected
+  AiAccessStateDto dco_decode_ai_access_state_dto(dynamic raw);
 
   @protected
   AnsweredMessageInput dco_decode_answered_message_input(dynamic raw);
@@ -146,6 +156,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<String> dco_decode_list_String(dynamic raw);
+
+  @protected
+  List<AiAccessAccountDto> dco_decode_list_ai_access_account_dto(dynamic raw);
+
+  @protected
+  List<AiAccessLogEntryDto> dco_decode_list_ai_access_log_entry_dto(
+    dynamic raw,
+  );
 
   @protected
   List<CalendarEventDto> dco_decode_list_calendar_event_dto(dynamic raw);
@@ -352,6 +370,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
+  AiAccessAccountDto sse_decode_ai_access_account_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AiAccessLogEntryDto sse_decode_ai_access_log_entry_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AiAccessStateDto sse_decode_ai_access_state_dto(SseDeserializer deserializer);
+
+  @protected
   AnsweredMessageInput sse_decode_answered_message_input(
     SseDeserializer deserializer,
   );
@@ -496,6 +527,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+  @protected
+  List<AiAccessAccountDto> sse_decode_list_ai_access_account_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<AiAccessLogEntryDto> sse_decode_list_ai_access_log_entry_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<CalendarEventDto> sse_decode_list_calendar_event_dto(
@@ -754,6 +795,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
+  void sse_encode_ai_access_account_dto(
+    AiAccessAccountDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ai_access_log_entry_dto(
+    AiAccessLogEntryDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ai_access_state_dto(
+    AiAccessStateDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_answered_message_input(
     AnsweredMessageInput self,
     SseSerializer serializer,
@@ -938,6 +997,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_ai_access_account_dto(
+    List<AiAccessAccountDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ai_access_log_entry_dto(
+    List<AiAccessLogEntryDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_calendar_event_dto(

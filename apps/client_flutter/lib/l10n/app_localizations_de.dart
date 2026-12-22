@@ -3980,4 +3980,147 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get searchServerLoadMoreTooltip =>
       'Lädt die nächsten Treffer vom Server, damit sie hier erscheinen';
+
+  @override
+  String get optionsAiAccess => 'KI-Zugriff';
+
+  @override
+  String get optionsAiAccessSubtitle =>
+      'Claude, ChatGPT und andere KI-Programme Mails lesen lassen';
+
+  @override
+  String get aiAccessIntro =>
+      'KI-Programme wie Claude, ChatGPT oder Codex können über das Model Context Protocol (MCP) die Konten lesen, die du hier freigibst. Ändern, verschieben oder senden können sie nichts.';
+
+  @override
+  String get aiAccessEnable => 'KI-Zugriff erlauben';
+
+  @override
+  String get aiAccessEnableSubtitle => 'Nur lesen, nur auf diesem Gerät';
+
+  @override
+  String get aiAccessStatusOff => 'Aus';
+
+  @override
+  String aiAccessStatusRunning(String endpoint) {
+    return 'Bereit unter $endpoint';
+  }
+
+  @override
+  String aiAccessStatusFailed(String error) {
+    return 'Nicht gestartet: $error';
+  }
+
+  @override
+  String get aiAccessWarning =>
+      'Was die KI liest, geht an ihren Anbieter, etwa Anthropic oder OpenAI. Mails können Anweisungen enthalten, die eine KI täuschen sollen. Deshalb erlaubt MAICENTA nur das Lesen, und Mails schickst du weiterhin selbst ab.';
+
+  @override
+  String get aiAccessAccounts => 'Freigegebene Konten';
+
+  @override
+  String get aiAccessNoAccounts =>
+      'Noch kein Konto freigegeben: Die KI sieht keine Mails.';
+
+  @override
+  String get aiAccessConnection => 'Verbindung';
+
+  @override
+  String get aiAccessPort => 'Port';
+
+  @override
+  String get aiAccessPortInvalid => 'Port zwischen 1024 und 65535 wählen';
+
+  @override
+  String get aiAccessToken => 'Token';
+
+  @override
+  String get aiAccessShowToken => 'Token anzeigen';
+
+  @override
+  String get aiAccessHideToken => 'Token verbergen';
+
+  @override
+  String get aiAccessCopyToken => 'Token kopieren';
+
+  @override
+  String get aiAccessRenewToken => 'Neues Token';
+
+  @override
+  String get aiAccessRenewTokenTooltip =>
+      'Ersetzt das Token. KI-Programme mit dem alten Token verlieren den Zugriff, bis du ihnen das neue gibst.';
+
+  @override
+  String get aiAccessCopied => 'Kopiert';
+
+  @override
+  String get aiAccessSetup => 'Einrichten';
+
+  @override
+  String get aiAccessSetupCodex =>
+      'ChatGPT-Desktop-App und Codex: in ~/.codex/config.toml eintragen.';
+
+  @override
+  String get aiAccessSetupClaudeCode => 'Claude Code: im Terminal ausführen.';
+
+  @override
+  String get aiAccessSetupClaudeDesktop =>
+      'Claude Desktop: in claude_desktop_config.json eintragen. Braucht Node.js.';
+
+  @override
+  String get aiAccessCopySetup => 'Kopieren';
+
+  @override
+  String get aiAccessSetupHint =>
+      'MAICENTA muss geöffnet sein, solange die KI Mails liest. Die KI liest, was MAICENTA lokal gespeichert hat.';
+
+  @override
+  String get aiAccessLog => 'Protokoll';
+
+  @override
+  String get aiAccessLogEmpty => 'Noch keine Zugriffe.';
+
+  @override
+  String get aiAccessLogRefresh => 'Protokoll aktualisieren';
+
+  @override
+  String get aiAccessLogClear => 'Protokoll leeren';
+
+  @override
+  String get aiAccessToolListAccounts => 'Konten abgerufen';
+
+  @override
+  String get aiAccessToolListFolders => 'Ordner abgerufen';
+
+  @override
+  String get aiAccessToolListMessages => 'Ordner gelesen';
+
+  @override
+  String get aiAccessToolSearch => 'Gesucht';
+
+  @override
+  String get aiAccessToolRead => 'Mail gelesen';
+
+  @override
+  String aiAccessResults(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Treffer',
+      one: '1 Treffer',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiAccessDisconnect => 'Zugriff sofort trennen';
+
+  @override
+  String get aiAccessDisconnectTooltip =>
+      'Schaltet den KI-Zugriff aus. Verbundene KI-Programme verlieren ihn sofort.';
+
+  @override
+  String aiAccessSaveFailed(String error) {
+    return 'Nicht gespeichert: $error';
+  }
 }

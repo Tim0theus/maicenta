@@ -13,6 +13,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'app_theme.dart';
 import 'build_version.dart';
 import 'features/about/about_dialog.dart';
+import 'features/ai_access/ai_access.dart';
+import 'features/ai_access/ai_access_dialog.dart';
 import 'features/calendar/calendar_workspace.dart';
 import 'features/calendar/event_editor.dart';
 import 'features/calendar/recurrence.dart';
@@ -86,8 +88,17 @@ Future<void> main() async {
     setAppLocale(
       language.resolve(WidgetsBinding.instance.platformDispatcher.locale),
     );
-    final dataSource = await RustMailDataSource.open(
-      '${supportDirectory.path}/maicenta.sqlite',
+    final databasePath = '${supportDirectory.path}/maicenta.sqlite';
+    final dataSource = await RustMailDataSource.open(databasePath);
+    final aiAccess = RustAiAccessBackend(databasePath);
+    // Starts the endpoint when the user enabled it; a port that is taken
+    // shows in its settings, so a failure here must not stop the app.
+    unawaited(
+      aiAccess.apply().then<void>(
+        (_) {},
+        onError: (Object error, StackTrace stack) =>
+            errorLog?.record('AI access did not start: $error', stack),
+      ),
     );
     final appUpdates = await AppUpdateService.open(
       // The sandboxed macOS app cannot replace itself; it only points to the
@@ -115,6 +126,7 @@ Future<void> main() async {
         language: language,
         onLanguageSaved: languageStore.save,
         appUpdates: appUpdates,
+        aiAccess: aiAccess,
         systemNotifier: systemNotifier,
         notificationTaps: notificationTaps,
       ),
@@ -223,6 +235,7 @@ class MaicentaApp extends StatefulWidget {
     this.onLanguageSaved,
     this.loadBuildInfo,
     this.appUpdates,
+    this.aiAccess,
     this.systemNotifier = const NoSystemNotifier(),
     this.notificationTaps,
   });
@@ -240,6 +253,9 @@ class MaicentaApp extends StatefulWidget {
 
   /// In-app updates; null disables update checks entirely.
   final AppUpdateService? appUpdates;
+
+  /// Access of AI clients to the shared mail; null hides its settings.
+  final AiAccessBackend? aiAccess;
 
   /// Operating-system notifications for reminders.
   final SystemNotifier systemNotifier;
@@ -340,6 +356,7 @@ class _MaicentaAppState extends State<MaicentaApp> {
         onLanguageChanged: setLanguage,
         loadBuildInfo: widget.loadBuildInfo,
         appUpdates: widget.appUpdates,
+        aiAccess: widget.aiAccess,
         systemNotifier: widget.systemNotifier,
         notificationTaps: widget.notificationTaps,
       ),
@@ -458,6 +475,7 @@ class WorkspaceShell extends StatefulWidget {
     this.onLanguageChanged,
     this.loadBuildInfo,
     this.appUpdates,
+    this.aiAccess,
     this.systemNotifier = const NoSystemNotifier(),
     this.notificationTaps,
   });
@@ -469,6 +487,7 @@ class WorkspaceShell extends StatefulWidget {
   final Future<void> Function(AppLanguage language)? onLanguageChanged;
   final Future<MaicentaBuildInfo> Function()? loadBuildInfo;
   final AppUpdateService? appUpdates;
+  final AiAccessBackend? aiAccess;
   final SystemNotifier systemNotifier;
   final Listenable? notificationTaps;
 
@@ -4675,6 +4694,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       if (!mounted) return;
       replaceWorkspace(snapshot);
       rememberedRecipientsLoad = loadRememberedRecipients();
+      // The restored profile brings its own AI access settings.
+      unawaited(
+        widget.aiAccess?.apply().then<void>((_) {}, onError: (Object _) {}),
+      );
       setState(() {
         // An imported profile brings its own spaces; a sync never changes
         // them, so they are adopted only here.
@@ -4923,6 +4946,16 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                       },
                     ),
                   ],
+                  if (widget.aiAccess case final aiAccess?)
+                    ListTile(
+                      key: const Key('options-ai-access'),
+                      leading: const Icon(Icons.smart_toy_outlined),
+                      title: Text(context.l10n.optionsAiAccess),
+                      subtitle: Text(context.l10n.optionsAiAccessSubtitle),
+                      trailing: const Icon(Icons.chevron_right, size: 18),
+                      onTap: () =>
+                          showAiAccessDialog(dialogContext, backend: aiAccess),
+                    ),
                   ListTile(
                     key: const Key('options-about'),
                     leading: const Icon(Icons.info_outline),

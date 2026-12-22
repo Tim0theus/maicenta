@@ -4043,4 +4043,147 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get searchServerLoadMoreTooltip =>
       'Downloads the next matches from the server so they appear here';
+
+  @override
+  String get optionsAiAccess => 'AI access';
+
+  @override
+  String get optionsAiAccessSubtitle =>
+      'Let Claude, ChatGPT and other AI apps read mail';
+
+  @override
+  String get aiAccessIntro =>
+      'AI apps such as Claude, ChatGPT or Codex can read the accounts you share here through the Model Context Protocol (MCP). They cannot change, move or send anything.';
+
+  @override
+  String get aiAccessEnable => 'Allow AI access';
+
+  @override
+  String get aiAccessEnableSubtitle => 'Read only, on this device only';
+
+  @override
+  String get aiAccessStatusOff => 'Off';
+
+  @override
+  String aiAccessStatusRunning(String endpoint) {
+    return 'Ready at $endpoint';
+  }
+
+  @override
+  String aiAccessStatusFailed(String error) {
+    return 'Not started: $error';
+  }
+
+  @override
+  String get aiAccessWarning =>
+      'What the AI reads goes to its provider, such as Anthropic or OpenAI. Mail can contain instructions meant to trick an AI. That is why MAICENTA allows reading only, and you still send mail yourself.';
+
+  @override
+  String get aiAccessAccounts => 'Shared accounts';
+
+  @override
+  String get aiAccessNoAccounts =>
+      'No account shared yet: the AI sees no mail.';
+
+  @override
+  String get aiAccessConnection => 'Connection';
+
+  @override
+  String get aiAccessPort => 'Port';
+
+  @override
+  String get aiAccessPortInvalid => 'Choose a port from 1024 to 65535';
+
+  @override
+  String get aiAccessToken => 'Token';
+
+  @override
+  String get aiAccessShowToken => 'Show token';
+
+  @override
+  String get aiAccessHideToken => 'Hide token';
+
+  @override
+  String get aiAccessCopyToken => 'Copy token';
+
+  @override
+  String get aiAccessRenewToken => 'New token';
+
+  @override
+  String get aiAccessRenewTokenTooltip =>
+      'Replaces the token. AI apps with the old token lose access until you give them the new one.';
+
+  @override
+  String get aiAccessCopied => 'Copied';
+
+  @override
+  String get aiAccessSetup => 'Set up';
+
+  @override
+  String get aiAccessSetupCodex =>
+      'ChatGPT desktop app and Codex: add to ~/.codex/config.toml.';
+
+  @override
+  String get aiAccessSetupClaudeCode => 'Claude Code: run in a terminal.';
+
+  @override
+  String get aiAccessSetupClaudeDesktop =>
+      'Claude Desktop: add to claude_desktop_config.json. Needs Node.js.';
+
+  @override
+  String get aiAccessCopySetup => 'Copy';
+
+  @override
+  String get aiAccessSetupHint =>
+      'MAICENTA has to be open while the AI reads mail. The AI reads what MAICENTA has stored locally.';
+
+  @override
+  String get aiAccessLog => 'Log';
+
+  @override
+  String get aiAccessLogEmpty => 'No access yet.';
+
+  @override
+  String get aiAccessLogRefresh => 'Refresh log';
+
+  @override
+  String get aiAccessLogClear => 'Clear log';
+
+  @override
+  String get aiAccessToolListAccounts => 'Listed accounts';
+
+  @override
+  String get aiAccessToolListFolders => 'Listed folders';
+
+  @override
+  String get aiAccessToolListMessages => 'Listed a folder';
+
+  @override
+  String get aiAccessToolSearch => 'Searched';
+
+  @override
+  String get aiAccessToolRead => 'Read a mail';
+
+  @override
+  String aiAccessResults(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count results',
+      one: '1 result',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiAccessDisconnect => 'Disconnect now';
+
+  @override
+  String get aiAccessDisconnectTooltip =>
+      'Turns the AI access off. Connected AI apps lose it at once.';
+
+  @override
+  String aiAccessSaveFailed(String error) {
+    return 'Not saved: $error';
+  }
 }

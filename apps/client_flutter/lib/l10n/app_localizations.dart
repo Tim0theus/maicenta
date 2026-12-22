@@ -6559,6 +6559,246 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Lädt die nächsten Treffer vom Server, damit sie hier erscheinen'**
   String get searchServerLoadMoreTooltip;
+
+  /// No description provided for @optionsAiAccess.
+  ///
+  /// In de, this message translates to:
+  /// **'KI-Zugriff'**
+  String get optionsAiAccess;
+
+  /// No description provided for @optionsAiAccessSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Claude, ChatGPT und andere KI-Programme Mails lesen lassen'**
+  String get optionsAiAccessSubtitle;
+
+  /// No description provided for @aiAccessIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'KI-Programme wie Claude, ChatGPT oder Codex können über das Model Context Protocol (MCP) die Konten lesen, die du hier freigibst. Ändern, verschieben oder senden können sie nichts.'**
+  String get aiAccessIntro;
+
+  /// No description provided for @aiAccessEnable.
+  ///
+  /// In de, this message translates to:
+  /// **'KI-Zugriff erlauben'**
+  String get aiAccessEnable;
+
+  /// No description provided for @aiAccessEnableSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur lesen, nur auf diesem Gerät'**
+  String get aiAccessEnableSubtitle;
+
+  /// No description provided for @aiAccessStatusOff.
+  ///
+  /// In de, this message translates to:
+  /// **'Aus'**
+  String get aiAccessStatusOff;
+
+  /// No description provided for @aiAccessStatusRunning.
+  ///
+  /// In de, this message translates to:
+  /// **'Bereit unter {endpoint}'**
+  String aiAccessStatusRunning(String endpoint);
+
+  /// No description provided for @aiAccessStatusFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht gestartet: {error}'**
+  String aiAccessStatusFailed(String error);
+
+  /// No description provided for @aiAccessWarning.
+  ///
+  /// In de, this message translates to:
+  /// **'Was die KI liest, geht an ihren Anbieter, etwa Anthropic oder OpenAI. Mails können Anweisungen enthalten, die eine KI täuschen sollen. Deshalb erlaubt MAICENTA nur das Lesen, und Mails schickst du weiterhin selbst ab.'**
+  String get aiAccessWarning;
+
+  /// No description provided for @aiAccessAccounts.
+  ///
+  /// In de, this message translates to:
+  /// **'Freigegebene Konten'**
+  String get aiAccessAccounts;
+
+  /// No description provided for @aiAccessNoAccounts.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch kein Konto freigegeben: Die KI sieht keine Mails.'**
+  String get aiAccessNoAccounts;
+
+  /// No description provided for @aiAccessConnection.
+  ///
+  /// In de, this message translates to:
+  /// **'Verbindung'**
+  String get aiAccessConnection;
+
+  /// No description provided for @aiAccessPort.
+  ///
+  /// In de, this message translates to:
+  /// **'Port'**
+  String get aiAccessPort;
+
+  /// No description provided for @aiAccessPortInvalid.
+  ///
+  /// In de, this message translates to:
+  /// **'Port zwischen 1024 und 65535 wählen'**
+  String get aiAccessPortInvalid;
+
+  /// No description provided for @aiAccessToken.
+  ///
+  /// In de, this message translates to:
+  /// **'Token'**
+  String get aiAccessToken;
+
+  /// No description provided for @aiAccessShowToken.
+  ///
+  /// In de, this message translates to:
+  /// **'Token anzeigen'**
+  String get aiAccessShowToken;
+
+  /// No description provided for @aiAccessHideToken.
+  ///
+  /// In de, this message translates to:
+  /// **'Token verbergen'**
+  String get aiAccessHideToken;
+
+  /// No description provided for @aiAccessCopyToken.
+  ///
+  /// In de, this message translates to:
+  /// **'Token kopieren'**
+  String get aiAccessCopyToken;
+
+  /// No description provided for @aiAccessRenewToken.
+  ///
+  /// In de, this message translates to:
+  /// **'Neues Token'**
+  String get aiAccessRenewToken;
+
+  /// No description provided for @aiAccessRenewTokenTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Ersetzt das Token. KI-Programme mit dem alten Token verlieren den Zugriff, bis du ihnen das neue gibst.'**
+  String get aiAccessRenewTokenTooltip;
+
+  /// No description provided for @aiAccessCopied.
+  ///
+  /// In de, this message translates to:
+  /// **'Kopiert'**
+  String get aiAccessCopied;
+
+  /// No description provided for @aiAccessSetup.
+  ///
+  /// In de, this message translates to:
+  /// **'Einrichten'**
+  String get aiAccessSetup;
+
+  /// No description provided for @aiAccessSetupCodex.
+  ///
+  /// In de, this message translates to:
+  /// **'ChatGPT-Desktop-App und Codex: in ~/.codex/config.toml eintragen.'**
+  String get aiAccessSetupCodex;
+
+  /// No description provided for @aiAccessSetupClaudeCode.
+  ///
+  /// In de, this message translates to:
+  /// **'Claude Code: im Terminal ausführen.'**
+  String get aiAccessSetupClaudeCode;
+
+  /// No description provided for @aiAccessSetupClaudeDesktop.
+  ///
+  /// In de, this message translates to:
+  /// **'Claude Desktop: in claude_desktop_config.json eintragen. Braucht Node.js.'**
+  String get aiAccessSetupClaudeDesktop;
+
+  /// No description provided for @aiAccessCopySetup.
+  ///
+  /// In de, this message translates to:
+  /// **'Kopieren'**
+  String get aiAccessCopySetup;
+
+  /// No description provided for @aiAccessSetupHint.
+  ///
+  /// In de, this message translates to:
+  /// **'MAICENTA muss geöffnet sein, solange die KI Mails liest. Die KI liest, was MAICENTA lokal gespeichert hat.'**
+  String get aiAccessSetupHint;
+
+  /// No description provided for @aiAccessLog.
+  ///
+  /// In de, this message translates to:
+  /// **'Protokoll'**
+  String get aiAccessLog;
+
+  /// No description provided for @aiAccessLogEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Zugriffe.'**
+  String get aiAccessLogEmpty;
+
+  /// No description provided for @aiAccessLogRefresh.
+  ///
+  /// In de, this message translates to:
+  /// **'Protokoll aktualisieren'**
+  String get aiAccessLogRefresh;
+
+  /// No description provided for @aiAccessLogClear.
+  ///
+  /// In de, this message translates to:
+  /// **'Protokoll leeren'**
+  String get aiAccessLogClear;
+
+  /// No description provided for @aiAccessToolListAccounts.
+  ///
+  /// In de, this message translates to:
+  /// **'Konten abgerufen'**
+  String get aiAccessToolListAccounts;
+
+  /// No description provided for @aiAccessToolListFolders.
+  ///
+  /// In de, this message translates to:
+  /// **'Ordner abgerufen'**
+  String get aiAccessToolListFolders;
+
+  /// No description provided for @aiAccessToolListMessages.
+  ///
+  /// In de, this message translates to:
+  /// **'Ordner gelesen'**
+  String get aiAccessToolListMessages;
+
+  /// No description provided for @aiAccessToolSearch.
+  ///
+  /// In de, this message translates to:
+  /// **'Gesucht'**
+  String get aiAccessToolSearch;
+
+  /// No description provided for @aiAccessToolRead.
+  ///
+  /// In de, this message translates to:
+  /// **'Mail gelesen'**
+  String get aiAccessToolRead;
+
+  /// No description provided for @aiAccessResults.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, one{1 Treffer} other{{count} Treffer}}'**
+  String aiAccessResults(int count);
+
+  /// No description provided for @aiAccessDisconnect.
+  ///
+  /// In de, this message translates to:
+  /// **'Zugriff sofort trennen'**
+  String get aiAccessDisconnect;
+
+  /// No description provided for @aiAccessDisconnectTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Schaltet den KI-Zugriff aus. Verbundene KI-Programme verlieren ihn sofort.'**
+  String get aiAccessDisconnectTooltip;
+
+  /// No description provided for @aiAccessSaveFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht gespeichert: {error}'**
+  String aiAccessSaveFailed(String error);
 }
 
 class _AppLocalizationsDelegate
