@@ -732,6 +732,10 @@ abstract interface class MailDataSource {
   );
   Future<WorkspaceDataSnapshot> synchronizeAccounts();
 
+  /// Reads the workspace from the profile again, without the servers: for
+  /// changes made outside the window, such as those of AI clients.
+  Future<WorkspaceDataSnapshot> reloadWorkspace();
+
   /// Stores how much of an account's mail is kept for offline use.
   Future<void> saveOfflineMailPolicy(
     String accountId,
@@ -1133,6 +1137,9 @@ class DemoMailDataSource implements MailDataSource {
 
   @override
   Future<WorkspaceDataSnapshot> downloadOfflineMail() => synchronizeAccounts();
+
+  @override
+  Future<WorkspaceDataSnapshot> reloadWorkspace() => synchronizeAccounts();
 
   @override
   Future<WorkspaceDataSnapshot> synchronizeAccounts() async {
@@ -1923,6 +1930,10 @@ class RustMailDataSource implements MailDataSource {
     );
     return _workspaceData(snapshot);
   }
+
+  @override
+  Future<WorkspaceDataSnapshot> reloadWorkspace() async =>
+      _workspaceData(await rust.openWorkspace(databasePath: databasePath));
 
   @override
   Future<void> saveOfflineMailPolicy(

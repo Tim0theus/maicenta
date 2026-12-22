@@ -6909,7 +6909,7 @@ fn welcome_message(
     ))
 }
 
-fn plain_text_as_html(text: &str) -> String {
+pub(crate) fn plain_text_as_html(text: &str) -> String {
     let escaped = text
         .replace('&', "&amp;")
         .replace('<', "&lt;")

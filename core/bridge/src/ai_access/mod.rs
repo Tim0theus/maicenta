@@ -1,11 +1,15 @@
 //! Local MCP endpoint through which AI clients such as Claude, ChatGPT or
-//! Codex read the mail the user allowed them to.
+//! Codex work with the mail the user allowed them to.
 //!
 //! The endpoint runs inside the app: it listens on 127.0.0.1 only, asks for
 //! the bearer token the user copied into the client, and serves the profile
-//! the app has open, so no second process opens the encrypted database. It
-//! offers read-only tools and reads what MAICENTA holds locally; it never
-//! connects to a mail server on behalf of a client.
+//! the app has open, so no second process opens the encrypted database.
+//! Clients read the accounts the user shared; per account the user may also
+//! let them change the read state and flag of mail, move mail and write
+//! drafts. Changes go the way the user's own changes go: they are stored in
+//! the profile and reach the server with the app's next synchronization.
+//! Nothing is ever sent. Mail text MAICENTA does not hold is fetched from
+//! the server only when the user allowed it and the app is online.
 
 mod http;
 mod tools;
@@ -17,7 +21,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
     },
     thread::{self, JoinHandle},
     time::Duration,
@@ -49,7 +53,17 @@ pub(crate) struct Settings {
     pub(crate) enabled: bool,
     pub(crate) port: u16,
     pub(crate) token: String,
+    /// The accounts clients may read.
     pub(crate) account_ids: Vec<String>,
+    /// Shared accounts whose mail clients may mark read, unread or flagged.
+    pub(crate) mark_ids: Vec<String>,
+    /// Shared accounts whose mail clients may move between folders.
+    pub(crate) move_ids: Vec<String>,
+    /// Shared accounts in which clients may write drafts.
+    pub(crate) draft_ids: Vec<String>,
+    /// Whether mail text MAICENTA does not hold yet is fetched from the
+    /// server when a client reads the mail.
+    pub(crate) fetch_content: bool,
 }
 
 impl Default for Settings {
@@ -59,8 +73,24 @@ impl Default for Settings {
             port: DEFAULT_PORT,
             token: String::new(),
             account_ids: Vec::new(),
+            mark_ids: Vec::new(),
+            move_ids: Vec::new(),
+            draft_ids: Vec::new(),
+            fetch_content: false,
         }
     }
+}
+
+fn string_list(value: &Value) -> Vec<String> {
+    value
+        .as_array()
+        .map(|ids| {
+            ids.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 impl Settings {
@@ -82,16 +112,23 @@ impl Settings {
                 .filter(|port| *port >= MIN_PORT)
                 .unwrap_or(defaults.port),
             token: value["token"].as_str().unwrap_or_default().to_owned(),
-            account_ids: value["accounts"]
-                .as_array()
-                .map(|ids| {
-                    ids.iter()
-                        .filter_map(Value::as_str)
-                        .map(str::to_owned)
-                        .collect()
-                })
-                .unwrap_or_default(),
-        })
+            account_ids: string_list(&value["accounts"]),
+            mark_ids: string_list(&value["mark"]),
+            move_ids: string_list(&value["move"]),
+            draft_ids: string_list(&value["drafts"]),
+            fetch_content: value["fetch"].as_bool().unwrap_or(defaults.fetch_content),
+        }
+        .restricted_to_shared())
+    }
+
+    /// The settings with every right limited to the shared accounts: a
+    /// client cannot change mail it may not read.
+    pub(crate) fn restricted_to_shared(mut self) -> Self {
+        let shared = self.account_ids.clone();
+        for ids in [&mut self.mark_ids, &mut self.move_ids, &mut self.draft_ids] {
+            ids.retain(|id| shared.contains(id));
+        }
+        self
     }
 
     pub(crate) fn save(&self, store: &mut impl WorkspaceStore) -> Result<(), String> {
@@ -100,6 +137,10 @@ impl Settings {
             "port": self.port,
             "token": self.token,
             "accounts": self.account_ids,
+            "mark": self.mark_ids,
+            "move": self.move_ids,
+            "drafts": self.draft_ids,
+            "fetch": self.fetch_content,
         });
         store
             .save_ai_access_settings(&value.to_string())
@@ -124,9 +165,54 @@ pub(crate) struct Context {
     pub(crate) port: u16,
     pub(crate) token: Zeroizing<String>,
     pub(crate) account_ids: HashSet<String>,
+    pub(crate) mark_ids: HashSet<String>,
+    pub(crate) move_ids: HashSet<String>,
+    pub(crate) draft_ids: HashSet<String>,
+    pub(crate) fetch_content: bool,
     /// Minutes the user's clock is ahead of UTC, for dates in searches and
     /// in what the tools return.
     pub(crate) utc_offset_minutes: i32,
+}
+
+impl Context {
+    pub(crate) fn new(database_path: &Path, settings: &Settings, utc_offset_minutes: i32) -> Self {
+        let set = |ids: &[String]| ids.iter().cloned().collect();
+        Self {
+            database_path: database_path.to_owned(),
+            port: settings.port,
+            token: Zeroizing::new(settings.token.clone()),
+            account_ids: set(&settings.account_ids),
+            mark_ids: set(&settings.mark_ids),
+            move_ids: set(&settings.move_ids),
+            draft_ids: set(&settings.draft_ids),
+            fetch_content: settings.fetch_content,
+            utc_offset_minutes,
+        }
+    }
+}
+
+/// Counts the changes clients made, so the app knows when to show them.
+static CHANGES: AtomicU64 = AtomicU64::new(0);
+
+/// Whether the app is online; mail text is fetched only then.
+static ONLINE: AtomicBool = AtomicBool::new(false);
+
+/// Tells the app that a client changed the profile.
+pub(crate) fn note_change() {
+    CHANGES.fetch_add(1, Ordering::SeqCst);
+}
+
+/// How many changes clients made since the app started.
+pub(crate) fn changes() -> u64 {
+    CHANGES.load(Ordering::SeqCst)
+}
+
+pub(crate) fn set_online(online: bool) {
+    ONLINE.store(online, Ordering::SeqCst);
+}
+
+pub(crate) fn is_online() -> bool {
+    ONLINE.load(Ordering::SeqCst)
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -191,13 +277,7 @@ pub(crate) fn apply(
     listener
         .set_nonblocking(true)
         .map_err(|error| error.to_string())?;
-    let context = Arc::new(Context {
-        database_path: database_path.to_owned(),
-        port: settings.port,
-        token: Zeroizing::new(settings.token.clone()),
-        account_ids: settings.account_ids.iter().cloned().collect(),
-        utc_offset_minutes,
-    });
+    let context = Arc::new(Context::new(database_path, settings, utc_offset_minutes));
     let stop = Arc::new(AtomicBool::new(false));
     let thread = {
         let stop = Arc::clone(&stop);
@@ -380,9 +460,25 @@ mod tests {
             port: 50_000,
             token: "mct_abc".into(),
             account_ids: vec!["work".into(), "personal".into()],
+            mark_ids: vec!["work".into()],
+            move_ids: vec!["personal".into()],
+            draft_ids: vec!["work".into(), "personal".into()],
+            fetch_content: true,
         };
         settings.save(&mut store).expect("save");
         assert_eq!(Settings::load(&store), Ok(settings));
+
+        // Settings saved before the rights existed share for reading only,
+        // and a right never outlives the sharing of its account.
+        store
+            .save_ai_access_settings(
+                r#"{"enabled":true,"port":50000,"token":"t","accounts":["work"],"mark":["work","home"]}"#,
+            )
+            .expect("save");
+        let loaded = Settings::load(&store).expect("load");
+        assert_eq!(loaded.mark_ids, vec!["work".to_owned()]);
+        assert!(loaded.move_ids.is_empty() && loaded.draft_ids.is_empty());
+        assert!(!loaded.fetch_content);
 
         store
             .save_ai_access_settings(r#"{"enabled":true,"port":80,"accounts":[1,"work"]}"#)
@@ -456,6 +552,7 @@ mod tests {
             port,
             token: "mct_tcp".into(),
             account_ids: vec!["personal".into()],
+            ..Settings::default()
         };
         super::apply(&path, &settings, 0).expect("start");
         assert!(super::is_running(&path));

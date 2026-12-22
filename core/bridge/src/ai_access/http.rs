@@ -283,6 +283,10 @@ mod tests {
             port: 47_823,
             token: Zeroizing::new("mct_secret".into()),
             account_ids: HashSet::new(),
+            mark_ids: HashSet::new(),
+            move_ids: HashSet::new(),
+            draft_ids: HashSet::new(),
+            fetch_content: false,
             utc_offset_minutes: 60,
         }
     }

@@ -37,6 +37,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AiAccessLogEntryDto dco_decode_ai_access_log_entry_dto(dynamic raw);
 
   @protected
+  AiAccessSettingsInput dco_decode_ai_access_settings_input(dynamic raw);
+
+  @protected
   AiAccessStateDto dco_decode_ai_access_state_dto(dynamic raw);
 
   @protected
@@ -47,6 +50,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   bool dco_decode_bool(dynamic raw);
+
+  @protected
+  AiAccessSettingsInput dco_decode_box_autoadd_ai_access_settings_input(
+    dynamic raw,
+  );
 
   @protected
   AnsweredMessageInput dco_decode_box_autoadd_answered_message_input(
@@ -378,6 +386,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  AiAccessSettingsInput sse_decode_ai_access_settings_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   AiAccessStateDto sse_decode_ai_access_state_dto(SseDeserializer deserializer);
 
   @protected
@@ -392,6 +405,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   bool sse_decode_bool(SseDeserializer deserializer);
+
+  @protected
+  AiAccessSettingsInput sse_decode_box_autoadd_ai_access_settings_input(
+    SseDeserializer deserializer,
+  );
 
   @protected
   AnsweredMessageInput sse_decode_box_autoadd_answered_message_input(
@@ -805,6 +823,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_ai_access_settings_input(
+    AiAccessSettingsInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_ai_access_state_dto(
     AiAccessStateDto self,
     SseSerializer serializer,
@@ -824,6 +848,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_ai_access_settings_input(
+    AiAccessSettingsInput self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_answered_message_input(
