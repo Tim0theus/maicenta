@@ -7996,6 +7996,29 @@ class RecordingMailDataSource implements MailDataSource {
     );
   }
 
+  int reloadCalls = 0;
+
+  /// What [reloadWorkspace] finds, when set: mail changed outside the
+  /// window.
+  List<DemoMessage>? reloadedMessages;
+
+  @override
+  Future<WorkspaceDataSnapshot> reloadWorkspace() async {
+    reloadCalls += 1;
+    return WorkspaceDataSnapshot(
+      folders: folders,
+      favoriteFolderIds: favoriteFolderIds,
+      darkModeEnabled: darkModeEnabled,
+      messages: reloadedMessages ?? messages,
+      calendarEvents: calendarEvents,
+      tasks: tasks,
+      contacts: contacts,
+      mailAccounts: mailAccounts,
+      pendingMailOperations: pendingOperations,
+      syncWarnings: const [],
+    );
+  }
+
   @override
   Future<WorkspaceDataSnapshot> synchronizeAccounts() async {
     synchronizeCalls += 1;

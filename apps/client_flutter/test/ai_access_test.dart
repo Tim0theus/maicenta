@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maicenta/app_theme.dart';
 import 'package:maicenta/features/ai_access/ai_access.dart';
+import 'package:maicenta/features/mail/mail_data.dart';
 import 'package:maicenta/main.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,6 +25,39 @@ Future<void> _openAiAccess(WidgetTester tester, AiAccessBackend backend) async {
   await tester.tap(find.byKey(const Key('options-ai-access')));
   await tester.pumpAndSettle();
 }
+
+/// The demo mail, read again from a profile in which an AI client moved
+/// [movedId] away.
+class _ChangedProfile extends DemoMailDataSource {
+  _ChangedProfile(this.movedId);
+
+  final String movedId;
+  int reloads = 0;
+
+  @override
+  Future<WorkspaceDataSnapshot> reloadWorkspace() async {
+    reloads += 1;
+    return WorkspaceDataSnapshot(
+      folders: demoFolders,
+      favoriteFolderIds: favoriteFolderIds,
+      messages: [
+        for (final message in demoMessages)
+          message.id == movedId
+              ? message.copyWith(mailboxId: 'personal.archive')
+              : message,
+      ],
+      calendarEvents: demoCalendarEvents,
+      tasks: demoTasks,
+      contacts: demoContacts,
+      mailAccounts: const [],
+      pendingMailOperations: 0,
+      syncWarnings: const [],
+    );
+  }
+}
+
+Checkbox _checkbox(WidgetTester tester, String key) =>
+    tester.widget<Checkbox>(find.byKey(Key(key)));
 
 String _status(WidgetTester tester) => tester
     .widget<SelectableText>(find.byKey(const Key('ai-access-status')))
@@ -80,12 +114,20 @@ void main() {
         .data!;
     expect(setupText(), contains('url = "http://127.0.0.1:47823/mcp"'));
     expect(setupText(), isNot(contains('mct_demo1')));
+    await tester.ensureVisible(find.byKey(const Key('ai-access-copy-setup')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('ai-access-copy-setup')));
     await tester.pump();
     expect(clipboard.single, contains('"Authorization" = "Bearer mct_demo1"'));
     await tester.pump(const Duration(seconds: 3));
 
+    await tester.ensureVisible(find.text('Claude Code'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Claude Code'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const Key('ai-access-token-visibility')),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('ai-access-token-visibility')));
     await tester.pumpAndSettle();
@@ -96,6 +138,8 @@ void main() {
       '--header "Authorization: Bearer mct_demo1"',
     );
 
+    await tester.ensureVisible(find.byKey(const Key('ai-access-renew-token')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('ai-access-renew-token')));
     await tester.pumpAndSettle();
     expect(backend.token, 'mct_demo2');
@@ -112,6 +156,70 @@ void main() {
     expect(backend.accountIds, {'work'});
     expect(_status(tester), 'Aus');
     expect(find.byKey(const Key('ai-access-disconnect')), findsNothing);
+  });
+
+  testWidgets('lets the user allow changes per shared account', (tester) async {
+    final backend = MemoryAiAccessBackend(accounts: _accounts);
+    await _openAiAccess(tester, backend);
+    await tester.tap(find.byKey(const Key('ai-access-toggle')));
+    await tester.pumpAndSettle();
+
+    // Changes need reading: unshared accounts offer no rights.
+    expect(_checkbox(tester, 'ai-access-mark-work').onChanged, isNull);
+    await tester.tap(find.byKey(const Key('ai-access-account-work')));
+    await tester.pumpAndSettle();
+    expect(_checkbox(tester, 'ai-access-mark-work').onChanged, isNotNull);
+    expect(_checkbox(tester, 'ai-access-mark-personal').onChanged, isNull);
+
+    await tester.tap(find.byKey(const Key('ai-access-mark-work')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ai-access-drafts-work')));
+    await tester.pumpAndSettle();
+    expect(backend.rights[AiAccessRight.mark], {'work'});
+    expect(backend.rights[AiAccessRight.move], isEmpty);
+    expect(backend.rights[AiAccessRight.drafts], {'work'});
+    expect(_checkbox(tester, 'ai-access-drafts-work').value, isTrue);
+
+    expect(backend.fetchContent, isFalse);
+    await tester.tap(find.byKey(const Key('ai-access-fetch')));
+    await tester.pumpAndSettle();
+    expect(backend.fetchContent, isTrue);
+
+    // Taking back the sharing takes back every right.
+    await tester.tap(find.byKey(const Key('ai-access-account-work')));
+    await tester.pumpAndSettle();
+    expect(backend.accountIds, isEmpty);
+    expect(backend.rights.values.every((ids) => ids.isEmpty), isTrue);
+    expect(_checkbox(tester, 'ai-access-mark-work').value, isFalse);
+    expect(_checkbox(tester, 'ai-access-mark-work').onChanged, isNull);
+  });
+
+  testWidgets('shows at once what an AI client changed', (tester) async {
+    final moved = demoMessages.firstWhere(
+      (message) => message.mailboxId == 'personal.inbox',
+    );
+    final profile = _ChangedProfile(moved.id);
+    final backend = MemoryAiAccessBackend(accounts: _accounts);
+    tester.view.physicalSize = const Size(1600, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaicentaApp(mailDataSource: profile, aiAccess: backend),
+    );
+    await tester.pumpAndSettle();
+    // Without accounts the app is offline: no mail text is fetched.
+    expect(backend.online, isFalse);
+    expect(find.text(moved.subject), findsWidgets);
+
+    backend.noteChange();
+    await tester.pump();
+    // Changes in a row are shown together, once the client pauses.
+    expect(profile.reloads, 0);
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    expect(profile.reloads, 1);
+    expect(find.text(moved.subject), findsNothing);
   });
 
   testWidgets('says why the access did not start and refuses bad ports', (
@@ -148,6 +256,23 @@ void main() {
       accounts: _accounts,
       log: [
         AiAccessLogEntry(
+          at: DateTime(2026, 12, 21, 9, 33),
+          tool: 'create_draft',
+          detail: 'Angebot',
+        ),
+        AiAccessLogEntry(
+          at: DateTime(2026, 12, 21, 9, 32),
+          tool: 'move_messages',
+          detail: 'Archiv',
+          count: 3,
+        ),
+        AiAccessLogEntry(
+          at: DateTime(2026, 12, 21, 9, 31),
+          tool: 'mark_messages',
+          detail: 'gelesen · Ihre Rechnung',
+          count: 1,
+        ),
+        AiAccessLogEntry(
           at: DateTime(2026, 12, 21, 9, 30),
           tool: 'read_message',
           detail: 'Ihre Rechnung',
@@ -181,10 +306,13 @@ void main() {
           (text) => text.length > 3 && !RegExp(r'\d\d:\d\d').hasMatch(text),
         )
         .elementAt(index);
-    expect(rowText(0), 'Mail gelesen  Ihre Rechnung');
-    expect(rowText(1), 'Gesucht  „rechnung“ · 3 Treffer');
+    expect(rowText(0), 'Entwurf angelegt  Angebot');
+    expect(rowText(1), 'Verschoben nach  Archiv · 3 Mails');
+    expect(rowText(2), 'Status geändert  gelesen · Ihre Rechnung · 1 Mail');
+    expect(rowText(3), 'Mail gelesen  Ihre Rechnung');
+    expect(rowText(4), 'Gesucht  „rechnung“ · 3 Treffer');
     expect(
-      rowText(2),
+      rowText(5),
       'Ordner gelesen  private · No shared folder has the id private.',
     );
 

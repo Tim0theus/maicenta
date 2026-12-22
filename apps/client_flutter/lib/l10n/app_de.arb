@@ -2518,9 +2518,9 @@
   "searchServerLoadMoreTooltip": "Lädt die nächsten Treffer vom Server, damit sie hier erscheinen",
   "optionsAiAccess": "KI-Zugriff",
   "optionsAiAccessSubtitle": "Claude, ChatGPT und andere KI-Programme Mails lesen lassen",
-  "aiAccessIntro": "KI-Programme wie Claude, ChatGPT oder Codex können über das Model Context Protocol (MCP) die Konten lesen, die du hier freigibst. Ändern, verschieben oder senden können sie nichts.",
+  "aiAccessIntro": "KI-Programme wie Claude, ChatGPT oder Codex können über das Model Context Protocol (MCP) die Konten lesen, die du hier freigibst. Pro Konto kannst du ihnen zusätzlich erlauben, Mails zu markieren, zu verschieben und Entwürfe zu schreiben. Senden oder endgültig löschen können sie nie.",
   "aiAccessEnable": "KI-Zugriff erlauben",
-  "aiAccessEnableSubtitle": "Nur lesen, nur auf diesem Gerät",
+  "aiAccessEnableSubtitle": "Nur auf diesem Gerät",
   "aiAccessStatusOff": "Aus",
   "aiAccessStatusRunning": "Bereit unter {endpoint}",
   "@aiAccessStatusRunning": {
@@ -2538,7 +2538,7 @@
       }
     }
   },
-  "aiAccessWarning": "Was die KI liest, geht an ihren Anbieter, etwa Anthropic oder OpenAI. Mails können Anweisungen enthalten, die eine KI täuschen sollen. Deshalb erlaubt MAICENTA nur das Lesen, und Mails schickst du weiterhin selbst ab.",
+  "aiAccessWarning": "Was die KI liest, geht an ihren Anbieter, etwa Anthropic oder OpenAI. Mails können Anweisungen enthalten, die eine KI täuschen sollen. Erlaube Änderungen deshalb nur, wo du sie brauchst. Entwürfe schickst du immer selbst ab.",
   "aiAccessAccounts": "Freigegebene Konten",
   "aiAccessNoAccounts": "Noch kein Konto freigegeben: Die KI sieht keine Mails.",
   "aiAccessConnection": "Verbindung",
@@ -2556,7 +2556,7 @@
   "aiAccessSetupClaudeCode": "Claude Code: im Terminal ausführen.",
   "aiAccessSetupClaudeDesktop": "Claude Desktop: in claude_desktop_config.json eintragen. Braucht Node.js.",
   "aiAccessCopySetup": "Kopieren",
-  "aiAccessSetupHint": "MAICENTA muss geöffnet sein, solange die KI Mails liest. Die KI liest, was MAICENTA lokal gespeichert hat.",
+  "aiAccessSetupHint": "MAICENTA muss geöffnet sein, solange die KI arbeitet. Was die KI ändert, siehst du sofort, und es geht beim nächsten Abgleich an den Server. Hast du Rechte geändert, verbinde die KI neu, damit sie die neuen Werkzeuge sieht.",
   "aiAccessLog": "Protokoll",
   "aiAccessLogEmpty": "Noch keine Zugriffe.",
   "aiAccessLogRefresh": "Protokoll aktualisieren",
@@ -2568,6 +2568,28 @@
   "aiAccessToolRead": "Mail gelesen",
   "aiAccessResults": "{count, plural, one{1 Treffer} other{{count} Treffer}}",
   "@aiAccessResults": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiAccessRightRead": "Lesen",
+  "aiAccessRightReadTooltip": "Die KI sieht die Ordner und Mails dieses Kontos.",
+  "aiAccessRightMark": "Status",
+  "aiAccessRightMarkTooltip": "Mails als gelesen oder ungelesen setzen und markieren",
+  "aiAccessRightMove": "Verschieben",
+  "aiAccessRightMoveTooltip": "Mails in andere Ordner des Kontos verschieben, auch in den Papierkorb",
+  "aiAccessRightDrafts": "Entwürfe",
+  "aiAccessRightDraftsTooltip": "Entwürfe anlegen. Abschicken kannst nur du.",
+  "aiAccessRightNeedsRead": "Erst Lesen erlauben",
+  "aiAccessFetch": "Fehlende Mailtexte vom Server laden",
+  "aiAccessFetchSubtitle": "Nur wenn MAICENTA online ist. Sonst liest die KI nur, was lokal gespeichert ist.",
+  "aiAccessToolMark": "Status geändert",
+  "aiAccessToolMove": "Verschoben nach",
+  "aiAccessToolDraft": "Entwurf angelegt",
+  "aiAccessMails": "{count, plural, one{1 Mail} other{{count} Mails}}",
+  "@aiAccessMails": {
     "placeholders": {
       "count": {
         "type": "int"

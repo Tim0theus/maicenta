@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `shareable_accounts`, `state`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`
 
 /// Loads the settings without starting or stopping anything.
 ///
@@ -35,7 +35,8 @@ Future<AiAccessStateDto> applyAiAccess({
 );
 
 /// Saves what the user allowed and starts, restarts or stops the endpoint
-/// to match. Enabling the access the first time creates its token.
+/// to match. Enabling the access the first time creates its token. A right
+/// is kept only for an account that is shared.
 ///
 /// # Errors
 ///
@@ -43,15 +44,11 @@ Future<AiAccessStateDto> applyAiAccess({
 /// saved.
 Future<AiAccessStateDto> saveAiAccess({
   required String databasePath,
-  required bool enabled,
-  required int port,
-  required List<String> accountIds,
+  required AiAccessSettingsInput input,
   required int utcOffsetMinutes,
 }) => RustLib.instance.api.crateApiAiAccessSaveAiAccess(
   databasePath: databasePath,
-  enabled: enabled,
-  port: port,
-  accountIds: accountIds,
+  input: input,
   utcOffsetMinutes: utcOffsetMinutes,
 );
 
@@ -72,6 +69,26 @@ Future<AiAccessStateDto> renewAiAccessToken({
 /// Stops the endpoint, for example before another profile is opened.
 Future<void> stopAiAccess() =>
     RustLib.instance.api.crateApiAiAccessStopAiAccess();
+
+/// Tells the AI access whether the app is online: mail text is fetched
+/// from the server for clients only then.
+void setAiAccessOnline({required bool online}) =>
+    RustLib.instance.api.crateApiAiAccessSetAiAccessOnline(online: online);
+
+/// How many changes AI clients made since the app started.
+BigInt aiAccessChanges() =>
+    RustLib.instance.api.crateApiAiAccessAiAccessChanges();
+
+/// Waits until AI clients changed the profile, that is until the count of
+/// their changes differs from `seen`, for at most `timeout_seconds`.
+/// Returns the count, which equals `seen` when nothing changed in time.
+Future<BigInt> waitForAiAccessChange({
+  required BigInt seen,
+  required int timeoutSeconds,
+}) => RustLib.instance.api.crateApiAiAccessWaitForAiAccessChange(
+  seen: seen,
+  timeoutSeconds: timeoutSeconds,
+);
 
 /// The logged accesses, newest first.
 ///
@@ -163,6 +180,50 @@ class AiAccessLogEntryDto {
           error == other.error;
 }
 
+/// What the user allows; see [`AiAccessStateDto`].
+class AiAccessSettingsInput {
+  final bool enabled;
+  final int port;
+  final List<String> accountIds;
+  final List<String> markAccountIds;
+  final List<String> moveAccountIds;
+  final List<String> draftAccountIds;
+  final bool fetchContent;
+
+  const AiAccessSettingsInput({
+    required this.enabled,
+    required this.port,
+    required this.accountIds,
+    required this.markAccountIds,
+    required this.moveAccountIds,
+    required this.draftAccountIds,
+    required this.fetchContent,
+  });
+
+  @override
+  int get hashCode =>
+      enabled.hashCode ^
+      port.hashCode ^
+      accountIds.hashCode ^
+      markAccountIds.hashCode ^
+      moveAccountIds.hashCode ^
+      draftAccountIds.hashCode ^
+      fetchContent.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AiAccessSettingsInput &&
+          runtimeType == other.runtimeType &&
+          enabled == other.enabled &&
+          port == other.port &&
+          accountIds == other.accountIds &&
+          markAccountIds == other.markAccountIds &&
+          moveAccountIds == other.moveAccountIds &&
+          draftAccountIds == other.draftAccountIds &&
+          fetchContent == other.fetchContent;
+}
+
 /// The settings of the AI access and whether its endpoint runs.
 class AiAccessStateDto {
   final bool enabled;
@@ -171,6 +232,18 @@ class AiAccessStateDto {
 
   /// The accounts the user shared.
   final List<String> accountIds;
+
+  /// Shared accounts whose mail clients may mark read, unread or flagged.
+  final List<String> markAccountIds;
+
+  /// Shared accounts whose mail clients may move.
+  final List<String> moveAccountIds;
+
+  /// Shared accounts in which clients may write drafts.
+  final List<String> draftAccountIds;
+
+  /// Whether missing mail text is fetched from the server for clients.
+  final bool fetchContent;
 
   /// Every account that can be shared.
   final List<AiAccessAccountDto> accounts;
@@ -184,6 +257,10 @@ class AiAccessStateDto {
     required this.port,
     required this.token,
     required this.accountIds,
+    required this.markAccountIds,
+    required this.moveAccountIds,
+    required this.draftAccountIds,
+    required this.fetchContent,
     required this.accounts,
     required this.running,
     this.error,
@@ -195,6 +272,10 @@ class AiAccessStateDto {
       port.hashCode ^
       token.hashCode ^
       accountIds.hashCode ^
+      markAccountIds.hashCode ^
+      moveAccountIds.hashCode ^
+      draftAccountIds.hashCode ^
+      fetchContent.hashCode ^
       accounts.hashCode ^
       running.hashCode ^
       error.hashCode;
@@ -208,6 +289,10 @@ class AiAccessStateDto {
           port == other.port &&
           token == other.token &&
           accountIds == other.accountIds &&
+          markAccountIds == other.markAccountIds &&
+          moveAccountIds == other.moveAccountIds &&
+          draftAccountIds == other.draftAccountIds &&
+          fetchContent == other.fetchContent &&
           accounts == other.accounts &&
           running == other.running &&
           error == other.error;

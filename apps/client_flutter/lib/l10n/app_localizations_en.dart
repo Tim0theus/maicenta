@@ -4053,13 +4053,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiAccessIntro =>
-      'AI apps such as Claude, ChatGPT or Codex can read the accounts you share here through the Model Context Protocol (MCP). They cannot change, move or send anything.';
+      'AI apps such as Claude, ChatGPT or Codex can read the accounts you share here through the Model Context Protocol (MCP). For each account you can also let them mark mail, move mail and write drafts. They can never send mail or delete it for good.';
 
   @override
   String get aiAccessEnable => 'Allow AI access';
 
   @override
-  String get aiAccessEnableSubtitle => 'Read only, on this device only';
+  String get aiAccessEnableSubtitle => 'On this device only';
 
   @override
   String get aiAccessStatusOff => 'Off';
@@ -4076,7 +4076,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiAccessWarning =>
-      'What the AI reads goes to its provider, such as Anthropic or OpenAI. Mail can contain instructions meant to trick an AI. That is why MAICENTA allows reading only, and you still send mail yourself.';
+      'What the AI reads goes to its provider, such as Anthropic or OpenAI. Mail can contain instructions meant to trick an AI, so allow changes only where you need them. You always send drafts yourself.';
 
   @override
   String get aiAccessAccounts => 'Shared accounts';
@@ -4135,7 +4135,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiAccessSetupHint =>
-      'MAICENTA has to be open while the AI reads mail. The AI reads what MAICENTA has stored locally.';
+      'MAICENTA has to be open while the AI works. What the AI changes shows right away and reaches the server with the next synchronization. After changing rights, reconnect the AI so it sees the new tools.';
 
   @override
   String get aiAccessLog => 'Log';
@@ -4171,6 +4171,63 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other: '$count results',
       one: '1 result',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiAccessRightRead => 'Read';
+
+  @override
+  String get aiAccessRightReadTooltip =>
+      'The AI sees the folders and mail of this account.';
+
+  @override
+  String get aiAccessRightMark => 'Status';
+
+  @override
+  String get aiAccessRightMarkTooltip => 'Mark mail read or unread and flag it';
+
+  @override
+  String get aiAccessRightMove => 'Move';
+
+  @override
+  String get aiAccessRightMoveTooltip =>
+      'Move mail into other folders of the account, the trash included';
+
+  @override
+  String get aiAccessRightDrafts => 'Drafts';
+
+  @override
+  String get aiAccessRightDraftsTooltip =>
+      'Write drafts. Only you can send them.';
+
+  @override
+  String get aiAccessRightNeedsRead => 'Allow reading first';
+
+  @override
+  String get aiAccessFetch => 'Fetch missing mail text from the server';
+
+  @override
+  String get aiAccessFetchSubtitle =>
+      'Only while MAICENTA is online. Otherwise the AI reads only what is stored locally.';
+
+  @override
+  String get aiAccessToolMark => 'Status changed';
+
+  @override
+  String get aiAccessToolMove => 'Moved to';
+
+  @override
+  String get aiAccessToolDraft => 'Draft written';
+
+  @override
+  String aiAccessMails(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count mails',
+      one: '1 mail',
     );
     return '$_temp0';
   }

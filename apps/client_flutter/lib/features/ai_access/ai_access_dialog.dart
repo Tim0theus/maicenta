@@ -10,7 +10,8 @@ import '../workspace/motion.dart';
 import 'ai_access.dart';
 
 /// Shows the settings of the AI access: whether it is on, which accounts AI
-/// clients may read, how to connect them, and what they accessed.
+/// clients may read and what they may change there, how to connect them,
+/// and what they did.
 Future<void> showAiAccessDialog(
   BuildContext context, {
   required AiAccessBackend backend,
@@ -89,13 +90,48 @@ class _AiAccessDialogState extends State<AiAccessDialog> {
     }
   }
 
-  Future<void> _save({bool? enabled, int? newPort, Set<String>? accountIds}) {
+  Future<void> _save({
+    bool? enabled,
+    int? newPort,
+    Set<String>? accountIds,
+    Map<AiAccessRight, Set<String>>? rights,
+    bool? fetchContent,
+  }) {
     final current = state!;
+    final shared = accountIds ?? current.accountIds;
     return _run(
       () => widget.backend.save(
         enabled: enabled ?? current.enabled,
         port: newPort ?? current.port,
-        accountIds: accountIds ?? current.accountIds,
+        accountIds: shared,
+        // A right outlives neither the sharing of its account here nor in
+        // the core.
+        rights: {
+          for (final right in AiAccessRight.values)
+            right: (rights?[right] ?? current.accountsWith(right))
+                .where(shared.contains)
+                .toSet(),
+        },
+        fetchContent: fetchContent ?? current.fetchContent,
+      ),
+    );
+  }
+
+  void _toggleRight(
+    AiAccessState current,
+    AiAccessRight right,
+    String accountId,
+    bool granted,
+  ) {
+    final accounts = current.accountsWith(right);
+    unawaited(
+      _save(
+        rights: {
+          right: {
+            ...accounts.where((id) => id != accountId),
+            if (granted) accountId,
+          },
+        },
       ),
     );
   }
@@ -236,31 +272,39 @@ class _AiAccessDialogState extends State<AiAccessDialog> {
         const SizedBox(height: 10),
         _Hint(icon: Icons.privacy_tip_outlined, text: l10n.aiAccessWarning),
         _Heading(l10n.aiAccessAccounts),
+        const _RightsHeader(),
         for (final account in current.accounts)
-          CheckboxListTile(
-            key: Key('ai-access-account-${account.id}'),
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            title: Text(account.name),
-            subtitle: account.address.isEmpty ? null : Text(account.address),
-            value: current.accountIds.contains(account.id),
-            onChanged: busy
-                ? null
-                : (checked) => unawaited(
-                    _save(
-                      accountIds: {
-                        ...current.accountIds.where((id) => id != account.id),
-                        if (checked ?? false) account.id,
-                      },
-                    ),
-                  ),
+          _AccountRights(
+            account: account,
+            state: current,
+            enabled: !busy,
+            onShared: (shared) => unawaited(
+              _save(
+                accountIds: {
+                  ...current.accountIds.where((id) => id != account.id),
+                  if (shared) account.id,
+                },
+              ),
+            ),
+            onRight: (right, granted) =>
+                _toggleRight(current, right, account.id, granted),
           ),
         AnimatedSize(
           duration: Motion.of(context, Motion.fast),
           child: current.accountIds.isEmpty
               ? Text(l10n.aiAccessNoAccounts, style: muted)
               : const SizedBox(width: double.infinity),
+        ),
+        SwitchListTile(
+          key: const Key('ai-access-fetch'),
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(Icons.cloud_download_outlined),
+          title: Text(l10n.aiAccessFetch),
+          subtitle: Text(l10n.aiAccessFetchSubtitle),
+          value: current.fetchContent,
+          onChanged: busy
+              ? null
+              : (value) => unawaited(_save(fetchContent: value)),
         ),
         _Heading(l10n.aiAccessConnection),
         Row(
@@ -516,6 +560,155 @@ class _Heading extends StatelessWidget {
   );
 }
 
+/// Width of one column of the rights table.
+const double _rightColumnWidth = 78;
+
+/// The columns of the rights table: reading, then each right.
+List<(AiAccessRight?, String, String)> _rightColumns(BuildContext context) {
+  final l10n = context.l10n;
+  return [
+    (null, l10n.aiAccessRightRead, l10n.aiAccessRightReadTooltip),
+    (AiAccessRight.mark, l10n.aiAccessRightMark, l10n.aiAccessRightMarkTooltip),
+    (AiAccessRight.move, l10n.aiAccessRightMove, l10n.aiAccessRightMoveTooltip),
+    (
+      AiAccessRight.drafts,
+      l10n.aiAccessRightDrafts,
+      l10n.aiAccessRightDraftsTooltip,
+    ),
+  ];
+}
+
+class _RightsHeader extends StatelessWidget {
+  const _RightsHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = MaicentaPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Row(
+        children: [
+          const Spacer(),
+          for (final (_, label, tooltip) in _rightColumns(context))
+            SizedBox(
+              width: _rightColumnWidth,
+              child: Tooltip(
+                message: tooltip,
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: palette.mutedText,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One account in the rights table: whether it is shared and what AI
+/// clients may change in it.
+class _AccountRights extends StatefulWidget {
+  const _AccountRights({
+    required this.account,
+    required this.state,
+    required this.enabled,
+    required this.onShared,
+    required this.onRight,
+  });
+
+  final AiAccessAccount account;
+  final AiAccessState state;
+  final bool enabled;
+  final ValueChanged<bool> onShared;
+  final void Function(AiAccessRight right, bool granted) onRight;
+
+  @override
+  State<_AccountRights> createState() => _AccountRightsState();
+}
+
+class _AccountRightsState extends State<_AccountRights> {
+  bool hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final palette = MaicentaPalette.of(context);
+    final account = widget.account;
+    final shared = widget.state.accountIds.contains(account.id);
+    return MouseRegion(
+      onEnter: (_) => setState(() => hovered = true),
+      onExit: (_) => setState(() => hovered = false),
+      child: AnimatedContainer(
+        duration: Motion.of(context, Motion.fast),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: hovered ? palette.subtle : Colors.transparent,
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    account.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                  if (account.address.isNotEmpty)
+                    Text(
+                      account.address,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: palette.mutedText,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            for (final (right, label, tooltip) in _rightColumns(context))
+              SizedBox(
+                width: _rightColumnWidth,
+                child: Tooltip(
+                  message: right != null && !shared
+                      ? l10n.aiAccessRightNeedsRead
+                      : '$label: $tooltip',
+                  child: Checkbox(
+                    key: Key(
+                      right == null
+                          ? 'ai-access-account-${account.id}'
+                          : 'ai-access-${right.name}-${account.id}',
+                    ),
+                    value: right == null
+                        ? shared
+                        : widget.state.allows(right, account.id),
+                    onChanged: !widget.enabled || (right != null && !shared)
+                        ? null
+                        : (checked) => right == null
+                              ? widget.onShared(checked ?? false)
+                              : widget.onRight(right, checked ?? false),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _Hint extends StatelessWidget {
   const _Hint({required this.icon, required this.text});
 
@@ -634,12 +827,21 @@ class _LogRow extends StatelessWidget {
       'list_messages' => l10n.aiAccessToolListMessages,
       'search_messages' => l10n.aiAccessToolSearch,
       'read_message' => l10n.aiAccessToolRead,
+      'mark_messages' => l10n.aiAccessToolMark,
+      'move_messages' => l10n.aiAccessToolMove,
+      'create_draft' => l10n.aiAccessToolDraft,
       _ => entry.tool,
     };
+    final changes = const {
+      'mark_messages',
+      'move_messages',
+      'create_draft',
+    }.contains(entry.tool);
     final details = [
       if (entry.detail.isNotEmpty)
         entry.tool == 'search_messages' ? '„${entry.detail}“' : entry.detail,
-      if (entry.count case final count?) l10n.aiAccessResults(count),
+      if (entry.count case final count?)
+        changes ? l10n.aiAccessMails(count) : l10n.aiAccessResults(count),
       ?entry.error,
     ].join(' · ');
     return Padding(
@@ -655,9 +857,17 @@ class _LogRow extends StatelessWidget {
             ),
           ),
           Icon(
-            entry.error == null ? Icons.visibility_outlined : Icons.block,
+            entry.error != null
+                ? Icons.block
+                : changes
+                ? Icons.edit_outlined
+                : Icons.visibility_outlined,
             size: 14,
-            color: entry.error == null ? palette.mutedText : palette.danger,
+            color: entry.error != null
+                ? palette.danger
+                : changes
+                ? maicentaPrimaryBlue
+                : palette.mutedText,
           ),
           const SizedBox(width: 6),
           Expanded(

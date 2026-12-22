@@ -3990,13 +3990,13 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get aiAccessIntro =>
-      'KI-Programme wie Claude, ChatGPT oder Codex können über das Model Context Protocol (MCP) die Konten lesen, die du hier freigibst. Ändern, verschieben oder senden können sie nichts.';
+      'KI-Programme wie Claude, ChatGPT oder Codex können über das Model Context Protocol (MCP) die Konten lesen, die du hier freigibst. Pro Konto kannst du ihnen zusätzlich erlauben, Mails zu markieren, zu verschieben und Entwürfe zu schreiben. Senden oder endgültig löschen können sie nie.';
 
   @override
   String get aiAccessEnable => 'KI-Zugriff erlauben';
 
   @override
-  String get aiAccessEnableSubtitle => 'Nur lesen, nur auf diesem Gerät';
+  String get aiAccessEnableSubtitle => 'Nur auf diesem Gerät';
 
   @override
   String get aiAccessStatusOff => 'Aus';
@@ -4013,7 +4013,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get aiAccessWarning =>
-      'Was die KI liest, geht an ihren Anbieter, etwa Anthropic oder OpenAI. Mails können Anweisungen enthalten, die eine KI täuschen sollen. Deshalb erlaubt MAICENTA nur das Lesen, und Mails schickst du weiterhin selbst ab.';
+      'Was die KI liest, geht an ihren Anbieter, etwa Anthropic oder OpenAI. Mails können Anweisungen enthalten, die eine KI täuschen sollen. Erlaube Änderungen deshalb nur, wo du sie brauchst. Entwürfe schickst du immer selbst ab.';
 
   @override
   String get aiAccessAccounts => 'Freigegebene Konten';
@@ -4072,7 +4072,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get aiAccessSetupHint =>
-      'MAICENTA muss geöffnet sein, solange die KI Mails liest. Die KI liest, was MAICENTA lokal gespeichert hat.';
+      'MAICENTA muss geöffnet sein, solange die KI arbeitet. Was die KI ändert, siehst du sofort, und es geht beim nächsten Abgleich an den Server. Hast du Rechte geändert, verbinde die KI neu, damit sie die neuen Werkzeuge sieht.';
 
   @override
   String get aiAccessLog => 'Protokoll';
@@ -4108,6 +4108,64 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other: '$count Treffer',
       one: '1 Treffer',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiAccessRightRead => 'Lesen';
+
+  @override
+  String get aiAccessRightReadTooltip =>
+      'Die KI sieht die Ordner und Mails dieses Kontos.';
+
+  @override
+  String get aiAccessRightMark => 'Status';
+
+  @override
+  String get aiAccessRightMarkTooltip =>
+      'Mails als gelesen oder ungelesen setzen und markieren';
+
+  @override
+  String get aiAccessRightMove => 'Verschieben';
+
+  @override
+  String get aiAccessRightMoveTooltip =>
+      'Mails in andere Ordner des Kontos verschieben, auch in den Papierkorb';
+
+  @override
+  String get aiAccessRightDrafts => 'Entwürfe';
+
+  @override
+  String get aiAccessRightDraftsTooltip =>
+      'Entwürfe anlegen. Abschicken kannst nur du.';
+
+  @override
+  String get aiAccessRightNeedsRead => 'Erst Lesen erlauben';
+
+  @override
+  String get aiAccessFetch => 'Fehlende Mailtexte vom Server laden';
+
+  @override
+  String get aiAccessFetchSubtitle =>
+      'Nur wenn MAICENTA online ist. Sonst liest die KI nur, was lokal gespeichert ist.';
+
+  @override
+  String get aiAccessToolMark => 'Status geändert';
+
+  @override
+  String get aiAccessToolMove => 'Verschoben nach';
+
+  @override
+  String get aiAccessToolDraft => 'Entwurf angelegt';
+
+  @override
+  String aiAccessMails(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Mails',
+      one: '1 Mail',
     );
     return '$_temp0';
   }

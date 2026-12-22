@@ -607,7 +607,18 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   final Set<String> largestComplete = {};
   final Set<String> largestLoading = {};
   final Set<String> sizeLoadedIds = {};
-  bool offlineMode = true;
+  bool _offlineMode = true;
+
+  /// Whether the app stays away from the servers. The AI access learns of
+  /// every change: it fetches mail text for AI clients only while online.
+  bool get offlineMode => _offlineMode;
+  set offlineMode(bool value) {
+    _offlineMode = value;
+    widget.aiAccess?.setOnline(!value);
+  }
+
+  /// Shows what AI clients changed once they pause.
+  Timer? aiAccessChangeTimer;
 
   /// Whether the user switched offline mode on. Without accounts it is on by
   /// default, which must not silence update checks.
@@ -703,6 +714,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         if (mounted) unawaited(checkForUpdates(automatic: true));
       });
     }
+    if (widget.aiAccess case final aiAccess?) {
+      unawaited(watchAiAccessChanges(aiAccess));
+    }
     if (widget.mailDataSource.automaticSynchronizationEnabled) {
       automaticSyncTimer = Timer.periodic(
         const Duration(minutes: 5),
@@ -751,6 +765,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     searchDebounce?.cancel();
     serverSearchTimer?.cancel();
     automaticSyncTimer?.cancel();
+    aiAccessChangeTimer?.cancel();
     offlineFollowUpTimer?.cancel();
     updateCheckTimer?.cancel();
     reminderTimer?.cancel();
@@ -769,6 +784,59 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         state == AppLifecycleState.detached) {
       idleWatcherGeneration += 1;
     }
+  }
+
+  /// Waits for changes of AI clients for as long as the window lives.
+  Future<void> watchAiAccessChanges(AiAccessBackend aiAccess) async {
+    var seen = aiAccess.changes;
+    while (mounted) {
+      final int changes;
+      try {
+        changes = await aiAccess.waitForChange(seen);
+      } on Object {
+        // The core waits with a timeout and does not fail; should it, ask
+        // again later instead of giving up on showing the changes.
+        await Future<void>.delayed(const Duration(seconds: 30));
+        continue;
+      }
+      if (!mounted) return;
+      if (changes == seen) continue;
+      seen = changes;
+      // A client often changes several mails in a row; show them together.
+      aiAccessChangeTimer?.cancel();
+      aiAccessChangeTimer = Timer(
+        const Duration(milliseconds: 500),
+        () => unawaited(showAiAccessChanges()),
+      );
+    }
+  }
+
+  /// Shows what AI clients changed and, while online, hands it to the
+  /// servers with a synchronization.
+  Future<void> showAiAccessChanges() async {
+    if (!mounted) return;
+    try {
+      final snapshot = await widget.mailDataSource.reloadWorkspace();
+      if (!mounted) return;
+      replaceWorkspace(snapshot);
+    } on Object catch (error) {
+      if (mounted) showPersistenceError(error);
+      return;
+    }
+    if (offlineMode ||
+        mailAccounts.isEmpty ||
+        !widget.mailDataSource.automaticSynchronizationEnabled) {
+      return;
+    }
+    if (synchronizing) {
+      // The running pass may have missed the change; try again after it.
+      aiAccessChangeTimer = Timer(
+        const Duration(seconds: 5),
+        () => unawaited(showAiAccessChanges()),
+      );
+      return;
+    }
+    await synchronize(automatic: true);
   }
 
   Future<void> resumeAutomaticSynchronization() async {

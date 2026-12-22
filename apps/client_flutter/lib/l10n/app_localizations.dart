@@ -6575,7 +6575,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiAccessIntro.
   ///
   /// In de, this message translates to:
-  /// **'KI-Programme wie Claude, ChatGPT oder Codex können über das Model Context Protocol (MCP) die Konten lesen, die du hier freigibst. Ändern, verschieben oder senden können sie nichts.'**
+  /// **'KI-Programme wie Claude, ChatGPT oder Codex können über das Model Context Protocol (MCP) die Konten lesen, die du hier freigibst. Pro Konto kannst du ihnen zusätzlich erlauben, Mails zu markieren, zu verschieben und Entwürfe zu schreiben. Senden oder endgültig löschen können sie nie.'**
   String get aiAccessIntro;
 
   /// No description provided for @aiAccessEnable.
@@ -6587,7 +6587,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiAccessEnableSubtitle.
   ///
   /// In de, this message translates to:
-  /// **'Nur lesen, nur auf diesem Gerät'**
+  /// **'Nur auf diesem Gerät'**
   String get aiAccessEnableSubtitle;
 
   /// No description provided for @aiAccessStatusOff.
@@ -6611,7 +6611,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiAccessWarning.
   ///
   /// In de, this message translates to:
-  /// **'Was die KI liest, geht an ihren Anbieter, etwa Anthropic oder OpenAI. Mails können Anweisungen enthalten, die eine KI täuschen sollen. Deshalb erlaubt MAICENTA nur das Lesen, und Mails schickst du weiterhin selbst ab.'**
+  /// **'Was die KI liest, geht an ihren Anbieter, etwa Anthropic oder OpenAI. Mails können Anweisungen enthalten, die eine KI täuschen sollen. Erlaube Änderungen deshalb nur, wo du sie brauchst. Entwürfe schickst du immer selbst ab.'**
   String get aiAccessWarning;
 
   /// No description provided for @aiAccessAccounts.
@@ -6719,7 +6719,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiAccessSetupHint.
   ///
   /// In de, this message translates to:
-  /// **'MAICENTA muss geöffnet sein, solange die KI Mails liest. Die KI liest, was MAICENTA lokal gespeichert hat.'**
+  /// **'MAICENTA muss geöffnet sein, solange die KI arbeitet. Was die KI ändert, siehst du sofort, und es geht beim nächsten Abgleich an den Server. Hast du Rechte geändert, verbinde die KI neu, damit sie die neuen Werkzeuge sieht.'**
   String get aiAccessSetupHint;
 
   /// No description provided for @aiAccessLog.
@@ -6781,6 +6781,96 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'{count, plural, one{1 Treffer} other{{count} Treffer}}'**
   String aiAccessResults(int count);
+
+  /// No description provided for @aiAccessRightRead.
+  ///
+  /// In de, this message translates to:
+  /// **'Lesen'**
+  String get aiAccessRightRead;
+
+  /// No description provided for @aiAccessRightReadTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Die KI sieht die Ordner und Mails dieses Kontos.'**
+  String get aiAccessRightReadTooltip;
+
+  /// No description provided for @aiAccessRightMark.
+  ///
+  /// In de, this message translates to:
+  /// **'Status'**
+  String get aiAccessRightMark;
+
+  /// No description provided for @aiAccessRightMarkTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Mails als gelesen oder ungelesen setzen und markieren'**
+  String get aiAccessRightMarkTooltip;
+
+  /// No description provided for @aiAccessRightMove.
+  ///
+  /// In de, this message translates to:
+  /// **'Verschieben'**
+  String get aiAccessRightMove;
+
+  /// No description provided for @aiAccessRightMoveTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Mails in andere Ordner des Kontos verschieben, auch in den Papierkorb'**
+  String get aiAccessRightMoveTooltip;
+
+  /// No description provided for @aiAccessRightDrafts.
+  ///
+  /// In de, this message translates to:
+  /// **'Entwürfe'**
+  String get aiAccessRightDrafts;
+
+  /// No description provided for @aiAccessRightDraftsTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Entwürfe anlegen. Abschicken kannst nur du.'**
+  String get aiAccessRightDraftsTooltip;
+
+  /// No description provided for @aiAccessRightNeedsRead.
+  ///
+  /// In de, this message translates to:
+  /// **'Erst Lesen erlauben'**
+  String get aiAccessRightNeedsRead;
+
+  /// No description provided for @aiAccessFetch.
+  ///
+  /// In de, this message translates to:
+  /// **'Fehlende Mailtexte vom Server laden'**
+  String get aiAccessFetch;
+
+  /// No description provided for @aiAccessFetchSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur wenn MAICENTA online ist. Sonst liest die KI nur, was lokal gespeichert ist.'**
+  String get aiAccessFetchSubtitle;
+
+  /// No description provided for @aiAccessToolMark.
+  ///
+  /// In de, this message translates to:
+  /// **'Status geändert'**
+  String get aiAccessToolMark;
+
+  /// No description provided for @aiAccessToolMove.
+  ///
+  /// In de, this message translates to:
+  /// **'Verschoben nach'**
+  String get aiAccessToolMove;
+
+  /// No description provided for @aiAccessToolDraft.
+  ///
+  /// In de, this message translates to:
+  /// **'Entwurf angelegt'**
+  String get aiAccessToolDraft;
+
+  /// No description provided for @aiAccessMails.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, one{1 Mail} other{{count} Mails}}'**
+  String aiAccessMails(int count);
 
   /// No description provided for @aiAccessDisconnect.
   ///
