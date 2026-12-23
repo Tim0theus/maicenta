@@ -5,6 +5,7 @@ import '../workspace/linked_text_field.dart';
 import '../calendar/event_editor.dart' show EditorAction;
 import '../workspace/german_dates.dart';
 import '../workspace/workspace_items.dart';
+import '../workspace/floating_windows.dart';
 import '../workspace/motion.dart';
 
 class TaskEditorResult {
@@ -21,11 +22,20 @@ Future<TaskEditorResult?> showTaskEditor(
   String initialTitle = '',
   List<WorkspaceCollection> lists = const [],
 }) {
-  return showMaicentaDialog<TaskEditorResult>(
-    context: context,
-    barrierDismissible: false,
-    builder: (dialogContext) =>
-        _TaskEditor(task: task, initialTitle: initialTitle, lists: lists),
+  Widget editor(BuildContext _) =>
+      _TaskEditor(task: task, initialTitle: initialTitle, lists: lists);
+  return showFloatingWindow<TaskEditorResult>(
+    context,
+    id: task == null ? null : 'task:${task.id}',
+    title: task?.title ?? context.l10n.taskNewTitle,
+    icon: Icons.check_box_outlined,
+    size: const Size(660, 620),
+    builder: editor,
+    fallback: () => showMaicentaDialog<TaskEditorResult>(
+      context: context,
+      barrierDismissible: false,
+      builder: editor,
+    ),
   );
 }
 
@@ -151,7 +161,7 @@ class _TaskEditorState extends State<_TaskEditor> {
       completedAt: completed ? (original?.completedAt ?? now) : null,
       collectionId: collectionId,
     );
-    Navigator.pop(context, TaskEditorResult(EditorAction.save, task));
+    closeFloatingWindow(context, TaskEditorResult(EditorAction.save, task));
   }
 
   Future<void> delete() async {
@@ -176,7 +186,7 @@ class _TaskEditorState extends State<_TaskEditor> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    Navigator.pop(context, TaskEditorResult(EditorAction.delete, task));
+    closeFloatingWindow(context, TaskEditorResult(EditorAction.delete, task));
   }
 
   @override
@@ -197,7 +207,7 @@ class _TaskEditorState extends State<_TaskEditor> {
       ],
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => closeFloatingWindow<void>(context),
           child: Text(l10n.taskCancel),
         ),
         FilledButton(

@@ -4243,4 +4243,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String aiAccessSaveFailed(String error) {
     return 'Not saved: $error';
   }
+
+  @override
+  String get windowMinimize => 'Minimize';
+
+  @override
+  String get windowMaximize => 'Maximize';
+
+  @override
+  String get windowRestore => 'Restore down';
+
+  @override
+  String get windowClose => 'Close';
+
+  @override
+  String windowShow(String title) {
+    return 'Show $title again';
+  }
 }

@@ -2605,5 +2605,17 @@
         "type": "String"
       }
     }
+  },
+  "windowMinimize": "Minimieren",
+  "windowMaximize": "Maximieren",
+  "windowRestore": "Verkleinern",
+  "windowClose": "Schließen",
+  "windowShow": "{title} wieder anzeigen",
+  "@windowShow": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
   }
 }

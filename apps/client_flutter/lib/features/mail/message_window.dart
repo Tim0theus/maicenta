@@ -12,6 +12,7 @@ import 'mail_text_links.dart';
 import 'mailbox_labels.dart';
 import 'message_attachments.dart';
 import 'safe_message_html.dart';
+import '../workspace/floating_windows.dart';
 import '../workspace/motion.dart';
 
 const _outlookBlue = Color(0xFF0F6CBD);
@@ -33,25 +34,35 @@ Future<void> showMessageWindow(
   Future<void> Function(MailAttachmentData attachment)? onOpenAttachment,
   MailLinkActions? linkActions,
 }) {
-  return showMaicentaDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => Dialog.fullscreen(
-      child: _MessageWindow(
-        message: message,
-        folders: folders,
-        onReply: onReply,
-        onReplyAll: onReplyAll,
-        onForward: onForward,
-        onEditDraft: onEditDraft,
-        onUpdate: onUpdate,
-        onMove: onMove,
-        onSaveAttachment: onSaveAttachment,
-        onOpenAttachment: onOpenAttachment,
-        onReloadContent: onReloadContent,
-        onLoadMissingContent: onLoadMissingContent,
-        linkActions: linkActions,
-      ),
+  Widget window(BuildContext _) => _MessageWindow(
+    message: message,
+    folders: folders,
+    onReply: onReply,
+    onReplyAll: onReplyAll,
+    onForward: onForward,
+    onEditDraft: onEditDraft,
+    onUpdate: onUpdate,
+    onMove: onMove,
+    onSaveAttachment: onSaveAttachment,
+    onOpenAttachment: onOpenAttachment,
+    onReloadContent: onReloadContent,
+    onLoadMissingContent: onLoadMissingContent,
+    linkActions: linkActions,
+  );
+  return showFloatingWindow<void>(
+    context,
+    id: 'mail:${message.id}',
+    title: message.subject.isEmpty
+        ? context.l10n.messageWindowNoSubject
+        : message.subject,
+    icon: Icons.mail_outline,
+    size: const Size(1000, 780),
+    builder: window,
+    fallback: () => showMaicentaDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) =>
+          Dialog.fullscreen(child: window(dialogContext)),
     ),
   );
 }
@@ -166,7 +177,7 @@ class _MessageWindowState extends State<_MessageWindow> {
       final moved = await widget.onMove(message, mailboxId);
       if (!mounted || !moved) return;
       if (close) {
-        Navigator.pop(context);
+        closeFloatingWindow<void>(context);
       } else {
         setState(() => message = message.copyWith(mailboxId: mailboxId));
       }
@@ -230,7 +241,8 @@ class _MessageWindowState extends State<_MessageWindow> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _titleBar(),
+          // A floating window has its own title bar.
+          if (FloatingWindowScope.maybeOf(context) == null) _titleBar(),
           _tabs(),
           _ribbon(),
           if (busy) const LinearProgressIndicator(minHeight: 2),
@@ -270,7 +282,7 @@ class _MessageWindowState extends State<_MessageWindow> {
           IconButton(
             key: const Key('message-window-close'),
             tooltip: context.l10n.messageWindowClose,
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => closeFloatingWindow<void>(context),
             icon: const Icon(Icons.close, size: 19),
           ),
         ],
@@ -339,7 +351,7 @@ class _MessageWindowState extends State<_MessageWindow> {
               key: 'message-file-close',
               icon: Icons.close,
               label: l10n.messageWindowClose,
-              onTap: () => Navigator.pop(context),
+              onTap: () => closeFloatingWindow<void>(context),
             ),
           ],
         ),

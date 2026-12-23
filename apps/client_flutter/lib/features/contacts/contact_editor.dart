@@ -4,6 +4,7 @@ import '../../l10n/l10n.dart';
 import '../calendar/event_editor.dart' show EditorAction;
 import '../workspace/german_dates.dart';
 import '../workspace/workspace_items.dart';
+import '../workspace/floating_windows.dart';
 import '../workspace/motion.dart';
 
 class ContactEditorResult {
@@ -19,11 +20,20 @@ Future<ContactEditorResult?> showContactEditor(
   LocalContactItem? contact,
   List<WorkspaceCollection> addressBooks = const [],
 }) {
-  return showMaicentaDialog<ContactEditorResult>(
-    context: context,
-    barrierDismissible: false,
-    builder: (dialogContext) =>
-        _ContactEditor(contact: contact, addressBooks: addressBooks),
+  Widget editor(BuildContext _) =>
+      _ContactEditor(contact: contact, addressBooks: addressBooks);
+  return showFloatingWindow<ContactEditorResult>(
+    context,
+    id: contact == null ? null : 'contact:${contact.id}',
+    title: contact?.name ?? context.l10n.contactNewTitle,
+    icon: Icons.person_outline,
+    size: const Size(740, 680),
+    builder: editor,
+    fallback: () => showMaicentaDialog<ContactEditorResult>(
+      context: context,
+      barrierDismissible: false,
+      builder: editor,
+    ),
   );
 }
 
@@ -182,7 +192,10 @@ class _ContactEditorState extends State<_ContactEditor> {
       notes: optional(notes),
       collectionId: collectionId,
     );
-    Navigator.pop(context, ContactEditorResult(EditorAction.save, contact));
+    closeFloatingWindow(
+      context,
+      ContactEditorResult(EditorAction.save, contact),
+    );
   }
 
   Future<void> delete() async {
@@ -207,7 +220,10 @@ class _ContactEditorState extends State<_ContactEditor> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    Navigator.pop(context, ContactEditorResult(EditorAction.delete, contact));
+    closeFloatingWindow(
+      context,
+      ContactEditorResult(EditorAction.delete, contact),
+    );
   }
 
   @override
@@ -229,7 +245,7 @@ class _ContactEditorState extends State<_ContactEditor> {
       ],
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => closeFloatingWindow<void>(context),
           child: Text(l10n.contactCancel),
         ),
         FilledButton(

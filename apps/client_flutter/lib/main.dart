@@ -56,6 +56,7 @@ import 'features/tasks/task_editor.dart';
 import 'features/tasks/tasks_workspace.dart';
 import 'features/updates/app_updates.dart';
 import 'features/updates/update_dialog.dart';
+import 'features/workspace/floating_windows.dart';
 import 'features/workspace/german_dates.dart';
 import 'features/workspace/motion.dart';
 import 'features/workspace/notice.dart';
@@ -348,17 +349,21 @@ class _MaicentaAppState extends State<MaicentaApp> {
       builder: (context, child) => MaterialUiCompatibilityBridge(
         child: child ?? const SizedBox.shrink(),
       ),
-      home: WorkspaceShell(
-        mailDataSource: widget.mailDataSource,
-        darkModeEnabled: darkModeEnabled,
-        onDarkModeChanged: setDarkMode,
-        language: language,
-        onLanguageChanged: setLanguage,
-        loadBuildInfo: widget.loadBuildInfo,
-        appUpdates: widget.appUpdates,
-        aiAccess: widget.aiAccess,
-        systemNotifier: widget.systemNotifier,
-        notificationTaps: widget.notificationTaps,
+      // Mails, drafts, tasks, events and contacts open in windows that
+      // float above the workspace; dialogs still open above those.
+      home: FloatingWindowHost(
+        child: WorkspaceShell(
+          mailDataSource: widget.mailDataSource,
+          darkModeEnabled: darkModeEnabled,
+          onDarkModeChanged: setDarkMode,
+          language: language,
+          onLanguageChanged: setLanguage,
+          loadBuildInfo: widget.loadBuildInfo,
+          appUpdates: widget.appUpdates,
+          aiAccess: widget.aiAccess,
+          systemNotifier: widget.systemNotifier,
+          notificationTaps: widget.notificationTaps,
+        ),
       ),
     );
   }
