@@ -141,6 +141,7 @@ class DemoMessage {
     bool? flagged,
     bool? answered,
     bool? forwarded,
+    bool? editableDraft,
     bool? draftSynchronized,
     bool? loadedOutOfOrder,
   }) {
@@ -162,7 +163,7 @@ class DemoMessage {
       hasAttachment: hasAttachment,
       attachments: attachments,
       draft: draft,
-      editableDraft: editableDraft,
+      editableDraft: editableDraft ?? this.editableDraft,
       draftSynchronized: draftSynchronized ?? this.draftSynchronized,
       draftTo: draftTo,
       draftCc: draftCc,
@@ -638,6 +639,11 @@ abstract interface class MailDataSource {
   /// Returns `null` when the exact IMAP UID was removed from the server and
   /// the stale local catalogue entry was deleted as part of the request.
   Future<DemoMessage?> loadMessageContent(DemoMessage message);
+
+  /// Downloads what a server draft still lacks (text, attachments) so it
+  /// can be edited here. Returns `null` when the draft is no longer on the
+  /// server; throws with a readable reason when it stays read-only.
+  Future<DemoMessage?> prepareDraftForEditing(DemoMessage message);
   Future<List<DemoMessage>> loadMailboxMessages(
     String mailboxId, {
     required int offset,
@@ -919,6 +925,10 @@ class DemoMailDataSource implements MailDataSource {
 
   @override
   Future<DemoMessage?> loadMessageContent(DemoMessage message) async => message;
+
+  @override
+  Future<DemoMessage?> prepareDraftForEditing(DemoMessage message) async =>
+      message;
 
   @override
   Future<List<DemoMessage>> loadMailboxMessages(
@@ -1448,6 +1458,15 @@ class RustMailDataSource implements MailDataSource {
       messageId: message.id,
     );
     return loaded == null ? null : _messageData(loaded);
+  }
+
+  @override
+  Future<DemoMessage?> prepareDraftForEditing(DemoMessage message) async {
+    final prepared = await rust.prepareDraftForEditing(
+      databasePath: databasePath,
+      messageId: message.id,
+    );
+    return prepared == null ? null : _messageData(prepared);
   }
 
   @override

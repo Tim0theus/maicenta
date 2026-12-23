@@ -2251,6 +2251,109 @@ impl MailSyncStore for SqliteMailStore {
         transaction.commit().map_err(storage_error)
     }
 
+    fn relocate_moved_message(
+        &mut self,
+        message_id: &MessageId,
+        remote_mailbox: &str,
+        identity: &RemoteMessageIdentity,
+    ) -> Result<bool, ApplicationError> {
+        if remote_mailbox.is_empty() || !identity.is_complete() {
+            return Err(ApplicationError::Storage(
+                "moved message identity is incomplete".into(),
+            ));
+        }
+        let mut connection = self.connection()?;
+        let transaction = connection.transaction().map_err(storage_error)?;
+        let pending = transaction
+            .query_row(
+                "SELECT account_id, source_mailbox, target_mailbox
+                 FROM pending_mail_mutations WHERE message_id = ?1",
+                [message_id.as_str()],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, Option<String>>(2)?,
+                    ))
+                },
+            )
+            .optional()
+            .map_err(storage_error)?;
+        let Some((account_id, source_mailbox, target_mailbox)) = pending else {
+            return Err(ApplicationError::NotFound);
+        };
+        let (uid_validity, remote_uid, provider_id) = identity_columns(identity);
+        let taken: bool = transaction
+            .query_row(
+                "SELECT EXISTS(
+                    SELECT 1 FROM remote_messages
+                    WHERE account_id = ?1 AND remote_mailbox = ?2
+                      AND uid_validity IS ?3 AND remote_uid IS ?4 AND remote_id IS ?5
+                      AND message_id <> ?6
+                 )",
+                params![
+                    account_id,
+                    remote_mailbox,
+                    uid_validity,
+                    remote_uid,
+                    provider_id,
+                    message_id.as_str()
+                ],
+                |row| row.get(0),
+            )
+            .map_err(storage_error)?;
+        if taken {
+            return Ok(false);
+        }
+        let relocated = transaction
+            .execute(
+                "UPDATE remote_messages
+                 SET remote_mailbox = ?2, uid_validity = ?3, remote_uid = ?4, remote_id = ?5
+                 WHERE message_id = ?1",
+                params![
+                    message_id.as_str(),
+                    remote_mailbox,
+                    uid_validity,
+                    remote_uid,
+                    provider_id
+                ],
+            )
+            .map_err(storage_error)?;
+        if relocated == 0 {
+            return Ok(false);
+        }
+        // The user may have moved the message again while it was on its way.
+        let wanted_mailbox = target_mailbox.unwrap_or(source_mailbox);
+        if wanted_mailbox == remote_mailbox {
+            transaction
+                .execute(
+                    "DELETE FROM pending_mail_mutations WHERE message_id = ?1",
+                    [message_id.as_str()],
+                )
+                .map_err(storage_error)?;
+        } else {
+            transaction
+                .execute(
+                    "UPDATE pending_mail_mutations
+                     SET source_mailbox = ?2, target_mailbox = ?3,
+                         uid_validity = ?4, remote_uid = ?5, remote_id = ?6
+                     WHERE message_id = ?1",
+                    params![
+                        message_id.as_str(),
+                        remote_mailbox,
+                        wanted_mailbox,
+                        uid_validity,
+                        remote_uid,
+                        provider_id
+                    ],
+                )
+                .map_err(storage_error)?;
+        }
+        refresh_mailbox_counts(&transaction)?;
+        transaction.commit().map_err(storage_error)?;
+        Ok(true)
+    }
+
     fn pending_draft_operations(
         &self,
         account_id: &AccountId,
@@ -10229,6 +10332,123 @@ mod tests {
                 .is_empty(),
             "archive should be empty"
         );
+    }
+
+    /// Saves one inbox message and queues its move into the archive.
+    fn queued_move(store: &mut SqliteMailStore) -> (MessageSummary, MessageBody, Mailbox) {
+        let inbox = mailbox();
+        let archive = archive_mailbox();
+        let message = summary();
+        let body = MessageBody {
+            message_id: message.id.clone(),
+            plain_text: Some("Moved message".into()),
+            sanitized_html: None,
+        };
+        store
+            .save_mailboxes(&[inbox, archive.clone()])
+            .expect("save mailboxes");
+        store
+            .save_remote_message(
+                &message,
+                &body,
+                &recipients(message.id.clone()),
+                &remote_metadata(message.id.clone()),
+                &[],
+            )
+            .expect("save remote message");
+        store
+            .update_message_state(&message.id, &archive.id, false, false)
+            .expect("queue move");
+        (message, body, archive)
+    }
+
+    #[test]
+    fn a_relocated_move_keeps_the_local_copy() {
+        let mut store = SqliteMailStore::open_in_memory().expect("open database");
+        let (message, body, archive) = queued_move(&mut store);
+        let moved = RemoteMessageIdentity::ImapUid {
+            uid_validity: 9,
+            uid: 31,
+        };
+
+        assert_eq!(
+            store.relocate_moved_message(&message.id, "Archiv", &moved),
+            Ok(true)
+        );
+
+        assert_eq!(store.pending_mail_mutation_count(), Ok(0));
+        assert_eq!(store.message_body(&message.id), Ok(body));
+        let metadata = store
+            .remote_message_metadata(&message.id)
+            .expect("remote identity");
+        assert_eq!(metadata.remote_mailbox, "Archiv");
+        assert_eq!(metadata.identity, moved);
+        assert_eq!(
+            store.list_messages(&archive.id, 20).expect("archive").len(),
+            1
+        );
+    }
+
+    #[test]
+    fn a_move_queued_during_relocation_stays_queued() {
+        let mut store = SqliteMailStore::open_in_memory().expect("open database");
+        let (message, _, _) = queued_move(&mut store);
+        let inbox = mailbox();
+        // The user moved the message back while the first move was applied.
+        store
+            .update_message_state(&message.id, &inbox.id, false, false)
+            .expect("queue move back");
+        let moved = RemoteMessageIdentity::ImapUid {
+            uid_validity: 9,
+            uid: 31,
+        };
+
+        assert_eq!(
+            store.relocate_moved_message(&message.id, "Archiv", &moved),
+            Ok(true)
+        );
+
+        let pending = store
+            .pending_mail_mutations(&inbox.account_id)
+            .expect("pending mutations");
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].source_mailbox, "Archiv");
+        assert_eq!(pending[0].target_mailbox.as_deref(), Some("Posteingang"));
+        assert_eq!(pending[0].identity, moved);
+    }
+
+    #[test]
+    fn relocation_refuses_an_identity_another_message_has() {
+        let mut store = SqliteMailStore::open_in_memory().expect("open database");
+        let (message, _, _) = queued_move(&mut store);
+        let mut other = summary();
+        other.id = MessageId::parse("personal.archived").expect("valid id");
+        other.mailbox_id = archive_mailbox().id;
+        let mut other_metadata = remote_metadata(other.id.clone());
+        other_metadata.remote_mailbox = "Archiv".into();
+        other_metadata.identity = RemoteMessageIdentity::ImapUid {
+            uid_validity: 9,
+            uid: 31,
+        };
+        store
+            .save_remote_message(
+                &other,
+                &MessageBody {
+                    message_id: other.id.clone(),
+                    plain_text: Some("Already synchronized".into()),
+                    sanitized_html: None,
+                },
+                &recipients(other.id.clone()),
+                &other_metadata,
+                &[],
+            )
+            .expect("save synchronized copy");
+
+        assert_eq!(
+            store.relocate_moved_message(&message.id, "Archiv", &other_metadata.identity),
+            Ok(false)
+        );
+        assert_eq!(store.pending_mail_mutation_count(), Ok(1));
     }
 
     #[test]

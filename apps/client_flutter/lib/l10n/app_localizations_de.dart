@@ -1062,7 +1062,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get readingServerDraft =>
-      'Serverentwurf · Remote-Bestandteile schützen die Nachricht vor unvollständiger Bearbeitung';
+      'Serverentwurf · Beim Bearbeiten lädt MAICENTA ihn vollständig herunter';
 
   @override
   String get readingSafeHtmlImagesLoaded =>
@@ -1262,11 +1262,29 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get shellDraftNotEditableTitle => 'Entwurf nicht lokal bearbeitbar';
+  String get shellDraftNotEditableTitle =>
+      'Entwurf kann nicht bearbeitet werden';
 
   @override
   String get shellDraftNotEditableMessage =>
-      'Dieser IMAP-Entwurf enthält noch nicht lokal verfügbare Bestandteile. Er bleibt schreibgeschützt, damit beim Bearbeiten keine Serveranlage verloren geht.';
+      'Text oder Anhänge dieses Entwurfs liegen nur auf dem Server. Sobald du wieder online bist, lädt MAICENTA ihn beim Bearbeiten vollständig herunter.';
+
+  @override
+  String get shellDraftPreparing =>
+      'Entwurf wird vollständig vom Server geladen …';
+
+  @override
+  String shellDraftPrepareFailed(String error) {
+    return 'Der Entwurf bleibt schreibgeschützt, damit beim Bearbeiten nichts verloren geht.\n\n$error';
+  }
+
+  @override
+  String get shellUndo => 'Rückgängig';
+
+  @override
+  String shellMoveUndone(String subject) {
+    return '„$subject“ ist wieder im vorherigen Ordner.';
+  }
 
   @override
   String get shellOfflineSavedAsDraft =>

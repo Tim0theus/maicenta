@@ -2547,6 +2547,201 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('Delete leaves mail alone after a click into the reading pane '
+      'and a move can be undone', (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final dataSource = RecordingMailDataSource();
+
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    await tester.pumpAndSettle();
+    final first = tester
+        .widget<MessageTile>(find.byType(MessageTile).first)
+        .message;
+    await tester.tap(find.byType(MessageTile).first);
+    await tester.pumpAndSettle();
+    Iterable<DemoMessage> trashed() => dataSource.updatedMessages.where(
+      (message) => message.mailboxId == 'personal.trash',
+    );
+
+    // Keys pressed after a click into the mail text belong to the text.
+    await tester.tapAt(
+      tester.getBottomRight(find.byKey(const Key('reading-pane'))) -
+          const Offset(20, 20),
+    );
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await tester.pumpAndSettle();
+    expect(trashed(), isEmpty);
+
+    // Back in the list, Delete trashes the mail, and Undo brings it back.
+    final second = tester
+        .widget<MessageTile>(find.byType(MessageTile).at(1))
+        .message;
+    await tester.tap(find.byType(MessageTile).at(1));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.pumpAndSettle();
+    expect(trashed().single.id, second.id);
+    expect(first.id, isNot(second.id));
+
+    await tester.tap(find.byKey(const ValueKey('notice-undo')));
+    await tester.pumpAndSettle();
+    expect(dataSource.updatedMessages.last.id, second.id);
+    expect(dataSource.updatedMessages.last.mailboxId, second.mailboxId);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is MessageTile && widget.message.id == second.id,
+      ),
+      findsOneWidget,
+    );
+  });
+
+  group('a server draft that is not complete here', () {
+    const account = MailAccountConfig(
+      id: 'account.work',
+      displayName: 'Arbeit',
+      email: 'work@example.org',
+      imapHost: 'imap.example.org',
+      imapPort: 993,
+      imapSecurity: 'tls',
+      imapUsername: 'work@example.org',
+      smtpHost: 'smtp.example.org',
+      smtpPort: 587,
+      smtpSecurity: 'starttls',
+      smtpUsername: 'work@example.org',
+    );
+    const serverDraft = DemoMessage(
+      id: 'mail.server-draft',
+      accountId: 'account.work',
+      mailboxId: 'work.drafts',
+      sender: 'Entwurf',
+      email: 'work@example.org',
+      subject: 'Angebot für Anna',
+      preview: 'Hier ist das Angebot',
+      body: '<p>Hier ist das Angebot</p>',
+      plainText: 'Hier ist das Angebot',
+      time: '09:00',
+      hasAttachment: true,
+      attachments: [
+        MailAttachmentData(
+          id: 'attachment.offer',
+          fileName: 'Angebot.pdf',
+          contentType: 'application/pdf',
+          sizeBytes: 2048,
+          availableLocally: false,
+        ),
+      ],
+      draft: true,
+      draftTo: 'anna@example.org',
+    );
+    const preparedDraft = DemoMessage(
+      id: 'mail.server-draft',
+      accountId: 'account.work',
+      mailboxId: 'work.drafts',
+      sender: 'Entwurf',
+      email: 'work@example.org',
+      subject: 'Angebot für Anna',
+      preview: 'Hier ist das Angebot',
+      body: '<p>Hier ist das Angebot</p>',
+      plainText: 'Hier ist das Angebot',
+      time: '09:00',
+      hasAttachment: true,
+      attachments: [
+        MailAttachmentData(
+          id: 'attachment.offer',
+          fileName: 'Angebot.pdf',
+          contentType: 'application/pdf',
+          sizeBytes: 2048,
+          availableLocally: true,
+        ),
+      ],
+      draft: true,
+      editableDraft: true,
+      draftTo: 'anna@example.org',
+    );
+
+    Future<RecordingMailDataSource> openDraft(
+      WidgetTester tester, {
+      Object? error,
+    }) async {
+      tester.view.physicalSize = const Size(1600, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final dataSource =
+          RecordingMailDataSource(
+              configuredAccounts: const [account],
+              configuredFolders: const [
+                MailFolder(
+                  id: 'work.inbox',
+                  accountId: 'account.work',
+                  displayName: 'INBOX',
+                  role: 'inbox',
+                  unreadCount: 0,
+                  totalCount: 0,
+                ),
+                MailFolder(
+                  id: 'work.drafts',
+                  accountId: 'account.work',
+                  displayName: 'Drafts',
+                  role: 'drafts',
+                  unreadCount: 0,
+                  totalCount: 1,
+                ),
+              ],
+              configuredMessages: const [serverDraft],
+            )
+            ..preparedDraft = preparedDraft
+            ..prepareDraftError = error;
+      await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('folder-work.drafts')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(MessageTile).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('reading-edit-draft')));
+      await tester.pumpAndSettle();
+      return dataSource;
+    }
+
+    testWidgets('is downloaded and opens with its attachment', (tester) async {
+      final dataSource = await openDraft(tester);
+
+      expect(dataSource.prepareDraftCalls, 1);
+      final subject = tester.widget<TextField>(
+        find.byKey(const Key('compose-subject')),
+      );
+      expect(subject.controller?.text, 'Angebot für Anna');
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('compose-attachment-0')),
+          matching: find.textContaining('Angebot.pdf'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('floating-window-close')).last);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('stays read-only and says why when the download fails', (
+      tester,
+    ) async {
+      final dataSource = await openDraft(
+        tester,
+        error: 'Der Text des Entwurfs konnte nicht vollständig geladen werden.',
+      );
+
+      expect(dataSource.prepareDraftCalls, 1);
+      expect(find.byKey(const Key('compose-subject')), findsNothing);
+      expect(find.text('Entwurf kann nicht bearbeitet werden'), findsOneWidget);
+      expect(find.textContaining('nicht vollständig geladen'), findsOneWidget);
+    });
+  });
+
   testWidgets('ribbon tooltips name the keyboard shortcut', (tester) async {
     tester.view.physicalSize = const Size(1600, 1000);
     tester.view.devicePixelRatio = 1;
@@ -7448,6 +7643,11 @@ class RecordingMailDataSource implements MailDataSource {
   bool serverSearchDownloaded = false;
   int loadMessageContentCalls = 0;
 
+  /// What preparing a server draft for editing returns or throws.
+  DemoMessage? preparedDraft;
+  Object? prepareDraftError;
+  int prepareDraftCalls = 0;
+
   /// Holds back loaded message content until completed, when set.
   Completer<void>? loadMessageContentGate;
   int loadMailboxPageCalls = 0;
@@ -7713,6 +7913,14 @@ class RecordingMailDataSource implements MailDataSource {
     await loadMessageContentGate?.future;
     if (messageRemovedOnLoad) return null;
     return loadedMessage ?? message;
+  }
+
+  @override
+  Future<DemoMessage?> prepareDraftForEditing(DemoMessage message) async {
+    prepareDraftCalls += 1;
+    final error = prepareDraftError;
+    if (error != null) throw error;
+    return preparedDraft ?? message.copyWith(editableDraft: true);
   }
 
   @override

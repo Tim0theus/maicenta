@@ -97,9 +97,10 @@ class _WorkspaceIntent extends Intent {
 }
 
 class _WorkspaceAction extends Action<_WorkspaceIntent> {
-  _WorkspaceAction(this.onShortcut);
+  _WorkspaceAction(this.onShortcut, this.deleteAllowed);
 
   final ValueChanged<WorkspaceShortcut> onShortcut;
+  final bool Function() deleteAllowed;
 
   /// Whether the keyboard focus is in a text field.
   static bool get _typing {
@@ -112,7 +113,11 @@ class _WorkspaceAction extends Action<_WorkspaceIntent> {
   // A disabled action lets the key through, so Delete and Backspace keep
   // editing the search field instead of deleting the selected mail.
   @override
-  bool isEnabled(_WorkspaceIntent intent) => !(intent.plainKey && _typing);
+  bool isEnabled(_WorkspaceIntent intent) {
+    if (!intent.plainKey) return true;
+    if (_typing) return false;
+    return intent.shortcut != WorkspaceShortcut.delete || deleteAllowed();
+  }
 
   @override
   Object? invoke(_WorkspaceIntent intent) {
@@ -126,10 +131,16 @@ class WorkspaceShortcuts extends StatefulWidget {
   const WorkspaceShortcuts({
     super.key,
     required this.onShortcut,
+    this.deleteAllowed,
     required this.child,
   });
 
   final ValueChanged<WorkspaceShortcut> onShortcut;
+
+  /// Whether a plain Delete or Backspace may delete right now, for example
+  /// only while the message list has the keyboard focus. A key pressed by
+  /// mistake elsewhere then does nothing.
+  final bool Function()? deleteAllowed;
   final Widget child;
 
   @override
@@ -139,6 +150,7 @@ class WorkspaceShortcuts extends StatefulWidget {
 class _WorkspaceShortcutsState extends State<WorkspaceShortcuts> {
   late final action = _WorkspaceAction(
     (shortcut) => widget.onShortcut(shortcut),
+    () => widget.deleteAllowed?.call() ?? true,
   );
 
   @override

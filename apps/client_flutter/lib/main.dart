@@ -1318,52 +1318,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     loadingMessageContents.add(message.id);
     if (!automatic) showNotice(context.l10n.shellLoadingContent);
     try {
-      final loadedFromSource = await widget.mailDataSource.loadMessageContent(
-        message,
-      );
+      final loaded = await widget.mailDataSource.loadMessageContent(message);
       if (!mounted) return null;
-      if (loadedFromSource == null) {
-        setState(() {
-          final previous = messages
-              .where((entry) => entry.id == message.id)
-              .firstOrNull;
-          _adjustFolderCounters(previous, null);
-          messages.removeWhere((entry) => entry.id == message.id);
-          profileSearchResults?.removeWhere((entry) => entry.id == message.id);
-          final remaining = filteredMessages.length;
-          selectedMessage = remaining == 0
-              ? 0
-              : selectedMessage.clamp(0, remaining - 1);
-        });
-        ScaffoldMessenger.of(context).clearSnackBars();
-        showNotice(
-          context.l10n.shellMessageRemovedOnServer,
-          tone: NoticeTone.warning,
-        );
-        return null;
-      }
-      // Read and flag changes made while the text was on its way win.
-      final current =
-          messages.where((entry) => entry.id == message.id).firstOrNull ??
-          message;
-      final loaded = loadedFromSource.copyWith(
-        mailboxId: current.mailboxId,
-        unread: current.unread,
-        flagged: current.flagged,
-      );
-      setState(() {
-        final previous = messages
-            .where((entry) => entry.id == loaded.id)
-            .firstOrNull;
-        _adjustFolderCounters(previous, loaded);
-        messages = messages
-            .map((entry) => entry.id == loaded.id ? loaded : entry)
-            .toList();
-        profileSearchResults = profileSearchResults
-            ?.map((entry) => entry.id == loaded.id ? loaded : entry)
-            .toList();
-      });
-      return loaded;
+      return applyDownloadedMessage(message, loaded);
     } on Object catch (error) {
       if (!mounted) return null;
       if (!offerSignInAgain(error)) {
@@ -1375,6 +1332,94 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       return null;
     } finally {
       loadingMessageContents.remove(message.id);
+    }
+  }
+
+  /// Puts a message downloaded again from the server into the list, or
+  /// removes it when [loadedFromSource] is `null` because the server no
+  /// longer has it.
+  DemoMessage? applyDownloadedMessage(
+    DemoMessage message,
+    DemoMessage? loadedFromSource,
+  ) {
+    if (loadedFromSource == null) {
+      setState(() {
+        final previous = messages
+            .where((entry) => entry.id == message.id)
+            .firstOrNull;
+        _adjustFolderCounters(previous, null);
+        messages.removeWhere((entry) => entry.id == message.id);
+        profileSearchResults?.removeWhere((entry) => entry.id == message.id);
+        final remaining = filteredMessages.length;
+        selectedMessage = remaining == 0
+            ? 0
+            : selectedMessage.clamp(0, remaining - 1);
+      });
+      ScaffoldMessenger.of(context).clearSnackBars();
+      showNotice(
+        context.l10n.shellMessageRemovedOnServer,
+        tone: NoticeTone.warning,
+      );
+      return null;
+    }
+    // Read and flag changes made while the text was on its way win.
+    final current =
+        messages.where((entry) => entry.id == message.id).firstOrNull ??
+        message;
+    final loaded = loadedFromSource.copyWith(
+      mailboxId: current.mailboxId,
+      unread: current.unread,
+      flagged: current.flagged,
+    );
+    setState(() {
+      final previous = messages
+          .where((entry) => entry.id == loaded.id)
+          .firstOrNull;
+      _adjustFolderCounters(previous, loaded);
+      messages = messages
+          .map((entry) => entry.id == loaded.id ? loaded : entry)
+          .toList();
+      profileSearchResults = profileSearchResults
+          ?.map((entry) => entry.id == loaded.id ? loaded : entry)
+          .toList();
+    });
+    return loaded;
+  }
+
+  /// Downloads what a server draft still lacks so the composer can open
+  /// it with its text and every attachment. Offline, or when part of it
+  /// cannot be downloaded, the draft stays read-only and the user learns
+  /// why.
+  Future<DemoMessage?> prepareDraftForEditing(DemoMessage draft) async {
+    final l10n = context.l10n;
+    if (offlineMode) {
+      showInformation(
+        l10n.shellDraftNotEditableTitle,
+        l10n.shellDraftNotEditableMessage,
+      );
+      return null;
+    }
+    if (!loadingMessageContents.add(draft.id)) return null;
+    showNotice(l10n.shellDraftPreparing);
+    try {
+      final prepared = await widget.mailDataSource.prepareDraftForEditing(
+        draft,
+      );
+      if (!mounted) return null;
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      return applyDownloadedMessage(draft, prepared);
+    } on Object catch (error) {
+      if (!mounted) return null;
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      if (!offerSignInAgain(error)) {
+        showInformation(
+          l10n.shellDraftNotEditableTitle,
+          l10n.shellDraftPrepareFailed('$error'),
+        );
+      }
+      return null;
+    } finally {
+      loadingMessageContents.remove(draft.id);
     }
   }
 
@@ -1910,15 +1955,12 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     await editDraftMessage(message);
   }
 
-  Future<void> editDraftMessage(DemoMessage message) async {
-    if (!message.draft) return;
-    if (!message.editableDraft) {
-      showInformation(
-        context.l10n.shellDraftNotEditableTitle,
-        context.l10n.shellDraftNotEditableMessage,
-      );
-      return;
-    }
+  Future<void> editDraftMessage(DemoMessage draft) async {
+    if (!draft.draft) return;
+    final message = draft.editableDraft
+        ? draft
+        : await prepareDraftForEditing(draft);
+    if (message == null || !mounted) return;
     final initialAttachments = message.attachments
         .where((attachment) => attachment.availableLocally)
         .map(
@@ -2263,7 +2305,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         .where((entry) => entry.id == messageId)
         .firstOrNull;
     if (message == null) return;
-    if (message.draft && message.editableDraft) {
+    if (message.draft && (message.editableDraft || !offlineMode)) {
       await editDraftMessage(message);
       return;
     }
@@ -2308,7 +2350,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     if (!inActiveSpace((known ?? target).accountId)) return;
     if (known == null) setState(() => messages = [...messages, target]);
     final message = known ?? target;
-    if (message.draft && message.editableDraft) {
+    if (message.draft && (message.editableDraft || !offlineMode)) {
       await editDraftMessage(message);
       return;
     }
@@ -2411,7 +2453,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       if (!mounted || updated == null) return;
       openedMessage = updated;
     }
-    if (openedMessage.draft && openedMessage.editableDraft) {
+    if (openedMessage.draft && (openedMessage.editableDraft || !offlineMode)) {
       await editDraftMessage(openedMessage);
       return;
     }
@@ -2783,12 +2825,30 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         mailboxId: folderIdForRole(role, accountId: message.accountId),
       ),
     );
-    if (changed) {
+    if (changed && mounted) {
       showNotice(
         movedToRoleNotice(selected.subject, role),
         tone: NoticeTone.success,
+        action: SnackBarAction(
+          key: const ValueKey('notice-undo'),
+          label: context.l10n.shellUndo,
+          onPressed: () => unawaited(undoMove(selected)),
+        ),
       );
     }
+  }
+
+  /// Puts [original] back into the folder it was in before a move.
+  Future<void> undoMove(DemoMessage original) async {
+    final current = messages
+        .where((message) => message.id == original.id)
+        .firstOrNull;
+    if (current == null || current.mailboxId == original.mailboxId) return;
+    final restored = await persistMessageUpdate(
+      current.copyWith(mailboxId: original.mailboxId),
+    );
+    if (restored == null || !mounted) return;
+    showNotice(context.l10n.shellMoveUndone(original.subject));
   }
 
   Future<void> toggleSelectedFlag() async {
@@ -4458,11 +4518,24 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     }
   }
 
-  void showNotice(String message, {NoticeTone tone = NoticeTone.info}) {
+  /// Shows a short notice. An [action], such as undoing what just happened,
+  /// keeps the notice a little longer but still lets it go by itself.
+  void showNotice(
+    String message, {
+    NoticeTone tone = NoticeTone.info,
+    SnackBarAction? action,
+  }) {
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: NoticeContent(message, tone: tone)));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: NoticeContent(message, tone: tone),
+        action: action,
+        persist: false,
+        duration: action == null
+            ? const Duration(milliseconds: 4000)
+            : const Duration(seconds: 8),
+      ),
+    );
   }
 
   void showPersistenceError(Object error) {
@@ -5060,6 +5133,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     final l10n = context.l10n;
     return WorkspaceShortcuts(
       onShortcut: runShortcut,
+      // Only the message list deletes with a plain key; after a click into
+      // the reading pane ⌫ must not move the mail into the trash.
+      deleteAllowed: () => FocusManager.instance.primaryFocus == workspaceFocus,
       child: Focus(
         focusNode: workspaceFocus,
         autofocus: true,
@@ -10625,6 +10701,10 @@ class _ReadingPaneState extends State<ReadingPane> {
   /// The target of the link under the mouse.
   final hoveredLink = HoveredLink();
 
+  /// Takes the keyboard focus from the message list on a click into the
+  /// pane, so keys meant for the text never act on the selected mail.
+  final paneFocus = FocusNode(debugLabel: 'reading pane');
+
   @override
   void initState() {
     super.initState();
@@ -10639,6 +10719,7 @@ class _ReadingPaneState extends State<ReadingPane> {
   void dispose() {
     widget.contentLoads?.removeListener(contentLoadsChanged);
     hoveredLink.dispose();
+    paneFocus.dispose();
     super.dispose();
   }
 
@@ -10688,6 +10769,19 @@ class _ReadingPaneState extends State<ReadingPane> {
 
   @override
   Widget build(BuildContext context) {
+    return Focus(
+      focusNode: paneFocus,
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) {
+          if (!paneFocus.hasFocus) paneFocus.requestFocus();
+        },
+        child: paneContent(context),
+      ),
+    );
+  }
+
+  Widget paneContent(BuildContext context) {
     final message = widget.message;
     final onReply = widget.onReply;
     final onForward = widget.onForward;

@@ -87,6 +87,26 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- **Delete key only deletes from the message list.** On macOS, ⌫ moved the
+  selected mail into the trash even after a click into its text, for
+  example when one meant to correct a draft. ⌫ and Delete now act only
+  while the message list has the keyboard focus, and the notice after
+  moving mail to the trash, archive or junk offers "Rückgängig" to put it
+  back.
+- **Moved mail stays on screen.** After the server applied a move, the
+  local copy was removed and only came back once the next synchronization
+  downloaded it again from the new folder, so a mail dragged from the
+  trash into the drafts disappeared for a while. MAICENTA now finds the
+  message in its new folder (by its Message-ID on IMAP, by its unchanged ID
+  on Microsoft Graph) and keeps the local copy with its text and
+  attachments.
+- **Server drafts can be edited.** Drafts whose text or attachments were
+  not complete on this device opened read-only with "Entwurf nicht lokal
+  bearbeitbar", which happened to every draft with an attachment, even a
+  signature logo. Editing such a draft now downloads its text and every
+  attachment first and then opens it in the composer with them. It stays
+  read-only only offline or when a part cannot be downloaded, and the
+  message then says which.
 - **Search field height.** The frame of the search field in the title bar
   ended a few pixels above the scope button beside it. Both are now equally
   tall, and the frame still turns blue while the field has the focus.
