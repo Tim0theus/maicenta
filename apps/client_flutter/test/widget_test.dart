@@ -251,7 +251,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('message-window-toggle-read')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('message-window-close')));
+      await tester.tap(find.byKey(const Key('floating-window-close')).last);
       await tester.pumpAndSettle();
 
       expect(dataSource.updatedMessages, hasLength(2));
@@ -988,9 +988,9 @@ void main() {
 
       await tester.tap(find.byKey(const Key('conversation-open-follow-up')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('message-window-close')), findsOneWidget);
+      expect(find.byKey(const Key('floating-window-close')), findsWidgets);
       expect(find.text('Plan follow-up'), findsWidgets);
-      await tester.tap(find.byKey(const Key('message-window-close')));
+      await tester.tap(find.byKey(const Key('floating-window-close')).last);
       await tester.pumpAndSettle();
     });
 
@@ -2543,7 +2543,7 @@ void main() {
       find.byKey(const Key('compose-subject')),
     );
     expect(subject.controller?.text, startsWith('Re: '));
-    await tester.tap(find.byKey(const Key('compose-close')));
+    await tester.tap(find.byKey(const Key('floating-window-close')).last);
     await tester.pumpAndSettle();
   });
 
@@ -2820,7 +2820,7 @@ void main() {
     await tester.tap(find.byType(MessageTile).first);
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('classic-message-title-bar')), findsOneWidget);
+    expect(find.byKey(const Key('floating-window-title')), findsOneWidget);
     expect(find.byKey(const Key('classic-message-tabs')), findsOneWidget);
     expect(find.byKey(const Key('classic-message-ribbon')), findsOneWidget);
     expect(find.byKey(const Key('classic-message-header')), findsOneWidget);
@@ -2855,9 +2855,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(dataSource.updatedMessages.last.flagged, isTrue);
 
-    await tester.tap(find.byKey(const Key('message-window-close')));
+    await tester.tap(find.byKey(const Key('floating-window-close')).last);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('classic-message-title-bar')), findsNothing);
+    expect(find.byKey(const Key('classic-message-tabs')), findsNothing);
   });
 
   testWidgets('loads older locally catalogued messages page by page', (
@@ -3287,7 +3287,7 @@ void main() {
     // Opening the event again shows the editor with delete available.
     await tester.tap(find.byKey(Key('calendar-event-${saved.id}')));
     await tester.pumpAndSettle();
-    expect(find.text('Termin bearbeiten'), findsOneWidget);
+    expect(_windowTitle(tester), saved.title);
     await tester.tap(find.byKey(const Key('event-all-day')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('event-save')));
@@ -4149,9 +4149,9 @@ void main() {
     await tester.tap(find.byKey(const Key('new-item-button')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Neue Nachricht · HTML'), findsOneWidget);
+    expect(_windowTitle(tester), 'Neue E-Mail');
     expect(find.text('Text formatieren'), findsOneWidget);
-    expect(find.byKey(const Key('classic-compose-title-bar')), findsOneWidget);
+    expect(find.byKey(const Key('classic-compose-tabs')), findsOneWidget);
     expect(find.byKey(const Key('classic-compose-tabs')), findsOneWidget);
     expect(find.byKey(const Key('classic-compose-ribbon')), findsOneWidget);
     expect(find.byKey(const Key('classic-compose-envelope')), findsOneWidget);
@@ -4187,7 +4187,7 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.byKey(const Key('compose-close')));
+    await tester.tap(find.byKey(const Key('floating-window-close')).last);
     await tester.pumpAndSettle();
   });
 
@@ -4992,7 +4992,7 @@ void main() {
     expect(recipient.controller?.text, 'hello@maicenta.local');
     expect(subject.controller?.text, 'Re: Willkommen bei MAICENTA');
 
-    await tester.tap(find.byKey(const Key('compose-close')));
+    await tester.tap(find.byKey(const Key('floating-window-close')).last);
     await tester.pumpAndSettle();
   });
 
@@ -5469,8 +5469,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 40));
     await tester.tap(find.byType(MessageTile).first);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('classic-message-title-bar')), findsNothing);
-    expect(find.byKey(const Key('classic-compose-title-bar')), findsOneWidget);
+    expect(find.byKey(const Key('classic-message-tabs')), findsNothing);
+    expect(find.byKey(const Key('classic-compose-tabs')), findsOneWidget);
     expect(
       tester
           .widget<TextField>(find.byKey(const Key('compose-to')))
@@ -5754,7 +5754,7 @@ void main() {
     // Editing through the task window changes priority and reminder.
     await tester.tap(find.byKey(const Key('task-edit')));
     await tester.pumpAndSettle();
-    expect(find.text('Aufgabe bearbeiten'), findsOneWidget);
+    expect(_windowTitle(tester), 'Rechnung schreiben');
     await tester.tap(find.byKey(const Key('task-priority')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Hoch').last);
@@ -5877,7 +5877,7 @@ void main() {
     await tester.tap(find.byKey(const Key('contact-compose')));
     await tester.pumpAndSettle();
     expect(find.text('Lena Fischer <lena@example.org>'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('compose-close')));
+    await tester.tap(find.byKey(const Key('floating-window-close')).last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Verwerfen'));
     await tester.pumpAndSettle();
@@ -5945,7 +5945,7 @@ void main() {
     expect(find.textContaining('Serie'), findsOneWidget);
     await tester.tap(find.byKey(Key('calendar-event-${saved.id}')));
     await tester.pumpAndSettle();
-    expect(find.text('Termin bearbeiten'), findsOneWidget);
+    expect(_windowTitle(tester), saved.title);
     await tester.tap(find.byKey(const Key('event-delete-occurrence')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('event-delete-occurrence-confirm')));
@@ -8173,3 +8173,9 @@ const _workAccount = MailAccountConfig(
   smtpSecurity: 'starttls',
   smtpUsername: 'user@example.org',
 );
+
+/// The title of the floating window in front.
+String? _windowTitle(WidgetTester tester) => tester
+    .widgetList<Text>(find.byKey(const Key('floating-window-title-text')))
+    .last
+    .data;

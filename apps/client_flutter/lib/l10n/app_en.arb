@@ -2029,5 +2029,10 @@
   "aiAccessMails": "{count, plural, one{1 mail} other{{count} mails}}",
   "aiAccessDisconnect": "Disconnect now",
   "aiAccessDisconnectTooltip": "Turns the AI access off. Connected AI apps lose it at once.",
-  "aiAccessSaveFailed": "Not saved: {error}"
+  "aiAccessSaveFailed": "Not saved: {error}",
+  "windowMinimize": "Minimize",
+  "windowMaximize": "Maximize",
+  "windowRestore": "Restore down",
+  "windowClose": "Close",
+  "windowShow": "Show {title} again"
 }

@@ -6,6 +6,7 @@ import '../workspace/german_dates.dart';
 import '../workspace/workspace_items.dart';
 import 'meeting_links.dart';
 import 'recurrence.dart';
+import '../workspace/floating_windows.dart';
 import '../workspace/motion.dart';
 
 /// What the user decided in an item editor.
@@ -34,16 +35,32 @@ Future<EventEditorResult?> showEventEditor(
   List<WorkspaceCollection> calendars = const [],
   String? initialCollectionId,
 }) {
-  return showMaicentaDialog<EventEditorResult>(
-    context: context,
-    barrierDismissible: false,
-    builder: (dialogContext) => _EventEditor(
-      event: event,
-      initialStart: initialStart,
-      initialAllDay: initialAllDay,
-      occurrenceDate: occurrenceDate,
-      calendars: calendars,
-      initialCollectionId: initialCollectionId,
+  Widget editor(BuildContext _) => _EventEditor(
+    event: event,
+    initialStart: initialStart,
+    initialAllDay: initialAllDay,
+    occurrenceDate: occurrenceDate,
+    calendars: calendars,
+    initialCollectionId: initialCollectionId,
+  );
+  // Wide enough for the side-by-side layout where the screen allows it.
+  final screen = MediaQuery.sizeOf(context);
+  return showFloatingWindow<EventEditorResult>(
+    context,
+    id: event == null
+        ? null
+        : 'event:${event.id}:${occurrenceDate?.toIso8601String() ?? ''}',
+    title: event?.title ?? context.l10n.eventNewTitle,
+    icon: Icons.event_outlined,
+    size: Size(
+      (screen.width - 160).clamp(680.0, eventEditorMaxWidth + 128),
+      760,
+    ),
+    builder: editor,
+    fallback: () => showMaicentaDialog<EventEditorResult>(
+      context: context,
+      barrierDismissible: false,
+      builder: editor,
     ),
   );
 }
@@ -300,7 +317,7 @@ class _EventEditorState extends State<_EventEditor> {
           : (original?.exceptionDates ?? const []),
       collectionId: collectionId,
     );
-    Navigator.pop(context, EventEditorResult(EditorAction.save, event));
+    closeFloatingWindow(context, EventEditorResult(EditorAction.save, event));
   }
 
   Future<bool> confirm(String title, String message, Key key) async {
@@ -337,7 +354,7 @@ class _EventEditorState extends State<_EventEditor> {
       const Key('event-delete-confirm'),
     );
     if (!confirmed || !mounted) return;
-    Navigator.pop(context, EventEditorResult(EditorAction.delete, event));
+    closeFloatingWindow(context, EventEditorResult(EditorAction.delete, event));
   }
 
   Future<void> deleteOccurrence() async {
@@ -355,7 +372,7 @@ class _EventEditorState extends State<_EventEditor> {
       exceptionDates: {...event.exceptionDates, formatIsoDate(date)}.toList()
         ..sort(),
     );
-    Navigator.pop(context, EventEditorResult(EditorAction.save, updated));
+    closeFloatingWindow(context, EventEditorResult(EditorAction.save, updated));
   }
 
   @override
@@ -559,7 +576,7 @@ class _EventEditorState extends State<_EventEditor> {
       ],
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => closeFloatingWindow<void>(context),
           child: Text(l10n.eventCancel),
         ),
         FilledButton(

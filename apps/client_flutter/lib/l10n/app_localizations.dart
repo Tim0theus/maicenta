@@ -6889,6 +6889,36 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Nicht gespeichert: {error}'**
   String aiAccessSaveFailed(String error);
+
+  /// No description provided for @windowMinimize.
+  ///
+  /// In de, this message translates to:
+  /// **'Minimieren'**
+  String get windowMinimize;
+
+  /// No description provided for @windowMaximize.
+  ///
+  /// In de, this message translates to:
+  /// **'Maximieren'**
+  String get windowMaximize;
+
+  /// No description provided for @windowRestore.
+  ///
+  /// In de, this message translates to:
+  /// **'Verkleinern'**
+  String get windowRestore;
+
+  /// No description provided for @windowClose.
+  ///
+  /// In de, this message translates to:
+  /// **'Schließen'**
+  String get windowClose;
+
+  /// No description provided for @windowShow.
+  ///
+  /// In de, this message translates to:
+  /// **'{title} wieder anzeigen'**
+  String windowShow(String title);
 }
 
 class _AppLocalizationsDelegate

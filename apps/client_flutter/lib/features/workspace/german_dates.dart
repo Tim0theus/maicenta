@@ -11,6 +11,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
+import 'floating_windows.dart';
 
 /// Weekday names, Monday first, in the current language.
 List<String> get weekdayNames {
@@ -327,6 +328,7 @@ class EditorDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (FloatingWindowScope.maybeOf(context) != null) return _inWindow(context);
     return AlertDialog(
       titlePadding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
       contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 12),
@@ -354,20 +356,61 @@ class EditorDialog extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            // Leading actions sit left, confirming actions right; when the
-            // row is too narrow the confirming actions wrap to a new line.
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              runSpacing: 8,
-              children: [
-                Wrap(spacing: 4, children: leading),
-                Wrap(spacing: 8, children: actions),
-              ],
-            ),
+            _actionRow(),
           ],
         ),
       ),
+    );
+  }
+
+  // Leading actions sit left, confirming actions right; when the row is
+  // too narrow the confirming actions wrap to a new line.
+  Widget _actionRow() => Wrap(
+    alignment: WrapAlignment.spaceBetween,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    runSpacing: 8,
+    children: [
+      Wrap(spacing: 4, children: leading),
+      Wrap(spacing: 8, children: actions),
+    ],
+  );
+
+  /// The editor inside a floating window, whose title bar shows the title:
+  /// the fields scroll and the actions stay at the bottom.
+  Widget _inWindow(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (headerActions.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: headerActions,
+            ),
+          ),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
+          ),
+        ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(color: Theme.of(context).dividerColor),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 10, 24, 12),
+            child: _actionRow(),
+          ),
+        ),
+      ],
     );
   }
 }

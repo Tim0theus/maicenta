@@ -9,6 +9,15 @@ section of the tagged version into the GitHub Release notes.
 
 ### Added
 
+- **Floating windows.** Mail opened by double click, the composer and
+  drafts, tasks, appointments and contacts open in windows that float
+  above the workspace instead of blocking it. Several can be open at once;
+  each can be moved by its title, resized at its edges, maximized by a
+  double click and minimized into a bar below the workspace, from which a
+  click brings it back as it was. The item already open in a window comes
+  to the front instead of opening twice, and Escape or the red close button
+  closes a window the way its own Cancel does, so the composer still asks
+  about the draft.
 - **AI access.** In Options → "KI-Zugriff", AI apps such as Claude,
   ChatGPT or Codex can be allowed to read chosen mail accounts through the
   Model Context Protocol. MAICENTA serves them on `127.0.0.1` only and asks

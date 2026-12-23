@@ -10,6 +10,7 @@ import 'package:quill_native_bridge/quill_native_bridge.dart';
 
 import '../../app_theme.dart';
 import '../../l10n/l10n.dart';
+import '../workspace/floating_windows.dart';
 import '../workspace/motion.dart';
 import 'compose_images.dart';
 import 'recipient_field.dart';
@@ -137,29 +138,40 @@ Future<ComposeResult?> showComposeWindow(
   List<RecipientSuggestion> recipientSuggestions = const [],
   ValueChanged<RecipientSuggestion>? onForgetRecipient,
 }) async {
-  return showMaicentaDialog<ComposeResult>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => Dialog.fullscreen(
-      child: ComposeWindow(
-        initialTo: initialTo,
-        initialSubject: initialSubject,
-        initialBody: initialBody,
-        initialCc: initialCc,
-        initialBcc: initialBcc,
-        initialAccountId: initialAccountId,
-        initialFromAddress: initialFromAddress,
-        initialEditorDeltaJson: initialEditorDeltaJson,
-        initialAttachments: initialAttachments,
-        initialHighImportance: initialHighImportance,
-        senders: senders,
-        onOpenAttachment: onOpenAttachment,
-        recipientSuggestions: recipientSuggestions,
-        onForgetRecipient: onForgetRecipient,
-      ),
+  Widget window(BuildContext _) => ComposeWindow(
+    initialTo: initialTo,
+    initialSubject: initialSubject,
+    initialBody: initialBody,
+    initialCc: initialCc,
+    initialBcc: initialBcc,
+    initialAccountId: initialAccountId,
+    initialFromAddress: initialFromAddress,
+    initialEditorDeltaJson: initialEditorDeltaJson,
+    initialAttachments: initialAttachments,
+    initialHighImportance: initialHighImportance,
+    senders: senders,
+    onOpenAttachment: onOpenAttachment,
+    recipientSuggestions: recipientSuggestions,
+    onForgetRecipient: onForgetRecipient,
+  );
+  return showFloatingWindow<ComposeResult>(
+    context,
+    title: composeWindowTitle(context, initialSubject),
+    icon: Icons.edit_outlined,
+    size: const Size(980, 760),
+    builder: window,
+    fallback: () => showMaicentaDialog<ComposeResult>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) =>
+          Dialog.fullscreen(child: window(dialogContext)),
     ),
   );
 }
+
+/// The title of a compose window: its subject, once there is one.
+String composeWindowTitle(BuildContext context, String subject) =>
+    subject.trim().isEmpty ? context.l10n.ribbonNewMail : subject.trim();
 
 class ComposeWindow extends StatefulWidget {
   const ComposeWindow({
@@ -258,6 +270,7 @@ class _ComposeWindowState extends State<ComposeWindow> {
     ccController.text = widget.initialCc;
     bccController.text = widget.initialBcc;
     subjectController.text = widget.initialSubject;
+    subjectController.addListener(_showSubjectAsTitle);
     showCc = widget.initialCc.isNotEmpty;
     showBcc = widget.initialBcc.isNotEmpty;
     attachments.addAll(widget.initialAttachments);
@@ -369,6 +382,31 @@ class _ComposeWindowState extends State<ComposeWindow> {
     super.dispose();
   }
 
+  /// The floating window the composer is in, if any.
+  FloatingWindowController? window;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final current = FloatingWindowScope.maybeOf(context);
+    if (current == window) return;
+    window = current;
+    // The window's close button and Escape ask about the draft, too.
+    current?.onCloseRequested = closeWindow;
+    current?.setActions([
+      IconButton(
+        key: const Key('compose-quick-save-draft'),
+        tooltip: context.l10n.composeSaveDraft,
+        visualDensity: VisualDensity.compact,
+        onPressed: saveDraft,
+        icon: const Icon(Icons.save_outlined, size: 17),
+      ),
+    ]);
+  }
+
+  void _showSubjectAsTitle() =>
+      window?.setTitle(composeWindowTitle(context, subjectController.text));
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -386,7 +424,12 @@ class _ComposeWindowState extends State<ComposeWindow> {
           children: [
             Column(
               children: [
-                _ComposeTitleBar(onSaveDraft: saveDraft, onClose: closeWindow),
+                // A floating window has its own title bar.
+                if (window == null)
+                  _ComposeTitleBar(
+                    onSaveDraft: saveDraft,
+                    onClose: closeWindow,
+                  ),
                 _ComposeTabs(
                   activeTab: activeTab,
                   onSelected: (tab) => setState(() => activeTab = tab),
@@ -1062,7 +1105,7 @@ class _ComposeWindowState extends State<ComposeWindow> {
   }
 
   void saveDraft() {
-    Navigator.pop(context, composeResult(ComposeDisposition.draft));
+    closeFloatingWindow(context, composeResult(ComposeDisposition.draft));
   }
 
   void forgetRecipient(RecipientSuggestion suggestion) {
@@ -1086,7 +1129,7 @@ class _ComposeWindowState extends State<ComposeWindow> {
       setState(() => validationMessage = context.l10n.composeSubjectRequired);
       return;
     }
-    Navigator.pop(context, composeResult(ComposeDisposition.sent));
+    closeFloatingWindow(context, composeResult(ComposeDisposition.sent));
   }
 
   ComposeResult composeResult(ComposeDisposition disposition) {
@@ -1116,7 +1159,7 @@ class _ComposeWindowState extends State<ComposeWindow> {
     if (editorController.document.toPlainText().trim().isEmpty &&
         toController.text.trim().isEmpty &&
         subjectController.text.trim().isEmpty) {
-      Navigator.pop(context);
+      closeFloatingWindow<ComposeResult>(context);
       return;
     }
     showMaicentaDialog<void>(
@@ -1128,14 +1171,17 @@ class _ComposeWindowState extends State<ComposeWindow> {
           TextButton(
             onPressed: () {
               Navigator.pop(dialogContext);
-              Navigator.pop(context);
+              closeFloatingWindow<ComposeResult>(context);
             },
             child: Text(context.l10n.composeDiscard),
           ),
           FilledButton(
             onPressed: () {
               Navigator.pop(dialogContext);
-              Navigator.pop(context, composeResult(ComposeDisposition.draft));
+              closeFloatingWindow(
+                context,
+                composeResult(ComposeDisposition.draft),
+              );
             },
             child: Text(context.l10n.composeSaveDraft),
           ),
