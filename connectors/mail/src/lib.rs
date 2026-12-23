@@ -336,6 +336,9 @@ pub struct RemoteMutation {
     pub flagged: bool,
     /// Adds `\Answered` and the `$Forwarded` keyword.
     pub marks: ReplyMarks,
+    /// The message's `Message-ID` header. A move uses it to find the
+    /// message's new UID in the target mailbox.
+    pub internet_message_id: Option<String>,
 }
 
 /// One successfully applied mutation.
@@ -343,6 +346,23 @@ pub struct RemoteMutation {
 pub struct AppliedMutation {
     pub local_key: String,
     pub moved: bool,
+    /// Where a moved message now lives on the server, when that is known.
+    /// The caller can then keep its local copy instead of downloading the
+    /// message again.
+    pub moved_to: Option<MovedMessage>,
+}
+
+/// The server identity of a message after a move.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum MovedMessage {
+    /// The new UID inside the target IMAP mailbox.
+    Imap {
+        remote_mailbox: String,
+        uid_validity: u32,
+        uid: u32,
+    },
+    /// The provider ID inside the target folder.
+    Provider { remote_mailbox: String, id: String },
 }
 
 /// One mutation retained for a later retry.
@@ -2608,9 +2628,10 @@ where
 
     for mutation in mutations {
         match apply_one_mutation(session, mutation, move_strategy).await {
-            Ok(()) => report.applied.push(AppliedMutation {
+            Ok(moved_to) => report.applied.push(AppliedMutation {
                 local_key: mutation.local_key.clone(),
                 moved: mutation.target_mailbox.is_some(),
+                moved_to,
             }),
             Err(error) => report.failed.push(FailedMutation {
                 local_key: mutation.local_key.clone(),
@@ -2626,7 +2647,7 @@ async fn apply_one_mutation<T>(
     session: &mut Session<T>,
     mutation: &RemoteMutation,
     move_strategy: MoveStrategy,
-) -> Result<(), String>
+) -> Result<Option<MovedMessage>, String>
 where
     T: AsyncRead + AsyncWrite + Unpin + Debug + Send,
 {
@@ -2664,33 +2685,95 @@ where
         let _ = set_flag(session, &uid, FORWARDED_KEYWORD, true).await;
     }
 
-    if let Some(target_mailbox) = &mutation.target_mailbox {
-        match move_strategy {
-            MoveStrategy::Move => session
-                .uid_mv(&uid, target_mailbox)
+    let Some(target_mailbox) = &mutation.target_mailbox else {
+        return Ok(None);
+    };
+    // The target's next UID before the move bounds the search for the
+    // moved message afterwards, so an older copy is never mistaken for it.
+    let header_id = mutation
+        .internet_message_id
+        .as_deref()
+        .filter(|id| is_message_id(id));
+    let target_before = match header_id {
+        Some(_) => session
+            .status(target_mailbox, "(UIDNEXT UIDVALIDITY)")
+            .await
+            .ok()
+            .and_then(|status| Some((status.uid_validity?, status.uid_next?))),
+        None => None,
+    };
+    match move_strategy {
+        MoveStrategy::Move => session
+            .uid_mv(&uid, target_mailbox)
+            .await
+            .map_err(|error| error.to_string())?,
+        MoveStrategy::CopyUidExpunge => {
+            session
+                .uid_copy(&uid, target_mailbox)
                 .await
-                .map_err(|error| error.to_string())?,
-            MoveStrategy::CopyUidExpunge => {
-                session
-                    .uid_copy(&uid, target_mailbox)
-                    .await
-                    .map_err(|error| error.to_string())?;
-                set_flag(session, &uid, "\\Deleted", true).await?;
-                session
-                    .uid_expunge(&uid)
-                    .await
-                    .map_err(|error| error.to_string())?
-                    .try_collect::<Vec<_>>()
-                    .await
-                    .map_err(|error| error.to_string())?;
-            }
-            MoveStrategy::Unavailable => {
-                return Err("server supports neither MOVE nor the safe UIDPLUS fallback".into());
-            }
+                .map_err(|error| error.to_string())?;
+            set_flag(session, &uid, "\\Deleted", true).await?;
+            session
+                .uid_expunge(&uid)
+                .await
+                .map_err(|error| error.to_string())?
+                .try_collect::<Vec<_>>()
+                .await
+                .map_err(|error| error.to_string())?;
+        }
+        MoveStrategy::Unavailable => {
+            return Err("server supports neither MOVE nor the safe UIDPLUS fallback".into());
         }
     }
 
-    Ok(())
+    let (Some(message_id), Some((uid_validity, uid_next))) = (header_id, target_before) else {
+        return Ok(None);
+    };
+    // The move itself succeeded; failing to find the copy only means the
+    // caller downloads it again.
+    Ok(
+        find_moved_message(session, target_mailbox, message_id, uid_validity, uid_next)
+            .await
+            .unwrap_or(None),
+    )
+}
+
+/// Finds the UID a message received in `mailbox` after a move.
+async fn find_moved_message<T>(
+    session: &mut Session<T>,
+    mailbox: &str,
+    message_id: &str,
+    uid_validity: u32,
+    uid_next: u32,
+) -> Result<Option<MovedMessage>, String>
+where
+    T: AsyncRead + AsyncWrite + Unpin + Debug + Send,
+{
+    let selected = session
+        .select(mailbox)
+        .await
+        .map_err(|error| error.to_string())?;
+    if selected.uid_validity != Some(uid_validity) {
+        return Ok(None);
+    }
+    let query = format!("UID {uid_next}:* HEADER Message-ID \"{message_id}\"");
+    let found = session
+        .uid_search(query)
+        .await
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        // `n:*` also matches the highest UID when it is below `n`.
+        .filter(|uid| *uid >= uid_next)
+        .collect::<Vec<_>>();
+    // Two new matches cannot be told apart.
+    Ok(match found.as_slice() {
+        [uid] => Some(MovedMessage::Imap {
+            remote_mailbox: mailbox.to_owned(),
+            uid_validity,
+            uid: *uid,
+        }),
+        _ => None,
+    })
 }
 
 async fn set_flag<T>(
@@ -4714,6 +4797,116 @@ mod tests {
                 assert_eq!(report.deleted, [] as [String; 0]);
             }
             session.noop().await.expect("session remains usable");
+        };
+        futures::join!(fixture, request);
+    }
+
+    #[test]
+    fn a_moved_message_is_found_again_in_its_new_mailbox() {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime")
+            .block_on(async {
+                for (matches, expected) in [
+                    ("40", Some(40)),
+                    // `40:*` returns the highest UID when nothing is newer.
+                    ("12", None),
+                    // Two new copies cannot be told apart.
+                    ("40 41", None),
+                ] {
+                    tokio::time::timeout(
+                        std::time::Duration::from_secs(3),
+                        check_moved_message(matches, expected),
+                    )
+                    .await
+                    .expect("synthetic IMAP session timed out");
+                }
+            });
+    }
+
+    async fn check_moved_message(matches: &str, expected: Option<u32>) {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, duplex};
+
+        let (client, server) = duplex(4096);
+        let fixture = async {
+            let mut server = BufReader::new(server);
+            let mut moved = false;
+            loop {
+                let mut line = String::new();
+                if server.read_line(&mut line).await.expect("read command") == 0 {
+                    break;
+                }
+                let (tag, command) = line.trim_end().split_once(' ').expect("tag and command");
+                let response = if command.starts_with("LOGIN ") || command.starts_with("UID STORE ")
+                {
+                    String::new()
+                } else {
+                    match command {
+                        "CAPABILITY" => "* CAPABILITY IMAP4rev1 MOVE\r\n".into(),
+                        "SELECT \"INBOX\"" => {
+                            "* 1 EXISTS\r\n* OK [UIDVALIDITY 9] UIDs valid\r\n".into()
+                        }
+                        "UID FETCH 3 UID" => "* 1 FETCH (UID 3)\r\n".into(),
+                        "STATUS \"Archiv\" (UIDNEXT UIDVALIDITY)" => {
+                            assert!(!moved, "the next UID is read before the move");
+                            "* STATUS \"Archiv\" (UIDNEXT 40 UIDVALIDITY 5)\r\n".into()
+                        }
+                        "UID MOVE 3 \"Archiv\"" => {
+                            moved = true;
+                            "* 1 EXPUNGE\r\n".into()
+                        }
+                        "SELECT \"Archiv\"" => {
+                            "* 2 EXISTS\r\n* OK [UIDVALIDITY 5] UIDs valid\r\n".into()
+                        }
+                        "UID SEARCH UID 40:* HEADER Message-ID \"<moved@example.org>\"" => {
+                            format!("* SEARCH {matches}\r\n")
+                        }
+                        _ => panic!("unexpected IMAP command: {command}"),
+                    }
+                };
+                server
+                    .write_all(format!("{response}{tag} OK completed\r\n").as_bytes())
+                    .await
+                    .expect("write response");
+            }
+            assert!(moved, "the message was moved");
+        };
+        let request = async {
+            let mut session = Client::new(client)
+                .login("synthetic", "synthetic")
+                .await
+                .expect("synthetic login");
+            let report = super::apply_mutations_in_session(
+                &mut session,
+                &[super::RemoteMutation {
+                    local_key: "moved".into(),
+                    source_mailbox: "INBOX".into(),
+                    target_mailbox: Some("Archiv".into()),
+                    uid_validity: 9,
+                    remote_uid: 3,
+                    seen: true,
+                    flagged: false,
+                    marks: super::ReplyMarks::default(),
+                    internet_message_id: Some("<moved@example.org>".into()),
+                }],
+            )
+            .await
+            .expect("mutation report");
+            assert_eq!(report.failed, [] as [super::FailedMutation; 0]);
+            assert_eq!(
+                report.applied,
+                [super::AppliedMutation {
+                    local_key: "moved".into(),
+                    moved: true,
+                    moved_to: expected.map(|uid| super::MovedMessage::Imap {
+                        remote_mailbox: "Archiv".into(),
+                        uid_validity: 5,
+                        uid,
+                    }),
+                }]
+            );
+            drop(session);
         };
         futures::join!(fixture, request);
     }

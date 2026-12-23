@@ -1074,7 +1074,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get readingServerDraft =>
-      'Server draft · Remote parts protect the message from incomplete editing';
+      'Server draft · MAICENTA downloads it completely when you edit it';
 
   @override
   String get readingSafeHtmlImagesLoaded =>
@@ -1277,11 +1277,28 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get shellDraftNotEditableTitle => 'Draft can\'t be edited locally';
+  String get shellDraftNotEditableTitle => 'Draft can\'t be edited';
 
   @override
   String get shellDraftNotEditableMessage =>
-      'This IMAP draft contains parts that are not available locally yet. It stays read-only so that no attachment on the server is lost while editing.';
+      'Text or attachments of this draft are only on the server. Once you are online again, MAICENTA downloads it completely when you edit it.';
+
+  @override
+  String get shellDraftPreparing =>
+      'Downloading the complete draft from the server…';
+
+  @override
+  String shellDraftPrepareFailed(String error) {
+    return 'The draft stays read-only so that nothing is lost while editing.\n\n$error';
+  }
+
+  @override
+  String get shellUndo => 'Undo';
+
+  @override
+  String shellMoveUndone(String subject) {
+    return '“$subject” is back in its previous folder.';
+  }
 
   @override
   String get shellOfflineSavedAsDraft =>

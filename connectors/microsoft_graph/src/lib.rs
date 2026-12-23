@@ -30,8 +30,8 @@ use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use maicenta_domain::{MailAccount, MailboxRole, MessageFlag, ReplyMarks};
 pub use maicenta_mail_connector::ConnectorError;
 use maicenta_mail_connector::{
-    AppliedMutation, FailedMutation, MutationReport, OutgoingMessage, RemoteFlagUpdate,
-    RemoteThreadingHeader, render_outgoing_message,
+    AppliedMutation, FailedMutation, MovedMessage, MutationReport, OutgoingMessage,
+    RemoteFlagUpdate, RemoteThreadingHeader, render_outgoing_message,
 };
 use serde_json::{Value, json};
 
@@ -525,9 +525,10 @@ pub async fn apply_mailbox_mutations(
             .map_err(|_| ConnectorError::Connection("mutation timed out".into()))
             .and_then(|result| result);
         match result {
-            Ok(moved) => report.applied.push(AppliedMutation {
+            Ok(moved_to) => report.applied.push(AppliedMutation {
                 local_key: mutation.local_key.clone(),
-                moved,
+                moved: mutation.target_folder_id.is_some(),
+                moved_to,
             }),
             Err(ConnectorError::RemoteMessageMissing(_)) => {
                 // The server copy is gone; a later delta removal cleans the
@@ -1822,10 +1823,11 @@ fn rfc2822_from_iso8601(value: &str) -> Option<String> {
 // Mutations, drafts, submission
 // ---------------------------------------------------------------------------
 
+/// Applies one mutation and returns where a moved message now lives.
 async fn apply_mutation(
     client: &GraphClient,
     mutation: &GraphMutation,
-) -> Result<bool, ConnectorError> {
+) -> Result<Option<MovedMessage>, ConnectorError> {
     validate_graph_id(&mutation.message_id, "message")?;
     let message_url = format!(
         "{GRAPH_BASE}/me/messages/{}",
@@ -1851,16 +1853,22 @@ async fn apply_mutation(
     }
     client.patch_json(&message_url, &patch).await?;
     let Some(target) = &mutation.target_folder_id else {
-        return Ok(false);
+        return Ok(None);
     };
     validate_graph_id(target, "folder")?;
-    client
+    let moved = client
         .post_json(
             &format!("{message_url}/move"),
             &json!({ "destinationId": target }),
         )
         .await?;
-    Ok(true)
+    Ok(moved
+        .get("id")
+        .and_then(Value::as_str)
+        .map(|id| MovedMessage::Provider {
+            remote_mailbox: target.clone(),
+            id: id.to_owned(),
+        }))
 }
 
 async fn apply_draft_operation(

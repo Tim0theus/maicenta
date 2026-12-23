@@ -1842,7 +1842,7 @@ abstract class AppLocalizations {
   /// No description provided for @readingServerDraft.
   ///
   /// In de, this message translates to:
-  /// **'Serverentwurf · Remote-Bestandteile schützen die Nachricht vor unvollständiger Bearbeitung'**
+  /// **'Serverentwurf · Beim Bearbeiten lädt MAICENTA ihn vollständig herunter'**
   String get readingServerDraft;
 
   /// No description provided for @readingSafeHtmlImagesLoaded.
@@ -2148,14 +2148,38 @@ abstract class AppLocalizations {
   /// No description provided for @shellDraftNotEditableTitle.
   ///
   /// In de, this message translates to:
-  /// **'Entwurf nicht lokal bearbeitbar'**
+  /// **'Entwurf kann nicht bearbeitet werden'**
   String get shellDraftNotEditableTitle;
 
   /// No description provided for @shellDraftNotEditableMessage.
   ///
   /// In de, this message translates to:
-  /// **'Dieser IMAP-Entwurf enthält noch nicht lokal verfügbare Bestandteile. Er bleibt schreibgeschützt, damit beim Bearbeiten keine Serveranlage verloren geht.'**
+  /// **'Text oder Anhänge dieses Entwurfs liegen nur auf dem Server. Sobald du wieder online bist, lädt MAICENTA ihn beim Bearbeiten vollständig herunter.'**
   String get shellDraftNotEditableMessage;
+
+  /// No description provided for @shellDraftPreparing.
+  ///
+  /// In de, this message translates to:
+  /// **'Entwurf wird vollständig vom Server geladen …'**
+  String get shellDraftPreparing;
+
+  /// No description provided for @shellDraftPrepareFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Entwurf bleibt schreibgeschützt, damit beim Bearbeiten nichts verloren geht.\n\n{error}'**
+  String shellDraftPrepareFailed(String error);
+
+  /// No description provided for @shellUndo.
+  ///
+  /// In de, this message translates to:
+  /// **'Rückgängig'**
+  String get shellUndo;
+
+  /// No description provided for @shellMoveUndone.
+  ///
+  /// In de, this message translates to:
+  /// **'„{subject}“ ist wieder im vorherigen Ordner.'**
+  String shellMoveUndone(String subject);
 
   /// No description provided for @shellOfflineSavedAsDraft.
   ///

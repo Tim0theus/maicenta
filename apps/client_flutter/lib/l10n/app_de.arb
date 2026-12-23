@@ -650,7 +650,7 @@
   "readingNoMessageSelected": "Keine Nachricht ausgewählt",
   "readingImapDraftSynced": "IMAP-Entwurf · Lokal bearbeitbar und synchronisiert",
   "readingLocalDraftPending": "Lokaler Entwurf · IMAP-Synchronisierung ausstehend",
-  "readingServerDraft": "Serverentwurf · Remote-Bestandteile schützen die Nachricht vor unvollständiger Bearbeitung",
+  "readingServerDraft": "Serverentwurf · Beim Bearbeiten lädt MAICENTA ihn vollständig herunter",
   "readingSafeHtmlImagesLoaded": "Sichere HTML-Ansicht · Externe Bilder für diese Nachricht geladen · Skripte blockiert",
   "readingSafeHtmlImagesBlocked": "Sichere HTML-Ansicht · Externe Bilder und Skripte sind blockiert",
   "readingSafeHtmlContentBlocked": "Sichere HTML-Ansicht · Skripte und externe Inhalte sind blockiert",
@@ -814,8 +814,26 @@
       }
     }
   },
-  "shellDraftNotEditableTitle": "Entwurf nicht lokal bearbeitbar",
-  "shellDraftNotEditableMessage": "Dieser IMAP-Entwurf enthält noch nicht lokal verfügbare Bestandteile. Er bleibt schreibgeschützt, damit beim Bearbeiten keine Serveranlage verloren geht.",
+  "shellDraftNotEditableTitle": "Entwurf kann nicht bearbeitet werden",
+  "shellDraftNotEditableMessage": "Text oder Anhänge dieses Entwurfs liegen nur auf dem Server. Sobald du wieder online bist, lädt MAICENTA ihn beim Bearbeiten vollständig herunter.",
+  "shellDraftPreparing": "Entwurf wird vollständig vom Server geladen …",
+  "shellDraftPrepareFailed": "Der Entwurf bleibt schreibgeschützt, damit beim Bearbeiten nichts verloren geht.\n\n{error}",
+  "@shellDraftPrepareFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "shellUndo": "Rückgängig",
+  "shellMoveUndone": "„{subject}“ ist wieder im vorherigen Ordner.",
+  "@shellMoveUndone": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
   "shellOfflineSavedAsDraft": "Offline-Modus: Die Nachricht wird als lokaler Entwurf gespeichert.",
   "shellSmtpSendFailedTitle": "SMTP-Versand fehlgeschlagen",
   "shellSmtpSendFailedMessage": "Die Nachricht wurde nicht als gesendet abgelegt.\n\n{error}",

@@ -934,6 +934,25 @@ pub trait MailSyncStore: Send + Sync {
         remove_local_message: bool,
     ) -> Result<(), ApplicationError>;
 
+    /// Completes a move the server applied under a new identity: the local
+    /// copy keeps its text and attachments and now points at `identity`
+    /// inside `remote_mailbox`. A change the user queued meanwhile stays
+    /// queued against the new identity.
+    ///
+    /// Returns `false` and changes nothing when another cached message
+    /// already has that identity; the caller then removes the local copy
+    /// with [`Self::complete_mail_mutation`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ApplicationError::NotFound`] when no queued mutation exists.
+    fn relocate_moved_message(
+        &mut self,
+        message_id: &MessageId,
+        remote_mailbox: &str,
+        identity: &RemoteMessageIdentity,
+    ) -> Result<bool, ApplicationError>;
+
     /// Lists queued draft uploads and deletions for one account.
     ///
     /// # Errors

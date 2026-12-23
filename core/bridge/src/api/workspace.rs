@@ -12,9 +12,9 @@ use std::{
 
 use maicenta_application::{
     DavStore, LocalDraftMetadata, LocalDraftStore, MailAccountStore, MailStore, MailSyncStore,
-    MessageThreadStore, OfflineAttachment, PaneWidths, PendingDraftAction, RemoteMailboxSyncState,
-    RemoteMessageIdentity, RemoteMessageMetadata, RemoteUids, ReplyKind, SearchOrder, SearchQuery,
-    SecretStore, WorkspaceStore, language::localized,
+    MessageThreadStore, OfflineAttachment, PaneWidths, PendingDraftAction, PendingMailMutation,
+    RemoteMailboxSyncState, RemoteMessageIdentity, RemoteMessageMetadata, RemoteUids, ReplyKind,
+    SearchOrder, SearchQuery, SecretStore, WorkspaceStore, language::localized,
 };
 use maicenta_dav_connector::{
     DavClient, DiscoveredCollection,
@@ -35,10 +35,10 @@ use maicenta_graph_connector::{
     KnownGraphMessage,
 };
 use maicenta_mail_connector::{
-    ConnectorError, KnownRemoteMessage, MailCredential, MissingDetails, OutgoingAttachment,
-    OutgoingMessage, RemoteAttachmentRequest, RemoteBodyRequest, RemoteDraftIdentity,
-    RemoteDraftOperation, RemoteMailboxCheckpoint, RemoteMailboxPurge, RemoteMessage,
-    RemoteMessageDeletion, RemoteMutation, RemoteSearchCriteria, RemoteSearchFolder,
+    AppliedMutation, ConnectorError, KnownRemoteMessage, MailCredential, MissingDetails,
+    MovedMessage, OutgoingAttachment, OutgoingMessage, RemoteAttachmentRequest, RemoteBodyRequest,
+    RemoteDraftIdentity, RemoteDraftOperation, RemoteMailboxCheckpoint, RemoteMailboxPurge,
+    RemoteMessage, RemoteMessageDeletion, RemoteMutation, RemoteSearchCriteria, RemoteSearchFolder,
     RemoteThreadingHeader, append_sent_copy, apply_draft_operations, apply_mailbox_mutations,
     decode_mailbox_name, delete_legacy_password, delete_messages as delete_imap_messages,
     download_attachment_part, download_attachment_parts, download_message_bodies,
@@ -1563,6 +1563,122 @@ pub async fn load_remote_message_content(
         &mut warnings,
     )
     .map(Some)
+}
+
+/// Makes a server draft editable here. Its text and attachments are
+/// downloaded when they are missing, and the draft is then recorded as
+/// editable, so the composer can open it with everything it contains.
+///
+/// Returns `None` when the draft is no longer on the server.
+///
+/// # Errors
+///
+/// Returns a message for the user when the server cannot be reached or part
+/// of the draft cannot be downloaded completely; the draft then stays
+/// read-only.
+pub async fn prepare_draft_for_editing(
+    database_path: String,
+    message_id: String,
+) -> Result<Option<MessageDto>, String> {
+    let id = MessageId::parse(message_id.clone()).map_err(|error| error.to_string())?;
+    let mut refreshed = false;
+    loop {
+        let store = open_profile_store(&database_path)?;
+        let summary = store
+            .message_summary(&id)
+            .map_err(|error| error.to_string())?;
+        if !summary.flags.contains(&MessageFlag::Draft) {
+            return Err(localized(
+                "Diese Nachricht ist kein Entwurf.".into(),
+                "This message is not a draft.".into(),
+            ));
+        }
+        if store
+            .local_draft_metadata(&id)
+            .map_err(|error| error.to_string())?
+            .is_some()
+        {
+            return Ok(message_dtos(&store, vec![summary])?.pop());
+        }
+        let metadata = store
+            .remote_message_metadata(&id)
+            .map_err(|error| error.to_string())?;
+        let text_complete = metadata.body_requested && metadata.body_complete;
+        let on_server = store
+            .list_attachments(&id)
+            .map_err(|error| error.to_string())?
+            .into_iter()
+            .filter(|attachment| attachment.object_key.is_none())
+            .collect::<Vec<_>>();
+        if text_complete && !on_server.is_empty() {
+            // Attachments listed from the server's structure are complete;
+            // they only need to be downloaded.
+            let account = store
+                .list_mail_accounts()
+                .map_err(|error| error.to_string())?
+                .into_iter()
+                .find(|account| account.id == metadata.account_id)
+                .ok_or_else(|| "mail account for this draft no longer exists".to_owned())?;
+            drop(store);
+            let items = on_server
+                .into_iter()
+                .map(|attachment| OfflineAttachment {
+                    attachment,
+                    remote: metadata.clone(),
+                })
+                .collect::<Vec<_>>();
+            store_server_attachments(&database_path, &account, &items, &AtomicBool::new(false))
+                .await?;
+            let mut store = open_profile_store(&database_path)?;
+            let missing = store
+                .list_attachments(&id)
+                .map_err(|error| error.to_string())?
+                .iter()
+                .filter(|attachment| attachment.object_key.is_none())
+                .count();
+            if missing > 0 {
+                return Err(localized(
+                    format!("{missing} Anhänge des Entwurfs konnten nicht geladen werden."),
+                    format!("{missing} attachments of the draft could not be downloaded."),
+                ));
+            }
+            let recipients = store
+                .message_recipients(&id)
+                .map_err(|error| error.to_string())?;
+            store
+                .save_synchronized_draft_metadata(&LocalDraftMetadata {
+                    message_id: id.clone(),
+                    to: recipients.to,
+                    cc: recipients.cc,
+                    bcc: recipients.bcc,
+                    editor_delta_json: String::new(),
+                })
+                .map_err(|error| error.to_string())?;
+            return Ok(message_dtos(&store, vec![summary])?.pop());
+        }
+        if refreshed {
+            return Err(if text_complete {
+                localized(
+                    "Die Anhänge des Entwurfs sind zu groß, um ihn hier zu bearbeiten (mehr als 20 Dateien oder 25 MiB).".into(),
+                    "The draft's attachments are too large to edit it here (more than 20 files or 25 MiB).".into(),
+                )
+            } else {
+                localized(
+                    "Der Text des Entwurfs konnte nicht vollständig geladen werden.".into(),
+                    "The draft's text could not be downloaded completely.".into(),
+                )
+            });
+        }
+        drop(store);
+        // Downloading the draft again decides afresh whether it is complete.
+        if load_remote_message_content(database_path.clone(), message_id.clone())
+            .await?
+            .is_none()
+        {
+            return Ok(None);
+        }
+        refreshed = true;
+    }
 }
 
 /// Waits for a push-style IMAP IDLE notification on one configured mailbox.
@@ -3927,10 +4043,20 @@ async fn download_offline_attachments(
             OFFLINE_ATTACHMENT_BATCH,
         )
         .map_err(|error| error.to_string())?;
-    if backlog.items.is_empty() {
+    store_server_attachments(database_path, account, &backlog.items, stop).await
+}
+
+/// Downloads the given server attachments and keeps them as encrypted local
+/// objects. An attachment that cannot be fetched stays on the server.
+async fn store_server_attachments(
+    database_path: &str,
+    account: &MailAccount,
+    items: &[OfflineAttachment],
+    stop: &AtomicBool,
+) -> Result<(), String> {
+    if items.is_empty() {
         return Ok(());
     }
-    let items = &backlog.items;
     let results = with_account_credential(
         Path::new(database_path),
         &account.id,
@@ -4865,6 +4991,47 @@ async fn synchronize_account(
 /// Graph reports removals explicitly, so every pass is a delta pass and no
 /// periodic full reconciliation is needed. Folders are addressed by their
 /// stable IDs; display names are refreshed on every pass.
+/// Records one change the server applied. A moved message keeps its local
+/// copy under its new server identity when the connector found it; otherwise
+/// it is removed and downloaded again from its new folder.
+fn complete_applied_mutation(
+    store: &mut SqliteMailStore,
+    applied: AppliedMutation,
+    pending: &[PendingMailMutation],
+) -> Result<(), String> {
+    let message_id = MessageId::parse(applied.local_key).map_err(|error| error.to_string())?;
+    let relocation = applied.moved_to.and_then(|moved| match moved {
+        MovedMessage::Imap {
+            remote_mailbox,
+            uid_validity,
+            uid,
+        } => Some((
+            remote_mailbox,
+            RemoteMessageIdentity::ImapUid { uid_validity, uid },
+        )),
+        // Local Graph IDs derive from the provider ID, so the copy can only
+        // stay when the immutable ID survived the move.
+        MovedMessage::Provider { remote_mailbox, id } => pending
+            .iter()
+            .any(|mutation| {
+                mutation.message_id == message_id
+                    && mutation.identity == RemoteMessageIdentity::ProviderId(id.clone())
+            })
+            .then_some((remote_mailbox, RemoteMessageIdentity::ProviderId(id))),
+    });
+    if let Some((remote_mailbox, identity)) = relocation {
+        if store
+            .relocate_moved_message(&message_id, &remote_mailbox, &identity)
+            .map_err(|error| error.to_string())?
+        {
+            return Ok(());
+        }
+    }
+    store
+        .complete_mail_mutation(&message_id, applied.moved)
+        .map_err(|error| error.to_string())
+}
+
 #[allow(clippy::too_many_lines)]
 async fn synchronize_graph_account(
     database_path: &str,
@@ -4906,11 +5073,7 @@ async fn synchronize_graph_account(
                 .map_err(|error| error.to_string())?;
         let mut store = open_profile_store(database_path)?;
         for applied in report.applied {
-            let message_id =
-                MessageId::parse(applied.local_key).map_err(|error| error.to_string())?;
-            store
-                .complete_mail_mutation(&message_id, applied.moved)
-                .map_err(|error| error.to_string())?;
+            complete_applied_mutation(&mut store, applied, &pending)?;
         }
         warnings.extend(report.failed.into_iter().map(|failure| {
             localized(
@@ -5135,10 +5298,20 @@ async fn synchronize_imap_account(
         .pending_mail_mutations(&account.id)
         .map_err(|error| error.to_string())?;
     if !pending.is_empty() {
+        let threading_store = open_profile_store(database_path)?;
         let mut remote_mutations = Vec::with_capacity(pending.len());
         for mutation in &pending {
             match mutation.identity {
                 RemoteMessageIdentity::ImapUid { uid_validity, uid } => {
+                    // Only a move needs the header, to find the message again.
+                    let internet_message_id = if mutation.target_mailbox.is_some() {
+                        threading_store
+                            .message_threading(&mutation.message_id)
+                            .map_err(|error| error.to_string())?
+                            .and_then(|threading| threading.internet_message_id)
+                    } else {
+                        None
+                    };
                     remote_mutations.push(RemoteMutation {
                         local_key: mutation.message_id.to_string(),
                         source_mailbox: mutation.source_mailbox.clone(),
@@ -5148,6 +5321,7 @@ async fn synchronize_imap_account(
                         seen: mutation.seen,
                         flagged: mutation.flagged,
                         marks: mutation.marks,
+                        internet_message_id,
                     });
                 }
                 RemoteMessageIdentity::ProviderId(_) => warnings.push(localized(
@@ -5171,11 +5345,7 @@ async fn synchronize_imap_account(
         .map_err(|error| error.to_string())?;
         let mut store = open_profile_store(database_path)?;
         for applied in report.applied {
-            let message_id =
-                MessageId::parse(applied.local_key).map_err(|error| error.to_string())?;
-            store
-                .complete_mail_mutation(&message_id, applied.moved)
-                .map_err(|error| error.to_string())?;
+            complete_applied_mutation(&mut store, applied, &pending)?;
         }
         warnings.extend(report.failed.into_iter().map(|failure| {
             localized(
@@ -5832,6 +6002,7 @@ fn cache_remote_message(
             ),
         ));
     }
+    let attachments_complete = rendered.attachments_complete;
     let decoded_attachments = rendered
         .attachments
         .into_iter()
@@ -5906,10 +6077,14 @@ fn cache_remote_message(
             remove_attachment_objects(Path::new(database_path), &deleted.removed_attachments);
         }
     }
+    // A draft is editable here once its text and every attachment are local.
     let draft_metadata = (summary.flags.contains(&MessageFlag::Draft)
         && metadata.body_requested
         && metadata.body_complete
-        && attachments.is_empty())
+        && attachments_complete
+        && attachments
+            .iter()
+            .all(|attachment| attachment.object_key.is_some()))
     .then(|| LocalDraftMetadata {
         message_id: summary.id.clone(),
         to: recipients.to.clone(),
@@ -7771,6 +7946,96 @@ In-Reply-To: <question@example.org>\r\n\r\nAntwort\r\n"
         for suffix in ["", "-shm", "-wal"] {
             let _ = fs::remove_file(format!("{}{suffix}", path.display()));
         }
+    }
+
+    #[test]
+    fn a_server_draft_with_local_attachments_is_editable() {
+        let path = temporary_database_path();
+        let database_path = path.to_string_lossy().into_owned();
+        open_workspace(database_path.clone()).expect("seed workspace");
+        let account = mail_account_from_input(MailAccountInput {
+            id: "draft-test".into(),
+            provider: "imap".into(),
+            display_name: "Draft Test".into(),
+            email: "user@example.org".into(),
+            imap_host: "imap.example.org".into(),
+            imap_port: 993,
+            imap_security: "tls".into(),
+            imap_username: "user@example.org".into(),
+            smtp_host: "smtp.example.org".into(),
+            smtp_port: 587,
+            smtp_security: "starttls".into(),
+            smtp_username: "user@example.org".into(),
+            sender_name: None,
+            aliases: Vec::new(),
+        })
+        .expect("account");
+        let remote = CachedRemoteInput::from(RemoteMessage {
+            remote_mailbox: "Drafts".into(),
+            mailbox_role: MailboxRole::Drafts,
+            uid_validity: 7,
+            uid: 3,
+            flags: vec![MessageFlag::Draft],
+            renderable_message: br#"From: User <user@example.org>
+To: Anna <anna@example.org>
+Subject: Offer
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary=draft
+
+--draft
+Content-Type: text/plain; charset=utf-8
+
+Here is the offer
+--draft
+Content-Type: application/pdf
+Content-Disposition: attachment; filename="offer.pdf"
+Content-Transfer-Encoding: base64
+
+b2ZmZXIgYnl0ZXM=
+--draft--
+"#
+            .to_vec(),
+            attachments: Vec::new(),
+            catalog_complete: true,
+            body_requested: true,
+            body_complete: true,
+            size_bytes: Some(1_024),
+        });
+        let message_id = remote_message_id(&account, &remote).expect("message id");
+        let mut store = open_profile_store(&path).expect("storage");
+        store.save_mail_account(&account).expect("save account");
+        store
+            .save_mailboxes(&[Mailbox {
+                id: remote_mailbox_id(&account, "Drafts").expect("mailbox id"),
+                account_id: account.id.clone(),
+                display_name: "Drafts".into(),
+                remote_name: Some("Drafts".into()),
+                role: MailboxRole::Drafts,
+                unread_count: 0,
+                total_count: 0,
+            }])
+            .expect("save mailbox");
+        let message = cache_remote_message(
+            &database_path,
+            &account,
+            remote,
+            message_id,
+            1_785_830_400_000,
+            &mut store,
+            &mut Vec::new(),
+        )
+        .expect("cache server draft");
+
+        assert!(message.editable_draft);
+        assert_eq!(message.draft_to, "Anna <anna@example.org>");
+        assert_eq!(message.attachments.len(), 1);
+        assert!(message.attachments[0].available_locally);
+
+        drop(store);
+        for suffix in ["", "-shm", "-wal"] {
+            let _ = fs::remove_file(format!("{}{suffix}", path.display()));
+        }
+        let _ = fs::remove_dir_all(path.with_extension("objects"));
     }
 
     #[test]
