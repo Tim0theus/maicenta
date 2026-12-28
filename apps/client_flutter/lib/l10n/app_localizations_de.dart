@@ -1270,6 +1270,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Text oder Anhänge dieses Entwurfs liegen nur auf dem Server. Sobald du wieder online bist, lädt MAICENTA ihn beim Bearbeiten vollständig herunter.';
 
   @override
+  String get shellFormattingSimplified =>
+      'Bilder aus dem Web und Tabellen kann der Editor nicht übernehmen. Sie wurden vereinfacht oder ausgelassen.';
+
+  @override
   String get shellDraftPreparing =>
       'Entwurf wird vollständig vom Server geladen …';
 

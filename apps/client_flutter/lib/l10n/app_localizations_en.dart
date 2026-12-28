@@ -1284,6 +1284,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Text or attachments of this draft are only on the server. Once you are online again, MAICENTA downloads it completely when you edit it.';
 
   @override
+  String get shellFormattingSimplified =>
+      'The editor cannot take over images from the web and tables. They were simplified or left out.';
+
+  @override
   String get shellDraftPreparing =>
       'Downloading the complete draft from the server…';
 

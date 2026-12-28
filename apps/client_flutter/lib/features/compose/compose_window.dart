@@ -506,6 +506,10 @@ class _ComposeWindowState extends State<ComposeWindow> {
                         placeholder: context.l10n.composeEditorPlaceholder,
                         expands: true,
                         embedBuilders: const [ComposeImageEmbedBuilder()],
+                        customStyleBuilder:
+                            Theme.of(context).brightness == Brightness.dark
+                            ? readableOnDark
+                            : null,
                       ),
                     ),
                   ),
@@ -1643,6 +1647,21 @@ Future<Uint8List?> Function() readClipboardImage = () async {
   return bridge.getClipboardImage();
 };
 
+/// Shows dark text colors lighter in a dark editor, such as the navy of many
+/// signatures. The message keeps the color itself.
+@visibleForTesting
+TextStyle readableOnDark(Attribute<dynamic> attribute) {
+  if (attribute.key != Attribute.color.key) return const TextStyle();
+  final match = RegExp(
+    r'^#(?:[0-9A-Fa-f]{2})?([0-9A-Fa-f]{6})$',
+  ).firstMatch('${attribute.value}');
+  if (match == null) return const TextStyle();
+  final color = Color(0xFF000000 | int.parse(match.group(1)!, radix: 16));
+  if (color.computeLuminance() >= 0.18) return const TextStyle();
+  final hsl = HSLColor.fromColor(color);
+  return TextStyle(color: hsl.withLightness(0.72).toColor());
+}
+
 /// Attachments and images inside the text of one message together.
 const maxComposeTotalBytes = 18 * 1024 * 1024;
 
@@ -1668,6 +1687,7 @@ String quillDeltaToEmailHtml(List<Map<String, dynamic>> operations) =>
   final output = StringBuffer();
   final line = StringBuffer();
   final images = <String, ComposeInlineImage>{};
+  final numbering = _ListNumbering();
 
   for (final operation in operations) {
     final inserted = operation['insert'];
@@ -1684,9 +1704,13 @@ String quillDeltaToEmailHtml(List<Map<String, dynamic>> operations) =>
           bytes: decoded.bytes,
         ),
       );
+      final element =
+          '<img src="cid:${image.contentId}" alt="" ${_imageSize(attributes)}>';
+      final link = attributes['link']?.toString();
       line.write(
-        '<img src="cid:${image.contentId}" alt="" '
-        'style="max-width:100%;height:auto">',
+        _safeLink(link)
+            ? '<a href="${_escapeHtmlAttribute(link!)}">$element</a>'
+            : element,
       );
       continue;
     }
@@ -1703,7 +1727,12 @@ String quillDeltaToEmailHtml(List<Map<String, dynamic>> operations) =>
         line.write(_formatInlineEmailHtml(segment, attributes));
       }
       if (index < segments.length - 1) {
-        _writeEmailLine(output, line.toString(), attributes);
+        _writeEmailLine(
+          output,
+          line.toString(),
+          attributes,
+          number: numbering.next(attributes),
+        );
         line.clear();
       }
     }
@@ -1725,17 +1754,61 @@ Map<String, dynamic> _deltaAttributes(Object? value) {
   return value.map((key, value) => MapEntry(key.toString(), value));
 }
 
+/// Numbers the lines of ordered lists as the editor shows them. Every line
+/// is a list of its own in the HTML, so each says which number it has.
+class _ListNumbering {
+  final Map<int, int> _counts = {};
+
+  int next(Map<String, dynamic> attributes) {
+    final list = attributes['list']?.toString();
+    if (list == null) {
+      _counts.clear();
+      return 1;
+    }
+    final indent = int.tryParse('${attributes['indent'] ?? 0}') ?? 0;
+    final ordered = list == 'ordered';
+    _counts.removeWhere(
+      (level, _) => level > indent || (!ordered && level == indent),
+    );
+    if (!ordered) return 1;
+    return _counts[indent] = (_counts[indent] ?? 0) + 1;
+  }
+}
+
+/// Size of an image in the HTML: the one it had in a quoted message, never
+/// wider than the window of the reader.
+String _imageSize(Map<String, dynamic> attributes) {
+  final width = composeImageLength(attributes['width']);
+  final height = composeImageLength(attributes['height']);
+  if (width != null) {
+    return 'width="$width" style="width:${width}px;max-width:100%;height:auto"';
+  }
+  if (height != null) {
+    return 'height="$height" style="height:${height}px;max-width:100%"';
+  }
+  return 'style="max-width:100%;height:auto"';
+}
+
 String _formatInlineEmailHtml(String text, Map<String, dynamic> attributes) {
   var content = _escapeHtml(text);
   final styles = <String>[];
-  final color = attributes['color']?.toString();
-  final background = attributes['background']?.toString();
+  final color = _cssColor(attributes['color']);
+  final background = _cssColor(attributes['background']);
   final font = attributes['font']?.toString();
   final size = attributes['size']?.toString();
-  if (_safeCssColor(color)) styles.add('color:$color');
-  if (_safeCssColor(background)) styles.add('background-color:$background');
+  if (color != null) styles.add('color:$color');
+  if (background != null) styles.add('background-color:$background');
   if (font != null && RegExp(r'^[A-Za-z0-9 _,-]{1,80}$').hasMatch(font)) {
-    styles.add('font-family:$font');
+    // The reader may not have the font; without others, a serif one shows.
+    final alone =
+        !font.contains(',') &&
+        !const {
+          'arial',
+          'serif',
+          'sans-serif',
+          'monospace',
+        }.contains(font.toLowerCase());
+    styles.add('font-family:$font${alone ? ',Arial,sans-serif' : ''}');
   }
   final fontSize = switch (size) {
     'small' => '11px',
@@ -1762,8 +1835,9 @@ String _formatInlineEmailHtml(String text, Map<String, dynamic> attributes) {
 void _writeEmailLine(
   StringBuffer output,
   String content,
-  Map<String, dynamic> attributes,
-) {
+  Map<String, dynamic> attributes, {
+  int number = 1,
+}) {
   final styles = <String>['margin:0 0 8px', 'white-space:pre-wrap'];
   final alignment = attributes['align']?.toString();
   if (const {'center', 'right', 'justify'}.contains(alignment)) {
@@ -1776,7 +1850,7 @@ void _writeEmailLine(
   switch (attributes['list']?.toString()) {
     case 'ordered':
       output.write(
-        '<ol style="margin:0 0 8px"><li style="$style">$safeContent</li></ol>',
+        '<ol${number > 1 ? ' start="$number"' : ''} style="margin:0 0 8px"><li style="$style">$safeContent</li></ol>',
       );
     case 'bullet':
       output.write(
@@ -1787,9 +1861,17 @@ void _writeEmailLine(
   }
 }
 
-bool _safeCssColor(String? value) {
-  if (value == null) return false;
-  return RegExp(r'^(#[0-9A-Fa-f]{3,8}|rgba?\([0-9., %]+\))$').hasMatch(value);
+/// A color of the editor for CSS; `null` if it is none. The color picker
+/// gives `#AARRGGBB`, which CSS would read as `#RRGGBBAA`.
+String? _cssColor(Object? value) {
+  final color = value?.toString();
+  if (color == null ||
+      !RegExp(r'^(#[0-9A-Fa-f]{3,8}|rgba?\([0-9., %]+\))$').hasMatch(color)) {
+    return null;
+  }
+  return color.startsWith('#') && color.length == 9
+      ? '#${color.substring(3)}'
+      : color;
 }
 
 bool _safeLink(String? value) {

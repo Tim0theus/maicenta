@@ -87,6 +87,15 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- **Formatting in replies, forwards and drafts.** The quoted message keeps
+  its fonts, colors, links, lists, line spacing and the images it carries,
+  such as the logo of a signature, instead of turning into plain text, and
+  drafts from the server open with their formatting. Tables and images from
+  the web cannot be edited; a notice says so when a forward or draft
+  contains them. Dark text colors are shown lighter in the dark editor.
+- **Colors and numbered lists in sent mail.** Colors picked in the composer
+  reach the recipient as chosen, and numbered lists count on instead of
+  starting every line at 1.
 - **Delete key only deletes from the message list.** On macOS, ⌫ moved the
   selected mail into the trash even after a click into its text, for
   example when one meant to correct a draft. ⌫ and Delete now act only
