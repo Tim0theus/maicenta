@@ -86,6 +86,13 @@ final Map<String, ({String type, Uint8List bytes})> _decodedImages = {};
   return decoded;
 }
 
+/// Width or height of an image in pixels from its Quill attribute; `null`
+/// if it has none.
+int? composeImageLength(Object? value) {
+  final length = int.tryParse('${value ?? ''}');
+  return length == null || length < 1 || length > 4096 ? null : length;
+}
+
 /// A content ID for the image at [index], built from its bytes so the same
 /// image used twice is sent once.
 String composeImageContentId(int index, Uint8List bytes) {
@@ -109,6 +116,9 @@ class ComposeImageEmbedBuilder extends EmbedBuilder {
     final source = '${embedContext.node.value.data}';
     final image = decodeComposeImage(source);
     if (image == null) return const _UnavailableComposeImage();
+    final attributes = embedContext.node.style.attributes;
+    final width = composeImageLength(attributes[Attribute.width.key]?.value);
+    final height = composeImageLength(attributes[Attribute.height.key]?.value);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: ConstrainedBox(
@@ -116,6 +126,8 @@ class ComposeImageEmbedBuilder extends EmbedBuilder {
         child: Image.memory(
           image.bytes,
           key: const Key('compose-inline-image'),
+          width: width?.toDouble(),
+          height: height?.toDouble(),
           fit: BoxFit.contain,
           gaplessPlayback: true,
           filterQuality: FilterQuality.medium,

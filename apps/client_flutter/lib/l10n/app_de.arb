@@ -816,6 +816,7 @@
   },
   "shellDraftNotEditableTitle": "Entwurf kann nicht bearbeitet werden",
   "shellDraftNotEditableMessage": "Text oder Anhänge dieses Entwurfs liegen nur auf dem Server. Sobald du wieder online bist, lädt MAICENTA ihn beim Bearbeiten vollständig herunter.",
+  "shellFormattingSimplified": "Bilder aus dem Web und Tabellen kann der Editor nicht übernehmen. Sie wurden vereinfacht oder ausgelassen.",
   "shellDraftPreparing": "Entwurf wird vollständig vom Server geladen …",
   "shellDraftPrepareFailed": "Der Entwurf bleibt schreibgeschützt, damit beim Bearbeiten nichts verloren geht.\n\n{error}",
   "@shellDraftPrepareFailed": {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io' show File, Platform;
 import 'dart:math' as math;
 
@@ -19,6 +20,7 @@ import 'features/calendar/calendar_workspace.dart';
 import 'features/calendar/event_editor.dart';
 import 'features/calendar/recurrence.dart';
 import 'features/compose/compose_window.dart';
+import 'features/compose/html_to_delta.dart';
 import 'features/compose/recipient_suggestions.dart';
 import 'features/contacts/contact_editor.dart';
 import 'features/contacts/contacts_workspace.dart';
@@ -1852,6 +1854,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         : const <String>[];
     final result = await showComposeWindow(
       context,
+      initialEditorDeltaJson: quotedMessageDelta(message)?.deltaJson ?? '',
       initialTo: message.email,
       initialCc: copiedRecipients.join('; '),
       initialSubject: prefixedSubject(message.subject, 'Re:'),
@@ -1912,9 +1915,17 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         );
       }
     }
+    final quoted = quotedMessageDelta(
+      message,
+      attachments: forwarded.attachments,
+    );
+    if (quoted != null && quoted.simplified) {
+      showNotice(l10n.shellFormattingSimplified, tone: NoticeTone.warning);
+    }
     try {
       final result = await showComposeWindow(
         context,
+        initialEditorDeltaJson: quoted?.deltaJson ?? '',
         initialSubject: prefixedSubject(message.subject, 'Fwd:'),
         initialBody: quotedMessage(message),
         initialAccountId: message.accountId,
@@ -1972,6 +1983,20 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           ),
         )
         .toList(growable: false);
+    // A draft from the server or another program has no editor document.
+    var editorDeltaJson = message.editorDeltaJson;
+    if (editorDeltaJson.isEmpty) {
+      final content = messageContent(message, attachments: initialAttachments);
+      if (content != null) {
+        editorDeltaJson = jsonEncode(content.operations);
+        if (content.simplified) {
+          showNotice(
+            context.l10n.shellFormattingSimplified,
+            tone: NoticeTone.warning,
+          );
+        }
+      }
+    }
     final result = await showComposeWindow(
       context,
       initialTo: message.draftTo,
@@ -1981,7 +2006,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       initialBody: message.plainText,
       initialAccountId: message.accountId,
       initialFromAddress: message.email,
-      initialEditorDeltaJson: message.editorDeltaJson,
+      initialEditorDeltaJson: editorDeltaJson,
       initialAttachments: initialAttachments,
       initialHighImportance: message.flagged,
       senders: composeSenders(mailAccounts),
@@ -11530,12 +11555,41 @@ String recipientSummary(
   return others > 0 ? '$shown +$others' : shown;
 }
 
-String quotedMessage(DemoMessage message) {
-  final header = appL10n.messageQuoteHeader(
-    message.sender,
-    message.email,
-    message.subject,
+String _quoteHeader(DemoMessage message) =>
+    appL10n.messageQuoteHeader(message.sender, message.email, message.subject);
+
+/// The formatted text of [message] for the composer; `null` if its plain
+/// text serves better. Its images and [attachments] together stay within
+/// what a message can carry.
+ComposeContent? messageContent(
+  DemoMessage message, {
+  List<ComposeAttachment> attachments = const [],
+}) => htmlToQuillDelta(
+  message.body,
+  maxImageBytes:
+      maxComposeTotalBytes -
+      attachments.fold<int>(0, (sum, attachment) => sum + attachment.size),
+);
+
+/// Like [quotedMessage], keeping the formatting and images of the message;
+/// `null` if it has none.
+({String deltaJson, bool simplified})? quotedMessageDelta(
+  DemoMessage message, {
+  List<ComposeAttachment> attachments = const [],
+}) {
+  final content = messageContent(message, attachments: attachments);
+  if (content == null) return null;
+  return (
+    deltaJson: jsonEncode([
+      {'insert': '\n\n${_quoteHeader(message)}\n\n'},
+      ...content.operations,
+    ]),
+    simplified: content.simplified,
   );
+}
+
+String quotedMessage(DemoMessage message) {
+  final header = _quoteHeader(message);
   final text = quoteText(
     plainText: message.plainText,
     html: message.body,

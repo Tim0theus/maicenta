@@ -2157,6 +2157,12 @@ abstract class AppLocalizations {
   /// **'Text oder Anhänge dieses Entwurfs liegen nur auf dem Server. Sobald du wieder online bist, lädt MAICENTA ihn beim Bearbeiten vollständig herunter.'**
   String get shellDraftNotEditableMessage;
 
+  /// No description provided for @shellFormattingSimplified.
+  ///
+  /// In de, this message translates to:
+  /// **'Bilder aus dem Web und Tabellen kann der Editor nicht übernehmen. Sie wurden vereinfacht oder ausgelassen.'**
+  String get shellFormattingSimplified;
+
   /// No description provided for @shellDraftPreparing.
   ///
   /// In de, this message translates to:

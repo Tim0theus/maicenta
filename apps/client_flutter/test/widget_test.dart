@@ -947,6 +947,70 @@ void main() {
       expect(find.byKey(const Key('message-forwarded-report')), findsOneWidget);
     });
 
+    for (final forward in [false, true]) {
+      final action = forward ? 'Weiterleiten' : 'Antworten';
+      testWidgets('$action keeps formatting, links and images', (tester) async {
+        useLargeView(tester);
+        final logo = composeImageDataUri(
+          'image/png',
+          Uint8List.fromList([
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, //
+            0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1,
+          ]),
+        );
+        final source = dataSource([
+          DemoMessage(
+            id: 'signed',
+            accountId: 'account.work',
+            mailboxId: 'work.inbox',
+            sender: 'Anna',
+            email: 'anna@example.org',
+            subject: 'Angebot',
+            preview: 'Beste Grüße',
+            body:
+                '<p>Beste Grüße</p><p><b>Anna Muster</b><br>'
+                '<img src="$logo" width="120"><br>'
+                '<a href="mailto:anna@example.org">anna@example.org</a></p>'
+                '<table><tr><td>Tarif</td><td>Beitrag</td></tr></table>',
+            plainText:
+                'Beste Grüße\n\nAnna Muster\n\n'
+                'anna@example.org (mailto:anna@example.org)',
+            time: '09:00',
+          ),
+        ]);
+        await tester.pumpWidget(MaicentaApp(mailDataSource: source));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('folder-work.inbox')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(Key('ribbon-action-$action')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('compose-inline-image')), findsOneWidget);
+        // Only a forward passes the table on in place of the original.
+        expect(
+          find.textContaining('Bilder aus dem Web und Tabellen'),
+          forward ? findsWidgets : findsNothing,
+        );
+        await tester.enterText(
+          find.byKey(const Key('compose-to')),
+          'bob@example.org',
+        );
+        await tester.tap(find.byKey(const Key('compose-send')));
+        await tester.pumpAndSettle();
+
+        final sent = source.sentEnvelopes.single;
+        expect(sent.htmlText, contains('<strong>Anna Muster</strong>'));
+        expect(
+          sent.htmlText,
+          contains('<a href="mailto:anna@example.org">anna@example.org</a>'),
+        );
+        expect(sent.htmlText, contains('width="120"'));
+        expect(sent.htmlText, contains('src="cid:image-1.'));
+        expect(sent.htmlText, isNot(contains('(mailto:')));
+        expect(sent.htmlText, contains('Betreff: Angebot'));
+      });
+    }
+
     testWidgets('shows earlier and later messages of the conversation', (
       tester,
     ) async {
@@ -2646,7 +2710,7 @@ void main() {
       email: 'work@example.org',
       subject: 'Angebot für Anna',
       preview: 'Hier ist das Angebot',
-      body: '<p>Hier ist das Angebot</p>',
+      body: '<p>Hier ist das <b>Angebot</b></p>',
       plainText: 'Hier ist das Angebot',
       time: '09:00',
       hasAttachment: true,
@@ -2716,6 +2780,17 @@ void main() {
         find.byKey(const Key('compose-subject')),
       );
       expect(subject.controller?.text, 'Angebot für Anna');
+      final editor = tester.widget<QuillEditor>(
+        find.byKey(const Key('compose-editor')),
+      );
+      expect(editor.controller.document.toDelta().toJson(), [
+        {'insert': 'Hier ist das '},
+        {
+          'insert': 'Angebot',
+          'attributes': {'bold': true},
+        },
+        {'insert': '\n'},
+      ]);
       expect(
         find.descendant(
           of: find.byKey(const Key('compose-attachment-0')),

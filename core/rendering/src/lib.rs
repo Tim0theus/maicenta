@@ -1170,6 +1170,17 @@ iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAA
     }
 
     #[test]
+    fn composed_lists_keep_their_number_and_images_their_size() {
+        let html = sanitize_composed_html_with_images(
+            r#"<ol start="2" style="margin:0 0 8px"><li>Zwei</li></ol><img src="cid:image-1.ab12@maicenta" alt="" width="150" style="width:150px;max-width:100%;height:auto">"#,
+            &["image-1.ab12@maicenta"],
+        );
+        assert!(html.contains(r#"<ol start="2""#), "{html}");
+        assert!(html.contains(r#"width="150""#), "{html}");
+        assert!(html.contains("width:150px"), "{html}");
+    }
+
+    #[test]
     fn shows_the_images_of_a_composed_message_from_their_data() {
         let png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x02\0\0\0\x01";
         let html = sanitize_composed_html_showing_images(
