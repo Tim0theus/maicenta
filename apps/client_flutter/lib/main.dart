@@ -1154,11 +1154,17 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     unawaited(() async {
       final shown = await runProfileSearch(normalized, generation);
       if (!shown || !searchServer || !mounted) return;
+      final key = serverSearchKeyFor(normalized);
       serverSearchTimer?.cancel();
-      serverSearchTimer = Timer(
-        const Duration(milliseconds: 700),
-        () => unawaited(searchServers(normalized)),
-      );
+      serverSearchTimer = Timer(const Duration(milliseconds: 700), () {
+        if (!mounted ||
+            typedSearchPending ||
+            query.trim() != normalized ||
+            serverSearchKeyFor(normalized) != key) {
+          return;
+        }
+        unawaited(searchServers(normalized));
+      });
     }());
   }
 
@@ -1201,12 +1207,22 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     int generation, {
     bool keepSelection = false,
   }) async {
+    final mailboxIds = searchMailboxIds;
+    if (mailboxIds?.isEmpty ?? false) {
+      if (!mounted || generation != searchGeneration) return false;
+      setState(() {
+        profileSearchResults = const [];
+        searchInProgress = false;
+        selectedMessage = 0;
+      });
+      return false;
+    }
     try {
       final results = await widget.mailDataSource.searchMessages(
         normalized,
         includeContent: true,
         newestFirst: searchSort == MailSort.received,
-        mailboxIds: searchMailboxIds,
+        mailboxIds: mailboxIds,
       );
       if (!mounted || generation != searchGeneration) return false;
       final selectedId = keepSelection ? selectedMail?.id : null;
@@ -1244,6 +1260,12 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   /// Asks the mail servers about mail whose text is not stored locally and,
   /// when they downloaded matches, searches the profile again.
   Future<void> searchServers(String normalized) async {
+    final mailboxIds = searchMailboxIds;
+    if (typedSearchPending ||
+        query.trim() != normalized ||
+        (mailboxIds?.isEmpty ?? false)) {
+      return;
+    }
     final key = serverSearchKeyFor(normalized);
     setState(() {
       serverSearchKey = key;
@@ -1260,7 +1282,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     try {
       outcome = await widget.mailDataSource.searchServerMessages(
         normalized,
-        mailboxIds: searchMailboxIds,
+        mailboxIds: mailboxIds,
       );
     } on Object {
       // The local results stand on their own; a server that cannot be
@@ -1566,6 +1588,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       selectedMessage = 0;
     });
     if (selectedFolder != previousFolder) restartIdleWatcher();
+    // Like opening another folder, switching spaces ends a running or
+    // pending search. Do not silently send its words to the new accounts.
+    clearSearch();
     try {
       await widget.mailDataSource.saveActiveSpace(spaceId);
     } on Object catch (error) {

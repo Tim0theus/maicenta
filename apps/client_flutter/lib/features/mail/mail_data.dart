@@ -1419,6 +1419,10 @@ class RustMailDataSource implements MailDataSource {
     bool newestFirst = false,
     Set<String>? mailboxIds,
   }) async {
+    // The Rust bridge uses an empty vector for an unrestricted search. An
+    // explicitly empty selection (e.g. a space without mail folders) must
+    // never turn into a profile-wide query.
+    if (mailboxIds?.isEmpty ?? false) return const [];
     final results = await rust.searchProfileMessages(
       databasePath: databasePath,
       query: query,
@@ -1436,6 +1440,7 @@ class RustMailDataSource implements MailDataSource {
     String query, {
     Set<String>? mailboxIds,
   }) async {
+    if (mailboxIds?.isEmpty ?? false) return ServerSearchOutcome.none;
     final report = await rust.searchServerMessages(
       databasePath: databasePath,
       query: query,
