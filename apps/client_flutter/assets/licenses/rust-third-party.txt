@@ -9526,7 +9526,7 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
 
 
 ==== LICENSE: Mozilla Public License 2.0
-PACKAGES: maicenta-dav-connector 0.1.0-beta.3, maicenta-mail-connector 0.1.0-beta.3, maicenta-graph-connector 0.1.0-beta.3, maicenta-application 0.1.0-beta.3, maicenta_bridge 0.1.0-beta.3, maicenta-domain 0.1.0-beta.3, maicenta-rendering 0.1.0-beta.3, maicenta-storage 0.1.0-beta.3, maicenta-vault 0.1.0-beta.3
+PACKAGES: maicenta-dav-connector 0.1.0-beta.4, maicenta-mail-connector 0.1.0-beta.4, maicenta-graph-connector 0.1.0-beta.4, maicenta-application 0.1.0-beta.4, maicenta_bridge 0.1.0-beta.4, maicenta-domain 0.1.0-beta.4, maicenta-rendering 0.1.0-beta.4, maicenta-storage 0.1.0-beta.4, maicenta-vault 0.1.0-beta.4
 
 Mozilla Public License Version 2.0
 ==================================
