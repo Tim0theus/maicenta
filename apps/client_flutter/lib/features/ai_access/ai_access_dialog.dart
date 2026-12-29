@@ -830,6 +830,7 @@ class _LogRow extends StatelessWidget {
       'mark_messages' => l10n.aiAccessToolMark,
       'move_messages' => l10n.aiAccessToolMove,
       'create_draft' => l10n.aiAccessToolDraft,
+      'prepare_attachment' => l10n.aiAccessToolAttachment,
       _ => entry.tool,
     };
     final changes = const {

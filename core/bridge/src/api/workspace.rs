@@ -1314,6 +1314,17 @@ pub fn save_local_message(
     database_path: String,
     input: LocalMessageInput,
 ) -> Result<MessageDto, String> {
+    let selected_attachments = load_outgoing_attachments(&input.attachment_paths)?;
+    save_local_message_with(database_path, input, selected_attachments)
+}
+
+/// Like [`save_local_message`], with the content of the new attachments
+/// instead of their paths.
+pub(crate) fn save_local_message_with(
+    database_path: String,
+    input: LocalMessageInput,
+    selected_attachments: Vec<OutgoingAttachment>,
+) -> Result<MessageDto, String> {
     let images = inline_image_attachments(input.inline_images)?;
     let database_path = PathBuf::from(database_path);
     let mut store = open_profile_store(&database_path)?;
@@ -1341,7 +1352,6 @@ pub fn save_local_message(
     {
         return Err("a retained draft attachment is missing or not local".into());
     }
-    let selected_attachments = load_outgoing_attachments(&input.attachment_paths)?;
     validate_combined_outgoing_attachments(&retained_attachments, &selected_attachments)?;
     if input.has_attachment != !(retained_attachments.is_empty() && selected_attachments.is_empty())
     {
@@ -4679,7 +4689,7 @@ fn validate_draft_metadata(draft: &LocalDraftMetadata) -> Result<(), String> {
     Ok(())
 }
 
-fn attachment_content_type(path: &Path) -> &'static str {
+pub(crate) fn attachment_content_type(path: &Path) -> &'static str {
     match path
         .extension()
         .and_then(|extension| extension.to_str())

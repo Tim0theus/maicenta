@@ -4,23 +4,29 @@
 //! only when the user allowed that change for at least one account, and
 //! each checks the right of the account it changes.
 
-use std::{collections::HashMap, sync::Mutex, time::Duration};
+use std::{collections::HashMap, path::Path, sync::Mutex, time::Duration};
 
+use base64::{Engine as _, prelude::BASE64_STANDARD};
 use maicenta_application::{
     ApplicationError, MailAccountStore, MailStore, SearchOrder, SearchQuery, language::localized,
 };
 use maicenta_domain::{
     MailAccount, MailAddress, Mailbox, MailboxRole, MessageFlag, MessageId, MessageSummary,
 };
+use maicenta_mail_connector::OutgoingAttachment;
 use maicenta_storage::SqliteMailStore;
 use serde_json::{Map, Value, json};
 
-use super::{Context, LOCAL_ACCOUNT_ID, LogEntry, append_log, is_online, note_change, shorten};
+use super::{
+    Context, LOCAL_ACCOUNT_ID, LogEntry, append_log, http::UPLOAD_PATH, is_online, note_change,
+    shorten, uploads,
+};
 use crate::api::{
     mail_rules::html_to_text,
     workspace::{
-        LocalMessageInput, content_complete, current_timestamp_ms, load_remote_message_content,
-        mailbox_role_name, open_profile_store, plain_text_as_html, save_local_message,
+        LocalMessageInput, attachment_content_type, content_complete, current_timestamp_ms,
+        load_remote_message_content, mailbox_role_name, open_profile_store, plain_text_as_html,
+        save_local_message_with,
     },
 };
 
@@ -39,6 +45,7 @@ const MAX_RECIPIENTS: usize = 100;
 const MAX_ADDRESS_CHARS: usize = 320;
 const MAX_SUBJECT_CHARS: usize = 998;
 const MAX_DRAFT_TEXT_CHARS: usize = 100_000;
+const MAX_ATTACHMENTS: usize = 10;
 const DRAFT_PREVIEW_CHARS: usize = 120;
 /// How long `read_message` waits for the server to deliver a mail's text.
 const FETCH_TIMEOUT: Duration = Duration::from_secs(60);
@@ -55,7 +62,7 @@ fn instructions(context: &Context) -> String {
         abilities.push("move mail between folders");
     }
     if !context.draft_ids.is_empty() {
-        abilities.push("write drafts, which the user reviews and sends");
+        abilities.push("write drafts, also with files attached, which the user reviews and sends");
     }
     let content = if context.fetch_content {
         "Mail text MAICENTA does not hold yet is fetched from the server while MAICENTA \
@@ -204,9 +211,10 @@ fn tool_definitions(context: &Context) -> Value {
         tools_list.push(json!({
             "name": "create_draft",
             "title": "Write a draft",
-            "description": "Saves a new draft in the drafts folder of an account. Nothing is \
-        sent: the user reviews the draft in MAICENTA and sends it. Only in accounts whose rights \
-        in list_accounts include drafts.",
+            "description": "Saves a new draft in the drafts folder of an account, with files \
+        attached if wanted. Nothing is sent: the user reviews the draft in MAICENTA and sends it. \
+        Only in accounts whose rights in list_accounts include drafts. Files are attached here, \
+        when the draft is written: upload each with prepare_attachment first.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -221,11 +229,50 @@ fn tool_definitions(context: &Context) -> Value {
                     "bcc": addresses("Blind copy recipients"),
                     "subject": {"type": "string"},
                     "text": {"type": "string", "description": "The text, plain."},
+                    "attachments": {
+                        "type": "array",
+                        "maxItems": MAX_ATTACHMENTS,
+                        "description": "Files to attach, together at most 18 MiB. Each is \
+        either an upload_id from prepare_attachment, or for very small files a file_name with \
+        content_base64.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "upload_id": {
+                                    "type": "string",
+                                    "description": "Of a file uploaded to its upload_url.",
+                                },
+                                "file_name": {"type": "string"},
+                                "content_base64": {"type": "string"},
+                            },
+                            "additionalProperties": false,
+                        },
+                    },
                 },
                 "required": ["account_id", "subject", "text"],
                 "additionalProperties": false,
             },
             "annotations": changing("Write a draft", false),
+        }));
+        tools_list.push(json!({
+            "name": "prepare_attachment",
+            "title": "Prepare an attachment",
+            "description": "First step to attach a local file to a draft. Returns an \
+        upload_url on this computer and an upload_id. Send the bytes of the file to upload_url \
+        with an HTTP PUT, for example with curl -T, then pass the upload_id to create_draft. \
+        MAICENTA cannot open file paths itself. Only attach files the user asked for.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "file_name": {
+                        "type": "string",
+                        "description": "Name the recipient sees, with its extension.",
+                    },
+                },
+                "required": ["file_name"],
+                "additionalProperties": false,
+            },
+            "annotations": changing("Prepare an attachment", false),
         }));
     }
     tools
@@ -382,6 +429,7 @@ fn call_tool(context: &Context, params: &Value) -> Result<Value, String> {
         "mark_messages" if !context.mark_ids.is_empty() => mark_messages,
         "move_messages" if !context.move_ids.is_empty() => move_messages,
         "create_draft" if !context.draft_ids.is_empty() => create_draft,
+        "prepare_attachment" if !context.draft_ids.is_empty() => prepare_attachment,
         _ => return Err(format!("Unknown tool: {name}")),
     };
     let outcome = Scope::open(context)
@@ -1106,6 +1154,91 @@ fn new_draft_id() -> Result<String, ToolError> {
     Ok(format!("local.{}", *last))
 }
 
+/// Gives a client the address it uploads one file to.
+fn prepare_attachment(
+    context: &Context,
+    _scope: &Scope,
+    arguments: &Map<String, Value>,
+) -> Result<ToolOutput, ToolError> {
+    let file_name = string_argument(arguments, "file_name")
+        .and_then(uploads::file_name)
+        .ok_or_else(|| ToolError::new("file_name is required", ""))?;
+    let id = context
+        .uploads
+        .prepare(file_name.clone())
+        .map_err(|error| ToolError::new(error, &file_name))?;
+    let url = format!("http://127.0.0.1:{}{UPLOAD_PATH}{id}", context.port);
+    Ok(ToolOutput {
+        value: json!({
+            "upload_id": id,
+            "upload_url": url,
+            "file_name": file_name,
+            "max_bytes": uploads::MAX_UPLOAD_BYTES,
+            "expires_in_seconds": uploads::LIFETIME.as_secs(),
+            "example": format!("curl --fail-with-body -T \"/path/to/file\" \"{url}\""),
+            "note": "The address takes one file and needs no token. After the upload pass \
+        upload_id in the attachments of create_draft.",
+        }),
+        detail: file_name,
+        count: None,
+    })
+}
+
+/// The files `arguments` attach, and the uploads among them.
+fn attachments(
+    context: &Context,
+    arguments: &Map<String, Value>,
+) -> Result<(Vec<OutgoingAttachment>, Vec<String>), String> {
+    let values = match arguments.get("attachments") {
+        None | Some(Value::Null) => return Ok((Vec::new(), Vec::new())),
+        Some(Value::Array(values)) => values,
+        Some(_) => return Err("attachments is a list of files".into()),
+    };
+    if values.len() > MAX_ATTACHMENTS {
+        return Err(format!("At most {MAX_ATTACHMENTS} attachments."));
+    }
+    let mut files = Vec::with_capacity(values.len());
+    let mut upload_ids = Vec::new();
+    for value in values {
+        let field = |name: &str| value[name].as_str().map(str::trim);
+        let (file_name, body) = match (field("upload_id"), field("content_base64")) {
+            (Some(id), None) => {
+                if upload_ids.iter().any(|used| used == id) {
+                    return Err("An upload_id is given twice.".into());
+                }
+                upload_ids.push(id.to_owned());
+                context.uploads.file(id)?
+            }
+            (None, Some(content)) => {
+                let file_name = field("file_name")
+                    .and_then(uploads::file_name)
+                    .ok_or("An attachment with content_base64 needs a file_name.")?;
+                let content: String = content.split_whitespace().collect();
+                let body = BASE64_STANDARD
+                    .decode(content)
+                    .map_err(|_| format!("The content_base64 of {file_name} is no Base64."))?;
+                if body.is_empty() {
+                    return Err(format!("{file_name} is empty."));
+                }
+                (file_name, body)
+            }
+            _ => {
+                return Err(
+                    "An attachment has either an upload_id or a file_name with content_base64."
+                        .into(),
+                );
+            }
+        };
+        files.push(OutgoingAttachment {
+            content_type: attachment_content_type(Path::new(&file_name)).into(),
+            file_name,
+            body,
+            content_id: None,
+        });
+    }
+    Ok((files, upload_ids))
+}
+
 fn create_draft(
     context: &Context,
     scope: &Scope,
@@ -1176,8 +1309,18 @@ allowed.",
         text
     };
     let normalized = plain_text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let (files, upload_ids) =
+        attachments(context, arguments).map_err(|error| ToolError::new(error, &subject))?;
+    let attached: Vec<Value> = files
+        .iter()
+        .map(|file| json!({"name": file.file_name, "size_bytes": file.body.len()}))
+        .collect();
+    // The log names what a client attached.
+    let detail = files.iter().fold(subject.clone(), |detail, file| {
+        format!("{detail} + {}", file.file_name)
+    });
     let id = new_draft_id()?;
-    let saved = save_local_message(
+    let saved = save_local_message_with(
         context.database_path.to_string_lossy().into_owned(),
         LocalMessageInput {
             id: id.clone(),
@@ -1200,24 +1343,27 @@ allowed.",
             unread: false,
             flagged: false,
             draft: true,
-            has_attachment: false,
+            has_attachment: !files.is_empty(),
             sent_as: None,
             inline_images: Vec::new(),
         },
+        files,
     );
     if let Err(error) = saved {
         return Err(ToolError::new(error, &subject));
     }
+    context.uploads.remove(&upload_ids);
     note_change();
     Ok(ToolOutput {
         value: json!({
             "draft_id": id,
             "folder_id": drafts.id.as_str(),
             "from": sender.address(),
+            "attachments": attached,
             "note": "The draft waits in the drafts folder. The user reviews and sends it in \
         MAICENTA; it reaches the server with the next synchronization.",
         }),
-        detail: subject,
+        detail,
         count: None,
     })
 }
@@ -1309,8 +1455,8 @@ mod tests {
 
     use super::{Context, civil_date, handle_message, local_date_time};
     use crate::{
-        ai_access::{changes, load_log},
-        api::workspace::open_profile_store,
+        ai_access::{changes, load_log, uploads::Uploads},
+        api::workspace::{load_stored_outgoing_attachments, open_profile_store},
     };
 
     static NEXT_PROFILE: AtomicU64 = AtomicU64::new(0);
@@ -1346,6 +1492,7 @@ mod tests {
                     draft_ids: HashSet::new(),
                     fetch_content: false,
                     utc_offset_minutes: 60,
+                    uploads: Uploads::default(),
                 },
                 path,
             }
@@ -1638,7 +1785,12 @@ mod tests {
         let names = changeable.tool_names();
         assert_eq!(
             names[5..],
-            ["mark_messages", "move_messages", "create_draft"]
+            [
+                "mark_messages",
+                "move_messages",
+                "create_draft",
+                "prepare_attachment"
+            ]
         );
         let (_, accounts) = changeable.call("list_accounts", &json!({}));
         assert_eq!(
@@ -1790,6 +1942,98 @@ mod tests {
             &json!({"message_ids": [id], "folder_id": "personal.trash"}),
         );
         assert!(failed, "drafts stay in their folder");
+    }
+
+    #[test]
+    fn attaches_uploaded_and_small_files_to_a_draft() {
+        let profile = Profile::changeable();
+        let prepare = |name: &str| {
+            let (failed, prepared) =
+                profile.call("prepare_attachment", &json!({"file_name": name}));
+            assert!(!failed, "{prepared}");
+            prepared
+        };
+        let prepared = prepare("/Users/anna/Angebot.pdf");
+        assert_eq!(prepared["file_name"], "Angebot.pdf");
+        let upload_id = prepared["upload_id"].as_str().expect("id").to_owned();
+        assert_eq!(
+            prepared["upload_url"],
+            format!("http://127.0.0.1:47823/uploads/{upload_id}")
+        );
+        let arguments = json!({
+            "account_id": "personal",
+            "to": ["anna@example.org"],
+            "subject": "Unterlagen",
+            "text": "Anbei.",
+            "attachments": [
+                {"upload_id": upload_id},
+                {"file_name": "notiz.txt", "content_base64": "SGFs\nbG8="},
+            ],
+        });
+        let (failed, message) = profile.call("create_draft", &arguments);
+        assert!(
+            failed && message.to_string().contains("not uploaded yet"),
+            "{message}"
+        );
+
+        profile
+            .context
+            .uploads
+            .fill(&upload_id, b"%PDF-1.7".to_vec())
+            .expect("upload");
+        let (failed, result) = profile.call("create_draft", &arguments);
+        assert!(!failed, "{result}");
+        assert_eq!(
+            result["attachments"],
+            json!([
+                {"name": "Angebot.pdf", "size_bytes": 8},
+                {"name": "notiz.txt", "size_bytes": 5},
+            ])
+        );
+        let draft = profile.summary(result["draft_id"].as_str().expect("draft id"));
+        assert!(draft.has_attachments);
+        let store = open_profile_store(&profile.path).expect("profile");
+        let stored = store.list_attachments(&draft.id).expect("attachments");
+        let ids: Vec<String> = stored
+            .iter()
+            .map(|file| file.id.as_str().to_owned())
+            .collect();
+        let mut files =
+            load_stored_outgoing_attachments(&store, &profile.path, &ids).expect("files");
+        files.sort_by(|left, right| left.file_name.cmp(&right.file_name));
+        assert_eq!(files[0].content_type, "application/pdf");
+        assert_eq!(files[0].body, b"%PDF-1.7");
+        assert_eq!(files[1].body, b"Hallo");
+        let log = load_log(&store).expect("log");
+        assert_eq!(log[0].detail, "Unterlagen + Angebot.pdf + notiz.txt");
+
+        let (failed, _) = profile.call("create_draft", &arguments);
+        assert!(failed, "an upload is attached once");
+
+        let unused = prepare("Plan.pdf")["upload_id"].clone();
+        for files in [
+            json!("Plan.pdf"),
+            json!([{"path": "/etc/passwd"}]),
+            json!([{"upload_id": unused, "content_base64": "eA=="}]),
+            json!([{"content_base64": "eA=="}]),
+            json!([{"file_name": "a.txt", "content_base64": "kein Base64!"}]),
+            json!([{"file_name": "a.txt", "content_base64": ""}]),
+            Value::Array(vec![
+                json!({"file_name": "a", "content_base64": "eA=="});
+                11
+            ]),
+        ] {
+            let (failed, _) = profile.call(
+                "create_draft",
+                &json!({"account_id": "personal", "subject": "x", "text": "y", "attachments": files}),
+            );
+            assert!(failed, "{files}");
+        }
+        assert!(
+            Profile::new(true)
+                .call("prepare_attachment", &json!({"file_name": "a"}))
+                .0
+        );
     }
 
     #[test]

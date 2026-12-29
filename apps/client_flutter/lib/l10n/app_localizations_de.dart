@@ -4160,7 +4160,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get aiAccessRightDraftsTooltip =>
-      'Entwürfe anlegen. Abschicken kannst nur du.';
+      'Entwürfe anlegen, auch mit Anhängen. Abschicken kannst nur du.';
 
   @override
   String get aiAccessRightNeedsRead => 'Erst Lesen erlauben';
@@ -4180,6 +4180,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get aiAccessToolDraft => 'Entwurf angelegt';
+
+  @override
+  String get aiAccessToolAttachment => 'Anhang vorbereitet';
 
   @override
   String aiAccessMails(int count) {
