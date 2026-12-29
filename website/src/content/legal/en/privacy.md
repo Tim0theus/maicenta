@@ -40,7 +40,8 @@ The app processes your data exclusively on your device.
 - **Accounts:** the app connects directly to the providers you configure (for example Microsoft, Google or your IMAP/SMTP server). Sign-in with Microsoft uses OAuth 2.0; Google and other IMAP/SMTP providers use a password or app password. Credentials are never transmitted to us; access tokens and passwords are stored in your encrypted local profile.
 - **Storage:** mail cache, calendars, tasks, contacts and notes are stored in an encrypted profile on your device.
 - **Update check:** at most once a day the app fetches the list of releases from GitHub (see section 3). GitHub receives your IP address and a generic program user agent, but no profile or account data. When you install an update, the app downloads the package from GitHub as well. The check can be turned off under File → Options and pauses while you have switched to offline mode.
-- **Optional AI providers:** if you enable an external AI provider, content you explicitly send to it is processed by that provider under its own terms. Nothing is sent without your action.
+- **Error log:** errors the app runs into are written, with the version number and a technical trace, to the file `logs/errors.log` in the app's support directory on your device. The file is never transmitted; you decide whether to share it, for example in a bug report.
+- **AI access (MCP):** off by default. If you turn it on under Options → "KI-Zugriff", MAICENTA serves the accounts you choose through the Model Context Protocol, only on your own computer (`127.0.0.1`) and only to programs that know the token you generated. These programs, such as Claude, ChatGPT or Codex, can then read folders, mail, mail text and attachment names of the shared accounts and, where you allow it per account, flag and move mail and write drafts; they can never send or permanently delete anything. What an AI app does with what it reads, for example whether it transfers it to its provider's servers, is decided by that app under its provider's terms, not by us. MAICENTA logs every access locally, and "Zugriff sofort trennen" ends it. This also applies to Gmail and Google Workspace accounts you share.
 
 ## 5. Gmail and Google Workspace accounts
 
@@ -67,4 +68,4 @@ You have the right to access, rectification, erasure, restriction of processing,
 
 We update this policy when the website or the app changes. The current version is always published here.
 
-Last updated: 9 December 2026
+Last updated: 29 December 2026
