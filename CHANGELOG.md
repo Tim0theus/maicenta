@@ -7,6 +7,12 @@ section of the tagged version into the GitHub Release notes.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Server searches respect account boundaries.** An Exchange account is only
+  contacted when the selected folders contain its uncached mail. An empty
+  search scope no longer becomes a search of the whole profile.
+
 ## [0.1.0-beta.3] - 2026-12-29
 
 ### Added

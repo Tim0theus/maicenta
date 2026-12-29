@@ -1891,6 +1891,33 @@ impl MailSyncStore for SqliteMailStore {
         })
     }
 
+    fn has_header_only_provider_messages(
+        &self,
+        account_id: &AccountId,
+        mailbox_ids: &[String],
+    ) -> Result<bool, ApplicationError> {
+        let mailbox_ids = serde_json::to_string(mailbox_ids).map_err(invalid_data)?;
+        self.connection()?
+            .query_row(
+                "SELECT EXISTS (
+                    SELECT 1 FROM remote_messages r
+                    JOIN messages m ON m.id = r.message_id
+                    WHERE r.account_id = ?1
+                      AND r.body_requested = 0
+                      AND r.remote_id IS NOT NULL
+                      AND (json_array_length(?2) = 0
+                           OR m.mailbox_id IN (SELECT value FROM json_each(?2)))
+                      AND NOT EXISTS (
+                          SELECT 1 FROM pending_mail_mutations p
+                          WHERE p.message_id = r.message_id
+                      )
+                )",
+                params![account_id.as_str(), mailbox_ids],
+                |row| row.get(0),
+            )
+            .map_err(storage_error)
+    }
+
     fn header_only_provider_messages(
         &self,
         account_id: &AccountId,
@@ -9550,6 +9577,26 @@ mod tests {
         assert_eq!(found(&[], 1), (vec!["message-new".to_owned()], 2));
         assert_eq!(found(&[inbox], 10).1, 2);
         assert_eq!(found(&["elsewhere".to_owned()], 10), (Vec::new(), 0));
+        assert!(
+            store
+                .has_header_only_provider_messages(&account, &[])
+                .expect("all")
+        );
+        assert!(
+            store
+                .has_header_only_provider_messages(&account, &[mailbox().id.to_string()])
+                .expect("inbox")
+        );
+        assert!(
+            !store
+                .has_header_only_provider_messages(&account, &["elsewhere".to_owned()])
+                .expect("excluded")
+        );
+        assert!(
+            !store
+                .has_header_only_provider_messages(&AccountId::parse("other").unwrap(), &[])
+                .expect("other account")
+        );
         assert_eq!(
             store
                 .offline_body_backlog(&account, None, 10)

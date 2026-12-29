@@ -4066,11 +4066,13 @@ async fn search_graph_account(
     scope: &[String],
     stop: &AtomicBool,
 ) -> Result<(usize, usize), String> {
-    let header_only = open_profile_store(database_path)?
-        .offline_body_backlog(&account.id, None, 0)
-        .map_err(|error| error.to_string())?
-        .remaining;
-    if header_only == 0 {
+    // Graph searches the entire account. Check the selected folders before
+    // looking up credentials or sending the user's search terms, not just
+    // when filtering the returned IDs.
+    let has_scoped_headers = open_profile_store(database_path)?
+        .has_header_only_provider_messages(&account.id, scope)
+        .map_err(|error| error.to_string())?;
+    if !has_scoped_headers || stop.load(Ordering::SeqCst) {
         return Ok((0, 0));
     }
     let hits = with_account_credential(
@@ -8809,6 +8811,129 @@ aW5jb21pbmcgYnl0ZXM=
         assert!(report.warnings[0].starts_with("Archiv: "));
         cancel_server_search();
 
+        for suffix in ["", "-shm", "-wal"] {
+            let _ = fs::remove_file(format!("{}{suffix}", path.display()));
+        }
+        let _ = fs::remove_dir_all(path.with_extension("objects"));
+    }
+
+    #[test]
+    #[allow(clippy::too_many_lines)]
+    fn graph_search_does_not_read_credentials_outside_the_selected_folders() {
+        let path = temporary_database_path();
+        let database_path = path.to_string_lossy().into_owned();
+        open_workspace(database_path.clone()).expect("workspace");
+        let mut store = open_profile_store(&path).expect("storage");
+        let mut scopes = Vec::new();
+        for (id, name) in [("private-graph", "Private"), ("work-graph", "Work")] {
+            let account = mail_account_from_input(MailAccountInput {
+                id: id.into(),
+                provider: "microsoft_graph".into(),
+                display_name: name.into(),
+                email: format!("{id}@example.org"),
+                imap_host: "127.0.0.1".into(),
+                imap_port: 1,
+                imap_security: "tls".into(),
+                imap_username: format!("{id}@example.org"),
+                smtp_host: "127.0.0.1".into(),
+                smtp_port: 1,
+                smtp_security: "tls".into(),
+                smtp_username: format!("{id}@example.org"),
+                sender_name: None,
+                aliases: Vec::new(),
+            })
+            .expect("account");
+            // Deliberately no stored credentials: crossing the boundary
+            // yields a credential error before a real network call.
+            store.save_mail_account(&account).expect("save account");
+            let inbox = remote_mailbox_id(&account, "AAMkInbox=").expect("inbox id");
+            let archive = remote_mailbox_id(&account, "AAMkArchive=").expect("archive id");
+            store
+                .save_mailboxes(&[
+                    Mailbox {
+                        id: inbox.clone(),
+                        account_id: account.id.clone(),
+                        display_name: "Inbox".into(),
+                        remote_name: Some("AAMkInbox=".into()),
+                        role: MailboxRole::Inbox,
+                        unread_count: 0,
+                        total_count: 0,
+                    },
+                    Mailbox {
+                        id: archive.clone(),
+                        account_id: account.id.clone(),
+                        display_name: "Archive".into(),
+                        remote_name: Some("AAMkArchive=".into()),
+                        role: MailboxRole::Archive,
+                        unread_count: 0,
+                        total_count: 0,
+                    },
+                ])
+                .expect("mailboxes");
+            let header = CachedRemoteInput::from(GraphMessage {
+                folder_id: "AAMkInbox=".into(),
+                mailbox_role: MailboxRole::Inbox,
+                id: "AAMkMessage=".into(),
+                flags: Vec::new(),
+                renderable_message: b"From: sender@example.org\r\nSubject: Fixture\r\n\r\n"
+                    .to_vec(),
+                attachments: Vec::new(),
+                catalog_complete: true,
+                body_requested: false,
+                body_complete: false,
+            });
+            let message_id = remote_message_id(&account, &header).expect("message id");
+            cache_remote_message(
+                &database_path,
+                &account,
+                header,
+                message_id,
+                1_758_153_600_000,
+                &mut store,
+                &mut Vec::new(),
+            )
+            .expect("cache header");
+            scopes.push((inbox.to_string(), archive.to_string()));
+        }
+        drop(store);
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("runtime");
+        let search = |scope: &[String]| {
+            runtime
+                .block_on(search_server_messages_until(
+                    &database_path,
+                    &SearchQuery::parse("synthetic confidential", 60),
+                    scope,
+                    &AtomicBool::new(false),
+                ))
+                .expect("search")
+        };
+        let private = search(&[scopes[0].0.clone()]);
+        assert_eq!(
+            private.warnings.len(),
+            1,
+            "only the selected account's credential may be requested"
+        );
+        assert!(private.warnings[0].starts_with("Private: "));
+        let work = search(&[scopes[1].0.clone()]);
+        assert_eq!(work.warnings.len(), 1);
+        assert!(work.warnings[0].starts_with("Work: "));
+        assert_eq!(
+            search(&[scopes[0].1.clone()]),
+            ServerSearchReport::default(),
+            "an empty selected folder must not search other folders or accounts"
+        );
+        assert_eq!(
+            search(&["unknown-folder".to_owned()]),
+            ServerSearchReport::default()
+        );
+        assert_eq!(
+            search(&[]).warnings.len(),
+            2,
+            "unrestricted search still includes both accounts"
+        );
         for suffix in ["", "-shm", "-wal"] {
             let _ = fs::remove_file(format!("{}{suffix}", path.display()));
         }

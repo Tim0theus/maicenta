@@ -45,6 +45,14 @@ Set<String>? searchScopeMailboxIds(
   final selected = spaceFolders
       .where((folder) => folder.id == selectedFolder)
       .firstOrNull;
+  // A folder that was removed or is no longer visible cannot authorize
+  // searching another account. Only explicit virtual views combine accounts.
+  if (scope != SearchScope.allMailboxes &&
+      largestAccountId == null &&
+      selected == null &&
+      !selectedFolder.startsWith('virtual.')) {
+    return <String>{};
+  }
   final accountId = largestAccountId ?? selected?.accountId;
   final inboxes = selectedFolder == allInboxesId
       ? [

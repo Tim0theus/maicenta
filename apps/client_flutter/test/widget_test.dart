@@ -2103,6 +2103,67 @@ void main() {
       expect(find.text('Konversation (3)'), findsOneWidget);
     });
 
+    testWidgets('a space without mail folders never dispatches a search', (
+      tester,
+    ) async {
+      useLargeView(tester);
+      const emptySpace = WorkspaceSpace(
+        id: 'space.calendar',
+        name: 'Calendar',
+        color: 2,
+        accountIds: ['dav.home'],
+      );
+      final dataSource = spacesSource(
+        spaces: const [workSpace, emptySpace],
+        activeSpaceId: 'space.calendar',
+      );
+      await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('global-search')),
+        'synthetic private',
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 1));
+      expect(dataSource.searchCalls, 0);
+      expect(dataSource.serverSearchQueries, isEmpty);
+      expect(find.text('Keine Nachrichten gefunden'), findsOneWidget);
+    });
+
+    testWidgets(
+      'changing spaces cancels a delayed search instead of sending its words to the new accounts',
+      (tester) async {
+        useLargeView(tester);
+        final dataSource = spacesSource();
+        await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('global-search')),
+          'synthetic private',
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
+        expect(dataSource.serverSearchQueries, isEmpty);
+        await chooseSpace(tester, 'space-option-space.work');
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+        expect(dataSource.serverSearchQueries, isEmpty);
+        await tester.enterText(
+          find.byKey(const Key('global-search')),
+          'synthetic work',
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+        expect(dataSource.serverSearchQueries, ['synthetic work']);
+        expect(dataSource.serverSearchScopes, [
+          {'work.inbox'},
+        ]);
+      },
+    );
+
     testWidgets('opens the saved space and leaves a folder outside it', (
       tester,
     ) async {
@@ -7811,6 +7872,7 @@ class RecordingMailDataSource implements MailDataSource {
   ServerSearchOutcome serverSearchOutcome = ServerSearchOutcome.none;
   Completer<void>? serverSearchGate;
   final List<String> serverSearchQueries = [];
+  final List<Set<String>?> serverSearchScopes = [];
   int serverSearchCancels = 0;
   bool serverSearchDownloaded = false;
   int loadMessageContentCalls = 0;
@@ -8071,6 +8133,7 @@ class RecordingMailDataSource implements MailDataSource {
     Set<String>? mailboxIds,
   }) async {
     serverSearchQueries.add(query);
+    serverSearchScopes.add(mailboxIds == null ? null : Set.of(mailboxIds));
     await serverSearchGate?.future;
     if (serverSearchOutcome.downloaded > 0) serverSearchDownloaded = true;
     return serverSearchOutcome;

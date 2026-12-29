@@ -704,6 +704,18 @@ pub trait MailSyncStore: Send + Sync {
         limit: usize,
     ) -> Result<OfflineBacklog<RemoteMessageMetadata>, ApplicationError>;
 
+    /// Whether this account has header-only provider messages in the search
+    /// scope. An empty `mailbox_ids` means all mailboxes. Check this before
+    /// contacting the provider: a search outside this account must not send
+    /// its search terms to it.
+    /// # Errors
+    /// Returns a storage error when the metadata cannot be read.
+    fn has_header_only_provider_messages(
+        &self,
+        account_id: &AccountId,
+        mailbox_ids: &[String],
+    ) -> Result<bool, ApplicationError>;
+
     /// Like [`Self::header_only_messages`], for messages known by the
     /// provider's ID. A `mailbox_ids` that is not empty limits the messages
     /// to these mailboxes.

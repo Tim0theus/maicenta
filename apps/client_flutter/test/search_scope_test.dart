@@ -80,6 +80,21 @@ void main() {
     );
   });
 
+  test('a removed or excluded folder never broadens a restricted search', () {
+    for (final scope in [
+      SearchScope.currentFolder,
+      SearchScope.subfolders,
+      SearchScope.currentMailbox,
+    ]) {
+      expect(scoped(scope, 'removed.folder'), isEmpty);
+      expect(
+        scoped(scope, 'work.inbox', inSpace: (account) => account == 'home'),
+        isEmpty,
+      );
+    }
+    expect(scoped(SearchScope.allMailboxes, 'removed.folder'), isNull);
+  });
+
   test('every scope stays within the active space', () {
     bool onlyHome(String account) => account == 'home';
     expect(scoped(SearchScope.allMailboxes, 'home.inbox', inSpace: onlyHome), {
