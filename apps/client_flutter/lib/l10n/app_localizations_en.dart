@@ -1487,7 +1487,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String shellSyncCompletedWarnings(String warnings) {
-    return 'The available accounts were updated. Notes on the search catalog, content, or individual accounts:\n\n$warnings';
+    return 'Your accounts were synchronized. The following came up:\n\n$warnings';
   }
 
   @override

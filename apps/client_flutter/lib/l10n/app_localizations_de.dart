@@ -1470,7 +1470,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String shellSyncCompletedWarnings(String warnings) {
-    return 'Die verfügbaren Konten wurden aktualisiert. Hinweise zu Suchkatalog, Inhalten oder einzelnen Konten:\n\n$warnings';
+    return 'Deine Konten wurden abgeglichen. Dabei ist Folgendes aufgefallen:\n\n$warnings';
   }
 
   @override

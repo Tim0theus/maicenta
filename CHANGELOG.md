@@ -188,6 +188,12 @@ section of the tagged version into the GitHub Release notes.
 - **Forwarded messages keep their attachments.** A forward now starts with the
   original's attachments, downloading those that are only on the server; one
   that cannot be loaded is named in a notice.
+- **One mail no longer stops the synchronization of an account.** A mail
+  whose sender has an empty name ended every pass with "display name must
+  not be empty", so mail after it did not arrive.
+- **Clearer report after synchronizing.** Mail whose content is not loaded
+  completely, for example because of large images, is no longer listed; the
+  reading pane offers to load the rest.
 - **Profile export works in any folder on macOS.** Exporting failed with
   "Operation not permitted", because the sandboxed app may only write the file
   picked in the save dialog, not a temporary file next to it. The backup is
