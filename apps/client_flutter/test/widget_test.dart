@@ -2135,7 +2135,7 @@ void main() {
       'changing spaces cancels a delayed search instead of sending its words to the new accounts',
       (tester) async {
         useLargeView(tester);
-        final dataSource = spacesSource();
+        final dataSource = spacesSource(activeSpaceId: 'space.home');
         await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
         await tester.pumpAndSettle();
         await tester.enterText(
@@ -2143,12 +2143,18 @@ void main() {
           'synthetic private',
         );
         await tester.pump(const Duration(milliseconds: 400));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        expect(dataSource.searchCalls, 1);
         expect(dataSource.serverSearchQueries, isEmpty);
-        await chooseSpace(tester, 'space-option-space.work');
+        await tester.tap(find.byKey(const Key('space-switcher')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        await tester.tap(find.byKey(const Key('space-option-space.work')));
+        await tester.pump();
         await tester.pump(const Duration(seconds: 1));
         await tester.pumpAndSettle();
         expect(dataSource.serverSearchQueries, isEmpty);
+        expect(find.text('synthetic private'), findsNothing);
         await tester.enterText(
           find.byKey(const Key('global-search')),
           'synthetic work',
