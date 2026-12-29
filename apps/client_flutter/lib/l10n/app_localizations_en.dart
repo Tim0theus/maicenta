@@ -4221,7 +4221,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiAccessRightDraftsTooltip =>
-      'Write drafts. Only you can send them.';
+      'Write drafts, also with attachments. Only you can send them.';
 
   @override
   String get aiAccessRightNeedsRead => 'Allow reading first';
@@ -4241,6 +4241,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiAccessToolDraft => 'Draft written';
+
+  @override
+  String get aiAccessToolAttachment => 'Attachment prepared';
 
   @override
   String aiAccessMails(int count) {
