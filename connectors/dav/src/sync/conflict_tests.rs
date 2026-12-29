@@ -15,7 +15,7 @@ use maicenta_application::{DavStore, WorkspaceStore};
 use maicenta_domain::{AccountId, CollectionKind, DavAccount, DavCollection, SyncMetadata};
 use maicenta_storage::SqliteMailStore;
 
-use super::{LocalRecord, collection_id_for, record_from_resource, synchronize_account};
+use super::{LocalRecord, collection_id_for, now_ms, record_from_resource, synchronize_account};
 
 const EVENT: &str = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:item\r\nSUMMARY:Local edit\r\nDTSTART:20260803T070000Z\r\nDTEND:20260803T080000Z\r\nDESCRIPTION:Private synthetic notes\r\nRRULE:FREQ=WEEKLY;COUNT=4\r\nEXDATE:20260810T070000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
 const TASK: &str = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:item\r\nSUMMARY:Local edit\r\nDESCRIPTION:Synthetic task notes\r\nDUE:20260804T070000Z\r\nPRIORITY:1\r\nSTATUS:IN-PROCESS\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
@@ -569,5 +569,72 @@ async fn recovery_survives_discovery_failure_remote_removal_and_account_deletion
                 .iter()
                 .all(|r| !r.starts_with("DELETE "))
         );
+    }
+}
+
+const HOUR_MS: i64 = 3_600_000;
+
+/// Sets up an account whose only item starts, or reminds, `offset_ms` from
+/// now and synchronizes it for the first time.
+async fn first_download(kind: CollectionKind, offset_ms: i64) -> SqliteMailStore {
+    let time = |ms: i64| {
+        chrono::DateTime::from_timestamp_millis(ms)
+            .unwrap()
+            .format("%Y%m%dT%H%M%SZ")
+            .to_string()
+    };
+    let at = now_ms() + offset_ms;
+    let data = if kind == CollectionKind::TaskList {
+        format!(
+            "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:item\r\nSUMMARY:Task\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER;VALUE=DATE-TIME:{}\r\nEND:VALARM\r\nEND:VTODO\r\nEND:VCALENDAR\r\n",
+            time(at)
+        )
+    } else {
+        format!(
+            "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:item\r\nSUMMARY:Event\r\nDTSTART:{}\r\nDTEND:{}\r\nRRULE:FREQ=WEEKLY\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT15M\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+            time(at),
+            time(at + HOUR_MS)
+        )
+    };
+    let server = MockDav::new(kind, &data, 2);
+    let mut store = SqliteMailStore::open_in_memory().unwrap();
+    let account = DavAccount {
+        id: AccountId::parse("synthetic").unwrap(),
+        display_name: "Synthetic account".into(),
+        server_url: server.url.clone(),
+        username: "synthetic".into(),
+        last_sync_at_ms: None,
+    };
+    store.save_dav_account(&account).unwrap();
+    synchronize_account(&mut store, &account, "synthetic-password")
+        .await
+        .unwrap();
+    store
+}
+
+#[tokio::test]
+async fn first_download_closes_only_past_event_reminders() {
+    let store = first_download(CollectionKind::Calendar, -6 * 24 * HOUR_MS).await;
+    let event = store.list_calendar_events().unwrap().pop().unwrap();
+    assert_eq!(event.reminder_minutes_before, Some(15));
+    assert!(event.reminder_dismissed_for(event.starts_at_ms));
+    assert!(
+        !event.reminder_dismissed_for(event.starts_at_ms + 7 * 24 * HOUR_MS),
+        "the next occurrence of the series is ahead and must remind"
+    );
+
+    // Starts in five minutes: the reminder is already due, the event is not over.
+    let store = first_download(CollectionKind::Calendar, HOUR_MS / 12).await;
+    let event = store.list_calendar_events().unwrap().pop().unwrap();
+    assert!(!event.reminder_dismissed_for(event.starts_at_ms));
+}
+
+#[tokio::test]
+async fn first_download_closes_only_past_task_reminders() {
+    for (offset_ms, dismissed) in [(-6 * 24 * HOUR_MS, true), (HOUR_MS, false)] {
+        let store = first_download(CollectionKind::TaskList, offset_ms).await;
+        let task = store.list_tasks().unwrap().pop().unwrap();
+        assert!(task.reminder_at_ms.is_some());
+        assert_eq!(task.reminder_dismissed, dismissed);
     }
 }
