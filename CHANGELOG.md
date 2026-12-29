@@ -25,8 +25,10 @@ section of the tagged version into the GitHub Release notes.
   accounts and folders, list and search mail and read a mail's text and
   attachment names. Per shared account the user may also let them mark mail
   read, unread or flagged, move it between the account's folders and write
-  drafts; only the tools for allowed changes are offered, and nothing is
-  ever sent or deleted for good. Their changes show in the window at once
+  drafts, with files attached; only the tools for allowed changes are offered, and nothing is
+  ever sent or deleted for good. For an attachment the client gets a
+  one-time address on this computer to upload the file to, up to 18 MiB per
+  draft; MAICENTA opens no file paths itself. Their changes show in the window at once
   and reach the server with the next synchronization. On request, mail text
   MAICENTA does not hold yet is fetched from the server while the app is
   online. The dialog gives the setup for the ChatGPT desktop app and Codex,
@@ -87,6 +89,9 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- **Windows: "MSVCP140.dll was not found".** On computers without the
+  Microsoft Visual C++ runtime, MAICENTA did not start after installing. The
+  installer and the portable ZIP now bring the needed files along.
 - **Formatting in replies, forwards and drafts.** The quoted message keeps
   its fonts, colors, links, lists, line spacing and the images it carries,
   such as the logo of a signature, instead of turning into plain text, and
@@ -96,6 +101,10 @@ section of the tagged version into the GitHub Release notes.
 - **Colors and numbered lists in sent mail.** Colors picked in the composer
   reach the recipient as chosen, and numbered lists count on instead of
   starting every line at 1.
+- **No old reminders after setting up an account.** Appointments and tasks
+  downloaded for the first time no longer announce reminders of the past
+  days. Only appointments that have not started yet and task reminders still
+  ahead come up.
 - **Delete key only deletes from the message list.** On macOS, ⌫ moved the
   selected mail into the trash even after a click into its text, for
   example when one meant to correct a draft. ⌫ and Delete now act only

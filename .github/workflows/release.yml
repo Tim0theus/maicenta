@@ -153,6 +153,27 @@ jobs:
           esac
           ls -l "${library}"
 
+      # Build machines have the Visual C++ runtime installed, users often do
+      # not: without these files Windows refuses to start the app.
+      - name: Check that the Visual C++ runtime is bundled
+        if: matrix.target == 'windows'
+        working-directory: apps/client_flutter/build/windows/x64/runner/Release
+        run: |
+          set -euo pipefail
+          needed="$(grep -aohiE '(msvcp|vcruntime|concrt|vcomp)[0-9]+[0-9a-z_]*\.dll' ./*.exe ./*.dll |
+            tr '[:upper:]' '[:lower:]' | sort -u)"
+          grep -qx 'msvcp140.dll' <<< "${needed}"
+          missing=0
+          for library in ${needed}; do
+            if [[ -n "$(find . -maxdepth 1 -iname "${library}")" ]]; then
+              echo "bundled: ${library}"
+            else
+              echo "missing: ${library}" >&2
+              missing=1
+            fi
+          done
+          exit "${missing}"
+
       # Flutter only reports that the build hook failed; its output, with the
       # Cargo and OpenSSL errors, stays in the hook runner's directory.
       - name: Show the Rust build hook output

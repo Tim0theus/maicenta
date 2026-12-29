@@ -33,7 +33,7 @@ use crate::{
     ical::local_midnight_ms,
     sync::{
         CollectionReport, LocalRecord, SyncReport, collection_id_for, conflict_warnings,
-        item_id_for, local_records,
+        item_id_for, local_records, now_ms,
     },
 };
 
@@ -522,7 +522,10 @@ async fn synchronize_collection<S: WorkspaceStore + DavStore>(
             .iter()
             .find(|record| record.sync().remote_href.as_deref() == Some(href));
         match record_from_entry(collection, href, entry, existing) {
-            Ok(record) => {
+            Ok(mut record) => {
+                if existing.is_none() {
+                    record.close_past_reminders(now_ms());
+                }
                 record.save(store)?;
                 report.downloaded += 1;
             }

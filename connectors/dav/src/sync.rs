@@ -254,6 +254,30 @@ impl LocalRecord {
         }
     }
 
+    /// Marks reminders that lie in the past as closed.
+    ///
+    /// Meant for records downloaded for the first time: the server does not
+    /// say which reminders the user already closed elsewhere, and setting up
+    /// an account would otherwise announce every appointment of the last
+    /// days. Appointments that have not started yet keep reminding, as do task
+    /// reminders that are not due yet.
+    pub(crate) fn close_past_reminders(&mut self, now_ms: i64) {
+        match self {
+            Self::Event(event) => {
+                if event.starts_at_ms <= now_ms {
+                    event.reminder_dismissed_through_ms =
+                        event.reminder_dismissed_through_ms.max(Some(now_ms));
+                }
+            }
+            Self::Task(task) => {
+                if task.reminder_at_ms.is_some_and(|at| at <= now_ms) {
+                    task.reminder_dismissed = true;
+                }
+            }
+            Self::Contact(_) => {}
+        }
+    }
+
     #[cfg(test)]
     fn title(&self) -> &str {
         match self {
@@ -495,7 +519,10 @@ async fn synchronize_collection<S: WorkspaceStore + DavStore>(
                 &resource.data,
                 existing,
             ) {
-                Ok(record) => {
+                Ok(mut record) => {
+                    if existing.is_none() {
+                        record.close_past_reminders(now_ms());
+                    }
                     record.save(store)?;
                     report.downloaded += 1;
                 }

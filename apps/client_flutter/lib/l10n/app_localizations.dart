@@ -6857,7 +6857,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiAccessRightDraftsTooltip.
   ///
   /// In de, this message translates to:
-  /// **'Entwürfe anlegen. Abschicken kannst nur du.'**
+  /// **'Entwürfe anlegen, auch mit Anhängen. Abschicken kannst nur du.'**
   String get aiAccessRightDraftsTooltip;
 
   /// No description provided for @aiAccessRightNeedsRead.
@@ -6895,6 +6895,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Entwurf angelegt'**
   String get aiAccessToolDraft;
+
+  /// No description provided for @aiAccessToolAttachment.
+  ///
+  /// In de, this message translates to:
+  /// **'Anhang vorbereitet'**
+  String get aiAccessToolAttachment;
 
   /// No description provided for @aiAccessMails.
   ///

@@ -9,6 +9,7 @@ rust-version.workspace = true
 crate-type = ["cdylib", "staticlib"]
 
 [dependencies]
+base64 = "0.22.1"
 flutter_rust_bridge = "=2.13.0"
 getrandom = "0.4.3"
 maicenta-application = { path = "../application" }

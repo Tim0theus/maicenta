@@ -6,13 +6,14 @@
 //! the app has open, so no second process opens the encrypted database.
 //! Clients read the accounts the user shared; per account the user may also
 //! let them change the read state and flag of mail, move mail and write
-//! drafts. Changes go the way the user's own changes go: they are stored in
+//! drafts, with files they upload. Changes go the way the user's own changes go: they are stored in
 //! the profile and reach the server with the app's next synchronization.
 //! Nothing is ever sent. Mail text MAICENTA does not hold is fetched from
 //! the server only when the user allowed it and the app is online.
 
 mod http;
 mod tools;
+mod uploads;
 
 use std::{
     collections::HashSet,
@@ -172,6 +173,8 @@ pub(crate) struct Context {
     /// Minutes the user's clock is ahead of UTC, for dates in searches and
     /// in what the tools return.
     pub(crate) utc_offset_minutes: i32,
+    /// Files waiting for the draft they are attached to.
+    pub(crate) uploads: uploads::Uploads,
 }
 
 impl Context {
@@ -187,6 +190,7 @@ impl Context {
             draft_ids: set(&settings.draft_ids),
             fetch_content: settings.fetch_content,
             utc_offset_minutes,
+            uploads: uploads::Uploads::default(),
         }
     }
 }
