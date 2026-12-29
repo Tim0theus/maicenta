@@ -2412,7 +2412,7 @@ abstract class AppLocalizations {
   /// No description provided for @shellSyncCompletedWarnings.
   ///
   /// In de, this message translates to:
-  /// **'Die verfügbaren Konten wurden aktualisiert. Hinweise zu Suchkatalog, Inhalten oder einzelnen Konten:\n\n{warnings}'**
+  /// **'Deine Konten wurden abgeglichen. Dabei ist Folgendes aufgefallen:\n\n{warnings}'**
   String shellSyncCompletedWarnings(String warnings);
 
   /// No description provided for @shellSyncFailedTitle.

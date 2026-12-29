@@ -987,7 +987,7 @@
     }
   },
   "shellSyncCompletedTitle": "Synchronisierung abgeschlossen",
-  "shellSyncCompletedWarnings": "Die verfügbaren Konten wurden aktualisiert. Hinweise zu Suchkatalog, Inhalten oder einzelnen Konten:\n\n{warnings}",
+  "shellSyncCompletedWarnings": "Deine Konten wurden abgeglichen. Dabei ist Folgendes aufgefallen:\n\n{warnings}",
   "@shellSyncCompletedWarnings": {
     "placeholders": {
       "warnings": {

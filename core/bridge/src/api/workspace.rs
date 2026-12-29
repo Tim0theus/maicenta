@@ -5936,7 +5936,12 @@ fn cache_remote_message(
     let from_address = rendered
         .from_address
         .unwrap_or_else(|| "unknown@maicenta.invalid".into());
-    let sender = rendered.from_display_name;
+    // Some senders write an empty name, such as `"" <news@example.org>`. It
+    // counts as no name: an error here would end the account's whole pass, and
+    // the same message would stop every later one as well.
+    let sender = rendered
+        .from_display_name
+        .filter(|name| !name.trim().is_empty());
     let mut plain_text = remote_body_requested
         .then(|| rendered.plain_text.clone())
         .flatten();
@@ -5961,7 +5966,10 @@ fn cache_remote_message(
         account_id: account.id.clone(),
         mailbox_id: remote_mailbox_id(account, &remote.remote_mailbox)?,
         from,
-        subject: rendered.subject.unwrap_or_else(|| "(No subject)".into()),
+        subject: rendered
+            .subject
+            .filter(|subject| !subject.trim().is_empty())
+            .unwrap_or_else(|| localized("(Kein Betreff)", "(No subject)").into()),
         preview,
         received_at_ms: rendered.date_ms.unwrap_or(now),
         flags: remote.flags,
@@ -5988,18 +5996,8 @@ fn cache_remote_message(
         cc: rendered.cc_recipients,
         bcc: rendered.bcc_recipients,
     };
-    if remote_body_requested && !remote_body_complete {
-        warnings.push(localized(
-            format!(
-                "Nachricht „{}“: Der darstellbare Inhalt konnte nicht vollständig selektiv geladen werden",
-                summary.subject
-            ),
-            format!(
-                "Message “{}”: the displayable content could not be loaded completely",
-                summary.subject
-            ),
-        ));
-    }
+    // Incomplete content is recorded in `metadata`, and the reading pane offers
+    // to load the rest, so it is no news for the synchronization report.
     if rendered.attachment_count > 0 && !rendered.attachments_complete {
         warnings.push(localized(
             format!(
@@ -7953,6 +7951,85 @@ In-Reply-To: <question@example.org>\r\n\r\nAntwort\r\n"
         assert_eq!(conversation.len(), 1);
         assert_eq!(conversation[0].subject, "Re: Frage");
 
+        for suffix in ["", "-shm", "-wal"] {
+            let _ = fs::remove_file(format!("{}{suffix}", path.display()));
+        }
+    }
+
+    #[test]
+    fn blank_sender_names_and_partial_content_do_not_disturb_a_sync() {
+        let path = temporary_database_path();
+        let database_path = path.to_string_lossy().into_owned();
+        open_workspace(database_path.clone()).expect("seed workspace");
+        let account = mail_account_from_input(MailAccountInput {
+            id: "blank-sender".into(),
+            provider: "imap".into(),
+            display_name: "Blank Sender".into(),
+            email: "user@example.org".into(),
+            imap_host: "imap.example.org".into(),
+            imap_port: 993,
+            imap_security: "tls".into(),
+            imap_username: "user@example.org".into(),
+            smtp_host: "smtp.example.org".into(),
+            smtp_port: 587,
+            smtp_security: "starttls".into(),
+            smtp_username: "user@example.org".into(),
+            sender_name: None,
+            aliases: Vec::new(),
+        })
+        .expect("account");
+        let mut store = open_profile_store(&path).expect("storage");
+        store.save_mail_account(&account).expect("save account");
+        store
+            .save_mailboxes(&[Mailbox {
+                id: remote_mailbox_id(&account, "INBOX").expect("mailbox id"),
+                account_id: account.id.clone(),
+                display_name: "Inbox".into(),
+                remote_name: Some("INBOX".into()),
+                role: MailboxRole::Inbox,
+                unread_count: 0,
+                total_count: 0,
+            }])
+            .expect("save mailbox");
+        let mut warnings = Vec::new();
+        for (uid, from) in [
+            (1, "\"\" <news@example.org>"),
+            (2, "\"  \" <news@example.org>"),
+            (3, "=?utf-8?Q?_?= <news@example.org>"),
+        ] {
+            let remote = CachedRemoteInput::from(RemoteMessage {
+                remote_mailbox: "INBOX".into(),
+                mailbox_role: MailboxRole::Inbox,
+                uid_validity: 7,
+                uid,
+                flags: Vec::new(),
+                renderable_message: format!("From: {from}\r\nTo: user@example.org\r\n\r\nText\r\n")
+                    .into_bytes(),
+                attachments: Vec::new(),
+                catalog_complete: true,
+                body_requested: true,
+                body_complete: false,
+                size_bytes: Some(100),
+            });
+            let id = remote_message_id(&account, &remote).expect("message id");
+            cache_remote_message(
+                &database_path,
+                &account,
+                remote,
+                id.clone(),
+                1_785_830_400_000,
+                &mut store,
+                &mut warnings,
+            )
+            .unwrap_or_else(|error| panic!("{from}: {error}"));
+            let summary = store.message_summary(&id).expect("summary");
+            assert_eq!(summary.from.address(), "news@example.org");
+            assert_eq!(summary.from.display_name(), None);
+            assert_eq!(summary.subject, "(Kein Betreff)");
+            assert!(!super::content_complete(&store, &id).expect("metadata"));
+        }
+        assert_eq!(warnings, Vec::<String>::new());
+        drop(store);
         for suffix in ["", "-shm", "-wal"] {
             let _ = fs::remove_file(format!("{}{suffix}", path.display()));
         }

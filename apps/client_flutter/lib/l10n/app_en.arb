@@ -565,7 +565,7 @@
   "shellDavSummary": "Calendars and contacts: {uploaded} sent, {downloaded} received, {removed} removed.",
   "shellCatalogSummary": "{catalogued, plural, one{1 message is cataloged locally ({delta} delta, {full} full reconciliation, {qresync} QRESYNC).} other{{catalogued} messages are cataloged locally ({delta} delta, {full} full reconciliation, {qresync} QRESYNC).}}",
   "shellSyncCompletedTitle": "Sync complete",
-  "shellSyncCompletedWarnings": "The available accounts were updated. Notes on the search catalog, content, or individual accounts:\n\n{warnings}",
+  "shellSyncCompletedWarnings": "Your accounts were synchronized. The following came up:\n\n{warnings}",
   "shellSyncFailedTitle": "Sync failed",
   "shellSyncFailedMessage": "Local data remains available.\n\n{error}",
   "shellOfflineEnabled": "Offline mode turned on.",
