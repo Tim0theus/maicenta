@@ -185,6 +185,11 @@ section of the tagged version into the GitHub Release notes.
   host's servers, such as `imap.strato.de`, from the domain's MX record
   instead of guessing `imap.<domain>`. Other hosts are looked up in the
   Thunderbird provider database under the domain of their MX server.
+- **Search finds the text of older Exchange mail.** For Microsoft 365
+  accounts, only the newest mail had its text stored and the server was not
+  searched, so an older mail was found by its subject and people only. The
+  search now asks the server there as well, and the period for keeping mail
+  offline applies to these accounts too.
 - **Forwarded messages keep their attachments.** A forward now starts with the
   original's attachments, downloading those that are only on the server; one
   that cannot be loaded is named in a notice.

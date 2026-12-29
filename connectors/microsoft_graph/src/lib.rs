@@ -23,15 +23,17 @@
 use std::{
     collections::{HashMap, HashSet},
     fmt::Write as _,
+    sync::atomic::{AtomicBool, Ordering},
     time::Duration,
 };
 
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
+use futures::{StreamExt as _, stream};
 use maicenta_domain::{MailAccount, MailboxRole, MessageFlag, ReplyMarks};
 pub use maicenta_mail_connector::ConnectorError;
 use maicenta_mail_connector::{
     AppliedMutation, FailedMutation, MovedMessage, MutationReport, OutgoingMessage,
-    RemoteFlagUpdate, RemoteThreadingHeader, render_outgoing_message,
+    RemoteFlagUpdate, RemoteSearchCriteria, RemoteThreadingHeader, render_outgoing_message,
 };
 use serde_json::{Value, json};
 
@@ -468,6 +470,198 @@ pub async fn download_message_content(
     })
     .await
     .map_err(|_| ConnectorError::Connection("message download timed out".into()))?
+}
+
+/// Results one search asks for at most; Graph returns no more than 1,000.
+const MAX_SEARCH_RESULTS: usize = 1_000;
+const SEARCH_PAGE_SIZE: usize = 250;
+/// Requests a mailbox may have open at the same time; Graph turns away more
+/// than four.
+const PARALLEL_BODY_DOWNLOADS: usize = 4;
+
+/// Searches the whole mailbox for messages matching `criteria`, until `stop`
+/// is set or `time_budget` is used up, and returns their IDs.
+///
+/// Dates, recipients and whole sender addresses are left to the caller, who
+/// has them for every message; the hits may therefore include more than
+/// asked for.
+///
+/// # Errors
+///
+/// Returns a categorized authentication, connection, or protocol error when
+/// the first results cannot be read.
+pub async fn search_messages(
+    access_token: &str,
+    criteria: &RemoteSearchCriteria,
+    stop: &AtomicBool,
+    time_budget: Duration,
+) -> Result<Vec<String>, ConnectorError> {
+    let Some(query) = search_query(criteria, true) else {
+        return Ok(Vec::new());
+    };
+    let client = GraphClient::new(access_token)?;
+    let deadline = tokio::time::Instant::now() + time_budget;
+    match search_pages(&client, &query, stop, deadline).await {
+        // Microsoft documents word beginnings (`vollm*`) for Exchange
+        // searches, but not for this interface; whole words always work.
+        Ok(ids) if !ids.is_empty() => Ok(ids),
+        Ok(_) | Err(ConnectorError::Protocol(_)) => {
+            let whole_words = search_query(criteria, false).unwrap_or(query);
+            search_pages(&client, &whole_words, stop, deadline).await
+        }
+        Err(error) => Err(error),
+    }
+}
+
+async fn search_pages(
+    client: &GraphClient,
+    query: &str,
+    stop: &AtomicBool,
+    deadline: tokio::time::Instant,
+) -> Result<Vec<String>, ConnectorError> {
+    let mut ids = Vec::new();
+    let mut url = Some(format!(
+        "{GRAPH_BASE}/me/messages?$search=\"{query}\"&$select=id&$top={SEARCH_PAGE_SIZE}"
+    ));
+    while let Some(next) = url.take() {
+        if stop.load(Ordering::SeqCst) || ids.len() >= MAX_SEARCH_RESULTS {
+            break;
+        }
+        let page = match tokio::time::timeout_at(deadline, client.get_json(&next)).await {
+            Ok(Ok(page)) => page,
+            // What was found so far is worth more than an error.
+            Ok(Err(_)) | Err(_) if !ids.is_empty() => break,
+            Ok(Err(error)) => return Err(error),
+            Err(_) => {
+                return Err(ConnectorError::Connection("server search timed out".into()));
+            }
+        };
+        ids.extend(
+            page.get("value")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|item| item.get("id").and_then(Value::as_str))
+                .filter(|id| validate_graph_id(id, "message").is_ok())
+                .map(str::to_owned),
+        );
+        url = page
+            .get("@odata.nextLink")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+    }
+    Ok(ids)
+}
+
+/// The value of Graph's `$search` for `criteria`: every word must match,
+/// with `prefixes` also as the beginning of a longer word. Words hold only
+/// letters and digits, in lower case, so none is taken for an operator.
+/// `None` when nothing is left to search for.
+fn search_query(criteria: &RemoteSearchCriteria, prefixes: bool) -> Option<String> {
+    let words = |value: &str| {
+        value
+            .split(|character: char| !character.is_alphanumeric())
+            .filter(|word| !word.is_empty())
+            .map(str::to_lowercase)
+            .collect::<Vec<_>>()
+    };
+    let star = if prefixes { "*" } else { "" };
+    let mut terms = Vec::new();
+    for (property, values) in [
+        ("", &criteria.words),
+        ("subject:", &criteria.subject),
+        ("body:", &criteria.body),
+    ] {
+        for value in values {
+            for word in words(value) {
+                terms.push(format!("{property}{word}{star}"));
+            }
+        }
+    }
+    for value in &criteria.from {
+        // Addresses are not split into words the same way everywhere.
+        if !value.contains('@') {
+            for word in words(value) {
+                terms.push(format!("from:{word}{star}"));
+            }
+        }
+    }
+    (!terms.is_empty()).then(|| terms.join(" AND "))
+}
+
+/// The texts [`download_message_bodies`] fetched.
+#[derive(Debug, Default)]
+pub struct GraphBodyDownload {
+    pub messages: Vec<GraphMessage>,
+    /// IDs of messages that no longer exist or cannot be read.
+    pub missing: Vec<String>,
+}
+
+/// Downloads the displayable content of the given messages, a pair of folder
+/// and message ID each, roughly in the given order until `stop` is set or
+/// `time_budget` is used up.
+///
+/// # Errors
+///
+/// Returns a categorized error when a download fails before any succeeded;
+/// later failures end the download with what is there.
+pub async fn download_message_bodies(
+    access_token: &str,
+    wanted: &[(String, String)],
+    stop: &AtomicBool,
+    time_budget: Duration,
+) -> Result<GraphBodyDownload, ConnectorError> {
+    let client = &GraphClient::new(access_token)?;
+    let deadline = tokio::time::Instant::now() + time_budget;
+    let mut report = GraphBodyDownload::default();
+    let mut downloads = stream::iter(wanted.to_vec())
+        .take_while(|_| {
+            std::future::ready(
+                !stop.load(Ordering::SeqCst) && tokio::time::Instant::now() < deadline,
+            )
+        })
+        .map(|(folder_id, id)| async move {
+            let message =
+                tokio::time::timeout(OPERATION_TIMEOUT, download_body(client, &folder_id, &id))
+                    .await
+                    .unwrap_or_else(|_| {
+                        Err(ConnectorError::Connection(
+                            "message download timed out".into(),
+                        ))
+                    });
+            (id, message)
+        })
+        .buffer_unordered(PARALLEL_BODY_DOWNLOADS);
+    while let Some((id, message)) = downloads.next().await {
+        match message {
+            Ok(message) => report.messages.push(message),
+            // One unreadable message must not hold up the others for good.
+            Err(ConnectorError::RemoteMessageMissing(_) | ConnectorError::Protocol(_)) => {
+                report.missing.push(id);
+            }
+            Err(error) if report.messages.is_empty() => return Err(error),
+            Err(_) => break,
+        }
+    }
+    Ok(report)
+}
+
+async fn download_body(
+    client: &GraphClient,
+    folder_id: &str,
+    message_id: &str,
+) -> Result<GraphMessage, ConnectorError> {
+    validate_graph_id(message_id, "message")?;
+    let item = client
+        .get_json_with_prefer(
+            &format!(
+                "{GRAPH_BASE}/me/messages/{}?$select={MESSAGE_BODY_SELECT}&$expand=singleValueExtendedProperties($filter=id eq '{LAST_VERB_PROPERTY}')",
+                escape_path(message_id)
+            ),
+            "outlook.body-content-type=\"html\"",
+        )
+        .await?;
+    build_body_message(client, &item, folder_id, MailboxRole::Custom).await
 }
 
 /// Downloads the raw bytes of one non-inline attachment.
@@ -1945,10 +2139,47 @@ mod tests {
 
     use super::{
         batch_failure, build_renderable_mime, encode_header_text, escape_path, message_flags,
-        message_size, purge_confirmed_messages, rfc2822_from_iso8601, threading_header_lines,
-        validate_graph_id, validate_graph_url,
+        message_size, purge_confirmed_messages, rfc2822_from_iso8601, search_query,
+        threading_header_lines, validate_graph_id, validate_graph_url,
     };
     use maicenta_domain::MessageFlag;
+    use maicenta_mail_connector::RemoteSearchCriteria;
+
+    #[test]
+    fn builds_a_search_that_every_word_has_to_match() {
+        let words = |values: &[&str]| values.iter().map(ToString::to_string).collect();
+        let criteria = RemoteSearchCriteria {
+            words: words(&["immobilien", "Vollmacht"]),
+            ..RemoteSearchCriteria::default()
+        };
+        assert_eq!(
+            search_query(&criteria, true).as_deref(),
+            Some("immobilien* AND vollmacht*")
+        );
+        assert_eq!(
+            search_query(&criteria, false).as_deref(),
+            Some("immobilien AND vollmacht")
+        );
+
+        let criteria = RemoteSearchCriteria {
+            words: words(&["OR"]),
+            from: words(&["Anna Schmidt", "bert@example.org"]),
+            to: words(&["carla"]),
+            subject: words(&["a\" OR \"b&$filter=x"]),
+            body: words(&["Müller-Straße"]),
+            since_ms: Some(0),
+            before_ms: None,
+        };
+        assert_eq!(
+            search_query(&criteria, false).as_deref(),
+            Some(
+                "or AND subject:a AND subject:or AND subject:b AND subject:filter AND \
+                 subject:x AND body:müller AND body:straße AND from:anna AND from:schmidt"
+            ),
+            "quotes, operators and URL characters cannot leave the search"
+        );
+        assert_eq!(search_query(&RemoteSearchCriteria::default(), true), None);
+    }
 
     #[tokio::test]
     async fn graph_purge_retries_only_confirmed_ids_in_the_original_folder() {

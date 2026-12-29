@@ -2518,7 +2518,6 @@
   "offlinePeriodAllTooltip": "Jede Mail des Kontos, egal wie alt",
   "offlineAttachments": "Anhänge ebenfalls herunterladen",
   "offlineAttachmentsHint": "Braucht deutlich mehr Speicherplatz. Ohne diese Option werden Anhänge erst beim Öffnen geladen.",
-  "offlineMicrosoftHint": "Bei Microsoft-Konten liegt der Text jeder Mail ohnehin auf diesem Gerät; der Zeitraum gilt hier für die Anhänge.",
   "offlineKeepsDownloads": "Was schon heruntergeladen ist, bleibt gespeichert, auch wenn du den Zeitraum verkürzt.",
   "statusOfflineDownloadRemaining": "Offline-Download · noch {count} Elemente",
   "@statusOfflineDownloadRemaining": {

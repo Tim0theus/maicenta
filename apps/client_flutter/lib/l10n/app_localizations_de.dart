@@ -3983,10 +3983,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Braucht deutlich mehr Speicherplatz. Ohne diese Option werden Anhänge erst beim Öffnen geladen.';
 
   @override
-  String get offlineMicrosoftHint =>
-      'Bei Microsoft-Konten liegt der Text jeder Mail ohnehin auf diesem Gerät; der Zeitraum gilt hier für die Anhänge.';
-
-  @override
   String get offlineKeepsDownloads =>
       'Was schon heruntergeladen ist, bleibt gespeichert, auch wenn du den Zeitraum verkürzt.';
 

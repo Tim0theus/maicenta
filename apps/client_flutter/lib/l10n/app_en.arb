@@ -1977,7 +1977,6 @@
   "offlinePeriodAllTooltip": "Every mail of the account, however old",
   "offlineAttachments": "Download attachments too",
   "offlineAttachmentsHint": "Takes considerably more storage. Without it, attachments are downloaded when you open them.",
-  "offlineMicrosoftHint": "Microsoft accounts keep the text of every mail on this device anyway; here the period applies to attachments.",
   "offlineKeepsDownloads": "What is already downloaded stays stored, even if you shorten the period.",
   "statusOfflineDownloadRemaining": "{count, plural, one{Offline download · 1 item left} other{Offline download · {count} items left}}",
   "searchServerRunning": "Searching older mail on the server…",

@@ -92,10 +92,6 @@ class _OfflineMailDialogState extends State<OfflineMailDialog> {
               title: Text(l10n.offlineAttachments),
               subtitle: Text(l10n.offlineAttachmentsHint, style: hintStyle),
             ),
-            if (widget.account.provider == 'microsoft_graph') ...[
-              const SizedBox(height: 4),
-              Text(l10n.offlineMicrosoftHint, style: hintStyle),
-            ],
             const SizedBox(height: 8),
             Text(l10n.offlineKeepsDownloads, style: hintStyle),
           ],

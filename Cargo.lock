@@ -1638,6 +1638,7 @@ name = "maicenta-graph-connector"
 version = "0.1.0-beta.2"
 dependencies = [
  "base64 0.22.1",
+ "futures",
  "maicenta-domain",
  "maicenta-mail-connector",
  "maicenta-rendering",
@@ -1678,6 +1679,7 @@ dependencies = [
  "maicenta-application",
  "maicenta-domain",
  "rusqlite",
+ "serde_json",
 ]
 
 [[package]]
