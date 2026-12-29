@@ -4,7 +4,7 @@ export const de: Translations = {
   meta: {
     siteTitle: 'MAICENTA',
     defaultDescription:
-      'MAICENTA ist ein freier, local-first Open-Source-Desktop-Workspace für E-Mail, Kalender, Aufgaben, Kontakte, Notizen und optionale KI-Assistenten.',
+      'MAICENTA ist ein freier, local-first Open-Source-Desktop-Workspace für E-Mail, Kalender, Aufgaben und Kontakte, mit optionalem, kontrolliertem Zugriff für KI-Apps.',
   },
   nav: {
     home: 'Start',
@@ -42,7 +42,7 @@ export const de: Translations = {
     badge: 'Öffentliche Beta · Windows, macOS, Linux',
     headline: 'Der offene Workspace für deinen digitalen Tag.',
     subline:
-      'MAICENTA bringt E-Mail, Kalender, Aufgaben und Kontakte in einer Desktop-App zusammen, Notizen und optionale KI-Assistenten folgen. Local-first, Open Source und ohne Zwangs-Account.',
+      'MAICENTA bringt E-Mail, Kalender, Aufgaben und Kontakte in einer Desktop-App zusammen und lässt KI-Apps nur dort helfen, wo du es erlaubst. Local-first, Open Source und ohne Zwangs-Account.',
     ctaDownload: 'Beta herunterladen',
     ctaGithub: 'Auf GitHub ansehen',
     stageNote:
@@ -72,21 +72,21 @@ export const de: Translations = {
         text: 'IMAP, SMTP, OAuth 2.0, iCalendar, vCard, CalDAV und CardDAV. Du kannst jederzeit gehen und deine Daten mitnehmen.',
       },
       {
-        title: 'Optionale KI mit Berechtigungen',
-        text: 'Nutze lokale oder externe KI-Anbieter, wenn du willst. Mit feinen Berechtigungen und standardmäßig nichts aktiviert.',
+        title: 'KI-Zugriff nach deinen Regeln',
+        text: 'Erlaube KI-Apps wie Claude oder ChatGPT, die Konten zu lesen, die du auswählst – über das Model Context Protocol auf deinem eigenen Rechner. Standardmäßig ist nichts freigegeben, jeder Zugriff wird protokolliert, und gesendet wird nie etwas.',
       },
     ],
     modulesTitle: 'Ein Workspace, viele Module',
     modulesIntro:
       'Jedes Modul lässt sich ein- oder ausschalten. Deaktivierte Module verschwinden aus der Navigation und stoppen Hintergrundarbeit, deine Daten bleiben aber erhalten, bis du sie löschst.',
     modules: [
-      { name: 'Mail', text: 'IMAP/SMTP und Microsoft 365, Offline-Cache, Suche, Regeln, Unterhaltungen und Absender-Aliase.', phase: 'Verfügbar' },
-      { name: 'Kalender', text: 'Tages-, Wochen- und Monatsansicht, Serientermine und Erinnerungen. Abgleich mit CalDAV und Microsoft 365.', phase: 'Verfügbar' },
+      { name: 'Mail', text: 'IMAP/SMTP und Microsoft 365, Offline-Verfügbarkeit nach Wahl, Volltextsuche, Regeln, Unterhaltungen und Absender-Aliase.', phase: 'Verfügbar' },
+      { name: 'Kalender', text: 'Tages-, Wochen- und Monatsansicht, Serientermine, Erinnerungen und ein Teilnehmen-Knopf für Online-Meetings. Abgleich mit CalDAV und Microsoft 365.', phase: 'Verfügbar' },
       { name: 'Aufgaben', text: 'Listen, Fälligkeiten, Prioritäten und Erinnerungen. Abgleich mit CalDAV und Microsoft To Do.', phase: 'Verfügbar' },
       { name: 'Kontakte', text: 'Ausführliche Kontaktkarten mit mehreren Adressen und Nummern. Abgleich mit CardDAV und Microsoft 365.', phase: 'Verfügbar' },
       { name: 'Vault', text: 'Verschlüsselter Profil-Export, -Import und Backup. Die Grundlage für Sync.', phase: 'Verfügbar' },
+      { name: 'KI-Zugriff', text: 'KI-Apps wie Claude, ChatGPT oder Codex lesen ausgewählte Konten über MCP, lokal und mit Token. Änderungen nur, wo du sie erlaubst.', phase: 'Verfügbar' },
       { name: 'Notizen', text: 'Persönliche Notizen direkt im Workspace.', phase: 'Später' },
-      { name: 'Assistent', text: 'Optionale lokale oder externe KI-Anbieter.', phase: 'Später' },
       { name: 'Erweiterungen', text: 'Berechtigungsbasierte Plugins von Dritten.', phase: 'Später' },
     ],
     providersTitle: 'Funktioniert mit den Konten, die du schon hast',

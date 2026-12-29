@@ -2,7 +2,7 @@ export const en = {
   meta: {
     siteTitle: 'MAICENTA',
     defaultDescription:
-      'MAICENTA is a free, local-first, open-source desktop workspace for mail, calendar, tasks, contacts, notes and optional AI assistants.',
+      'MAICENTA is a free, local-first, open-source desktop workspace for mail, calendar, tasks and contacts, with optional, controlled access for AI apps.',
   },
   nav: {
     home: 'Home',
@@ -39,7 +39,7 @@ export const en = {
     badge: 'Public beta · Windows, macOS, Linux',
     headline: 'The open workspace for your digital day.',
     subline:
-      'MAICENTA brings email, calendars, tasks and contacts together in one desktop app, with notes and optional AI assistants to follow. Local-first, open source, and without a mandatory account.',
+      'MAICENTA brings email, calendars, tasks and contacts together in one desktop app, and lets AI apps help only where you allow it. Local-first, open source, and without a mandatory account.',
     ctaDownload: 'Download the beta',
     ctaGithub: 'View on GitHub',
     stageNote:
@@ -69,21 +69,21 @@ export const en = {
         text: 'IMAP, SMTP, OAuth 2.0, iCalendar, vCard, CalDAV and CardDAV. You can leave any time and take your data with you.',
       },
       {
-        title: 'Optional AI with permissions',
-        text: 'Use local or external AI providers if you want to, with granular permissions and nothing enabled by default.',
+        title: 'AI access on your terms',
+        text: 'Let AI apps such as Claude or ChatGPT read the accounts you choose, through the Model Context Protocol on your own computer. Nothing is shared by default, every access is logged, and nothing is ever sent.',
       },
     ],
     modulesTitle: 'One workspace, many modules',
     modulesIntro:
       'Every module can be switched on or off. Disabled modules disappear from navigation and stop background work, but your data stays until you remove it.',
     modules: [
-      { name: 'Mail', text: 'IMAP/SMTP and Microsoft 365, offline cache, search, rules, conversations and sender aliases.', phase: 'Available' },
-      { name: 'Calendar', text: 'Day, week and month views, recurring appointments and reminders. Syncs with CalDAV and Microsoft 365.', phase: 'Available' },
+      { name: 'Mail', text: 'IMAP/SMTP and Microsoft 365, offline availability you choose, full-text search, rules, conversations and sender aliases.', phase: 'Available' },
+      { name: 'Calendar', text: 'Day, week and month views, recurring appointments, reminders and a join button for online meetings. Syncs with CalDAV and Microsoft 365.', phase: 'Available' },
       { name: 'Tasks', text: 'Lists, due dates, priorities and reminders. Syncs with CalDAV and Microsoft To Do.', phase: 'Available' },
       { name: 'Contacts', text: 'Detailed contact cards with several addresses and numbers. Syncs with CardDAV and Microsoft 365.', phase: 'Available' },
       { name: 'Vault', text: 'Encrypted profile export, import and backup. The foundation for sync.', phase: 'Available' },
+      { name: 'AI access', text: 'AI apps such as Claude, ChatGPT or Codex read chosen accounts via MCP, locally and with a token. Changes only where you allow them.', phase: 'Available' },
       { name: 'Notes', text: 'Personal notes inside your workspace.', phase: 'Later' },
-      { name: 'Assistant', text: 'Optional local or external AI providers.', phase: 'Later' },
       { name: 'Extensions', text: 'Permission-based third-party plugins.', phase: 'Later' },
     ],
     providersTitle: 'Works with the accounts you already have',

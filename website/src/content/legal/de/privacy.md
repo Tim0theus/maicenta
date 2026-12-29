@@ -41,7 +41,8 @@ Die App verarbeitet deine Daten ausschließlich auf deinem Gerät.
 - **Speicherung:** Mail-Cache, Kalender, Aufgaben, Kontakte und Notizen werden in einem verschlüsselten Profil auf deinem Gerät gespeichert.
 - **Telemetrie:** keine. Die App sendet weder Nutzungsstatistiken noch Absturzberichte oder Kennungen an uns.
 - **Update-Suche:** Höchstens einmal täglich ruft die App die Liste der Releases von GitHub ab (siehe Abschnitt 3). Dabei erhält GitHub deine IP-Adresse und eine allgemeine Programmkennung als User-Agent, aber keine Profil- oder Kontodaten. Installierst du ein Update, lädt die App das Paket ebenfalls von GitHub. Die Suche lässt sich unter Datei → Optionen abschalten und ruht im selbst gewählten Offline-Modus.
-- **Optionale KI-Anbieter:** Wenn du einen externen KI-Anbieter aktivierst, werden Inhalte, die du ausdrücklich an ihn sendest, von diesem Anbieter nach seinen eigenen Bedingungen verarbeitet. Ohne deine Aktion wird nichts gesendet.
+- **Fehlerprotokoll:** Fehler, auf die die App stößt, schreibt sie mit Versionsnummer und technischem Ablauf in die Datei `logs/errors.log` im Programmdatenordner auf deinem Gerät. Die Datei wird nicht übertragen; du entscheidest, ob du sie etwa für einen Fehlerbericht weitergibst.
+- **KI-Zugriff (MCP):** Standardmäßig aus. Schaltest du ihn unter Optionen → „KI-Zugriff“ ein, stellt MAICENTA die von dir ausgewählten Konten über das Model Context Protocol bereit, ausschließlich auf deinem eigenen Rechner (`127.0.0.1`) und nur für Programme, die das von dir erzeugte Token kennen. Diese Programme, etwa Claude, ChatGPT oder Codex, können dann Ordner, Mails, Mailtexte und Anhangsnamen der freigegebenen Konten lesen und, soweit du es pro Konto erlaubst, Mails markieren, verschieben und Entwürfe anlegen; senden oder endgültig löschen können sie nichts. Was eine KI-App mit den gelesenen Inhalten macht, etwa ob sie sie an die Server ihres Anbieters überträgt, bestimmt allein diese App nach den Bedingungen ihres Anbieters – nicht wir. MAICENTA protokolliert jeden Zugriff lokal; „Zugriff sofort trennen“ beendet ihn. Das gilt auch für Gmail- und Google-Workspace-Konten, wenn du sie freigibst.
 
 ## 5. Gmail- und Google-Workspace-Konten
 
@@ -68,4 +69,4 @@ Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Vera
 
 Wir aktualisieren diese Erklärung, wenn sich Website oder App ändern. Die aktuelle Fassung ist immer hier veröffentlicht.
 
-Stand: 9. Dezember 2026
+Stand: 29. Dezember 2026
