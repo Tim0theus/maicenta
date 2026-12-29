@@ -1,6 +1,7 @@
 //! The little HTTP the MCP Streamable HTTP transport needs: one JSON-RPC
 //! message per POST to `/mcp`, answered with JSON. The endpoint offers no
 //! event stream, so GET and DELETE are refused as the transport allows.
+//! Files for drafts are uploaded to addresses below `/uploads/`.
 
 use std::{
     io::{Read, Write},
@@ -10,12 +11,13 @@ use std::{
 
 use serde_json::{Value, json};
 
-use super::{Context, tools};
+use super::{Context, tools, uploads::MAX_UPLOAD_BYTES};
 
 const MAX_HEADER_BYTES: usize = 16 * 1024;
 const MAX_BODY_BYTES: usize = 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(15);
 const PATH: &str = "/mcp";
+pub(super) const UPLOAD_PATH: &str = "/uploads/";
 
 #[derive(Debug)]
 pub(super) struct Request {
@@ -31,6 +33,11 @@ impl Request {
             .iter()
             .find(|(key, _)| key.eq_ignore_ascii_case(name))
             .map(|(_, value)| value.as_str())
+    }
+
+    /// The id in the address of an upload.
+    fn upload_id(&self) -> Option<&str> {
+        self.path.strip_prefix(UPLOAD_PATH)
     }
 }
 
@@ -98,6 +105,7 @@ const fn reason(status: u16) -> &'static str {
         408 => "Request Timeout",
         411 => "Length Required",
         413 => "Content Too Large",
+        415 => "Unsupported Media Type",
         431 => "Request Header Fields Too Large",
         501 => "Not Implemented",
         503 => "Service Unavailable",
@@ -110,8 +118,14 @@ pub(super) fn serve_connection(mut stream: TcpStream, context: &Context) {
     let _ = stream.set_nonblocking(false);
     let _ = stream.set_read_timeout(Some(TIMEOUT));
     let _ = stream.set_write_timeout(Some(TIMEOUT));
-    let response = match read_request(&mut stream) {
-        Ok(request) => respond(&request, context),
+    let limit = |request: &Request| match request.upload_id() {
+        Some(id) if context.uploads.awaits(id) => Ok(MAX_UPLOAD_BYTES),
+        Some(_) => Err(404),
+        None => Ok(MAX_BODY_BYTES),
+    };
+    let response = match read_request(&mut stream, limit) {
+        Ok(request) => respond(request, context),
+        Err(404) => unknown_upload(),
         Err(status) => Response::empty(status),
     };
     let _ = stream.write_all(&response.to_bytes());
@@ -126,7 +140,16 @@ pub(super) fn refuse_busy(mut stream: TcpStream) {
     let _ = stream.write_all(&response.to_bytes());
 }
 
-fn read_request(stream: &mut impl Read) -> Result<Request, u16> {
+fn unknown_upload() -> Response {
+    Response::text(404, "This upload address is unknown, used or expired.")
+}
+
+/// Reads one request; `limit` says how long its body may be, or with which
+/// status it is refused before the body is read.
+fn read_request(
+    stream: &mut (impl Read + Write),
+    limit: impl Fn(&Request) -> Result<usize, u16>,
+) -> Result<Request, u16> {
     let mut buffer = Vec::with_capacity(4096);
     let mut chunk = [0_u8; 4096];
     let header_end = loop {
@@ -171,10 +194,10 @@ fn read_request(stream: &mut impl Read) -> Result<Request, u16> {
     }
     let length = match request.header("content-length") {
         Some(length) => length.parse::<usize>().map_err(|_| 400_u16)?,
-        None if request.method == "POST" => return Err(411),
+        None if matches!(request.method.as_str(), "POST" | "PUT") => return Err(411),
         None => 0,
     };
-    if length > MAX_BODY_BYTES {
+    if length > limit(&request)? {
         return Err(413);
     }
     let mut body = buffer.split_off(header_end + 4);
@@ -182,6 +205,16 @@ fn read_request(stream: &mut impl Read) -> Result<Request, u16> {
         return Err(400);
     }
     let missing = length - body.len();
+    // curl asks before it sends a large file.
+    if missing > 0
+        && request
+            .header("expect")
+            .is_some_and(|value| value.eq_ignore_ascii_case("100-continue"))
+    {
+        stream
+            .write_all(b"HTTP/1.1 100 Continue\r\n\r\n")
+            .map_err(|_| 408_u16)?;
+    }
     let mut rest = vec![0_u8; missing];
     stream.read_exact(&mut rest).map_err(|_| 408_u16)?;
     body.extend_from_slice(&rest);
@@ -193,7 +226,7 @@ fn find_header_end(buffer: &[u8]) -> Option<usize> {
     buffer.windows(4).position(|window| window == b"\r\n\r\n")
 }
 
-pub(super) fn respond(request: &Request, context: &Context) -> Response {
+pub(super) fn respond(request: Request, context: &Context) -> Response {
     // Pages in a browser can reach 127.0.0.1 too; the host and origin checks
     // keep them out, also through a DNS name rebound to this machine.
     if !request
@@ -207,6 +240,9 @@ pub(super) fn respond(request: &Request, context: &Context) -> Response {
         .is_some_and(|origin| !origin_allowed(origin, context.port))
     {
         return Response::text(403, "Requests from web pages are not allowed.");
+    }
+    if request.upload_id().is_some() {
+        return store_upload(request, context);
     }
     let path = request.path.split('?').next().unwrap_or_default();
     if path != PATH && path != "/mcp/" {
@@ -232,6 +268,35 @@ pub(super) fn respond(request: &Request, context: &Context) -> Response {
     match tools::handle_message(context, &message) {
         Some(reply) => Response::json(200, &reply),
         None => Response::empty(202),
+    }
+}
+
+/// Takes the file sent to an address `prepare_attachment` gave out. The
+/// address is the permission; no token is asked for.
+fn store_upload(request: Request, context: &Context) -> Response {
+    if !matches!(request.method.as_str(), "PUT" | "POST") {
+        return Response::empty(405).with_header("Allow", "PUT, POST");
+    }
+    if request
+        .header("content-type")
+        .is_some_and(|value| value.to_ascii_lowercase().starts_with("multipart/"))
+    {
+        return Response::text(
+            415,
+            "Send the bytes of the file as the body, not as a form: curl -T <file> <address>",
+        );
+    }
+    let size = request.body.len();
+    if size == 0 {
+        return Response::text(400, "The file is empty.");
+    }
+    let id = request.upload_id().unwrap_or_default().to_owned();
+    match context.uploads.fill(&id, request.body) {
+        Some(file_name) => Response::json(
+            200,
+            &json!({"upload_id": id, "file_name": file_name, "size_bytes": size}),
+        ),
+        None => unknown_upload(),
     }
 }
 
@@ -270,12 +335,20 @@ fn same_bytes(left: &str, right: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use std::{collections::HashSet, io::Cursor, path::PathBuf};
+    use std::{
+        collections::HashSet,
+        io::{Cursor, Read, Write},
+        net::{TcpListener, TcpStream},
+        path::PathBuf,
+    };
 
     use serde_json::{Value, json};
     use zeroize::Zeroizing;
 
-    use super::{Context, Request, read_request, respond, same_bytes};
+    use super::{
+        Context, MAX_BODY_BYTES, Request, read_request, respond, same_bytes, serve_connection,
+    };
+    use crate::ai_access::uploads::Uploads;
 
     fn context() -> Context {
         Context {
@@ -288,6 +361,7 @@ mod tests {
             draft_ids: HashSet::new(),
             fetch_content: false,
             utc_offset_minutes: 60,
+            uploads: Uploads::default(),
         }
     }
 
@@ -312,7 +386,8 @@ mod tests {
     fn reads_a_request_with_its_body() {
         let raw =
             b"POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:47823\r\nContent-Length: 7\r\n\r\n{\"a\":1}";
-        let request = read_request(&mut Cursor::new(raw.to_vec())).expect("request");
+        let request =
+            read_request(&mut Cursor::new(raw.to_vec()), |_| Ok(MAX_BODY_BYTES)).expect("request");
         assert_eq!(request.method, "POST");
         assert_eq!(request.path, "/mcp");
         assert_eq!(request.header("host"), Some("127.0.0.1:47823"));
@@ -321,7 +396,9 @@ mod tests {
 
     #[test]
     fn refuses_requests_it_does_not_read() {
-        let read = |raw: &[u8]| read_request(&mut Cursor::new(raw.to_vec())).map(|_| ());
+        let read = |raw: &[u8]| {
+            read_request(&mut Cursor::new(raw.to_vec()), |_| Ok(MAX_BODY_BYTES)).map(|_| ())
+        };
         assert_eq!(read(b"POST /mcp HTTP/1.1\r\nHost: x\r\n\r\n"), Err(411));
         assert_eq!(
             read(b"POST /mcp HTTP/1.1\r\nContent-Length: 99999999\r\n\r\n"),
@@ -343,7 +420,7 @@ mod tests {
     fn answers_only_local_clients_with_the_token() {
         let context = context();
         let ping = json!({"jsonrpc": "2.0", "id": 1, "method": "ping"});
-        let status = |headers: &[(&str, &str)]| respond(&post(headers, &ping), &context).status;
+        let status = |headers: &[(&str, &str)]| respond(post(headers, &ping), &context).status;
 
         assert_eq!(status(&AUTHORIZED), 200);
         assert_eq!(
@@ -394,26 +471,109 @@ mod tests {
     #[test]
     fn serves_json_rpc_on_post_to_the_mcp_path() {
         let context = context();
-        let mut request = post(
-            &AUTHORIZED,
-            &json!({"jsonrpc": "2.0", "id": 7, "method": "ping"}),
-        );
-        let response = respond(&request, &context);
+        let ask = |method: &str, path: &str, body: &[u8]| {
+            let mut request = post(&AUTHORIZED, &Value::Null);
+            request.method = method.into();
+            request.path = path.into();
+            request.body = body.to_vec();
+            respond(request, &context)
+        };
+        let ping = br#"{"jsonrpc":"2.0","id":7,"method":"ping"}"#;
+        let response = ask("POST", "/mcp", ping);
         let reply: Value = serde_json::from_slice(&response.body).expect("json");
         assert_eq!(reply, json!({"jsonrpc": "2.0", "id": 7, "result": {}}));
 
-        request.body = br#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#.to_vec();
-        assert_eq!(respond(&request, &context).status, 202);
+        let notification = br#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#;
+        assert_eq!(ask("POST", "/mcp", notification).status, 202);
+        assert_eq!(ask("POST", "/mcp", b"{not json").status, 400);
+        assert_eq!(ask("GET", "/mcp", ping).status, 405);
+        assert_eq!(ask("POST", "/other", ping).status, 404);
+    }
 
-        request.body = b"{not json".to_vec();
-        assert_eq!(respond(&request, &context).status, 400);
+    /// Sends `parts` to the endpoint over a real connection, waiting for an
+    /// interim answer between them, and gives everything it answered.
+    fn exchange(context: &Context, parts: &[&[u8]]) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("listener");
+        let mut client =
+            TcpStream::connect(listener.local_addr().expect("address")).expect("client");
+        let (server, _) = listener.accept().expect("connection");
+        std::thread::scope(|scope| {
+            scope.spawn(|| serve_connection(server, context));
+            let mut answer = Vec::new();
+            for (index, part) in parts.iter().enumerate() {
+                if index > 0 {
+                    let mut interim = [0_u8; 25];
+                    client.read_exact(&mut interim).expect("interim answer");
+                    answer.extend_from_slice(&interim);
+                }
+                client.write_all(part).expect("send");
+            }
+            client.read_to_end(&mut answer).expect("answer");
+            String::from_utf8(answer).expect("utf-8")
+        })
+    }
 
-        request.method = "GET".into();
-        assert_eq!(respond(&request, &context).status, 405);
+    #[test]
+    fn takes_a_large_file_at_its_address_only() {
+        let context = context();
+        let id = context.uploads.prepare("Plan.pdf".into()).expect("id");
+        // Larger than an MCP message may be, sent as curl -T does.
+        let file = vec![7_u8; 3 * 1024 * 1024];
+        let head = |id: &str, length: usize| {
+            format!(
+                "PUT /uploads/{id} HTTP/1.1\r\nHost: 127.0.0.1:47823\r\nContent-Length: {length}\r\n\
+Expect: 100-continue\r\n\r\n"
+            )
+        };
 
-        request.method = "POST".into();
-        request.path = "/other".into();
-        assert_eq!(respond(&request, &context).status, 404);
+        let unknown = exchange(&context, &[head("0000", file.len()).as_bytes()]);
+        assert!(unknown.starts_with("HTTP/1.1 404 "), "{unknown}");
+        let too_large = exchange(&context, &[head(&id, 19 * 1024 * 1024).as_bytes()]);
+        assert!(too_large.starts_with("HTTP/1.1 413 "), "{too_large}");
+
+        let stored = exchange(&context, &[head(&id, file.len()).as_bytes(), &file]);
+        assert!(
+            stored.starts_with("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\n"),
+            "{stored}"
+        );
+        assert!(stored.contains(r#""size_bytes":3145728"#), "{stored}");
+        assert_eq!(
+            context.uploads.file(&id),
+            Ok(("Plan.pdf".into(), file.clone()))
+        );
+
+        let again = exchange(&context, &[head(&id, file.len()).as_bytes()]);
+        assert!(again.starts_with("HTTP/1.1 404 "), "{again}");
+    }
+
+    #[test]
+    fn refuses_uploads_that_are_no_plain_file() {
+        let context = context();
+        let id = context.uploads.prepare("Plan.pdf".into()).expect("id");
+        let status = |method: &str, headers: &[(&str, &str)], body: &[u8]| {
+            let mut request = post(headers, &Value::Null);
+            request.method = method.into();
+            request.path = format!("/uploads/{id}");
+            request.body = body.to_vec();
+            respond(request, &context).status
+        };
+        let host = AUTHORIZED[0];
+        assert_eq!(status("GET", &[host], b""), 405);
+        assert_eq!(status("PUT", &[host], b""), 400);
+        assert_eq!(status("PUT", &[("Host", "evil.example")], b"x"), 403);
+        assert_eq!(
+            status("PUT", &[host, ("Origin", "https://evil.example")], b"x"),
+            403
+        );
+        assert_eq!(
+            status(
+                "POST",
+                &[host, ("Content-Type", "multipart/form-data; boundary=a")],
+                b"x"
+            ),
+            415
+        );
+        assert_eq!(status("POST", &[host], b"x"), 200);
     }
 
     #[test]

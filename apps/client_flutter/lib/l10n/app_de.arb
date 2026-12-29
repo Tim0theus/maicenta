@@ -2600,13 +2600,14 @@
   "aiAccessRightMove": "Verschieben",
   "aiAccessRightMoveTooltip": "Mails in andere Ordner des Kontos verschieben, auch in den Papierkorb",
   "aiAccessRightDrafts": "Entwürfe",
-  "aiAccessRightDraftsTooltip": "Entwürfe anlegen. Abschicken kannst nur du.",
+  "aiAccessRightDraftsTooltip": "Entwürfe anlegen, auch mit Anhängen. Abschicken kannst nur du.",
   "aiAccessRightNeedsRead": "Erst Lesen erlauben",
   "aiAccessFetch": "Fehlende Mailtexte vom Server laden",
   "aiAccessFetchSubtitle": "Nur wenn MAICENTA online ist. Sonst liest die KI nur, was lokal gespeichert ist.",
   "aiAccessToolMark": "Status geändert",
   "aiAccessToolMove": "Verschoben nach",
   "aiAccessToolDraft": "Entwurf angelegt",
+  "aiAccessToolAttachment": "Anhang vorbereitet",
   "aiAccessMails": "{count, plural, one{1 Mail} other{{count} Mails}}",
   "@aiAccessMails": {
     "placeholders": {
