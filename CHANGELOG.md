@@ -87,6 +87,9 @@ section of the tagged version into the GitHub Release notes.
 
 ### Fixed
 
+- **Windows: "MSVCP140.dll was not found".** On computers without the
+  Microsoft Visual C++ runtime, MAICENTA did not start after installing. The
+  installer and the portable ZIP now bring the needed files along.
 - **Formatting in replies, forwards and drafts.** The quoted message keeps
   its fonts, colors, links, lists, line spacing and the images it carries,
   such as the logo of a signature, instead of turning into plain text, and
