@@ -101,6 +101,10 @@ section of the tagged version into the GitHub Release notes.
 - **Colors and numbered lists in sent mail.** Colors picked in the composer
   reach the recipient as chosen, and numbered lists count on instead of
   starting every line at 1.
+- **No old reminders after setting up an account.** Appointments and tasks
+  downloaded for the first time no longer announce reminders of the past
+  days. Only appointments that have not started yet and task reminders still
+  ahead come up.
 - **Delete key only deletes from the message list.** On macOS, ⌫ moved the
   selected mail into the trash even after a click into its text, for
   example when one meant to correct a draft. ⌫ and Delete now act only
