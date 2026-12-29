@@ -704,6 +704,21 @@ pub trait MailSyncStore: Send + Sync {
         limit: usize,
     ) -> Result<OfflineBacklog<RemoteMessageMetadata>, ApplicationError>;
 
+    /// Like [`Self::header_only_messages`], for messages known by the
+    /// provider's ID. A `mailbox_ids` that is not empty limits the messages
+    /// to these mailboxes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the metadata cannot be read.
+    fn header_only_provider_messages(
+        &self,
+        account_id: &AccountId,
+        provider_ids: &[String],
+        mailbox_ids: &[String],
+        limit: usize,
+    ) -> Result<OfflineBacklog<RemoteMessageMetadata>, ApplicationError>;
+
     /// Lists attachments of one account that are only on the server, newest
     /// message first, for offline download.
     ///

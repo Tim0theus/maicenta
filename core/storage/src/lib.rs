@@ -1686,7 +1686,7 @@ impl MailSyncStore for SqliteMailStore {
              JOIN messages m ON m.id = r.message_id
              WHERE r.account_id = ?1
                AND r.body_requested = 0
-               AND r.remote_uid IS NOT NULL
+               AND (r.remote_uid IS NOT NULL OR r.remote_id IS NOT NULL)
                AND (?2 IS NULL OR m.received_at_ms >= ?2)
                AND NOT EXISTS (
                    SELECT 1 FROM pending_mail_mutations p
@@ -1888,6 +1888,67 @@ impl MailSyncStore for SqliteMailStore {
                 .map(|(_, metadata)| metadata)
                 .collect(),
             remaining,
+        })
+    }
+
+    fn header_only_provider_messages(
+        &self,
+        account_id: &AccountId,
+        provider_ids: &[String],
+        mailbox_ids: &[String],
+        limit: usize,
+    ) -> Result<OfflineBacklog<RemoteMessageMetadata>, ApplicationError> {
+        // Same rules as `header_only_messages`.
+        const MATCHES: &str = "FROM remote_messages r
+             JOIN messages m ON m.id = r.message_id
+             WHERE r.account_id = ?1
+               AND r.body_requested = 0
+               AND r.remote_id IN (SELECT value FROM json_each(?2))
+               AND (json_array_length(?3) = 0
+                    OR m.mailbox_id IN (SELECT value FROM json_each(?3)))
+               AND NOT EXISTS (
+                   SELECT 1 FROM pending_mail_mutations p
+                   WHERE p.message_id = r.message_id
+               )";
+        let provider_ids = serde_json::to_string(provider_ids).map_err(invalid_data)?;
+        let mailbox_ids = serde_json::to_string(mailbox_ids).map_err(invalid_data)?;
+        let connection = self.connection()?;
+        let remaining: i64 = connection
+            .query_row(
+                &format!("SELECT COUNT(*) {MATCHES}"),
+                params![account_id.as_str(), provider_ids, mailbox_ids],
+                |row| row.get(0),
+            )
+            .map_err(storage_error)?;
+        let mut statement = connection
+            .prepare(&format!(
+                "SELECT r.message_id, r.account_id, r.remote_mailbox, r.uid_validity,
+                        r.remote_uid, r.remote_id, r.catalog_complete, r.body_requested,
+                        r.body_complete
+                 {MATCHES}
+                 ORDER BY m.received_at_ms DESC, r.message_id
+                 LIMIT ?4"
+            ))
+            .map_err(storage_error)?;
+        let items = statement
+            .query_map(
+                params![
+                    account_id.as_str(),
+                    provider_ids,
+                    mailbox_ids,
+                    i64::try_from(limit).unwrap_or(i64::MAX)
+                ],
+                remote_metadata_row,
+            )
+            .map_err(storage_error)?
+            .map(|row| {
+                row.map_err(storage_error)
+                    .and_then(RawRemoteMetadata::into_domain)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(OfflineBacklog {
+            items,
+            remaining: usize::try_from(remaining).unwrap_or_default(),
         })
     }
 
@@ -9435,6 +9496,67 @@ mod tests {
                 .remaining,
             0,
             "a changed UIDVALIDITY names other messages"
+        );
+    }
+
+    #[test]
+    fn picks_header_only_mail_by_the_ids_of_the_provider() {
+        let mut store = SqliteMailStore::open_in_memory().expect("profile");
+        store
+            .save_mailboxes(std::slice::from_ref(&mailbox()))
+            .expect("mailbox");
+        let account = AccountId::parse("personal").expect("account id");
+        for (id, received_at_ms, body_requested) in [
+            ("old", 1_000, false),
+            ("new", 2_000, false),
+            ("read", 3_000, true),
+        ] {
+            let message_id = MessageId::parse(format!("message-{id}")).expect("message id");
+            let mut message = summary();
+            message.id = message_id.clone();
+            message.received_at_ms = received_at_ms;
+            store
+                .save_remote_message(
+                    &message,
+                    &MessageBody {
+                        message_id: message_id.clone(),
+                        plain_text: body_requested.then(|| "Text".to_owned()),
+                        sanitized_html: None,
+                    },
+                    &recipients(message_id.clone()),
+                    &RemoteMessageMetadata {
+                        identity: RemoteMessageIdentity::ProviderId(format!("AAMk-{id}")),
+                        body_requested,
+                        body_complete: body_requested,
+                        ..remote_metadata(message_id)
+                    },
+                    &[],
+                )
+                .expect("message");
+        }
+        let hits = ["AAMk-old", "AAMk-new", "AAMk-read", "AAMk-unknown"].map(str::to_owned);
+        let inbox = mailbox().id.to_string();
+        let found = |mailbox_ids: &[String], limit| {
+            let matches = store
+                .header_only_provider_messages(&account, &hits, mailbox_ids, limit)
+                .expect("matches");
+            let ids = matches
+                .items
+                .iter()
+                .map(|item| item.message_id.to_string())
+                .collect::<Vec<_>>();
+            (ids, matches.remaining)
+        };
+        assert_eq!(found(&[], 1), (vec!["message-new".to_owned()], 2));
+        assert_eq!(found(&[inbox], 10).1, 2);
+        assert_eq!(found(&["elsewhere".to_owned()], 10), (Vec::new(), 0));
+        assert_eq!(
+            store
+                .offline_body_backlog(&account, None, 10)
+                .expect("backlog")
+                .remaining,
+            2,
+            "the offline period covers these accounts too"
         );
     }
 

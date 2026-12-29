@@ -10,6 +10,7 @@ rust-version.workspace = true
 maicenta-application = { path = "../application" }
 maicenta-domain = { path = "../domain" }
 rusqlite = { version = "0.40.1", features = ["bundled-sqlcipher-vendored-openssl"] }
+serde_json = "1.0.142"
 
 [lints]
 workspace = true

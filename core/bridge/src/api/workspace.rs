@@ -3689,14 +3689,10 @@ fn offline_items_remaining(
     since: Option<i64>,
 ) -> Result<usize, String> {
     let store = open_profile_store(database_path)?;
-    let bodies = if account.provider == MailProvider::ImapSmtp {
-        store
-            .offline_body_backlog(&account.id, since, 0)
-            .map_err(|error| error.to_string())?
-            .remaining
-    } else {
-        0
-    };
+    let bodies = store
+        .offline_body_backlog(&account.id, since, 0)
+        .map_err(|error| error.to_string())?
+        .remaining;
     let attachments = if policy.attachments {
         store
             .offline_attachment_backlog(
@@ -3721,18 +3717,13 @@ fn offline_attachment_failures() -> Vec<AttachmentId> {
         .unwrap_or_default()
 }
 
-/// Downloads the texts of the newest header-only messages of an IMAP
-/// account. Microsoft Graph accounts always receive the text with the
-/// message, so there is nothing to do for them.
+/// Downloads the texts of the newest header-only messages of an account.
 async fn download_offline_bodies(
     database_path: &str,
     account: &MailAccount,
     since: Option<i64>,
     stop: &AtomicBool,
 ) -> Result<(), String> {
-    if account.provider != MailProvider::ImapSmtp {
-        return Ok(());
-    }
     let backlog = open_profile_store(database_path)?
         .offline_body_backlog(&account.id, since, OFFLINE_BODY_BATCH)
         .map_err(|error| error.to_string())?;
@@ -3747,12 +3738,102 @@ async fn download_offline_bodies(
     .map(|_| ())
 }
 
-/// Downloads and stores the texts of header-only messages of an IMAP
-/// account through one connection, in the given order, and returns how many
-/// were stored. Messages the server did not return, or that could not be
-/// stored, are marked as requested, so they do not hold up the rest; the
-/// regular synchronization retries or removes them.
+/// Downloads and stores the texts of header-only messages of one account, in
+/// the given order, and returns how many were stored. Messages the server did
+/// not return, or that could not be stored, are marked as requested, so they
+/// do not hold up the rest; the regular synchronization retries or removes
+/// them.
 async fn download_message_texts(
+    database_path: &str,
+    account: &MailAccount,
+    items: Vec<RemoteMessageMetadata>,
+    stop: &AtomicBool,
+    time_budget: Duration,
+) -> Result<usize, String> {
+    match account.provider {
+        MailProvider::ImapSmtp => {
+            download_imap_texts(database_path, account, items, stop, time_budget).await
+        }
+        MailProvider::MicrosoftGraph => {
+            download_graph_texts(database_path, account, items, stop, time_budget).await
+        }
+    }
+}
+
+async fn download_graph_texts(
+    database_path: &str,
+    account: &MailAccount,
+    items: Vec<RemoteMessageMetadata>,
+    stop: &AtomicBool,
+    time_budget: Duration,
+) -> Result<usize, String> {
+    let mut known = HashMap::new();
+    let mut wanted = Vec::new();
+    for metadata in items {
+        let Some(id) = metadata.identity.provider_id().map(str::to_owned) else {
+            continue;
+        };
+        wanted.push((metadata.remote_mailbox.clone(), id.clone()));
+        known.insert(id, metadata);
+    }
+    if wanted.is_empty() {
+        return Ok(0);
+    }
+    let wanted = &wanted;
+    let downloaded = with_account_credential(
+        Path::new(database_path),
+        &account.id,
+        |credential| async move {
+            maicenta_graph_connector::download_message_bodies(
+                credential.oauth_access_token()?,
+                wanted,
+                stop,
+                time_budget,
+            )
+            .await
+            .map_err(|error| error.to_string())
+        },
+    )
+    .await?;
+    let mut store = open_profile_store(database_path)?;
+    let now = current_timestamp_ms()?;
+    let mut warnings = Vec::new();
+    let mut stored = 0;
+    let mut settled = downloaded
+        .missing
+        .iter()
+        .filter_map(|id| Some(known.get(id)?.message_id.clone()))
+        .collect::<Vec<_>>();
+    for remote in downloaded.messages {
+        let Some(metadata) = known.get(&remote.id) else {
+            continue;
+        };
+        let mut remote = CachedRemoteInput::from(remote);
+        // A message moved on the server stays where it is known until the
+        // next synchronization moves it.
+        remote.remote_mailbox.clone_from(&metadata.remote_mailbox);
+        let cached = cache_remote_message(
+            database_path,
+            account,
+            remote,
+            metadata.message_id.clone(),
+            now,
+            &mut store,
+            &mut warnings,
+        );
+        if cached.is_err() {
+            settled.push(metadata.message_id.clone());
+        } else {
+            stored += 1;
+        }
+    }
+    store
+        .mark_bodies_requested(&settled)
+        .map_err(|error| error.to_string())?;
+    Ok(stored)
+}
+
+async fn download_imap_texts(
     database_path: &str,
     account: &MailAccount,
     items: Vec<RemoteMessageMetadata>,
@@ -3941,14 +4022,19 @@ async fn search_server_messages_until(
         .iter()
         .map(String::as_str)
         .collect::<HashSet<_>>();
-    for account in accounts
-        .iter()
-        .filter(|account| account.provider == MailProvider::ImapSmtp)
-    {
+    for account in &accounts {
         if stop.load(Ordering::SeqCst) {
             break;
         }
-        match search_account_server(database_path, account, &criteria, &scope, stop).await {
+        let searched = match account.provider {
+            MailProvider::ImapSmtp => {
+                search_account_server(database_path, account, &criteria, &scope, stop).await
+            }
+            MailProvider::MicrosoftGraph => {
+                search_graph_account(database_path, account, &criteria, mailbox_ids, stop).await
+            }
+        };
+        match searched {
             Ok((downloaded, remaining)) => {
                 report.downloaded = report
                     .downloaded
@@ -3963,6 +4049,58 @@ async fn search_server_messages_until(
         }
     }
     Ok(report)
+}
+
+/// Like [`search_account_server`] for a Microsoft Graph account, whose whole
+/// mailbox is searched at once; `scope` then narrows down the hits.
+async fn search_graph_account(
+    database_path: &str,
+    account: &MailAccount,
+    criteria: &RemoteSearchCriteria,
+    scope: &[String],
+    stop: &AtomicBool,
+) -> Result<(usize, usize), String> {
+    let header_only = open_profile_store(database_path)?
+        .offline_body_backlog(&account.id, None, 0)
+        .map_err(|error| error.to_string())?
+        .remaining;
+    if header_only == 0 {
+        return Ok((0, 0));
+    }
+    let hits = with_account_credential(
+        Path::new(database_path),
+        &account.id,
+        |credential| async move {
+            maicenta_graph_connector::search_messages(
+                credential.oauth_access_token()?,
+                criteria,
+                stop,
+                SERVER_SEARCH_TIME_BUDGET,
+            )
+            .await
+            .map_err(|error| error.to_string())
+        },
+    )
+    .await?;
+    let matches = open_profile_store(database_path)?
+        .header_only_provider_messages(&account.id, &hits, scope, SERVER_SEARCH_BODY_BATCH)
+        .map_err(|error| error.to_string())?;
+    if matches.items.is_empty() || stop.load(Ordering::SeqCst) {
+        return Ok((0, matches.remaining));
+    }
+    let stored = download_message_texts(
+        database_path,
+        account,
+        matches.items,
+        stop,
+        SERVER_SEARCH_DOWNLOAD_BUDGET,
+    )
+    .await?;
+    let remaining = open_profile_store(database_path)?
+        .header_only_provider_messages(&account.id, &hits, scope, 0)
+        .map_err(|error| error.to_string())?
+        .remaining;
+    Ok((stored, remaining))
 }
 
 /// Searches one account's folders that hold header-only mail, within

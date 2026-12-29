@@ -6548,12 +6548,6 @@ abstract class AppLocalizations {
   /// **'Braucht deutlich mehr Speicherplatz. Ohne diese Option werden Anhänge erst beim Öffnen geladen.'**
   String get offlineAttachmentsHint;
 
-  /// No description provided for @offlineMicrosoftHint.
-  ///
-  /// In de, this message translates to:
-  /// **'Bei Microsoft-Konten liegt der Text jeder Mail ohnehin auf diesem Gerät; der Zeitraum gilt hier für die Anhänge.'**
-  String get offlineMicrosoftHint;
-
   /// No description provided for @offlineKeepsDownloads.
   ///
   /// In de, this message translates to:

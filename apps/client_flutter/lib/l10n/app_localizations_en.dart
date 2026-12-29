@@ -4026,10 +4026,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Takes considerably more storage. Without it, attachments are downloaded when you open them.';
 
   @override
-  String get offlineMicrosoftHint =>
-      'Microsoft accounts keep the text of every mail on this device anyway; here the period applies to attachments.';
-
-  @override
   String get offlineKeepsDownloads =>
       'What is already downloaded stays stored, even if you shorten the period.';
 
