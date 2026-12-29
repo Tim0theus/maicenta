@@ -765,6 +765,10 @@
       }
     }
   },
+  "statusDisconnected": "Keine Verbindung",
+  "connectionMissingTitle": "Keine Verbindung",
+  "connectionMissingMessage": "MAICENTA erreicht deine Server gerade nicht. Deine Konten, Mails und Termine bleiben gespeichert, und du musst dich nicht neu anmelden. Sobald die Verbindung wieder da ist, gleicht MAICENTA von selbst ab.",
+  "connectionInterceptedMessage": "Dieses Netzwerk lässt MAICENTA nicht zu deinen Servern durch. In einem öffentlichen WLAN öffne den Browser und melde dich dort beim WLAN an. Deine Daten bleiben gespeichert; danach gleicht MAICENTA von selbst ab.",
   "statusLocalOfflineMode": "Lokaler Offline-Modus",
   "statusLocalOnlineMode": "Lokaler Online-Modus",
   "startupLogoLabel": "MAICENTA-Logo",

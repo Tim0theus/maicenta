@@ -173,6 +173,12 @@ section of the tagged version into the GitHub Release notes.
   and in the background only when this repeats in the next synchronization.
   For password accounts the request now says that the server rejected the
   password instead of speaking of revoked access.
+- **Without a connection, MAICENTA waits instead of complaining.** When none
+  of the accounts' servers answers, for example in a new network, the status
+  bar says so, everything stored stays usable and no sign-in is asked for.
+  MAICENTA checks every 15 seconds and synchronizes by itself once a server
+  answers. In public Wi-Fi with a sign-in page, synchronizing by hand
+  explains that the browser is needed first.
 - **Own domains get the right mail server.** Setting up an address on an own
   domain hosted at STRATO, IONOS, mailbox.org, Google Workspace, iCloud+,
   Fastmail, Zoho, Infomaniak, one.com, Hostinger, or GoDaddy now finds the
