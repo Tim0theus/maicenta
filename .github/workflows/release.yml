@@ -405,3 +405,19 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-') }}
           files: dist/*
           fail_on_unmatched_files: true
+
+      # The download page reads the newest release at build time, so it has to
+      # be rebuilt once the release is public. The deploy hook URL is a secret
+      # (see website/README.md); without it, as in forks, the step does nothing.
+      # The release is already out at this point, so a failed call only warns.
+      - name: Rebuild the website
+        env:
+          DEPLOY_HOOK_URL: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK_URL }}
+        run: |
+          if [[ -z "${DEPLOY_HOOK_URL}" ]]; then exit 0; fi
+          if curl --fail --silent --show-error --max-time 30 \
+            --request POST --output /dev/null "${DEPLOY_HOOK_URL}"; then
+            echo "Website rebuild requested."
+          else
+            echo "::warning::The website rebuild could not be started; run the main build again in the Cloudflare dashboard."
+          fi

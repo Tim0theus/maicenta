@@ -62,6 +62,28 @@ URLs. Settings in the Cloudflare project:
 builds; it does not deploy. Point the `maicenta.com` custom domain at the
 Worker in the Cloudflare dashboard.
 
+### Rebuild after a release
+
+The download page reads the newest GitHub release at build time. After
+publishing a release, `.github/workflows/release.yml` therefore calls a
+Cloudflare deploy hook that rebuilds and deploys `main`. One-time setup:
+
+1. In the Cloudflare dashboard, open Workers & Pages → `maicenta` → Settings →
+   Builds → Deploy Hooks. Create a hook, for example `github-release`, for the
+   branch `main` and copy its URL.
+2. In the GitHub repository, open Settings → Secrets and variables → Actions
+   and save the URL as the repository secret `CLOUDFLARE_DEPLOY_HOOK_URL`, or
+   run `gh secret set CLOUDFLARE_DEPLOY_HOOK_URL` and paste it.
+
+No other secret is needed: no Cloudflare API token and no account ID. Treat the
+URL like a password, because anyone who has it can start builds. If it leaks,
+delete the hook, create a new one and update the secret.
+
+Without the secret the step is skipped silently. If the call fails, the release
+stays published and the workflow run shows a warning. To test the hook without
+a release, run `curl -X POST "<hook URL>"`; a new build should appear in the
+Cloudflare dashboard.
+
 ## License
 
 Code in this directory is MPL 2.0 like the rest of the repository. Texts,
