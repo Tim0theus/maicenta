@@ -21,6 +21,7 @@ import 'package:maicenta/features/mail/account_autodiscovery.dart';
 import 'package:maicenta/features/mail/account_setup_detection.dart';
 import 'package:maicenta/features/mail/attachment_viewer.dart';
 import 'package:maicenta/features/mail/forward_attachments.dart';
+import 'package:maicenta/features/connection/server_reach.dart';
 import 'package:maicenta/features/compose/compose_images.dart';
 import 'package:maicenta/features/compose/compose_window.dart';
 import 'package:maicenta/features/compose/recipient_suggestions.dart';
@@ -3375,6 +3376,102 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets('waits for the connection instead of blaming the account', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final warnings = [
+      'Arbeit: the OAuth authorization server could not be reached',
+    ];
+    final dataSource = RecordingMailDataSource(
+      automaticSynchronization: true,
+      configuredAccounts: const [_workAccount],
+      syncWarnings: warnings,
+    );
+    var reach = ServerReach.unreachable;
+    final probed = <Set<ServerEndpoint>>[];
+    await tester.pumpWidget(
+      MaicentaApp(
+        mailDataSource: dataSource,
+        serverProbe: (servers) async {
+          probed.add(servers);
+          return reach;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(dataSource.synchronizeCalls, 1);
+    expect(probed.single, {const ServerEndpoint('imap.example.org', 993)});
+    expect(find.text('Keine Verbindung'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(dataSource.downloadOfflineCalls, 0);
+
+    // Still offline: only the connection is checked.
+    await tester.pump(const Duration(seconds: 15));
+    await tester.pumpAndSettle();
+    expect(probed, hasLength(2));
+    expect(dataSource.synchronizeCalls, 1);
+
+    // Synchronizing by hand explains what to do instead of listing errors.
+    reach = ServerReach.intercepted;
+    await tester.tap(find.byKey(const Key('ribbon-tab-Senden/Empfangen')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alle Ordner'));
+    await tester.pumpAndSettle();
+    expect(dataSource.synchronizeCalls, 2);
+    expect(find.textContaining('melde dich dort beim WLAN an'), findsOneWidget);
+    expect(find.textContaining('OAuth'), findsNothing);
+    await tester.tap(find.text('Schließen'));
+    await tester.pumpAndSettle();
+
+    // Back online: synchronizes by itself and stops checking.
+    reach = ServerReach.reachable;
+    warnings.clear();
+    await tester.pump(const Duration(seconds: 15));
+    await tester.pumpAndSettle();
+    expect(dataSource.synchronizeCalls, 3);
+    expect(find.text('Keine Verbindung'), findsNothing);
+    final checks = probed.length;
+    await tester.pump(const Duration(seconds: 60));
+    await tester.pumpAndSettle();
+    expect(probed, hasLength(checks));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a rejected sign-in is not taken for a missing connection', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final dataSource = RecordingMailDataSource(
+      automaticSynchronization: true,
+      configuredAccounts: const [_workAccount],
+      syncWarnings: const [
+        'Arbeit: maicenta:reauthentication-required:account.work:'
+            'mail server authentication failed: Login failed',
+      ],
+    );
+    await tester.pumpWidget(
+      MaicentaApp(
+        mailDataSource: dataSource,
+        serverProbe: (_) async => ServerReach.unreachable,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(minutes: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Erneute Anmeldung nötig'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('reauthentication-later')));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('continues right after a pass that left folders out', (
     tester,

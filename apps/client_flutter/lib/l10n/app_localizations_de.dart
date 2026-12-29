@@ -1189,6 +1189,20 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get statusDisconnected => 'Keine Verbindung';
+
+  @override
+  String get connectionMissingTitle => 'Keine Verbindung';
+
+  @override
+  String get connectionMissingMessage =>
+      'MAICENTA erreicht deine Server gerade nicht. Deine Konten, Mails und Termine bleiben gespeichert, und du musst dich nicht neu anmelden. Sobald die Verbindung wieder da ist, gleicht MAICENTA von selbst ab.';
+
+  @override
+  String get connectionInterceptedMessage =>
+      'Dieses Netzwerk lässt MAICENTA nicht zu deinen Servern durch. In einem öffentlichen WLAN öffne den Browser und melde dich dort beim WLAN an. Deine Daten bleiben gespeichert; danach gleicht MAICENTA von selbst ab.';
+
+  @override
   String get statusLocalOfflineMode => 'Lokaler Offline-Modus';
 
   @override

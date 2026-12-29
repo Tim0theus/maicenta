@@ -504,6 +504,10 @@
       }
     }
   },
+  "statusDisconnected": "No connection",
+  "connectionMissingTitle": "No connection",
+  "connectionMissingMessage": "MAICENTA cannot reach your servers right now. Your accounts, mail and appointments stay stored, and you do not need to sign in again. MAICENTA synchronizes by itself once the connection is back.",
+  "connectionInterceptedMessage": "This network does not let MAICENTA through to your servers. On public Wi-Fi, open the browser and sign in to the network there. Your data stays stored; MAICENTA then synchronizes by itself.",
   "statusLocalOfflineMode": "Local offline mode",
   "statusLocalOnlineMode": "Local online mode",
   "startupLogoLabel": "MAICENTA logo",

@@ -22,6 +22,7 @@ import 'features/calendar/recurrence.dart';
 import 'features/compose/compose_window.dart';
 import 'features/compose/html_to_delta.dart';
 import 'features/compose/recipient_suggestions.dart';
+import 'features/connection/server_reach.dart';
 import 'features/contacts/contact_editor.dart';
 import 'features/contacts/contacts_workspace.dart';
 import 'features/dav/dav_account_dialog.dart';
@@ -132,6 +133,7 @@ Future<void> main() async {
         aiAccess: aiAccess,
         systemNotifier: systemNotifier,
         notificationTaps: notificationTaps,
+        serverProbe: probeServers,
       ),
     );
     unawaited(
@@ -241,6 +243,7 @@ class MaicentaApp extends StatefulWidget {
     this.aiAccess,
     this.systemNotifier = const NoSystemNotifier(),
     this.notificationTaps,
+    this.serverProbe,
   });
 
   final MailDataSource mailDataSource;
@@ -265,6 +268,10 @@ class MaicentaApp extends StatefulWidget {
 
   /// Fires whenever the user taps a system notification.
   final Listenable? notificationTaps;
+
+  /// Checks whether the accounts' servers can be reached; null leaves
+  /// failed synchronizations unexplained.
+  final ServerProbe? serverProbe;
 
   /// Overrides how the about dialog reads version and platform, for tests.
   final Future<MaicentaBuildInfo> Function()? loadBuildInfo;
@@ -365,6 +372,7 @@ class _MaicentaAppState extends State<MaicentaApp> {
           aiAccess: widget.aiAccess,
           systemNotifier: widget.systemNotifier,
           notificationTaps: widget.notificationTaps,
+          serverProbe: widget.serverProbe,
         ),
       ),
     );
@@ -485,6 +493,7 @@ class WorkspaceShell extends StatefulWidget {
     this.aiAccess,
     this.systemNotifier = const NoSystemNotifier(),
     this.notificationTaps,
+    this.serverProbe,
   });
 
   final MailDataSource mailDataSource;
@@ -497,6 +506,9 @@ class WorkspaceShell extends StatefulWidget {
   final AiAccessBackend? aiAccess;
   final SystemNotifier systemNotifier;
   final Listenable? notificationTaps;
+
+  /// Checks whether the accounts' servers can be reached.
+  final ServerProbe? serverProbe;
 
   @override
   State<WorkspaceShell> createState() => _WorkspaceShellState();
@@ -622,6 +634,79 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   set offlineMode(bool value) {
     _offlineMode = value;
     widget.aiAccess?.setOnline(!value);
+  }
+
+  /// How the accounts' servers could be reached last. Anything but
+  /// [ServerReach.reachable] means the network is the problem, not an
+  /// account: nothing asks for a new sign-in, and [reconnectTimer] waits for
+  /// the connection to come back.
+  ServerReach serverReach = ServerReach.reachable;
+  Timer? reconnectTimer;
+  bool reconnectProbeRunning = false;
+
+  /// How often a missing connection is checked.
+  static const reconnectInterval = Duration(seconds: 15);
+
+  /// Whether nothing can be fetched right now, by choice or for lack of a
+  /// connection.
+  bool get cannotFetch => offlineMode || serverReach != ServerReach.reachable;
+
+  /// Records how the servers can be reached and starts or ends waiting for
+  /// the connection.
+  void setServerReach(ServerReach reach) {
+    if (!mounted) return;
+    if (reach != serverReach) setState(() => serverReach = reach);
+    if (reach == ServerReach.reachable) {
+      reconnectTimer?.cancel();
+      reconnectTimer = null;
+    } else {
+      reconnectTimer ??= Timer.periodic(
+        reconnectInterval,
+        (_) => unawaited(tryReconnect()),
+      );
+    }
+  }
+
+  /// Synchronizes as soon as a server answers again.
+  Future<void> tryReconnect() async {
+    final probe = widget.serverProbe;
+    if (probe == null ||
+        offlineMode ||
+        synchronizing ||
+        reconnectProbeRunning ||
+        serverReach == ServerReach.reachable) {
+      return;
+    }
+    reconnectProbeRunning = true;
+    try {
+      final reach = await probe(accountServers(mailAccounts, davAccounts));
+      setServerReach(reach);
+      if (!mounted || reach != ServerReach.reachable) return;
+    } finally {
+      reconnectProbeRunning = false;
+    }
+    await synchronize(automatic: true);
+    if (mounted) restartIdleWatcher();
+  }
+
+  /// Finds out whether the [warnings] of a synchronization started at
+  /// [startedAt] come from a missing connection. An account that got
+  /// through, or a server that rejected a sign-in, proves a connection even
+  /// where only a proxy leads out and a direct probe would fail.
+  Future<ServerReach> reachAfter(
+    Set<String> warnings,
+    DateTime startedAt,
+  ) async {
+    final probe = widget.serverProbe;
+    bool since(DateTime? time) => time != null && !time.isBefore(startedAt);
+    if (probe == null ||
+        warnings.isEmpty ||
+        warnings.any((warning) => reauthenticationAccountId(warning) != null) ||
+        mailAccounts.any((account) => since(account.lastSyncAt)) ||
+        davAccounts.any((account) => since(account.lastSyncAt))) {
+      return ServerReach.reachable;
+    }
+    return probe(accountServers(mailAccounts, davAccounts));
   }
 
   /// Shows what AI clients changed once they pause.
@@ -774,6 +859,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     automaticSyncTimer?.cancel();
     aiAccessChangeTimer?.cancel();
     offlineFollowUpTimer?.cancel();
+    reconnectTimer?.cancel();
     updateCheckTimer?.cancel();
     reminderTimer?.cancel();
     widget.notificationTaps?.removeListener(onNotificationTap);
@@ -1292,7 +1378,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   Future<DemoMessage?> loadMissingContent(DemoMessage message) async {
     if (message.accountId == 'personal' ||
         message.contentComplete ||
-        offlineMode ||
+        cannotFetch ||
         !contentReloadsTried.add(message.id)) {
       return null;
     }
@@ -1310,7 +1396,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         loadingMessageContents.contains(message.id)) {
       return null;
     }
-    if (offlineMode) {
+    if (cannotFetch) {
       showNotice(
         context.l10n.shellContentNotAvailableOffline,
         tone: NoticeTone.warning,
@@ -2976,6 +3062,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     setState(() => synchronizing = true);
     widget.mailDataSource.resetSynchronizationStop();
     if (!automatic) showNotice(context.l10n.shellSyncRunning);
+    // Whole seconds, in case an account's time is stored less precisely.
+    final startedAt = DateTime.now().subtract(const Duration(seconds: 1));
     final warnings = <String>{};
     int? previousRemaining;
     var partialPasses = 0;
@@ -3025,6 +3113,20 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         );
       }
       if (!mounted) return;
+      final reach = await reachAfter(warnings, startedAt);
+      if (!mounted) return;
+      setServerReach(reach);
+      if (reach != ServerReach.reachable) {
+        if (!automatic) {
+          showInformation(
+            context.l10n.connectionMissingTitle,
+            reach == ServerReach.intercepted
+                ? context.l10n.connectionInterceptedMessage
+                : context.l10n.connectionMissingMessage,
+          );
+        }
+        return;
+      }
       final signInNeeded = warnings
           .where((warning) => reauthenticationAccountId(warning) != null)
           .toList();
@@ -5291,6 +5393,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
             catalogMessagesRemaining: catalogMessagesRemaining,
             offlineItemsRemaining: offlineItemsRemaining,
             offlineMode: offlineMode,
+            serverReach: serverReach,
             zoom: readingZoom,
           ),
         ],
@@ -11343,6 +11446,7 @@ class StatusBar extends StatelessWidget {
     this.catalogMessagesRemaining = 0,
     this.offlineItemsRemaining = 0,
     required this.offlineMode,
+    this.serverReach = ServerReach.reachable,
     required this.zoom,
   });
 
@@ -11363,11 +11467,15 @@ class StatusBar extends StatelessWidget {
   /// Message texts and attachments still to download for offline use.
   final int offlineItemsRemaining;
   final bool offlineMode;
+
+  /// How the accounts' servers can be reached.
+  final ServerReach serverReach;
   final double zoom;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final disconnected = !offlineMode && serverReach != ServerReach.reachable;
     final label = switch (module) {
       WorkspaceModule.mail =>
         pendingMailOperations == 0
@@ -11387,7 +11495,7 @@ class StatusBar extends StatelessWidget {
               : offlineItemsRemaining > 0
               ? l10n.statusOfflineDownloadRemaining(offlineItemsRemaining)
               : l10n.statusSyncRunning
-        : offlineMode
+        : offlineMode || disconnected
         ? l10n.statusOfflineLocalData
         : l10n.statusAllFoldersAvailable;
     final primaryStatus = module == WorkspaceModule.mail
@@ -11437,25 +11545,51 @@ class StatusBar extends StatelessWidget {
               ),
             ),
           const _StatusDivider(),
-          Icon(
-            Icons.lock_outline,
-            size: 12,
-            color: MaicentaPalette.of(context).mutedText,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            offlineMode
-                ? l10n.statusLocalOfflineMode
-                : l10n.statusLocalOnlineMode,
-            style: TextStyle(
-              fontSize: 10,
-              color: MaicentaPalette.of(context).mutedText,
-            ),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 250),
+            child: disconnected
+                ? Tooltip(
+                    key: const Key('status-disconnected'),
+                    message: serverReach == ServerReach.intercepted
+                        ? l10n.connectionInterceptedMessage
+                        : l10n.connectionMissingMessage,
+                    constraints: const BoxConstraints(maxWidth: 360),
+                    child: _mode(
+                      context,
+                      Icons.cloud_off_outlined,
+                      l10n.statusDisconnected,
+                    ),
+                  )
+                : KeyedSubtree(
+                    key: const Key('status-mode'),
+                    child: _mode(
+                      context,
+                      Icons.lock_outline,
+                      offlineMode
+                          ? l10n.statusLocalOfflineMode
+                          : l10n.statusLocalOnlineMode,
+                    ),
+                  ),
           ),
         ],
       ),
     );
   }
+
+  Widget _mode(BuildContext context, IconData icon, String label) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 12, color: MaicentaPalette.of(context).mutedText),
+      const SizedBox(width: 4),
+      Text(
+        label,
+        style: TextStyle(
+          fontSize: 10,
+          color: MaicentaPalette.of(context).mutedText,
+        ),
+      ),
+    ],
+  );
 }
 
 class _StatusDivider extends StatelessWidget {

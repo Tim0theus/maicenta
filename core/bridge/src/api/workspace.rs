@@ -387,7 +387,13 @@ async fn load_account_credential_refreshing(
         &refresh_token,
         &scopes,
     );
-    let client = reqwest::Client::new();
+    // Without a limit, a network that swallows the answer would hold up the
+    // synchronization for good.
+    let client = reqwest::Client::builder()
+        .connect_timeout(std::time::Duration::from_secs(10))
+        .timeout(std::time::Duration::from_secs(30))
+        .build()
+        .map_err(|error| error.to_string())?;
     // A dropped connection or a busy authorization server says nothing about
     // the grant: it is retried, and if it persists it is reported as a
     // passing problem instead of asking the user to sign in again.

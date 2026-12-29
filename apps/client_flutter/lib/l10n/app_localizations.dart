@@ -2043,6 +2043,30 @@ abstract class AppLocalizations {
   /// **'{percent} %'**
   String statusZoom(int percent);
 
+  /// No description provided for @statusDisconnected.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Verbindung'**
+  String get statusDisconnected;
+
+  /// No description provided for @connectionMissingTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Verbindung'**
+  String get connectionMissingTitle;
+
+  /// No description provided for @connectionMissingMessage.
+  ///
+  /// In de, this message translates to:
+  /// **'MAICENTA erreicht deine Server gerade nicht. Deine Konten, Mails und Termine bleiben gespeichert, und du musst dich nicht neu anmelden. Sobald die Verbindung wieder da ist, gleicht MAICENTA von selbst ab.'**
+  String get connectionMissingMessage;
+
+  /// No description provided for @connectionInterceptedMessage.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieses Netzwerk lässt MAICENTA nicht zu deinen Servern durch. In einem öffentlichen WLAN öffne den Browser und melde dich dort beim WLAN an. Deine Daten bleiben gespeichert; danach gleicht MAICENTA von selbst ab.'**
+  String get connectionInterceptedMessage;
+
   /// No description provided for @statusLocalOfflineMode.
   ///
   /// In de, this message translates to:
