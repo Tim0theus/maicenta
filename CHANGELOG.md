@@ -173,17 +173,17 @@ section of the tagged version into the GitHub Release notes.
   and in the background only when this repeats in the next synchronization.
   For password accounts the request now says that the server rejected the
   password instead of speaking of revoked access.
-- **Search finds the text of older Exchange mail.** For Microsoft 365
-  accounts, only the newest mail had its text stored and the server was not
-  searched, so an older mail was found by its subject and people only. The
-  search now asks the server there as well, and the period for keeping mail
-  offline applies to these accounts too.
 - **Own domains get the right mail server.** Setting up an address on an own
   domain hosted at STRATO, IONOS, mailbox.org, Google Workspace, iCloud+,
   Fastmail, Zoho, Infomaniak, one.com, Hostinger, or GoDaddy now finds the
   host's servers, such as `imap.strato.de`, from the domain's MX record
   instead of guessing `imap.<domain>`. Other hosts are looked up in the
   Thunderbird provider database under the domain of their MX server.
+- **Search finds the text of older Exchange mail.** For Microsoft 365
+  accounts, only the newest mail had its text stored and the server was not
+  searched, so an older mail was found by its subject and people only. The
+  search now asks the server there as well, and the period for keeping mail
+  offline applies to these accounts too.
 - **Forwarded messages keep their attachments.** A forward now starts with the
   original's attachments, downloading those that are only on the server; one
   that cannot be loaded is named in a notice.
