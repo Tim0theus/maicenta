@@ -186,6 +186,7 @@ class _AiAccessDialogState extends State<AiAccessDialog> {
           // Built only while saving: a spinner keeps animating even when
           // it is invisible.
           AnimatedSwitcher(
+            layoutBuilder: Motion.switcherLayout,
             duration: Motion.of(context, Motion.fast),
             child: busy
                 ? const SizedBox.square(
@@ -219,7 +220,7 @@ class _AiAccessDialogState extends State<AiAccessDialog> {
             ),
           ),
         FilledButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => closeDialog(context),
           child: Text(l10n.optionsDone),
         ),
       ],
@@ -452,6 +453,7 @@ class _AiAccessDialogState extends State<AiAccessDialog> {
         Text(hint, style: const TextStyle(fontSize: 12)),
         const SizedBox(height: 6),
         AnimatedSwitcher(
+          layoutBuilder: Motion.switcherLayout,
           duration: Motion.of(context, Motion.fast),
           child: Container(
             key: ValueKey(setupClient),
@@ -758,6 +760,7 @@ class _StatusLine extends StatelessWidget {
       _ => (palette.danger, l10n.aiAccessStatusFailed(state.error ?? '')),
     };
     return AnimatedSwitcher(
+      layoutBuilder: Motion.switcherLayout,
       duration: Motion.of(context, Motion.fast),
       child: Row(
         key: ValueKey(text),
@@ -799,6 +802,7 @@ class _CopyButton extends StatelessWidget {
     tooltip: copied ? context.l10n.aiAccessCopied : tooltip,
     onPressed: onPressed,
     icon: AnimatedSwitcher(
+      layoutBuilder: Motion.switcherLayout,
       duration: Motion.of(context, Motion.fast),
       transitionBuilder: (child, animation) =>
           ScaleTransition(scale: animation, child: child),

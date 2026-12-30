@@ -170,7 +170,8 @@ class _MailRulesDialogState extends State<MailRulesDialog> {
         return;
       }
     }
-    Navigator.of(context).pop(
+    closeDialog(
+      context,
       MailRulesDialogResult([
         for (final rule in rules) rule.copyWith(name: rule.name.trim()),
       ], runRuleId: runNow ? selectedId : null),
@@ -214,6 +215,7 @@ class _MailRulesDialogState extends State<MailRulesDialog> {
                     VerticalDivider(width: 25, color: palette.border),
                     Expanded(
                       child: AnimatedSwitcher(
+                        layoutBuilder: Motion.switcherLayout,
                         duration: Motion.of(context, Motion.fast),
                         child: selected == null
                             ? Center(
@@ -271,7 +273,7 @@ class _MailRulesDialogState extends State<MailRulesDialog> {
                   const Spacer(),
                   TextButton(
                     key: const Key('rules-cancel'),
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: () => closeDialog(context),
                     child: Text(l10n.workspaceCancel),
                   ),
                   const SizedBox(width: 8),
@@ -1391,7 +1393,7 @@ class _RunRuleDialogState extends State<_RunRuleDialog> {
     setState(() => busy = true);
     try {
       final result = await widget.run(id, false);
-      if (mounted) Navigator.of(context).pop(result);
+      if (mounted) closeDialog(context, result);
     } on Object catch (caught) {
       if (mounted) {
         setState(() {
@@ -1450,6 +1452,7 @@ class _RunRuleDialogState extends State<_RunRuleDialog> {
             ),
             const SizedBox(height: 14),
             AnimatedSwitcher(
+              layoutBuilder: Motion.switcherLayout,
               duration: Motion.of(context, Motion.fast),
               child: error != null
                   ? Text(
@@ -1504,7 +1507,7 @@ class _RunRuleDialogState extends State<_RunRuleDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: busy ? null : () => Navigator.of(context).pop(),
+          onPressed: busy ? null : () => closeDialog(context),
           child: Text(l10n.workspaceCancel),
         ),
         FilledButton.icon(

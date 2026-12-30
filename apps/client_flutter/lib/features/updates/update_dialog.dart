@@ -102,7 +102,7 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!mounted) return;
     if (opened) {
-      Navigator.pop(context);
+      closeDialog(context);
     } else {
       setState(() {
         stage = _UpdateStage.failed;
@@ -113,7 +113,7 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
 
   Future<void> skip() async {
     await widget.service.skipVersion(widget.update.version);
-    if (mounted) Navigator.pop(context);
+    if (mounted) closeDialog(context);
   }
 
   @override
@@ -233,7 +233,7 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
           ),
           TextButton(
             key: const Key('app-update-later'),
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => closeDialog(context),
             child: Text(l10n.updateLater),
           ),
           if (widget.service.updater.installsInApp)
@@ -256,7 +256,7 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
         return [
           TextButton(
             key: const Key('app-update-next-start'),
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => closeDialog(context),
             child: Text(l10n.updateOnNextStart),
           ),
           FilledButton(
@@ -268,7 +268,7 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
       case _UpdateStage.failed:
         return [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => closeDialog(context),
             child: Text(l10n.updateClose),
           ),
           FilledButton(

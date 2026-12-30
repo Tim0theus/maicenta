@@ -114,7 +114,7 @@ class _ReminderDialogState extends State<_ReminderDialog> {
 
   void remove(ReminderEntry entry) {
     setState(() => pending.removeWhere((item) => item.id == entry.id));
-    if (pending.isEmpty && mounted) Navigator.pop(context);
+    if (pending.isEmpty && mounted) closeDialog(context);
   }
 
   Future<void> dismiss(ReminderEntry entry) async {
@@ -126,7 +126,7 @@ class _ReminderDialogState extends State<_ReminderDialog> {
     for (final entry in pending.toList()) {
       await widget.onDismiss(entry);
     }
-    if (mounted) Navigator.pop(context);
+    if (mounted) closeDialog(context);
   }
 
   void snooze(ReminderEntry entry, Duration delay) {
@@ -138,7 +138,7 @@ class _ReminderDialogState extends State<_ReminderDialog> {
     for (final entry in pending.toList()) {
       widget.onSnooze(entry, const Duration(minutes: 5));
     }
-    Navigator.pop(context);
+    closeDialog(context);
   }
 
   @override

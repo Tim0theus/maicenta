@@ -174,12 +174,12 @@ class _TaskEditorState extends State<_TaskEditor> {
         content: Text(dialogContext.l10n.taskDeleteContent(task.title)),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
+            onPressed: () => closeDialog(dialogContext, false),
             child: Text(dialogContext.l10n.taskCancel),
           ),
           FilledButton(
             key: const Key('task-delete-confirm'),
-            onPressed: () => Navigator.pop(dialogContext, true),
+            onPressed: () => closeDialog(dialogContext, true),
             child: Text(dialogContext.l10n.taskDelete),
           ),
         ],

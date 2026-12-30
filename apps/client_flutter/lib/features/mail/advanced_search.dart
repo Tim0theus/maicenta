@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
 import 'mail_data.dart';
+import '../workspace/motion.dart';
 
 /// The filters of the search field, such as `von:anna ab:01.01.2025`.
 ///
@@ -256,7 +257,7 @@ class _AdvancedSearchDialogState extends State<_AdvancedSearchDialog> {
     until: until,
   );
 
-  void submit() => Navigator.of(context).pop(search);
+  void submit() => closeDialog(context, search);
 
   void reset() => setState(() {
     for (final controller in [words, from, to, subject, text]) {
@@ -377,7 +378,7 @@ class _AdvancedSearchDialogState extends State<_AdvancedSearchDialog> {
           child: Text(l10n.advancedSearchReset),
         ),
         TextButton(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () => closeDialog(context),
           child: Text(l10n.workspaceCancel),
         ),
         FilledButton.icon(

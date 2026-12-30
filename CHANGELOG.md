@@ -7,6 +7,15 @@ section of the tagged version into the GitHub Release notes.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The workspace no longer disappears after a double click.** A second click
+  on a button that closes a dialog, such as "Schließen" in the reminder
+  window, could close the main window's content as well and leave an empty
+  window until the next start. Dialogs now only ever close themselves.
+- **Moving quickly across links in a mail** no longer damages the display of
+  the link target.
+
 ## [0.1.0-beta.4] - 2026-12-29
 
 ### Fixed

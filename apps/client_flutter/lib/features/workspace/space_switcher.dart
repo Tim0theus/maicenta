@@ -167,6 +167,7 @@ class _SpaceSwitcherState extends State<SpaceSwitcher> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 AnimatedSwitcher(
+                  layoutBuilder: Motion.switcherLayout,
                   duration: duration,
                   child: space == null
                       ? const Icon(
@@ -180,6 +181,7 @@ class _SpaceSwitcherState extends State<SpaceSwitcher> {
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 140),
                   child: AnimatedSwitcher(
+                    layoutBuilder: Motion.switcherLayout,
                     duration: duration,
                     child: Text(
                       space?.name ?? l10n.spacesAll,
