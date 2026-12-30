@@ -28,7 +28,7 @@ use maicenta_domain::{
     MessageRecipients, MessageSummary, MessageThreading, OfflineMailPeriod, OfflineMailPolicy,
     PostalAddress, Recurrence, RecurrenceFrequency, RemoteDeletion, SyncMetadata, TaskItem,
     TaskPriority, TaskStatus, TransportSecurity, WorkspaceItemId, WorkspaceSpace,
-    parse_threading_headers,
+    normalized_categories, parse_threading_headers,
 };
 use maicenta_graph_connector::{
     GraphDraftIdentity, GraphDraftOperation, GraphMailboxCheckpoint, GraphMessage, GraphMutation,
@@ -768,6 +768,8 @@ pub struct TaskDto {
     pub reminder_at_ms: Option<i64>,
     pub reminder_dismissed: bool,
     pub completed_at_ms: Option<i64>,
+    /// Topics the task is filed under.
+    pub categories: Vec<String>,
     pub collection_id: Option<String>,
 }
 
@@ -904,6 +906,8 @@ pub struct LocalTaskInput {
     pub reminder_at_ms: Option<i64>,
     pub reminder_dismissed: bool,
     pub completed_at_ms: Option<i64>,
+    /// Topics the task is filed under.
+    pub categories: Vec<String>,
     pub collection_id: Option<String>,
 }
 
@@ -2710,6 +2714,18 @@ pub fn save_local_task(database_path: String, input: LocalTaskInput) -> Result<(
         existing.as_ref().map(|task| task.sync.clone()),
         input.collection_id,
     )?;
+    let categories = validated_categories(&input.categories)?;
+    // Categories of a server copy that are still unknown stay unknown until
+    // the user sets some; writing none would delete those on the server.
+    let categories = if categories.is_empty()
+        && existing
+            .as_ref()
+            .is_some_and(|task| task.categories.is_none())
+    {
+        None
+    } else {
+        Some(categories)
+    };
     let mut task = TaskItem {
         id,
         title: validated_text(input.title, "task title", 200)?,
@@ -2721,6 +2737,7 @@ pub fn save_local_task(database_path: String, input: LocalTaskInput) -> Result<(
         reminder_at_ms: input.reminder_at_ms,
         reminder_dismissed: input.reminder_dismissed,
         completed_at_ms: input.completed_at_ms,
+        categories,
         sync,
     };
     if let Some(previous) = &existing {
@@ -6425,6 +6442,10 @@ fn validated_server_name(value: String, field: &str) -> Result<String, String> {
     }
 }
 
+/// Most categories a task may have. Servers hold more only in odd cases.
+const MAX_TASK_CATEGORIES: usize = 50;
+/// Longest category name; Outlook's limit is the same.
+const MAX_CATEGORY_LENGTH: usize = 255;
 /// Longest free-text note accepted for events, tasks, and contacts.
 const MAX_NOTES_LENGTH: usize = 10_000;
 /// Longest reminder lead time: four weeks.
@@ -6482,7 +6503,7 @@ fn parse_task_status(value: &str) -> Result<TaskStatus, String> {
     }
 }
 
-fn task_status_key(status: TaskStatus) -> &'static str {
+pub(crate) fn task_status_key(status: TaskStatus) -> &'static str {
     match status {
         TaskStatus::NotStarted => "not_started",
         TaskStatus::InProgress => "in_progress",
@@ -6501,7 +6522,7 @@ fn parse_task_priority(value: &str) -> Result<TaskPriority, String> {
     }
 }
 
-fn task_priority_key(priority: TaskPriority) -> &'static str {
+pub(crate) fn task_priority_key(priority: TaskPriority) -> &'static str {
     match priority {
         TaskPriority::Low => "low",
         TaskPriority::Normal => "normal",
@@ -6528,6 +6549,26 @@ fn contact_label_key(label: ContactLabel) -> &'static str {
         ContactLabel::Fax => "fax",
         ContactLabel::Other => "other",
     }
+}
+
+/// The names as tasks store them, within the limits of their number and
+/// length.
+fn validated_categories(names: &[String]) -> Result<Vec<String>, String> {
+    let categories = normalized_categories(names);
+    if categories.len() > MAX_TASK_CATEGORIES {
+        return Err(format!(
+            "a task has at most {MAX_TASK_CATEGORIES} categories"
+        ));
+    }
+    if categories
+        .iter()
+        .any(|name| name.chars().count() > MAX_CATEGORY_LENGTH)
+    {
+        return Err(format!(
+            "a category must contain at most {MAX_CATEGORY_LENGTH} characters"
+        ));
+    }
+    Ok(categories)
 }
 
 fn validated_text(value: String, field: &str, maximum: usize) -> Result<String, String> {
@@ -6993,6 +7034,7 @@ fn task_dto(task: TaskItem) -> TaskDto {
         reminder_at_ms: task.reminder_at_ms,
         reminder_dismissed: task.reminder_dismissed,
         completed_at_ms: task.completed_at_ms,
+        categories: task.categories.unwrap_or_default(),
         collection_id: task.sync.collection_id.map(|id| id.to_string()),
     }
 }
@@ -7746,6 +7788,7 @@ mod tests {
                 reminder_at_ms: Some(1_785_900_000_000),
                 reminder_dismissed: true,
                 completed_at_ms: Some(1_785_910_000_000),
+                categories: vec![" Haus ".into(), "haus".into(), "Steuer".into()],
                 collection_id: None,
             },
         )
@@ -7821,6 +7864,7 @@ mod tests {
         assert_eq!(task.status, "completed");
         assert_eq!(task.priority, "high");
         assert!(task.reminder_dismissed);
+        assert_eq!(task.categories, vec!["Haus", "Steuer"]);
         let contact = restarted
             .contacts
             .iter()
@@ -9391,6 +9435,7 @@ aW5jb21pbmcgYnl0ZXM=
             reminder_at_ms: None,
             reminder_dismissed: false,
             completed_at_ms: None,
+            categories: Some(Vec::new()),
             sync: SyncMetadata {
                 collection_id: Some(collection.id.clone()),
                 uid: Some("task".into()),

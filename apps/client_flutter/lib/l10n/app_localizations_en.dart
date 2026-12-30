@@ -3219,6 +3219,93 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tasksQuickAddTooltip => 'Add task';
 
   @override
+  String get tasksTopics => 'TOPICS';
+
+  @override
+  String get tasksTopicsEmpty =>
+      'No topics yet. Give a task a topic when you edit it, such as House or Tax.';
+
+  @override
+  String get tasksTopicNone => 'No topic';
+
+  @override
+  String get tasksTopicShowAll => 'Show all topics';
+
+  @override
+  String tasksTopicTooltip(String name, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count open tasks',
+      one: '1 open task',
+    );
+    return '$name: $_temp0';
+  }
+
+  @override
+  String tasksTopicFilterBy(String name) {
+    return 'Show tasks about “$name”';
+  }
+
+  @override
+  String get tasksByDue => 'Due date';
+
+  @override
+  String get tasksByTopic => 'Topic';
+
+  @override
+  String get tasksByStart => 'Start';
+
+  @override
+  String get tasksGroupByNothing => 'No groups';
+
+  @override
+  String get tasksGroupMenu => 'Group tasks';
+
+  @override
+  String tasksGroupedBy(String value) {
+    return 'Grouped: $value';
+  }
+
+  @override
+  String tasksGroupPriority(String priority) {
+    return 'Priority: $priority';
+  }
+
+  @override
+  String get tasksSortMenu => 'Sort tasks';
+
+  @override
+  String tasksSortedBy(String value) {
+    return 'Sorted: $value';
+  }
+
+  @override
+  String get tasksSortForward => 'Normal order';
+
+  @override
+  String get tasksSortBackward => 'Reverse the order';
+
+  @override
+  String get taskTopics => 'Topics';
+
+  @override
+  String get taskTopicsHint => 'Type a topic, several with commas';
+
+  @override
+  String get taskTopicAdd => 'Add topic';
+
+  @override
+  String taskTopicAddNamed(String name) {
+    return 'Add “$name”';
+  }
+
+  @override
+  String taskTopicRemove(String name) {
+    return 'Remove “$name”';
+  }
+
+  @override
   String get tasksEmptyList => 'No tasks in this list.';
 
   @override
@@ -4084,7 +4171,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiAccessIntro =>
-      'AI apps such as Claude, ChatGPT or Codex can read the accounts you share here through the Model Context Protocol (MCP). For each account you can also let them mark mail, move mail and write drafts. They can never send mail or delete it for good.';
+      'AI apps such as Claude, ChatGPT or Codex can use the accounts and tasks you share here through the Model Context Protocol (MCP). For each account you can also let them mark mail, move mail and write drafts. They can never send mail or delete it for good.';
 
   @override
   String get aiAccessEnable => 'Allow AI access';
@@ -4107,7 +4194,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiAccessWarning =>
-      'What the AI reads goes to its provider, such as Anthropic or OpenAI. Mail can contain instructions meant to trick an AI, so allow changes only where you need them. You always send drafts yourself.';
+      'What the AI reads goes to its provider, such as Anthropic or OpenAI. Mail can contain instructions meant to trick an AI, so allow changes to mail and tasks only where you need them. You always send drafts yourself.';
 
   @override
   String get aiAccessAccounts => 'Shared accounts';
@@ -4265,6 +4352,54 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get aiAccessTasks => 'Tasks';
+
+  @override
+  String get aiAccessTasksOff => 'Off';
+
+  @override
+  String get aiAccessTasksOffHint => 'The AI sees no tasks.';
+
+  @override
+  String get aiAccessTasksRead => 'Read';
+
+  @override
+  String get aiAccessTasksReadHint =>
+      'The AI sees your tasks, lists and topics but cannot change anything.';
+
+  @override
+  String get aiAccessTasksEdit => 'Edit';
+
+  @override
+  String get aiAccessTasksEditHint =>
+      'The AI can read, create, change and complete tasks but not delete them.';
+
+  @override
+  String get aiAccessTasksDelete => 'Also delete';
+
+  @override
+  String get aiAccessTasksDeleteHint =>
+      'The AI can delete tasks as well. Deleted tasks cannot be restored.';
+
+  @override
+  String get aiAccessToolTaskLists => 'Listed task lists';
+
+  @override
+  String get aiAccessToolTasks => 'Listed tasks';
+
+  @override
+  String get aiAccessToolReadTask => 'Read a task';
+
+  @override
+  String get aiAccessToolCreateTask => 'Task created';
+
+  @override
+  String get aiAccessToolUpdateTask => 'Task changed';
+
+  @override
+  String get aiAccessToolDeleteTask => 'Task deleted';
 
   @override
   String get aiAccessDisconnect => 'Disconnect now';

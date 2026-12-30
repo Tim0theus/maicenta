@@ -56,6 +56,8 @@ import 'features/reminders/reminder_dialog.dart';
 import 'features/reminders/system_notifications.dart';
 import 'features/startup/newer_profile_failure.dart';
 import 'features/tasks/task_editor.dart';
+import 'features/tasks/task_order.dart';
+import 'features/tasks/task_topics.dart';
 import 'features/tasks/tasks_workspace.dart';
 import 'features/updates/app_updates.dart';
 import 'features/updates/update_dialog.dart';
@@ -721,6 +723,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   DateTime calendarFocus = DateTime.now();
   CalendarView calendarView = CalendarView.week;
   TaskListFilter taskFilter = TaskListFilter.all;
+  TaskTopicFilter? taskTopic;
+  TaskOrder taskOrder = const TaskOrder();
   String? selectedTaskId;
   String? selectedContactId;
   String contactQuery = '';
@@ -3631,6 +3635,13 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       )
       .toList();
 
+  /// The chosen topic, as long as a visible task has it.
+  TaskTopicFilter? get activeTaskTopic {
+    final topic = taskTopic;
+    if (topic == null || topic.name == null) return topic;
+    return visibleTasks.any(topic.accepts) ? topic : null;
+  }
+
   List<LocalContactItem> get visibleContacts => contacts
       .where(
         (contact) =>
@@ -3742,6 +3753,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       task: task,
       initialTitle: initialTitle,
       lists: taskLists,
+      knownTopics: topicsOf(visibleTasks),
+      initialTopics: [?activeTaskTopic?.name],
     );
     if (result == null || !mounted) return;
     switch (result.action) {
@@ -3780,6 +3793,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         id: 'local.task.${now.microsecondsSinceEpoch}',
         title: title,
         dueAt: taskFilter == TaskListFilter.today ? dateOnly(now) : null,
+        // Keeps the new task in the list the user is looking at.
+        categories: [?activeTaskTopic?.name],
       ),
     );
     if (mounted) {
@@ -5609,9 +5624,17 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             TaskFilterList(
-              tasks: visibleTasks,
+              tasks: switch (activeTaskTopic) {
+                final topic? => visibleTasks.where(topic.accepts).toList(),
+                null => visibleTasks,
+              },
               selected: taskFilter,
               onSelected: (filter) => setState(() => taskFilter = filter),
+            ),
+            TaskTopicList(
+              tasks: visibleTasks,
+              selected: activeTaskTopic,
+              onSelected: (topic) => setState(() => taskTopic = topic),
             ),
             if (taskLists.isNotEmpty) ...[
               Padding(
@@ -5656,6 +5679,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           onOpen: (task) => unawaited(openTask(task)),
           onDelete: (task) => unawaited(confirmDeleteTask(task)),
           onQuickAdd: (title) => unawaited(quickAddTask(title)),
+          topic: activeTaskTopic,
+          onTopic: (topic) => setState(() => taskTopic = topic),
+          order: taskOrder,
+          onOrderChanged: (order) => setState(() => taskOrder = order),
         ),
       ),
       WorkspaceModule.contacts => ClassicModuleWorkspace(

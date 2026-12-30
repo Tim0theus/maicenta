@@ -495,7 +495,7 @@ async fn synchronize_collection<S: WorkspaceStore + DavStore>(
             }
         }
         if let Some(href) = &record.sync().remote_href {
-            local_etags.insert(href.clone(), record.sync().etag.clone());
+            local_etags.insert(href.clone(), record.current_etag());
         }
     }
 

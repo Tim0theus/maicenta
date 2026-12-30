@@ -1736,6 +1736,7 @@ class RustMailDataSource implements MailDataSource {
         reminderAtMs: task.reminderAt?.millisecondsSinceEpoch,
         reminderDismissed: task.reminderDismissed,
         completedAtMs: task.completedAt?.millisecondsSinceEpoch,
+        categories: task.categories,
         collectionId: task.collectionId,
       ),
     );
@@ -2136,6 +2137,7 @@ WorkspaceDataSnapshot _workspaceData(rust.WorkspaceSnapshot snapshot) {
             reminderAt: _optionalLocalTime(task.reminderAtMs),
             reminderDismissed: task.reminderDismissed,
             completedAt: _optionalLocalTime(task.completedAtMs),
+            categories: task.categories,
             collectionId: task.collectionId,
           ),
         )
@@ -2498,12 +2500,14 @@ final demoTasks = <LocalTaskItem>[
     dueAt: _demoToday,
     priority: TaskPriority.high,
     description: 'Zugangsdaten im Vault ablegen und Ordnerstruktur prüfen.',
+    categories: const ['Technik'],
   ),
   LocalTaskItem(
     id: 'demo.task.architecture',
     title: 'Architekturfeedback einarbeiten',
     dueAt: _demoToday.add(const Duration(days: 1)),
     status: TaskStatus.inProgress,
+    categories: const ['Technik', 'Design'],
   ),
   LocalTaskItem(
     id: 'demo.task.prototype',

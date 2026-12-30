@@ -16,7 +16,7 @@ use chrono_tz::Tz;
 use maicenta_domain::{
     CalendarEvent, CollectionId, Contact, ContactEmail, ContactLabel, ContactPhone, MailAddress,
     PostalAddress, Recurrence, RecurrenceFrequency, SyncMetadata, TaskItem, TaskPriority,
-    TaskStatus, WorkspaceItemId,
+    TaskStatus, WorkspaceItemId, normalized_categories,
 };
 use serde_json::{Map, Value, json};
 
@@ -744,6 +744,14 @@ pub(crate) fn task_from_graph(
             .flatten(),
         reminder_dismissed: false,
         completed_at_ms: value.get("completedDateTime").and_then(instant_ms),
+        categories: Some(normalized_categories(
+            value
+                .get("categories")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str),
+        )),
         sync: sync_metadata(
             value,
             collection_id,
@@ -755,12 +763,13 @@ pub(crate) fn task_from_graph(
     })
 }
 
-/// Graph JSON for a local task.
+/// Graph JSON for a local task. Unknown categories are left out, which
+/// keeps those on the server.
 pub(crate) fn graph_from_task(task: &TaskItem, local_zone: Option<WriteZone>) -> Value {
     let zone = local_zone.unwrap_or(WriteZone::UTC);
     let day =
         |at_ms: Option<i64>| at_ms.map_or(Value::Null, |at_ms| day_time(local_date(at_ms), zone));
-    json!({
+    let mut value = json!({
         "title": task.title,
         "body": {
             "contentType": "text",
@@ -784,7 +793,11 @@ pub(crate) fn graph_from_task(task: &TaskItem, local_zone: Option<WriteZone>) ->
         "reminderDateTime": task
             .reminder_at_ms
             .map_or(Value::Null, |at_ms| named_time(at_ms, WriteZone::UTC)),
-    })
+    });
+    if let Some(categories) = &task.categories {
+        value["categories"] = json!(categories);
+    }
+    value
 }
 
 // ---------------------------------------------------------------------------
@@ -1155,6 +1168,7 @@ mod tests {
         let value = json!({
             "@odata.etag": "W/\"t1\"",
             "id": "task-1",
+            "categories": ["Steuer", "steuer", " "],
             "title": "Steuererklärung",
             "body": { "contentType": "html", "content": "<p>Belege&nbsp;sammeln</p><p>Abgeben</p>" },
             "status": "inProgress",
@@ -1163,7 +1177,8 @@ mod tests {
             "isReminderOn": true,
             "reminderDateTime": { "dateTime": "2026-12-14T08:00:00.0000000", "timeZone": "UTC" },
         });
-        let task = task_from_graph(&value, item(), &collection()).expect("task");
+        let mut task = task_from_graph(&value, item(), &collection()).expect("task");
+        assert_eq!(task.categories, Some(vec!["Steuer".into()]));
         assert_eq!(task.status, TaskStatus::InProgress);
         assert_eq!(task.priority, TaskPriority::High);
         assert_eq!(task.description.as_deref(), Some("Belege sammeln\nAbgeben"));
@@ -1175,6 +1190,9 @@ mod tests {
         assert_eq!(task.sync.etag.as_deref(), Some("W/\"t1\""));
 
         let body = graph_from_task(&task, WriteZone::for_iana("Europe/Berlin"));
+        assert_eq!(body["categories"], json!(["Steuer"]));
+        task.categories = None;
+        assert!(graph_from_task(&task, None).get("categories").is_none());
         assert_eq!(body["status"], "inProgress");
         assert_eq!(body["importance"], "high");
         assert_eq!(body["dueDateTime"]["dateTime"], "2026-12-15T00:00:00");

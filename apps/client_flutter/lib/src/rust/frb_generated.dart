@@ -3122,8 +3122,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   AiAccessSettingsInput dco_decode_ai_access_settings_input(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 7)
-      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
     return AiAccessSettingsInput(
       enabled: dco_decode_bool(arr[0]),
       port: dco_decode_u_16(arr[1]),
@@ -3132,6 +3132,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       moveAccountIds: dco_decode_list_String(arr[4]),
       draftAccountIds: dco_decode_list_String(arr[5]),
       fetchContent: dco_decode_bool(arr[6]),
+      taskAccess: dco_decode_String(arr[7]),
     );
   }
 
@@ -3139,8 +3140,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   AiAccessStateDto dco_decode_ai_access_state_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 11)
-      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
+    if (arr.length != 12)
+      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
     return AiAccessStateDto(
       enabled: dco_decode_bool(arr[0]),
       port: dco_decode_u_16(arr[1]),
@@ -3150,9 +3151,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       moveAccountIds: dco_decode_list_String(arr[5]),
       draftAccountIds: dco_decode_list_String(arr[6]),
       fetchContent: dco_decode_bool(arr[7]),
-      accounts: dco_decode_list_ai_access_account_dto(arr[8]),
-      running: dco_decode_bool(arr[9]),
-      error: dco_decode_opt_String(arr[10]),
+      taskAccess: dco_decode_String(arr[8]),
+      accounts: dco_decode_list_ai_access_account_dto(arr[9]),
+      running: dco_decode_bool(arr[10]),
+      error: dco_decode_opt_String(arr[11]),
     );
   }
 
@@ -3758,8 +3760,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   LocalTaskInput dco_decode_local_task_input(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 11)
-      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
+    if (arr.length != 12)
+      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
     return LocalTaskInput(
       id: dco_decode_String(arr[0]),
       title: dco_decode_String(arr[1]),
@@ -3771,7 +3773,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       reminderAtMs: dco_decode_opt_box_autoadd_i_64(arr[7]),
       reminderDismissed: dco_decode_bool(arr[8]),
       completedAtMs: dco_decode_opt_box_autoadd_i_64(arr[9]),
-      collectionId: dco_decode_opt_String(arr[10]),
+      categories: dco_decode_list_String(arr[10]),
+      collectionId: dco_decode_opt_String(arr[11]),
     );
   }
 
@@ -4180,8 +4183,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskDto dco_decode_task_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 11)
-      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
+    if (arr.length != 12)
+      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
     return TaskDto(
       id: dco_decode_String(arr[0]),
       title: dco_decode_String(arr[1]),
@@ -4193,7 +4196,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       reminderAtMs: dco_decode_opt_box_autoadd_i_64(arr[7]),
       reminderDismissed: dco_decode_bool(arr[8]),
       completedAtMs: dco_decode_opt_box_autoadd_i_64(arr[9]),
-      collectionId: dco_decode_opt_String(arr[10]),
+      categories: dco_decode_list_String(arr[10]),
+      collectionId: dco_decode_opt_String(arr[11]),
     );
   }
 
@@ -4326,6 +4330,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_moveAccountIds = sse_decode_list_String(deserializer);
     var var_draftAccountIds = sse_decode_list_String(deserializer);
     var var_fetchContent = sse_decode_bool(deserializer);
+    var var_taskAccess = sse_decode_String(deserializer);
     return AiAccessSettingsInput(
       enabled: var_enabled,
       port: var_port,
@@ -4334,6 +4339,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       moveAccountIds: var_moveAccountIds,
       draftAccountIds: var_draftAccountIds,
       fetchContent: var_fetchContent,
+      taskAccess: var_taskAccess,
     );
   }
 
@@ -4350,6 +4356,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_moveAccountIds = sse_decode_list_String(deserializer);
     var var_draftAccountIds = sse_decode_list_String(deserializer);
     var var_fetchContent = sse_decode_bool(deserializer);
+    var var_taskAccess = sse_decode_String(deserializer);
     var var_accounts = sse_decode_list_ai_access_account_dto(deserializer);
     var var_running = sse_decode_bool(deserializer);
     var var_error = sse_decode_opt_String(deserializer);
@@ -4362,6 +4369,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       moveAccountIds: var_moveAccountIds,
       draftAccountIds: var_draftAccountIds,
       fetchContent: var_fetchContent,
+      taskAccess: var_taskAccess,
       accounts: var_accounts,
       running: var_running,
       error: var_error,
@@ -5226,6 +5234,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_reminderAtMs = sse_decode_opt_box_autoadd_i_64(deserializer);
     var var_reminderDismissed = sse_decode_bool(deserializer);
     var var_completedAtMs = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_categories = sse_decode_list_String(deserializer);
     var var_collectionId = sse_decode_opt_String(deserializer);
     return LocalTaskInput(
       id: var_id,
@@ -5238,6 +5247,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       reminderAtMs: var_reminderAtMs,
       reminderDismissed: var_reminderDismissed,
       completedAtMs: var_completedAtMs,
+      categories: var_categories,
       collectionId: var_collectionId,
     );
   }
@@ -5807,6 +5817,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_reminderAtMs = sse_decode_opt_box_autoadd_i_64(deserializer);
     var var_reminderDismissed = sse_decode_bool(deserializer);
     var var_completedAtMs = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_categories = sse_decode_list_String(deserializer);
     var var_collectionId = sse_decode_opt_String(deserializer);
     return TaskDto(
       id: var_id,
@@ -5819,6 +5830,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       reminderAtMs: var_reminderAtMs,
       reminderDismissed: var_reminderDismissed,
       completedAtMs: var_completedAtMs,
+      categories: var_categories,
       collectionId: var_collectionId,
     );
   }
@@ -5980,6 +5992,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_list_String(self.moveAccountIds, serializer);
     sse_encode_list_String(self.draftAccountIds, serializer);
     sse_encode_bool(self.fetchContent, serializer);
+    sse_encode_String(self.taskAccess, serializer);
   }
 
   @protected
@@ -5996,6 +6009,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_list_String(self.moveAccountIds, serializer);
     sse_encode_list_String(self.draftAccountIds, serializer);
     sse_encode_bool(self.fetchContent, serializer);
+    sse_encode_String(self.taskAccess, serializer);
     sse_encode_list_ai_access_account_dto(self.accounts, serializer);
     sse_encode_bool(self.running, serializer);
     sse_encode_opt_String(self.error, serializer);
@@ -6727,6 +6741,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_i_64(self.reminderAtMs, serializer);
     sse_encode_bool(self.reminderDismissed, serializer);
     sse_encode_opt_box_autoadd_i_64(self.completedAtMs, serializer);
+    sse_encode_list_String(self.categories, serializer);
     sse_encode_opt_String(self.collectionId, serializer);
   }
 
@@ -7147,6 +7162,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_i_64(self.reminderAtMs, serializer);
     sse_encode_bool(self.reminderDismissed, serializer);
     sse_encode_opt_box_autoadd_i_64(self.completedAtMs, serializer);
+    sse_encode_list_String(self.categories, serializer);
     sse_encode_opt_String(self.collectionId, serializer);
   }
 

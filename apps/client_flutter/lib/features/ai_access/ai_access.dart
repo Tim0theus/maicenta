@@ -14,6 +14,22 @@ enum AiAccessRight {
   drafts,
 }
 
+/// How far AI clients may work with the user's tasks; each step includes the
+/// ones before it.
+enum AiTaskAccess {
+  off,
+  read,
+
+  /// Create and change tasks, also complete them.
+  edit,
+
+  /// Delete tasks as well, for good.
+  delete;
+
+  static AiTaskAccess fromKey(String key) =>
+      values.asNameMap()[key] ?? AiTaskAccess.off;
+}
+
 /// An account the user can share with AI clients.
 class AiAccessAccount {
   const AiAccessAccount({
@@ -38,6 +54,7 @@ class AiAccessState {
     required this.accountIds,
     this.rights = const {},
     this.fetchContent = false,
+    this.tasks = AiTaskAccess.off,
     required this.accounts,
     required this.running,
     this.error,
@@ -56,6 +73,9 @@ class AiAccessState {
   /// Whether mail text MAICENTA does not hold yet is fetched from the
   /// server when a client reads the mail.
   final bool fetchContent;
+
+  /// What clients may do with the tasks.
+  final AiTaskAccess tasks;
 
   /// Every account that can be shared.
   final List<AiAccessAccount> accounts;
@@ -111,6 +131,7 @@ abstract interface class AiAccessBackend {
     required Set<String> accountIds,
     required Map<AiAccessRight, Set<String>> rights,
     required bool fetchContent,
+    required AiTaskAccess tasks,
   });
 
   /// Replaces the token, which disconnects every client with the old one.
@@ -164,6 +185,7 @@ class RustAiAccessBackend implements AiAccessBackend {
     required Set<String> accountIds,
     required Map<AiAccessRight, Set<String>> rights,
     required bool fetchContent,
+    required AiTaskAccess tasks,
   }) async => _state(
     await rust.saveAiAccess(
       databasePath: databasePath,
@@ -175,6 +197,7 @@ class RustAiAccessBackend implements AiAccessBackend {
         moveAccountIds: (rights[AiAccessRight.move] ?? const {}).toList(),
         draftAccountIds: (rights[AiAccessRight.drafts] ?? const {}).toList(),
         fetchContent: fetchContent,
+        taskAccess: tasks.name,
       ),
       utcOffsetMinutes: _utcOffsetMinutes,
     ),
@@ -232,6 +255,7 @@ class RustAiAccessBackend implements AiAccessBackend {
       AiAccessRight.drafts: dto.draftAccountIds.toSet(),
     },
     fetchContent: dto.fetchContent,
+    tasks: AiTaskAccess.fromKey(dto.taskAccess),
     accounts: [
       for (final account in dto.accounts)
         AiAccessAccount(
@@ -264,6 +288,7 @@ class MemoryAiAccessBackend implements AiAccessBackend {
   Set<String> accountIds = {};
   Map<AiAccessRight, Set<String>> rights = {};
   bool fetchContent = false;
+  AiTaskAccess tasks = AiTaskAccess.off;
   int _tokens = 0;
 
   /// What the app last said about being online.
@@ -283,6 +308,7 @@ class MemoryAiAccessBackend implements AiAccessBackend {
       for (final MapEntry(:key, :value) in rights.entries) key: {...value},
     },
     fetchContent: fetchContent,
+    tasks: tasks,
     accounts: accounts,
     running: enabled && failure == null,
     error: enabled ? failure : null,
@@ -301,6 +327,7 @@ class MemoryAiAccessBackend implements AiAccessBackend {
     required Set<String> accountIds,
     required Map<AiAccessRight, Set<String>> rights,
     required bool fetchContent,
+    required AiTaskAccess tasks,
   }) async {
     if (port < 1024 || port > 65535) {
       throw ArgumentError.value(port, 'port');
@@ -315,6 +342,7 @@ class MemoryAiAccessBackend implements AiAccessBackend {
         key: value.where(this.accountIds.contains).toSet(),
     };
     this.fetchContent = fetchContent;
+    this.tasks = tasks;
     if (token.isEmpty && enabled) token = _newToken();
     return _state;
   }

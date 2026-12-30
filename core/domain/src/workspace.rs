@@ -280,7 +280,29 @@ pub struct TaskItem {
     /// reminder time changes.
     pub reminder_dismissed: bool,
     pub completed_at_ms: Option<i64>,
+    /// Topics the user files the task under, as [`normalized_categories`]
+    /// leaves them. `None` for a server copy stored before MAICENTA knew
+    /// categories: the server may hold some, so they must be read before
+    /// they are written.
+    pub categories: Option<Vec<String>>,
     pub sync: SyncMetadata,
+}
+
+/// Category names without surrounding or repeated white space, blank names
+/// and repetitions; names that differ only in case count as the same.
+#[must_use]
+pub fn normalized_categories<S: AsRef<str>>(names: impl IntoIterator<Item = S>) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    names
+        .into_iter()
+        .map(|name| {
+            name.as_ref()
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .filter(|name| !name.is_empty() && seen.insert(name.to_lowercase()))
+        .collect()
 }
 
 impl TaskItem {
@@ -477,6 +499,7 @@ mod tests {
             reminder_at_ms: None,
             reminder_dismissed: false,
             completed_at_ms: Some(1),
+            categories: Some(Vec::new()),
             sync: SyncMetadata::local(),
         };
         assert!(task.completed());
@@ -500,5 +523,13 @@ mod tests {
         let primary = contact.primary_email().expect("primary email");
         assert_eq!(primary.address(), "anna@example.org");
         assert_eq!(primary.display_name(), Some("Anna Schneider"));
+    }
+
+    #[test]
+    fn normalizes_category_names() {
+        assert_eq!(
+            super::normalized_categories([" Haus  und Hof ", "", "Steuer", "steuer", "Übung"]),
+            ["Haus und Hof", "Steuer", "Übung"]
+        );
     }
 }

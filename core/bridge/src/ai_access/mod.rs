@@ -1,14 +1,15 @@
 //! Local MCP endpoint through which AI clients such as Claude, ChatGPT or
-//! Codex work with the mail the user allowed them to.
+//! Codex work with the mail and tasks the user allowed them to.
 //!
 //! The endpoint runs inside the app: it listens on 127.0.0.1 only, asks for
 //! the bearer token the user copied into the client, and serves the profile
 //! the app has open, so no second process opens the encrypted database.
 //! Clients read the accounts the user shared; per account the user may also
 //! let them change the read state and flag of mail, move mail and write
-//! drafts, with files they upload. Changes go the way the user's own changes go: they are stored in
-//! the profile and reach the server with the app's next synchronization.
-//! Nothing is ever sent. Mail text MAICENTA does not hold is fetched from
+//! drafts, with files they upload. Tasks are shared separately, for reading,
+//! changing or also deleting. Changes go the way the user's own changes go:
+//! they are stored in the profile and reach the server with the app's next
+//! synchronization. Nothing is ever sent. Mail text MAICENTA does not hold is fetched from
 //! the server only when the user allowed it and the app is online.
 
 mod http;
@@ -48,6 +49,36 @@ const MAX_LOG_DETAIL_CHARS: usize = 160;
 const MAX_CONNECTIONS: usize = 8;
 const ACCEPT_POLL: Duration = Duration::from_millis(100);
 
+/// How far clients may work with the user's tasks. Each step includes the
+/// ones before it.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, PartialOrd)]
+pub(crate) enum TaskAccess {
+    #[default]
+    Off,
+    Read,
+    /// Create and change tasks, also complete them.
+    Edit,
+    /// Delete tasks as well; they are gone for good.
+    Delete,
+}
+
+impl TaskAccess {
+    const ALL: [Self; 4] = [Self::Off, Self::Read, Self::Edit, Self::Delete];
+
+    pub(crate) const fn key(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Read => "read",
+            Self::Edit => "edit",
+            Self::Delete => "delete",
+        }
+    }
+
+    pub(crate) fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|access| access.key() == key)
+    }
+}
+
 /// What the user allowed, as stored in the profile.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Settings {
@@ -65,6 +96,7 @@ pub(crate) struct Settings {
     /// Whether mail text MAICENTA does not hold yet is fetched from the
     /// server when a client reads the mail.
     pub(crate) fetch_content: bool,
+    pub(crate) tasks: TaskAccess,
 }
 
 impl Default for Settings {
@@ -78,6 +110,7 @@ impl Default for Settings {
             move_ids: Vec::new(),
             draft_ids: Vec::new(),
             fetch_content: false,
+            tasks: TaskAccess::Off,
         }
     }
 }
@@ -118,6 +151,10 @@ impl Settings {
             move_ids: string_list(&value["move"]),
             draft_ids: string_list(&value["drafts"]),
             fetch_content: value["fetch"].as_bool().unwrap_or(defaults.fetch_content),
+            tasks: value["tasks"]
+                .as_str()
+                .and_then(TaskAccess::from_key)
+                .unwrap_or_default(),
         }
         .restricted_to_shared())
     }
@@ -142,6 +179,7 @@ impl Settings {
             "move": self.move_ids,
             "drafts": self.draft_ids,
             "fetch": self.fetch_content,
+            "tasks": self.tasks.key(),
         });
         store
             .save_ai_access_settings(&value.to_string())
@@ -170,6 +208,7 @@ pub(crate) struct Context {
     pub(crate) move_ids: HashSet<String>,
     pub(crate) draft_ids: HashSet<String>,
     pub(crate) fetch_content: bool,
+    pub(crate) tasks: TaskAccess,
     /// Minutes the user's clock is ahead of UTC, for dates in searches and
     /// in what the tools return.
     pub(crate) utc_offset_minutes: i32,
@@ -189,6 +228,7 @@ impl Context {
             move_ids: set(&settings.move_ids),
             draft_ids: set(&settings.draft_ids),
             fetch_content: settings.fetch_content,
+            tasks: settings.tasks,
             utc_offset_minutes,
             uploads: uploads::Uploads::default(),
         }
@@ -452,7 +492,7 @@ pub(crate) fn shorten(text: &str, limit: usize) -> String {
 mod tests {
     use maicenta_storage::SqliteMailStore;
 
-    use super::{LogEntry, Settings, load_log, new_token, shorten, stored_log};
+    use super::{LogEntry, Settings, TaskAccess, load_log, new_token, shorten, stored_log};
     use maicenta_application::WorkspaceStore;
 
     #[test]
@@ -468,6 +508,7 @@ mod tests {
             move_ids: vec!["personal".into()],
             draft_ids: vec!["work".into(), "personal".into()],
             fetch_content: true,
+            tasks: TaskAccess::Edit,
         };
         settings.save(&mut store).expect("save");
         assert_eq!(Settings::load(&store), Ok(settings));
@@ -483,6 +524,7 @@ mod tests {
         assert_eq!(loaded.mark_ids, vec!["work".to_owned()]);
         assert!(loaded.move_ids.is_empty() && loaded.draft_ids.is_empty());
         assert!(!loaded.fetch_content);
+        assert_eq!(loaded.tasks, TaskAccess::Off);
 
         store
             .save_ai_access_settings(r#"{"enabled":true,"port":80,"accounts":[1,"work"]}"#)

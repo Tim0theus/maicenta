@@ -4,7 +4,10 @@ import '../../app_theme.dart';
 import '../../l10n/l10n.dart';
 import '../workspace/double_click.dart';
 import '../workspace/german_dates.dart';
+import '../workspace/motion.dart';
 import '../workspace/workspace_items.dart';
+import 'task_order.dart';
+import 'task_topics.dart';
 
 /// Lists offered in the task navigation pane.
 enum TaskListFilter {
@@ -43,41 +46,6 @@ enum TaskListFilter {
             !due.isBefore(today) &&
             !due.isAfter(addDays(today, 7));
     }
-  }
-}
-
-/// Section of the task list, in display order.
-enum _TaskGroup {
-  overdue,
-  today,
-  tomorrow,
-  thisWeek,
-  later,
-  undated,
-  completed;
-
-  String label(AppLocalizations l10n) => switch (this) {
-    _TaskGroup.overdue => l10n.tasksGroupOverdue,
-    _TaskGroup.today => l10n.tasksGroupToday,
-    _TaskGroup.tomorrow => l10n.tasksGroupTomorrow,
-    _TaskGroup.thisWeek => l10n.tasksGroupThisWeek,
-    _TaskGroup.later => l10n.tasksGroupLater,
-    _TaskGroup.undated => l10n.tasksGroupUndated,
-    _TaskGroup.completed => l10n.tasksGroupCompleted,
-  };
-
-  static _TaskGroup of(LocalTaskItem task, DateTime today) {
-    if (task.done) return _TaskGroup.completed;
-    final due = task.dueAt;
-    if (due == null) return _TaskGroup.undated;
-    final difference = dateOnly(due).difference(today).inDays;
-    if (difference < 0) return _TaskGroup.overdue;
-    if (difference == 0) return _TaskGroup.today;
-    if (difference == 1) return _TaskGroup.tomorrow;
-    if (dateOnly(due).isBefore(addDays(startOfWeek(today), 7))) {
-      return _TaskGroup.thisWeek;
-    }
-    return _TaskGroup.later;
   }
 }
 
@@ -158,6 +126,10 @@ class TasksWorkspace extends StatefulWidget {
     required this.onOpen,
     required this.onDelete,
     required this.onQuickAdd,
+    this.topic,
+    this.onTopic,
+    this.order = const TaskOrder(),
+    this.onOrderChanged,
     this.today,
   });
 
@@ -169,6 +141,12 @@ class TasksWorkspace extends StatefulWidget {
   final ValueChanged<LocalTaskItem> onOpen;
   final ValueChanged<LocalTaskItem> onDelete;
   final ValueChanged<String> onQuickAdd;
+
+  /// Shows only tasks of this topic, when set.
+  final TaskTopicFilter? topic;
+  final ValueChanged<TaskTopicFilter?>? onTopic;
+  final TaskOrder order;
+  final ValueChanged<TaskOrder>? onOrderChanged;
   final DateTime? today;
 
   @override
@@ -195,20 +173,24 @@ class _TasksWorkspaceState extends State<TasksWorkspace> {
   Widget build(BuildContext context) {
     final palette = MaicentaPalette.of(context);
     final today = dateOnly(widget.today ?? DateTime.now());
-    final visible = widget.tasks
-        .where((task) => widget.filter.accepts(task, today))
-        .toList(growable: false);
-    final groups = <_TaskGroup, List<LocalTaskItem>>{};
-    for (final task in visible) {
-      groups.putIfAbsent(_TaskGroup.of(task, today), () => []).add(task);
-    }
+    final l10n = context.l10n;
+    final topic = widget.topic;
+    final ofTopic = topic == null
+        ? widget.tasks
+        : widget.tasks.where(topic.accepts).toList(growable: false);
+    final sections = widget.order.sections(
+      ofTopic.where((task) => widget.filter.accepts(task, today)),
+      today: today,
+      l10n: l10n,
+      onlyCompleted: widget.filter == TaskListFilter.completed,
+    );
     final selected = widget.selectedId == null
         ? null
         : widget.tasks.cast<LocalTaskItem?>().firstWhere(
             (task) => task!.id == widget.selectedId,
             orElse: () => null,
           );
-    final openCount = widget.tasks.where((task) => !task.done).length;
+    final openCount = ofTopic.where((task) => !task.done).length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -221,14 +203,48 @@ class _TasksWorkspaceState extends State<TasksWorkspace> {
           ),
           child: Row(
             children: [
-              Text(
-                widget.filter.label(context.l10n),
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w600,
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        widget.filter.label(l10n),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (topic != null) ...[
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: InputChip(
+                          key: const Key('task-topic-active'),
+                          visualDensity: VisualDensity.compact,
+                          avatar: switch (topic.name) {
+                            final name? => TopicDot(name: name),
+                            null => const Icon(
+                              Icons.label_off_outlined,
+                              size: 14,
+                            ),
+                          },
+                          label: Text(
+                            topic.label(l10n),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          deleteButtonTooltipMessage: l10n.tasksTopicShowAll,
+                          onDeleted: widget.onTopic == null
+                              ? null
+                              : () => widget.onTopic!(null),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 12),
               Text(
                 context.l10n.tasksOpenCount(openCount),
                 style: TextStyle(color: palette.mutedText, fontSize: 12),
@@ -263,8 +279,16 @@ class _TasksWorkspaceState extends State<TasksWorkspace> {
                         onSubmitted: (_) => submitQuickAdd(),
                       ),
                     ),
+                    if (widget.onOrderChanged case final onChanged?)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: TaskOrderBar(
+                          order: widget.order,
+                          onChanged: onChanged,
+                        ),
+                      ),
                     Expanded(
-                      child: visible.isEmpty
+                      child: sections.isEmpty
                           ? Center(
                               child: Text(
                                 context.l10n.tasksEmptyList,
@@ -274,40 +298,20 @@ class _TasksWorkspaceState extends State<TasksWorkspace> {
                           : ListView(
                               padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                               children: [
-                                for (final group in _TaskGroup.values)
-                                  if (groups[group] case final tasks?) ...[
-                                    Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                        2,
-                                        12,
-                                        2,
-                                        4,
-                                      ),
-                                      child: Text(
-                                        context.l10n.tasksGroupHeading(
-                                          group.label(context.l10n),
-                                          tasks.length,
-                                        ),
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: group == _TaskGroup.overdue
-                                              ? Theme.of(
-                                                  context,
-                                                ).colorScheme.error
-                                              : palette.mutedText,
-                                        ),
-                                      ),
+                                for (final section in sections) ...[
+                                  _SectionHeading(section: section),
+                                  for (final task in section.tasks)
+                                    TaskRow(
+                                      // A task is listed under each of its
+                                      // topics.
+                                      key: ValueKey((section.id, task.id)),
+                                      task: task,
+                                      selected: task.id == widget.selectedId,
+                                      onTap: () => widget.onSelected(task),
+                                      onDoubleTap: () => widget.onOpen(task),
+                                      onToggle: () => widget.onToggle(task),
                                     ),
-                                    for (final task in tasks)
-                                      TaskRow(
-                                        task: task,
-                                        selected: task.id == widget.selectedId,
-                                        onTap: () => widget.onSelected(task),
-                                        onDoubleTap: () => widget.onOpen(task),
-                                        onToggle: () => widget.onToggle(task),
-                                      ),
-                                  ],
+                                ],
                               ],
                             ),
                     ),
@@ -329,12 +333,163 @@ class _TasksWorkspaceState extends State<TasksWorkspace> {
                         onEdit: () => widget.onOpen(selected),
                         onToggle: () => widget.onToggle(selected),
                         onDelete: () => widget.onDelete(selected),
+                        onTopic: switch (widget.onTopic) {
+                          final onTopic? => (name) => onTopic(
+                            TaskTopicFilter(name),
+                          ),
+                          null => null,
+                        },
                       ),
               ),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading({required this.section});
+
+  final TaskSection section;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(2, 12, 2, 4),
+    child: Row(
+      children: [
+        if (section.topic case final topic?) ...[
+          TopicDot(name: topic),
+          const SizedBox(width: 6),
+        ],
+        Expanded(
+          child: Text(
+            context.l10n.tasksGroupHeading(section.label, section.tasks.length),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: section.urgent
+                  ? Theme.of(context).colorScheme.error
+                  : MaicentaPalette.of(context).mutedText,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Chooses how the task list is divided and sorted.
+class TaskOrderBar extends StatelessWidget {
+  const TaskOrderBar({super.key, required this.order, required this.onChanged});
+
+  final TaskOrder order;
+  final ValueChanged<TaskOrder> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Row(
+      children: [
+        Flexible(
+          child: _menu(
+            context,
+            name: 'group',
+            tooltip: l10n.tasksGroupMenu,
+            icon: Icons.splitscreen_outlined,
+            text: l10n.tasksGroupedBy(order.grouping.label(l10n)),
+            values: TaskGrouping.values,
+            selected: order.grouping,
+            describe: (value) => (value.icon, value.label(l10n)),
+            onSelected: (value) => onChanged(order.copyWith(grouping: value)),
+          ),
+        ),
+        Flexible(
+          child: _menu(
+            context,
+            name: 'sort',
+            tooltip: l10n.tasksSortMenu,
+            icon: Icons.sort,
+            text: l10n.tasksSortedBy(order.sort.label(l10n)),
+            values: TaskSort.values,
+            selected: order.sort,
+            describe: (value) => (value.icon, value.label(l10n)),
+            onSelected: (value) => onChanged(order.copyWith(sort: value)),
+          ),
+        ),
+        IconButton(
+          key: const Key('task-sort-direction'),
+          visualDensity: VisualDensity.compact,
+          tooltip: order.reversed
+              ? l10n.tasksSortForward
+              : l10n.tasksSortBackward,
+          icon: AnimatedRotation(
+            turns: order.reversed ? 0.5 : 0,
+            duration: Motion.of(context, Motion.medium),
+            child: const Icon(Icons.arrow_downward, size: 15),
+          ),
+          onPressed: () => onChanged(order.copyWith(reversed: !order.reversed)),
+        ),
+      ],
+    );
+  }
+
+  Widget _menu<T extends Enum>(
+    BuildContext context, {
+    required String name,
+    required String tooltip,
+    required IconData icon,
+    required String text,
+    required List<T> values,
+    required T selected,
+    required (IconData, String) Function(T value) describe,
+    required ValueChanged<T> onSelected,
+  }) {
+    final muted = MaicentaPalette.of(context).mutedText;
+    return PopupMenuButton<T>(
+      key: Key('task-$name'),
+      tooltip: tooltip,
+      initialValue: selected,
+      onSelected: onSelected,
+      borderRadius: BorderRadius.circular(4),
+      itemBuilder: (_) => [
+        for (final value in values)
+          CheckedPopupMenuItem(
+            key: Key('task-$name-${value.name}'),
+            value: value,
+            checked: value == selected,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(describe(value).$1, size: 16, color: muted),
+                const SizedBox(width: 8),
+                Text(describe(value).$2),
+              ],
+            ),
+          ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: muted),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11, color: muted),
+              ),
+            ),
+            Icon(Icons.arrow_drop_down, size: 16, color: muted),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -414,6 +569,18 @@ class TaskRow extends StatelessWidget {
                       task.status.label,
                       style: TextStyle(fontSize: 10, color: palette.mutedText),
                     ),
+                  if (task.categories.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Wrap(
+                        spacing: 4,
+                        runSpacing: 3,
+                        children: [
+                          for (final name in task.categories)
+                            TopicChip(name: name),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -448,12 +615,16 @@ class TaskDetails extends StatelessWidget {
     required this.onEdit,
     required this.onToggle,
     required this.onDelete,
+    this.onTopic,
   });
 
   final LocalTaskItem task;
   final VoidCallback onEdit;
   final VoidCallback onToggle;
   final VoidCallback onDelete;
+
+  /// Shows the tasks of a topic.
+  final ValueChanged<String>? onTopic;
 
   @override
   Widget build(BuildContext context) {
@@ -498,6 +669,21 @@ class TaskDetails extends StatelessWidget {
               ),
             ],
           ),
+          if (task.categories.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final name in task.categories)
+                  TopicChip(
+                    key: Key('task-detail-topic-${name.toLowerCase()}'),
+                    name: name,
+                    onTap: onTopic == null ? null : () => onTopic!(name),
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 20),
           _DetailLine(
             icon: Icons.flag_outlined,

@@ -2958,6 +2958,7 @@ impl SseDecode for crate::api::ai_access::AiAccessSettingsInput {
         let mut var_moveAccountIds = <Vec<String>>::sse_decode(deserializer);
         let mut var_draftAccountIds = <Vec<String>>::sse_decode(deserializer);
         let mut var_fetchContent = <bool>::sse_decode(deserializer);
+        let mut var_taskAccess = <String>::sse_decode(deserializer);
         return crate::api::ai_access::AiAccessSettingsInput {
             enabled: var_enabled,
             port: var_port,
@@ -2966,6 +2967,7 @@ impl SseDecode for crate::api::ai_access::AiAccessSettingsInput {
             move_account_ids: var_moveAccountIds,
             draft_account_ids: var_draftAccountIds,
             fetch_content: var_fetchContent,
+            task_access: var_taskAccess,
         };
     }
 }
@@ -2981,6 +2983,7 @@ impl SseDecode for crate::api::ai_access::AiAccessStateDto {
         let mut var_moveAccountIds = <Vec<String>>::sse_decode(deserializer);
         let mut var_draftAccountIds = <Vec<String>>::sse_decode(deserializer);
         let mut var_fetchContent = <bool>::sse_decode(deserializer);
+        let mut var_taskAccess = <String>::sse_decode(deserializer);
         let mut var_accounts =
             <Vec<crate::api::ai_access::AiAccessAccountDto>>::sse_decode(deserializer);
         let mut var_running = <bool>::sse_decode(deserializer);
@@ -2994,6 +2997,7 @@ impl SseDecode for crate::api::ai_access::AiAccessStateDto {
             move_account_ids: var_moveAccountIds,
             draft_account_ids: var_draftAccountIds,
             fetch_content: var_fetchContent,
+            task_access: var_taskAccess,
             accounts: var_accounts,
             running: var_running,
             error: var_error,
@@ -3755,6 +3759,7 @@ impl SseDecode for crate::api::workspace::LocalTaskInput {
         let mut var_reminderAtMs = <Option<i64>>::sse_decode(deserializer);
         let mut var_reminderDismissed = <bool>::sse_decode(deserializer);
         let mut var_completedAtMs = <Option<i64>>::sse_decode(deserializer);
+        let mut var_categories = <Vec<String>>::sse_decode(deserializer);
         let mut var_collectionId = <Option<String>>::sse_decode(deserializer);
         return crate::api::workspace::LocalTaskInput {
             id: var_id,
@@ -3767,6 +3772,7 @@ impl SseDecode for crate::api::workspace::LocalTaskInput {
             reminder_at_ms: var_reminderAtMs,
             reminder_dismissed: var_reminderDismissed,
             completed_at_ms: var_completedAtMs,
+            categories: var_categories,
             collection_id: var_collectionId,
         };
     }
@@ -4353,6 +4359,7 @@ impl SseDecode for crate::api::workspace::TaskDto {
         let mut var_reminderAtMs = <Option<i64>>::sse_decode(deserializer);
         let mut var_reminderDismissed = <bool>::sse_decode(deserializer);
         let mut var_completedAtMs = <Option<i64>>::sse_decode(deserializer);
+        let mut var_categories = <Vec<String>>::sse_decode(deserializer);
         let mut var_collectionId = <Option<String>>::sse_decode(deserializer);
         return crate::api::workspace::TaskDto {
             id: var_id,
@@ -4365,6 +4372,7 @@ impl SseDecode for crate::api::workspace::TaskDto {
             reminder_at_ms: var_reminderAtMs,
             reminder_dismissed: var_reminderDismissed,
             completed_at_ms: var_completedAtMs,
+            categories: var_categories,
             collection_id: var_collectionId,
         };
     }
@@ -4859,6 +4867,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::ai_access::AiAccessSettingsIn
             self.move_account_ids.into_into_dart().into_dart(),
             self.draft_account_ids.into_into_dart().into_dart(),
             self.fetch_content.into_into_dart().into_dart(),
+            self.task_access.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -4886,6 +4895,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::ai_access::AiAccessStateDto {
             self.move_account_ids.into_into_dart().into_dart(),
             self.draft_account_ids.into_into_dart().into_dart(),
             self.fetch_content.into_into_dart().into_dart(),
+            self.task_access.into_into_dart().into_dart(),
             self.accounts.into_into_dart().into_dart(),
             self.running.into_into_dart().into_dart(),
             self.error.into_into_dart().into_dart(),
@@ -5399,6 +5409,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace::LocalTaskInput {
             self.reminder_at_ms.into_into_dart().into_dart(),
             self.reminder_dismissed.into_into_dart().into_dart(),
             self.completed_at_ms.into_into_dart().into_dart(),
+            self.categories.into_into_dart().into_dart(),
             self.collection_id.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -5933,6 +5944,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace::TaskDto {
             self.reminder_at_ms.into_into_dart().into_dart(),
             self.reminder_dismissed.into_into_dart().into_dart(),
             self.completed_at_ms.into_into_dart().into_dart(),
+            self.categories.into_into_dart().into_dart(),
             self.collection_id.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -6049,6 +6061,7 @@ impl SseEncode for crate::api::ai_access::AiAccessSettingsInput {
         <Vec<String>>::sse_encode(self.move_account_ids, serializer);
         <Vec<String>>::sse_encode(self.draft_account_ids, serializer);
         <bool>::sse_encode(self.fetch_content, serializer);
+        <String>::sse_encode(self.task_access, serializer);
     }
 }
 
@@ -6063,6 +6076,7 @@ impl SseEncode for crate::api::ai_access::AiAccessStateDto {
         <Vec<String>>::sse_encode(self.move_account_ids, serializer);
         <Vec<String>>::sse_encode(self.draft_account_ids, serializer);
         <bool>::sse_encode(self.fetch_content, serializer);
+        <String>::sse_encode(self.task_access, serializer);
         <Vec<crate::api::ai_access::AiAccessAccountDto>>::sse_encode(self.accounts, serializer);
         <bool>::sse_encode(self.running, serializer);
         <Option<String>>::sse_encode(self.error, serializer);
@@ -6573,6 +6587,7 @@ impl SseEncode for crate::api::workspace::LocalTaskInput {
         <Option<i64>>::sse_encode(self.reminder_at_ms, serializer);
         <bool>::sse_encode(self.reminder_dismissed, serializer);
         <Option<i64>>::sse_encode(self.completed_at_ms, serializer);
+        <Vec<String>>::sse_encode(self.categories, serializer);
         <Option<String>>::sse_encode(self.collection_id, serializer);
     }
 }
@@ -6956,6 +6971,7 @@ impl SseEncode for crate::api::workspace::TaskDto {
         <Option<i64>>::sse_encode(self.reminder_at_ms, serializer);
         <bool>::sse_encode(self.reminder_dismissed, serializer);
         <Option<i64>>::sse_encode(self.completed_at_ms, serializer);
+        <Vec<String>>::sse_encode(self.categories, serializer);
         <Option<String>>::sse_encode(self.collection_id, serializer);
     }
 }

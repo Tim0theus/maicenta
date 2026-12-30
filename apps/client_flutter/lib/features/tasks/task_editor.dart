@@ -7,6 +7,7 @@ import '../workspace/german_dates.dart';
 import '../workspace/workspace_items.dart';
 import '../workspace/floating_windows.dart';
 import '../workspace/motion.dart';
+import 'task_topics.dart';
 
 class TaskEditorResult {
   const TaskEditorResult(this.action, this.task);
@@ -21,9 +22,16 @@ Future<TaskEditorResult?> showTaskEditor(
   LocalTaskItem? task,
   String initialTitle = '',
   List<WorkspaceCollection> lists = const [],
+  List<String> knownTopics = const [],
+  List<String> initialTopics = const [],
 }) {
-  Widget editor(BuildContext _) =>
-      _TaskEditor(task: task, initialTitle: initialTitle, lists: lists);
+  Widget editor(BuildContext _) => _TaskEditor(
+    task: task,
+    initialTitle: initialTitle,
+    lists: lists,
+    knownTopics: knownTopics,
+    initialTopics: initialTopics,
+  );
   return showFloatingWindow<TaskEditorResult>(
     context,
     id: task == null ? null : 'task:${task.id}',
@@ -44,6 +52,8 @@ class _TaskEditor extends StatefulWidget {
     required this.task,
     required this.initialTitle,
     required this.lists,
+    required this.knownTopics,
+    required this.initialTopics,
   });
 
   final LocalTaskItem? task;
@@ -51,6 +61,12 @@ class _TaskEditor extends StatefulWidget {
 
   /// Synchronized task lists the task may be stored in besides the local one.
   final List<WorkspaceCollection> lists;
+
+  /// Topics of other tasks, offered for this one.
+  final List<String> knownTopics;
+
+  /// Topics a new task starts with.
+  final List<String> initialTopics;
 
   @override
   State<_TaskEditor> createState() => _TaskEditorState();
@@ -64,6 +80,8 @@ class _TaskEditorState extends State<_TaskEditor> {
   late final TextEditingController dueDate;
   late final TextEditingController reminderDate;
   late final TextEditingController reminderTime;
+  final topicInput = TextEditingController();
+  late List<String> topics;
   late TaskStatus status;
   late TaskPriority priority;
   late bool reminderEnabled;
@@ -95,6 +113,7 @@ class _TaskEditorState extends State<_TaskEditor> {
     reminderTime = TextEditingController(
       text: reminder == null ? '' : formatClock(reminder),
     );
+    topics = [...task?.categories ?? widget.initialTopics];
     status = task?.status ?? TaskStatus.notStarted;
     priority = task?.priority ?? TaskPriority.normal;
   }
@@ -108,6 +127,7 @@ class _TaskEditorState extends State<_TaskEditor> {
       dueDate,
       reminderDate,
       reminderTime,
+      topicInput,
     ]) {
       controller.dispose();
     }
@@ -159,6 +179,12 @@ class _TaskEditorState extends State<_TaskEditor> {
           ? original.reminderDismissed
           : false,
       completedAt: completed ? (original?.completedAt ?? now) : null,
+      // Includes a name that was typed but not added.
+      categories: TopicInput.withTyped(
+        topics,
+        topicInput.text,
+        widget.knownTopics,
+      ),
       collectionId: collectionId,
     );
     closeFloatingWindow(context, TaskEditorResult(EditorAction.save, task));
@@ -231,6 +257,13 @@ class _TaskEditorState extends State<_TaskEditor> {
                 validator: (value) => (value?.trim().isEmpty ?? true)
                     ? l10n.taskSubjectRequired
                     : null,
+              ),
+              const SizedBox(height: 12),
+              TopicInput(
+                topics: topics,
+                known: widget.knownTopics,
+                controller: topicInput,
+                onChanged: (value) => setState(() => topics = value),
               ),
               if (widget.lists.isNotEmpty) ...[
                 const SizedBox(height: 12),

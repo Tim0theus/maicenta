@@ -49,7 +49,7 @@ require a server or self-hosted gateway.
 | --- | --- | --- |
 | Mail | IMAP/SMTP accounts, offline cache, search, and identities | MVP |
 | Calendar | Local and CalDAV calendars, recurring events, reminders | Phase 2 |
-| Tasks | Local and CalDAV (VTODO) task lists with reminders | Phase 2 |
+| Tasks | Local and CalDAV (VTODO) task lists with topics and reminders | Phase 2 |
 | Contacts | Local and CardDAV address books | Phase 2 |
 | Notes | Personal notes within the workspace | Later |
 | Vault | Encrypted profile export, import, backup, and future sync | MVP foundation |

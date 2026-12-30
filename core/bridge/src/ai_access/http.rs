@@ -348,7 +348,7 @@ mod tests {
     use super::{
         Context, MAX_BODY_BYTES, Request, read_request, respond, same_bytes, serve_connection,
     };
-    use crate::ai_access::uploads::Uploads;
+    use crate::ai_access::{TaskAccess, uploads::Uploads};
 
     fn context() -> Context {
         Context {
@@ -360,6 +360,7 @@ mod tests {
             move_ids: HashSet::new(),
             draft_ids: HashSet::new(),
             fetch_content: false,
+            tasks: TaskAccess::Off,
             utc_offset_minutes: 60,
             uploads: Uploads::default(),
         }
