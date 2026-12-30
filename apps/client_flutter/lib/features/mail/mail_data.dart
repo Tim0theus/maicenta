@@ -534,6 +534,32 @@ class MailboxIdleOutcome {
   final bool changed;
 }
 
+/// What a check of one account's inbox found.
+class NewMailOutcome {
+  const NewMailOutcome({
+    this.snapshot,
+    this.messagesRemaining = 0,
+    this.inboxPending = false,
+    this.changesQueued = false,
+    this.warnings = const [],
+  });
+
+  /// The refreshed profile; `null` when nothing changed.
+  final WorkspaceDataSnapshot? snapshot;
+
+  /// Inbox messages still to be catalogued; check again while it shrinks.
+  final int messagesRemaining;
+
+  /// Only the folders of a new account were listed so far; check again.
+  final bool inboxPending;
+
+  /// Mail rules changed mail that a synchronization has to hand on.
+  final bool changesQueued;
+
+  /// Why the check failed or was incomplete.
+  final List<String> warnings;
+}
+
 /// Source of message view models for the workspace.
 /// Outcome of [MailDataSource.emptyFolder].
 class EmptiedFolder {
@@ -737,6 +763,11 @@ abstract interface class MailDataSource {
     List<MailSenderAlias> aliases,
   );
   Future<WorkspaceDataSnapshot> synchronizeAccounts();
+
+  /// Synchronizes only the inbox of [accountId]. It does not wait for a
+  /// running synchronization or download; [synchronizeAccounts] leaves the
+  /// inboxes to it.
+  Future<NewMailOutcome> checkNewMail(String accountId);
 
   /// Reads the workspace from the profile again, without the servers: for
   /// changes made outside the window, such as those of AI clients.
@@ -1150,6 +1181,10 @@ class DemoMailDataSource implements MailDataSource {
 
   @override
   Future<WorkspaceDataSnapshot> reloadWorkspace() => synchronizeAccounts();
+
+  @override
+  Future<NewMailOutcome> checkNewMail(String accountId) async =>
+      const NewMailOutcome();
 
   @override
   Future<WorkspaceDataSnapshot> synchronizeAccounts() async {
@@ -1946,6 +1981,22 @@ class RustMailDataSource implements MailDataSource {
       accountId: accountId,
     );
     return _workspaceData(snapshot);
+  }
+
+  @override
+  Future<NewMailOutcome> checkNewMail(String accountId) async {
+    final result = await rust.checkNewMail(
+      databasePath: databasePath,
+      accountId: accountId,
+    );
+    final snapshot = result.snapshot;
+    return NewMailOutcome(
+      snapshot: snapshot == null ? null : _workspaceData(snapshot),
+      messagesRemaining: result.messagesRemaining,
+      inboxPending: result.inboxPending,
+      changesQueued: result.changesQueued,
+      warnings: result.warnings,
+    );
   }
 
   @override

@@ -403,6 +403,10 @@ enum MailContextAction {
 /// Entries of the right-click menu of a folder.
 enum FolderContextAction { markAllRead, empty, newFolder, rename, delete }
 
+/// What a check for new mail did: whether it changed mail in the profile,
+/// and what went wrong.
+typedef NewMailCheck = ({bool changed, Set<String> warnings});
+
 /// Orders of the message list. Relevance exists only for searches.
 enum MailSort { relevance, received, size, sender, subject }
 
@@ -598,6 +602,28 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   int qresyncMailboxesSynchronized = 0;
   Timer? searchDebounce;
   Timer? automaticSyncTimer;
+
+  /// Asks for new mail where the server does not announce it.
+  Timer? newMailTimer;
+
+  /// The running checks of the inboxes, by account. They run beside
+  /// [synchronize] and never wait for it.
+  final Map<String, Future<NewMailCheck>> newMailChecks = {};
+
+  /// Accounts to check once more after the running check, which may have
+  /// missed what was announced meanwhile.
+  final Set<String> newMailCheckAgain = {};
+
+  /// Accounts whose inbox is being watched, and those among them whose
+  /// server announces new mail right now.
+  final Set<String> watchedInboxes = {};
+  final Set<String> announcingInboxes = {};
+
+  /// Accounts whose server cannot announce new mail.
+  final Set<String> silentInboxes = {};
+
+  /// Set when a synchronization is needed after the running one.
+  bool synchronizeAgain = false;
 
   /// Starts the next synchronization while mail is still being downloaded
   /// for offline use.
@@ -818,8 +844,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         const Duration(minutes: 5),
         (_) => unawaited(synchronize(automatic: true)),
       );
+      newMailTimer = Timer.periodic(newMailInterval, (_) => pollNewMail());
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted) return;
+        watchInboxes();
         await synchronize(automatic: true);
         if (mounted) restartIdleWatcher();
       });
@@ -861,6 +889,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     searchDebounce?.cancel();
     serverSearchTimer?.cancel();
     automaticSyncTimer?.cancel();
+    newMailTimer?.cancel();
     aiAccessChangeTimer?.cancel();
     offlineFollowUpTimer?.cancel();
     reconnectTimer?.cancel();
@@ -877,8 +906,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     if (state == AppLifecycleState.resumed) {
       unawaited(resumeAutomaticSynchronization());
     } else if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive ||
         state == AppLifecycleState.detached) {
+      // A window that merely lost the focus or is covered keeps watching:
+      // new mail should be there when the user comes back.
       idleWatcherGeneration += 1;
     }
   }
@@ -941,6 +971,162 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     if (mounted) restartIdleWatcher();
   }
 
+  /// How often inboxes are checked whose server does not announce new mail.
+  static const newMailInterval = Duration(minutes: 1);
+
+  bool canCheckNewMail(String accountId) =>
+      mounted &&
+      !offlineMode &&
+      !accountsBeingRemoved.contains(accountId) &&
+      mailAccounts.any((account) => account.id == accountId);
+
+  /// Checks the inboxes whose server does not announce new mail.
+  void pollNewMail() {
+    // While the servers are out of reach, [tryReconnect] looks for them.
+    if (cannotFetch) return;
+    for (final account in mailAccounts) {
+      if (announcingInboxes.contains(account.id) ||
+          signInFailures.containsKey(account.id)) {
+        continue;
+      }
+      unawaited(checkNewMail(account.id));
+    }
+  }
+
+  /// Fetches new mail of one account and shows it at once, whatever else is
+  /// being synchronized or downloaded.
+  Future<NewMailCheck> checkNewMail(String accountId) {
+    final running = newMailChecks[accountId];
+    if (running != null) {
+      newMailCheckAgain.add(accountId);
+      return running;
+    }
+    final check = fetchNewMail(accountId);
+    newMailChecks[accountId] = check;
+    return check.whenComplete(() => newMailChecks.remove(accountId));
+  }
+
+  Future<NewMailCheck> fetchNewMail(String accountId) async {
+    final warnings = <String>{};
+    var changed = false;
+    var changesQueued = false;
+    int? previousRemaining;
+    var listings = 0;
+    do {
+      newMailCheckAgain.remove(accountId);
+      while (canCheckNewMail(accountId)) {
+        final NewMailOutcome outcome;
+        try {
+          outcome = await widget.mailDataSource.checkNewMail(accountId);
+        } on Object catch (error) {
+          warnings.add('$error');
+          break;
+        }
+        warnings.addAll(outcome.warnings);
+        changesQueued |= outcome.changesQueued;
+        if (outcome.snapshot case final snapshot? when mounted) {
+          changed = true;
+          showBackgroundChanges(snapshot);
+        }
+        if (outcome.inboxPending && listings++ < 2) continue;
+        final remaining = outcome.messagesRemaining;
+        if (remaining == 0 ||
+            (previousRemaining != null && remaining >= previousRemaining)) {
+          break;
+        }
+        previousRemaining = remaining;
+      }
+    } while (newMailCheckAgain.contains(accountId) &&
+        canCheckNewMail(accountId));
+    if (changesQueued && mounted) {
+      if (synchronizing) {
+        synchronizeAgain = true;
+      } else {
+        // Not from within the synchronization that waits for this check.
+        Timer.run(() => unawaited(synchronize(automatic: true)));
+      }
+    }
+    return (changed: changed, warnings: warnings);
+  }
+
+  /// Shows a snapshot of work done beside the synchronization, whose figures
+  /// stay.
+  void showBackgroundChanges(WorkspaceDataSnapshot snapshot) {
+    final remaining = catalogMessagesRemaining;
+    final delta = deltaMailboxesSynchronized;
+    final full = fullMailboxesReconciled;
+    final qresync = qresyncMailboxesSynchronized;
+    replaceWorkspace(snapshot);
+    setState(() {
+      catalogMessagesRemaining = remaining;
+      deltaMailboxesSynchronized = delta;
+      fullMailboxesReconciled = full;
+      qresyncMailboxesSynchronized = qresync;
+    });
+  }
+
+  /// The inbox of [accountId], once its folders are known.
+  MailFolder? inboxOf(String accountId) => folders
+      .where(
+        (folder) => folder.accountId == accountId && folder.role == 'inbox',
+      )
+      .firstOrNull;
+
+  /// Lets the server of every account announce new mail in its inbox, not
+  /// only in the folder that is open.
+  void watchInboxes() {
+    if (!widget.mailDataSource.automaticSynchronizationEnabled) return;
+    for (final account in mailAccounts) {
+      if (watchedInboxes.contains(account.id) ||
+          silentInboxes.contains(account.id) ||
+          inboxOf(account.id) == null ||
+          !canCheckNewMail(account.id)) {
+        continue;
+      }
+      watchedInboxes.add(account.id);
+      unawaited(watchInbox(account.id));
+    }
+  }
+
+  Future<void> watchInbox(String accountId) async {
+    try {
+      while (canCheckNewMail(accountId)) {
+        final inbox = inboxOf(accountId);
+        if (inbox == null) return;
+        final waited = Stopwatch()..start();
+        final MailboxIdleOutcome outcome;
+        announcingInboxes.add(accountId);
+        try {
+          outcome = await widget.mailDataSource.waitForMailboxChange(inbox.id);
+        } on Object {
+          // Until the connection is back, [pollNewMail] takes over.
+          announcingInboxes.remove(accountId);
+          await Future<void>.delayed(
+            signInFailures.containsKey(accountId)
+                ? const Duration(minutes: 5)
+                : const Duration(seconds: 30),
+          );
+          continue;
+        }
+        if (!outcome.idleSupported) {
+          silentInboxes.add(accountId);
+          return;
+        }
+        if (!outcome.changed || !canCheckNewMail(accountId)) continue;
+        final check = await checkNewMail(accountId);
+        // A server that keeps announcing what cannot be fetched must not be
+        // asked without pause.
+        if (!check.changed && waited.elapsed < const Duration(seconds: 15)) {
+          announcingInboxes.remove(accountId);
+          await Future<void>.delayed(const Duration(seconds: 30));
+        }
+      }
+    } finally {
+      watchedInboxes.remove(accountId);
+      announcingInboxes.remove(accountId);
+    }
+  }
+
   void restartIdleWatcher() {
     idleWatcherGeneration += 1;
     if (!mounted ||
@@ -951,6 +1137,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     final folder = selectedFolderData;
     if (folder == null ||
         folder.accountId == 'personal' ||
+        // [watchInboxes] looks after the inboxes.
+        folder.role == 'inbox' ||
         !mailAccounts.any((account) => account.id == folder.accountId)) {
       return;
     }
@@ -3063,6 +3251,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       }
       return;
     }
+    // New mail comes first and never waits for a running synchronization.
+    final inboxes = offlineMode
+        ? const <Future<NewMailCheck>>[]
+        : [for (final account in mailAccounts) checkNewMail(account.id)];
     if (synchronizing) {
       if (!automatic) {
         showNotice(context.l10n.shellSyncAlreadyRunning);
@@ -3141,6 +3333,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           outcome.removed,
         );
       }
+      for (final check in inboxes) {
+        warnings.addAll((await check).warnings);
+      }
       if (!mounted) return;
       final reach = await reachAfter(warnings, startedAt);
       if (!mounted) return;
@@ -3213,12 +3408,18 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         );
       }
     } finally {
-      if (mounted) setState(() => synchronizing = false);
+      if (mounted) {
+        setState(() => synchronizing = false);
+        if (synchronizeAgain) {
+          synchronizeAgain = false;
+          Timer.run(() => unawaited(synchronize(automatic: true)));
+        }
+      }
     }
   }
 
   /// How long one synchronization downloads mail for offline use before it
-  /// ends, so newly arrived mail is not held up.
+  /// ends, so changes the user made in the meantime reach the servers soon.
   static const offlineDownloadBudget = Duration(seconds: 45);
 
   /// Downloads message texts and, where the account asks for it,
@@ -3258,17 +3459,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     // One refresh at the end shows the downloaded texts without disturbing
     // a search or the list more often than a synchronization pass does. The
     // figures of that pass stay.
-    if (latest != null && mounted) {
-      final delta = deltaMailboxesSynchronized;
-      final full = fullMailboxesReconciled;
-      final qresync = qresyncMailboxesSynchronized;
-      replaceWorkspace(latest);
-      setState(() {
-        deltaMailboxesSynchronized = delta;
-        fullMailboxesReconciled = full;
-        qresyncMailboxesSynchronized = qresync;
-      });
-    }
+    if (latest != null && mounted) showBackgroundChanges(latest);
     if (outOfTime &&
         mounted &&
         widget.mailDataSource.automaticSynchronizationEnabled) {
@@ -3284,6 +3475,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       offlineMode = !offlineMode;
       offlineModeChosen = offlineMode;
     });
+    watchInboxes();
     restartIdleWatcher();
     showNotice(
       offlineMode
@@ -4517,7 +4709,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     hidden,
   ) async {
     try {
-      while (synchronizing && mounted) {
+      while ((synchronizing || newMailChecks.containsKey(account.id)) &&
+          mounted) {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
       if (!mounted) return;
@@ -4630,6 +4823,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     if (shouldAdoptTheme) {
       unawaited(changeDarkMode(snapshot.darkModeEnabled));
     }
+    watchInboxes();
     if (selectedFolder != previouslySelectedFolder) restartIdleWatcher();
     unawaited(loadLargestMessages());
     // Words still being typed are searched once typing pauses.

@@ -1,5 +1,7 @@
 //! Real IMAP/SMTP connectivity and legacy credential migration support.
 
+mod stall;
+
 use std::{
     collections::{HashMap, HashSet},
     fmt::{Debug, Write as _},
@@ -32,8 +34,9 @@ use lettre::{
     },
 };
 use maicenta_domain::{
-    MailAccount, MailAddress, MailboxRole, MessageFlag, ReplyMarks, TransportSecurity,
+    MailAccount, MailAddress, MailboxRole, MailboxScope, MessageFlag, ReplyMarks, TransportSecurity,
 };
+use stall::StallGuard;
 use tokio::{io::AsyncRead, io::AsyncWrite, net::TcpStream};
 
 const KEYRING_SERVICE: &str = "org.maicenta.desktop.mail";
@@ -41,6 +44,9 @@ const KEYRING_SERVICE: &str = "org.maicenta.desktop.mail";
 /// forwarded message.
 const FORWARDED_KEYWORD: &str = "$Forwarded";
 const NETWORK_TIMEOUT: Duration = Duration::from_secs(30);
+/// How long a server may fall silent before its connection counts as dead.
+/// Searching a large mailbox takes some servers a while.
+const SILENCE_LIMIT: Duration = Duration::from_secs(60);
 const OPERATION_TIMEOUT: Duration = Duration::from_secs(120);
 const SYNC_OPERATION_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 const MAX_CATALOG_MESSAGES_PER_MAILBOX: usize = 250;
@@ -578,11 +584,11 @@ async fn test_account_inner(
 /// attachment metadata records per mailbox are catalogued during each pass;
 /// the caller can immediately continue while `catalog_remaining` is non-zero.
 ///
-/// Once `stop` is set, or after `mailbox_limit` mailboxes, the pass ends
-/// before the next mailbox. The result then lists every mailbox but carries
-/// states and messages only for the mailboxes synchronized so far, so the
-/// caller can save it as usual. A first pass limited to one mailbox shows the
-/// folder list and the inbox quickly; the next pass continues with the rest.
+/// `scope` picks the mailboxes, so the inbox can be checked for new mail
+/// while the other mailboxes are still being synchronized. Once `stop` is
+/// set, the pass ends before the next mailbox. The result carries states and
+/// messages only for the mailboxes synchronized so far, so the caller can
+/// save it as usual.
 ///
 /// # Errors
 ///
@@ -593,7 +599,7 @@ pub async fn synchronize_mailboxes(
     known_messages: &[KnownRemoteMessage],
     mailbox_checkpoints: &[RemoteMailboxCheckpoint],
     message_limit_per_mailbox: usize,
-    mailbox_limit: usize,
+    scope: MailboxScope,
     stop: &AtomicBool,
 ) -> Result<ImapSyncResult, ConnectorError> {
     tokio::time::timeout(
@@ -604,7 +610,7 @@ pub async fn synchronize_mailboxes(
             known_messages,
             mailbox_checkpoints,
             message_limit_per_mailbox,
-            mailbox_limit,
+            scope,
             stop,
         ),
     )
@@ -1214,6 +1220,7 @@ pub async fn wait_for_mailbox_change(
     account: &MailAccount,
     credential: MailCredential<'_>,
     remote_mailbox: &str,
+    known: Option<(u32, u32)>,
     timeout: Duration,
 ) -> Result<IdleWaitResult, ConnectorError> {
     validate_account(account)?;
@@ -1223,21 +1230,40 @@ pub async fn wait_for_mailbox_change(
         ));
     }
     let timeout = timeout.clamp(Duration::from_secs(15), Duration::from_secs(120));
+    // Silence is normal while waiting for new mail.
+    let silence = timeout + SILENCE_LIMIT;
     match account.imap_security {
         TransportSecurity::Tls => {
-            let session = login_imap_tls(account, credential).await?;
-            wait_for_mailbox_change_in_session(session, remote_mailbox, timeout).await
+            let session = login_imap_tls_waiting(account, credential, silence).await?;
+            wait_for_mailbox_change_in_session(session, remote_mailbox, known, timeout).await
         }
         TransportSecurity::StartTls => {
-            let session = login_imap_starttls(account, credential).await?;
-            wait_for_mailbox_change_in_session(session, remote_mailbox, timeout).await
+            let session = login_imap_starttls_waiting(account, credential, silence).await?;
+            wait_for_mailbox_change_in_session(session, remote_mailbox, known, timeout).await
         }
     }
+}
+
+/// Whether the mailbox got mail since the profile saw it with the `known`
+/// UIDVALIDITY and UIDNEXT: IDLE announces only what arrives from now on, not
+/// what came between two waits.
+fn has_unseen_arrivals(
+    known: Option<(u32, u32)>,
+    uid_validity: Option<u32>,
+    uid_next: Option<u32>,
+) -> bool {
+    let (Some((known_validity, known_next)), Some(uid_validity), Some(uid_next)) =
+        (known, uid_validity, uid_next)
+    else {
+        return false;
+    };
+    uid_validity == known_validity && uid_next > known_next
 }
 
 async fn wait_for_mailbox_change_in_session<T>(
     mut session: Session<T>,
     remote_mailbox: &str,
+    known: Option<(u32, u32)>,
     timeout: Duration,
 ) -> Result<IdleWaitResult, ConnectorError>
 where
@@ -1259,10 +1285,18 @@ where
             changed: false,
         });
     }
-    session
+    let selected = session
         .select(remote_mailbox)
         .await
         .map_err(protocol_error)?;
+    if has_unseen_arrivals(known, selected.uid_validity, selected.uid_next) {
+        let _ = session.logout().await;
+        return Ok(IdleWaitResult {
+            idle_supported,
+            qresync_supported,
+            changed: true,
+        });
+    }
     let mut idle = session.idle();
     idle.init().await.map_err(protocol_error)?;
     let response = {
@@ -1772,7 +1806,7 @@ async fn synchronize_mailboxes_inner(
     known_messages: &[KnownRemoteMessage],
     mailbox_checkpoints: &[RemoteMailboxCheckpoint],
     message_limit_per_mailbox: usize,
-    mailbox_limit: usize,
+    scope: MailboxScope,
     stop: &AtomicBool,
 ) -> Result<ImapSyncResult, ConnectorError> {
     validate_account(account)?;
@@ -1785,7 +1819,7 @@ async fn synchronize_mailboxes_inner(
                 known_messages,
                 mailbox_checkpoints,
                 message_limit_per_mailbox,
-                mailbox_limit,
+                scope,
                 stop,
             )
             .await;
@@ -1799,7 +1833,7 @@ async fn synchronize_mailboxes_inner(
                 known_messages,
                 mailbox_checkpoints,
                 message_limit_per_mailbox,
-                mailbox_limit,
+                scope,
                 stop,
             )
             .await;
@@ -2175,9 +2209,18 @@ fn validate_account(account: &MailAccount) -> Result<(), ConnectorError> {
 async fn login_imap_tls(
     account: &MailAccount,
     credential: MailCredential<'_>,
-) -> Result<Session<async_native_tls::TlsStream<TcpStream>>, ConnectorError> {
+) -> Result<Session<async_native_tls::TlsStream<StallGuard<TcpStream>>>, ConnectorError> {
+    login_imap_tls_waiting(account, credential, SILENCE_LIMIT).await
+}
+
+/// Like [`login_imap_tls`], with the time the server may stay silent.
+async fn login_imap_tls_waiting(
+    account: &MailAccount,
+    credential: MailCredential<'_>,
+    silence: Duration,
+) -> Result<Session<async_native_tls::TlsStream<StallGuard<TcpStream>>>, ConnectorError> {
     with_login_retries(&LOGIN_RETRY_DELAYS, || {
-        login_imap_tls_once(account, credential)
+        login_imap_tls_once(account, credential, silence)
     })
     .await
 }
@@ -2185,8 +2228,9 @@ async fn login_imap_tls(
 async fn login_imap_tls_once(
     account: &MailAccount,
     credential: MailCredential<'_>,
-) -> Result<Session<async_native_tls::TlsStream<TcpStream>>, ConnectorError> {
-    let stream = connect_tcp(&account.imap_host, account.imap_port).await?;
+    silence: Duration,
+) -> Result<Session<async_native_tls::TlsStream<StallGuard<TcpStream>>>, ConnectorError> {
+    let stream = connect_tcp(&account.imap_host, account.imap_port, silence).await?;
     let tls = TlsConnector::new()
         .connect(&account.imap_host, stream)
         .await
@@ -2204,9 +2248,18 @@ async fn login_imap_tls_once(
 async fn login_imap_starttls(
     account: &MailAccount,
     credential: MailCredential<'_>,
-) -> Result<Session<async_native_tls::TlsStream<TcpStream>>, ConnectorError> {
+) -> Result<Session<async_native_tls::TlsStream<StallGuard<TcpStream>>>, ConnectorError> {
+    login_imap_starttls_waiting(account, credential, SILENCE_LIMIT).await
+}
+
+/// Like [`login_imap_starttls`], with the time the server may stay silent.
+async fn login_imap_starttls_waiting(
+    account: &MailAccount,
+    credential: MailCredential<'_>,
+    silence: Duration,
+) -> Result<Session<async_native_tls::TlsStream<StallGuard<TcpStream>>>, ConnectorError> {
     with_login_retries(&LOGIN_RETRY_DELAYS, || {
-        login_imap_starttls_once(account, credential)
+        login_imap_starttls_once(account, credential, silence)
     })
     .await
 }
@@ -2214,8 +2267,9 @@ async fn login_imap_starttls(
 async fn login_imap_starttls_once(
     account: &MailAccount,
     credential: MailCredential<'_>,
-) -> Result<Session<async_native_tls::TlsStream<TcpStream>>, ConnectorError> {
-    let stream = connect_tcp(&account.imap_host, account.imap_port).await?;
+    silence: Duration,
+) -> Result<Session<async_native_tls::TlsStream<StallGuard<TcpStream>>>, ConnectorError> {
+    let stream = connect_tcp(&account.imap_host, account.imap_port, silence).await?;
     let mut client = Client::new(stream);
     client
         .read_response()
@@ -2328,10 +2382,15 @@ fn is_temporary_refusal(detail: &str) -> bool {
     !detail.contains("authenticationfailed") && HINTS.iter().any(|hint| detail.contains(hint))
 }
 
-async fn connect_tcp(host: &str, port: u16) -> Result<TcpStream, ConnectorError> {
+async fn connect_tcp(
+    host: &str,
+    port: u16,
+    silence: Duration,
+) -> Result<StallGuard<TcpStream>, ConnectorError> {
     tokio::time::timeout(NETWORK_TIMEOUT, TcpStream::connect((host, port)))
         .await
         .map_err(|_| ConnectorError::Connection("connection timed out".into()))?
+        .map(|stream| StallGuard::new(stream, silence))
         .map_err(|error| ConnectorError::Connection(error.to_string()))
 }
 
@@ -2340,7 +2399,7 @@ async fn synchronize_session<T>(
     known_messages: &[KnownRemoteMessage],
     mailbox_checkpoints: &[RemoteMailboxCheckpoint],
     message_limit_per_mailbox: usize,
-    mailbox_limit: usize,
+    scope: MailboxScope,
     stop: &AtomicBool,
 ) -> Result<ImapSyncResult, ConnectorError>
 where
@@ -2362,6 +2421,66 @@ where
         condstore: condstore || qresync,
         qresync,
     };
+    // A known inbox needs no folder list; a check for new mail stays short.
+    let known_inbox = mailbox_checkpoints
+        .iter()
+        .find(|checkpoint| checkpoint.remote_mailbox.eq_ignore_ascii_case("INBOX"));
+    let mailboxes = match known_inbox {
+        Some(inbox) if scope == MailboxScope::Inbox => vec![RemoteMailbox {
+            remote_name: inbox.remote_mailbox.clone(),
+            role: MailboxRole::Inbox,
+        }],
+        _ => list_mailboxes(session).await?,
+    };
+    let selected_mailboxes = ordered_mailboxes_for_sync(
+        mailboxes
+            .iter()
+            .filter(|mailbox| scope.includes(mailbox.role))
+            .cloned()
+            .collect(),
+    );
+
+    let mut messages = Vec::new();
+    let mut flag_updates = Vec::new();
+    let mut mailbox_states = Vec::new();
+    let mut threading_headers = Vec::new();
+    for mailbox in selected_mailboxes {
+        if stop.load(Ordering::Relaxed) {
+            break;
+        }
+        let checkpoint = mailbox_checkpoints
+            .iter()
+            .find(|checkpoint| checkpoint.remote_mailbox == mailbox.remote_name);
+        let fetched = fetch_mailbox_messages(
+            session,
+            &mailbox,
+            known_messages,
+            checkpoint,
+            message_limit_per_mailbox,
+            capabilities,
+        )
+        .await?;
+        messages.extend(fetched.messages);
+        flag_updates.extend(fetched.flag_updates);
+        threading_headers.extend(fetched.threading_headers);
+        mailbox_states.push(fetched.state);
+    }
+
+    Ok(ImapSyncResult {
+        mailboxes,
+        messages,
+        flag_updates,
+        mailbox_states,
+        threading_headers,
+    })
+}
+
+/// The selectable mailboxes the user subscribed to, or all of them when the
+/// server knows no subscriptions.
+async fn list_mailboxes<T>(session: &mut Session<T>) -> Result<Vec<RemoteMailbox>, ConnectorError>
+where
+    T: AsyncRead + AsyncWrite + Unpin + Debug + Send,
+{
     let mailbox_stream = session
         .list(None, Some("*"))
         .await
@@ -2403,41 +2522,7 @@ where
             role: mailbox_role(name.name(), name.attributes()),
         })
         .collect::<Vec<_>>();
-    let selected_mailboxes = ordered_mailboxes_for_sync(mailboxes.clone());
-
-    let mut messages = Vec::new();
-    let mut flag_updates = Vec::new();
-    let mut mailbox_states = Vec::new();
-    let mut threading_headers = Vec::new();
-    for mailbox in selected_mailboxes {
-        if stop.load(Ordering::Relaxed) || mailbox_states.len() >= mailbox_limit {
-            break;
-        }
-        let checkpoint = mailbox_checkpoints
-            .iter()
-            .find(|checkpoint| checkpoint.remote_mailbox == mailbox.remote_name);
-        let fetched = fetch_mailbox_messages(
-            session,
-            &mailbox,
-            known_messages,
-            checkpoint,
-            message_limit_per_mailbox,
-            capabilities,
-        )
-        .await?;
-        messages.extend(fetched.messages);
-        flag_updates.extend(fetched.flag_updates);
-        threading_headers.extend(fetched.threading_headers);
-        mailbox_states.push(fetched.state);
-    }
-
-    Ok(ImapSyncResult {
-        mailboxes,
-        messages,
-        flag_updates,
-        mailbox_states,
-        threading_headers,
-    })
+    Ok(mailboxes)
 }
 
 fn ordered_mailboxes_for_sync(mut mailboxes: Vec<RemoteMailbox>) -> Vec<RemoteMailbox> {
@@ -4257,6 +4342,117 @@ mod tests {
             ],
             last_sync_at_ms: None,
         }
+    }
+
+    /// Signs in to a server that knows an empty inbox with UIDNEXT 101 and
+    /// an archive, and records the commands it gets.
+    async fn scripted_session() -> (
+        super::Session<tokio::io::DuplexStream>,
+        std::sync::Arc<std::sync::Mutex<Vec<String>>>,
+    ) {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+        let (client, server) = tokio::io::duplex(8 * 1024);
+        let commands = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let seen = commands.clone();
+        tokio::spawn(async move {
+            let mut server = BufReader::new(server);
+            let mut line = String::new();
+            while server.read_line(&mut line).await.is_ok_and(|read| read > 0) {
+                let (tag, command) = line.trim_end().split_once(' ').expect("tagged command");
+                let answer = if command.starts_with("CAPABILITY") {
+                    "* CAPABILITY IMAP4rev1 IDLE\r\n"
+                } else if command.starts_with("LIST") {
+                    "* LIST () \"/\" INBOX\r\n* LIST () \"/\" Archiv\r\n"
+                } else if command.starts_with("SELECT") {
+                    "* 0 EXISTS\r\n* OK [UIDVALIDITY 7] ok\r\n* OK [UIDNEXT 101] ok\r\n"
+                } else {
+                    ""
+                };
+                let reply = format!("{answer}{tag} OK done\r\n");
+                seen.lock().expect("commands").push(command.to_owned());
+                line.clear();
+                if server.get_mut().write_all(reply.as_bytes()).await.is_err() {
+                    break;
+                }
+            }
+        });
+        let session = super::authenticate_imap(
+            super::Client::new(client),
+            "user",
+            super::MailCredential::Password("secret"),
+        )
+        .await
+        .expect("session");
+        (session, commands)
+    }
+
+    #[tokio::test]
+    async fn checks_the_inbox_without_touching_other_folders() {
+        use std::sync::atomic::AtomicBool;
+
+        use maicenta_domain::MailboxScope;
+
+        let checkpoint = super::RemoteMailboxCheckpoint {
+            remote_mailbox: "INBOX".into(),
+            uid_validity: 7,
+            uid_next: Some(101),
+            highest_modseq: None,
+            catalog_complete: true,
+            force_full_reconcile: false,
+        };
+        for (scope, selected) in [
+            (MailboxScope::Inbox, "INBOX"),
+            (MailboxScope::Others, "Archiv"),
+        ] {
+            let (mut session, commands) = scripted_session().await;
+            let result = super::synchronize_session(
+                &mut session,
+                &[],
+                std::slice::from_ref(&checkpoint),
+                25,
+                scope,
+                &AtomicBool::new(false),
+            )
+            .await
+            .expect("pass");
+            assert_eq!(result.mailbox_states.len(), 1);
+            assert_eq!(result.mailbox_states[0].remote_mailbox, selected);
+            let listed = commands
+                .lock()
+                .expect("commands")
+                .iter()
+                .any(|command| command.starts_with("LIST"));
+            assert_eq!(listed, scope == MailboxScope::Others);
+        }
+    }
+
+    #[tokio::test]
+    async fn waiting_reports_mail_that_is_already_there() {
+        let (session, commands) = scripted_session().await;
+        let result = super::wait_for_mailbox_change_in_session(
+            session,
+            "INBOX",
+            Some((7, 100)),
+            std::time::Duration::from_secs(15),
+        )
+        .await
+        .expect("wait");
+        assert!(result.idle_supported && result.changed);
+        assert!(!commands.lock().expect("commands").contains(&"IDLE".into()));
+    }
+
+    #[test]
+    fn notices_mail_that_came_between_two_waits() {
+        use super::has_unseen_arrivals;
+
+        let known = Some((7, 100));
+        assert!(has_unseen_arrivals(known, Some(7), Some(101)));
+        assert!(!has_unseen_arrivals(known, Some(7), Some(100)));
+        // Unknown or renumbered mailboxes are left to the synchronization.
+        assert!(!has_unseen_arrivals(known, Some(8), Some(500)));
+        assert!(!has_unseen_arrivals(known, Some(7), None));
+        assert!(!has_unseen_arrivals(None, Some(7), Some(101)));
     }
 
     #[test]

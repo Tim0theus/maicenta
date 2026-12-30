@@ -17,7 +17,7 @@ pub use identifiers::{
     AccountId, AttachmentId, CollectionId, DomainError, MailboxId, MessageId, WorkspaceItemId,
 };
 pub use mail::{
-    MailAddress, Mailbox, MailboxRole, MessageAttachment, MessageBody, MessageFlag,
+    MailAddress, Mailbox, MailboxRole, MailboxScope, MessageAttachment, MessageBody, MessageFlag,
     MessageRecipients, MessageSummary,
 };
 pub use mail_rules::{

@@ -74,6 +74,22 @@ pub enum MailboxRole {
     Custom,
 }
 
+/// Which mailboxes of an account a synchronization covers. The inbox has its
+/// own pass, so new mail never waits for the other mailboxes.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MailboxScope {
+    Inbox,
+    Others,
+}
+
+impl MailboxScope {
+    /// Whether mailboxes with `role` belong to this scope.
+    #[must_use]
+    pub fn includes(self, role: MailboxRole) -> bool {
+        (role == MailboxRole::Inbox) == (self == Self::Inbox)
+    }
+}
+
 /// A mailbox synchronized from a provider.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Mailbox {

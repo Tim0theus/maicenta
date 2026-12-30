@@ -29,7 +29,7 @@ use std::{
 
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use futures::{StreamExt as _, stream};
-use maicenta_domain::{MailAccount, MailboxRole, MessageFlag, ReplyMarks};
+use maicenta_domain::{MailAccount, MailboxRole, MailboxScope, MessageFlag, ReplyMarks};
 pub use maicenta_mail_connector::ConnectorError;
 use maicenta_mail_connector::{
     AppliedMutation, FailedMutation, MovedMessage, MutationReport, OutgoingMessage,
@@ -253,6 +253,7 @@ pub async fn synchronize_mailboxes(
     known_messages: &[KnownGraphMessage],
     checkpoints: &[GraphMailboxCheckpoint],
     message_limit_per_mailbox: usize,
+    scope: MailboxScope,
 ) -> Result<GraphSyncResult, ConnectorError> {
     let client = GraphClient::new(access_token)?;
     tokio::time::timeout(
@@ -262,6 +263,7 @@ pub async fn synchronize_mailboxes(
             known_messages,
             checkpoints,
             message_limit_per_mailbox,
+            scope,
         ),
     )
     .await
@@ -1066,8 +1068,12 @@ async fn synchronize_inner(
     known_messages: &[KnownGraphMessage],
     checkpoints: &[GraphMailboxCheckpoint],
     message_limit_per_mailbox: usize,
+    scope: MailboxScope,
 ) -> Result<GraphSyncResult, ConnectorError> {
-    let mailboxes = discover_folders(client).await?;
+    let mailboxes = match scope {
+        MailboxScope::Inbox => vec![discover_inbox(client).await?],
+        MailboxScope::Others => discover_folders(client).await?,
+    };
     let known_by_id = known_messages
         .iter()
         .map(|known| (known.id.as_str(), known))
@@ -1082,7 +1088,13 @@ async fn synchronize_inner(
             .entry(known.folder_id.as_str())
             .or_default() += 1;
     }
-    let initial_pass = checkpoints.is_empty();
+    let in_scope = mailboxes
+        .iter()
+        .filter(|mailbox| scope.includes(mailbox.role))
+        .collect::<Vec<_>>();
+    let initial_pass = !in_scope
+        .iter()
+        .any(|mailbox| checkpoints_by_folder.contains_key(mailbox.folder_id.as_str()));
     let mut budget = if initial_pass {
         FolderBudget {
             delta_pages: INITIAL_PASS_DELTA_PAGES,
@@ -1101,7 +1113,7 @@ async fn synchronize_inner(
         mailbox_states: Vec::new(),
         threading_headers: Vec::new(),
     };
-    for mailbox in &mailboxes {
+    for mailbox in in_scope {
         let checkpoint = checkpoints_by_folder
             .get(mailbox.folder_id.as_str())
             .copied();
@@ -1142,7 +1154,7 @@ async fn synchronize_inner(
         result.flag_updates.extend(folder_result.flag_updates);
         result.mailbox_states.push(folder_result.state);
     }
-    if !initial_pass {
+    if !initial_pass && scope == MailboxScope::Others {
         result.threading_headers = backfill_threading(client, known_messages).await;
     }
     Ok(result)
@@ -1449,6 +1461,36 @@ async fn synchronize_folder(
                 deferred_bodies,
             ),
         },
+    })
+}
+
+/// The inbox alone, with a single request: a check for new mail stays short.
+async fn discover_inbox(client: &GraphClient) -> Result<GraphMailbox, ConnectorError> {
+    let folder = client
+        .get_json(&format!(
+            "{GRAPH_BASE}/me/mailFolders/inbox?$select=id,displayName,totalItemCount"
+        ))
+        .await?;
+    inbox_from(&folder)
+}
+
+fn inbox_from(folder: &Value) -> Result<GraphMailbox, ConnectorError> {
+    let id = folder
+        .get("id")
+        .and_then(Value::as_str)
+        .ok_or_else(|| ConnectorError::Protocol("missing Microsoft Graph inbox".into()))?;
+    validate_graph_id(id, "folder")?;
+    let display_name = folder
+        .get("displayName")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .unwrap_or("Inbox");
+    Ok(GraphMailbox {
+        folder_id: id.to_owned(),
+        display_name: display_name.chars().take(255).collect(),
+        role: MailboxRole::Inbox,
+        total_item_count: folder.get("totalItemCount").and_then(Value::as_u64),
     })
 }
 
@@ -2144,6 +2186,18 @@ mod tests {
     };
     use maicenta_domain::MessageFlag;
     use maicenta_mail_connector::RemoteSearchCriteria;
+
+    #[test]
+    fn reads_the_inbox_from_a_single_answer() {
+        let inbox = super::inbox_from(&serde_json::json!({
+            "id": "AAMk-inbox", "displayName": "Posteingang", "totalItemCount": 12,
+        }))
+        .expect("inbox");
+        assert_eq!(inbox.display_name, "Posteingang");
+        assert_eq!(inbox.role, maicenta_domain::MailboxRole::Inbox);
+        assert_eq!(inbox.total_item_count, Some(12));
+        assert!(super::inbox_from(&serde_json::json!({})).is_err());
+    }
 
     #[test]
     fn builds_a_search_that_every_word_has_to_match() {
