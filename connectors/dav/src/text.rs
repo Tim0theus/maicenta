@@ -313,6 +313,27 @@ pub fn unescape_text(value: &str) -> String {
     output
 }
 
+/// Splits a list of text values at its commas and unescapes each value.
+#[must_use]
+pub fn split_text_list(value: &str) -> Vec<String> {
+    let mut values = Vec::new();
+    let mut start = 0;
+    let mut escaped = false;
+    for (index, character) in value.char_indices() {
+        match character {
+            _ if escaped => escaped = false,
+            '\\' => escaped = true,
+            ',' => {
+                values.push(unescape_text(&value[start..index]));
+                start = index + 1;
+            }
+            _ => {}
+        }
+    }
+    values.push(unescape_text(&value[start..]));
+    values
+}
+
 /// Escapes backslashes, semicolons, commas, and line breaks for a text
 /// value.
 #[must_use]

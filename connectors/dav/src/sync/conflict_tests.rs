@@ -638,3 +638,40 @@ async fn first_download_closes_only_past_task_reminders() {
         assert_eq!(task.reminder_dismissed, dismissed);
     }
 }
+
+/// Profiles from before categories hold server tasks without them.
+#[tokio::test]
+async fn keeps_and_reads_server_categories_unknown_to_the_profile() {
+    let data = TASK.replace("SUMMARY:", "CATEGORIES:Haus,Steuer\r\nSUMMARY:");
+    for dirty in [true, false] {
+        let server = MockDav::new(CollectionKind::TaskList, &data, 3);
+        let mut store = SqliteMailStore::open_in_memory().unwrap();
+        let (account, _) = seed(&mut store, &server, CollectionKind::TaskList, &data);
+        let mut task = store.list_tasks().unwrap().pop().unwrap();
+        task.categories = None;
+        task.sync.dirty = dirty;
+        store.save_task(&task).unwrap();
+        synchronize_account(&mut store, &account, "synthetic-password")
+            .await
+            .unwrap();
+        let expected = Some(vec!["Haus".to_owned(), "Steuer".to_owned()]);
+        assert_eq!(
+            store.find_task(&task.id).unwrap().unwrap().categories,
+            expected,
+            "an unchanged entity tag must not hide the categories"
+        );
+        let puts: Vec<String> = server
+            .requests
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|request| request.starts_with("PUT "))
+            .cloned()
+            .collect();
+        assert_eq!(puts.len(), usize::from(dirty));
+        assert!(
+            puts.iter()
+                .all(|put| put.contains("CATEGORIES:Haus,Steuer"))
+        );
+    }
+}

@@ -254,6 +254,15 @@ impl LocalRecord {
         }
     }
 
+    /// The entity tag to compare with the server's; `None` asks for the
+    /// record again. That includes tasks whose categories are unknown.
+    pub(crate) fn current_etag(&self) -> Option<String> {
+        match self {
+            Self::Task(task) if task.categories.is_none() => None,
+            _ => self.sync().etag.clone(),
+        }
+    }
+
     /// Marks reminders that lie in the past as closed.
     ///
     /// Meant for records downloaded for the first time: the server does not
@@ -465,6 +474,7 @@ async fn synchronize_collection<S: WorkspaceStore + DavStore>(
     let mut local_hrefs = std::collections::HashMap::new();
     for record in &mut records {
         if record.sync().dirty {
+            read_unknown_categories(client, collection, record).await?;
             match upload(client, collection, record).await {
                 Ok(()) => {
                     report.uploaded += 1;
@@ -491,7 +501,7 @@ async fn synchronize_collection<S: WorkspaceStore + DavStore>(
             }
         }
         if let Some(href) = &record.sync().remote_href {
-            local_hrefs.insert(href.clone(), record.sync().etag.clone());
+            local_hrefs.insert(href.clone(), record.current_etag());
         }
     }
 
@@ -558,6 +568,34 @@ async fn synchronize_collection<S: WorkspaceStore + DavStore>(
     updated.ctag = listing.ctag;
     store.save_dav_collection(&updated)?;
     Ok((report, warnings))
+}
+
+/// Reads the categories a task has on the server when the profile does not
+/// know them yet: an upload replaces the whole task and would drop them.
+async fn read_unknown_categories(
+    client: &DavClient,
+    collection: &DavCollection,
+    record: &mut LocalRecord,
+) -> Result<(), DavError> {
+    let LocalRecord::Task(task) = record else {
+        return Ok(());
+    };
+    if task.categories.is_some() {
+        return Ok(());
+    }
+    let Some(href) = task.sync.remote_href.clone() else {
+        return Ok(());
+    };
+    let fetched = client
+        .fetch_resources(&collection.href, collection.kind, &[href])
+        .await?;
+    task.categories = fetched
+        .into_iter()
+        .find_map(|resource| {
+            task_from_ical(&resource.data, task.id.clone(), task.sync.clone()).ok()
+        })
+        .and_then(|current| current.categories);
+    Ok(())
 }
 
 /// Uploads one record, assigning a UID and server path on first upload.
@@ -735,6 +773,7 @@ mod tests {
             reminder_at_ms: None,
             reminder_dismissed: false,
             completed_at_ms: None,
+            categories: Some(vec!["Themen, mit Komma".into()]),
             sync: SyncMetadata {
                 collection_id: Some(calendar.id.clone()),
                 dirty: true,

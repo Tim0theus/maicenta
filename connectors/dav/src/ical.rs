@@ -10,10 +10,12 @@ use chrono::{DateTime, Datelike, Duration, Local, NaiveDate, NaiveDateTime, Time
 use chrono_tz::Tz;
 use maicenta_domain::{
     CalendarEvent, Recurrence, RecurrenceFrequency, SyncMetadata, TaskItem, TaskPriority,
-    TaskStatus, WorkspaceItemId,
+    TaskStatus, WorkspaceItemId, normalized_categories,
 };
 
-use crate::text::{Component, ParseError, Property, escape_text, parse_components};
+use crate::text::{
+    Component, ParseError, Property, escape_text, parse_components, split_text_list,
+};
 
 /// Product identifier written into generated calendars.
 pub const PRODUCT_ID: &str = "-//MAICENTA//Workspace//DE";
@@ -616,6 +618,10 @@ pub fn task_from_ical(
         } else {
             None
         },
+        categories: Some(normalized_categories(
+            todo.properties_named("CATEGORIES")
+                .flat_map(|property| split_text_list(&property.value)),
+        )),
         sync,
     })
 }
@@ -658,6 +664,10 @@ pub fn ical_from_task(task: &TaskItem, uid: &str) -> String {
             TaskPriority::Low => "9",
         },
     ));
+    if let Some(categories) = task.categories.as_deref().filter(|names| !names.is_empty()) {
+        let names: Vec<String> = categories.iter().map(|name| escape_text(name)).collect();
+        todo.push(Property::new("CATEGORIES", names.join(",")));
+    }
     if task.status == TaskStatus::Completed {
         todo.push(Property::new("PERCENT-COMPLETE", "100"));
         if let Some(completed) = task.completed_at_ms {
@@ -682,6 +692,37 @@ pub fn ical_from_task(task: &TaskItem, uid: &str) -> String {
 #[must_use]
 pub fn local_iso_date(at_ms: i64) -> String {
     iso_date(at_ms)
+}
+
+/// Local midnight at the start of a calendar date (`YYYY-MM-DD`), as task
+/// dates are stored; `None` when `date` is no date.
+#[must_use]
+pub fn local_day_start_ms(date: &str) -> Option<i64> {
+    NaiveDate::parse_from_str(date, "%Y-%m-%d")
+        .ok()
+        .map(local_midnight_ms)
+}
+
+/// Reads a time such as `2026-12-30T09:00` as local time; an offset, as in
+/// `2026-12-30T09:00:00+01:00`, is honored.
+#[must_use]
+pub fn local_time_ms(time: &str) -> Option<i64> {
+    if let Ok(time) = DateTime::parse_from_rfc3339(time) {
+        return Some(time.timestamp_millis());
+    }
+    ["%Y-%m-%dT%H:%M", "%Y-%m-%dT%H:%M:%S"]
+        .into_iter()
+        .find_map(|format| NaiveDateTime::parse_from_str(time, format).ok())
+        .map(local_datetime_ms)
+}
+
+/// An instant as an RFC 3339 time in the local zone.
+#[must_use]
+pub fn local_iso_time(at_ms: i64) -> String {
+    DateTime::<Utc>::from_timestamp_millis(at_ms)
+        .unwrap_or_default()
+        .with_timezone(&Local)
+        .to_rfc3339_opts(chrono::SecondsFormat::Secs, false)
 }
 
 /// Year of an instant in local time, used by tests and the sync report.
@@ -820,6 +861,7 @@ mod tests {
 
         let mut completed = task.clone();
         completed.status = TaskStatus::Waiting;
+        completed.categories = Some(vec!["Haus, Hof".into(), "A;B\\C".into()]);
         let serialized = ical_from_task(&completed, "todo-1");
         assert!(serialized.contains("STATUS:NEEDS-ACTION"));
         assert!(serialized.contains("X-MAICENTA-STATUS:waiting"));
@@ -830,6 +872,7 @@ mod tests {
         )
         .expect("again");
         assert_eq!(again.status, TaskStatus::Waiting);
+        assert_eq!(again.categories, completed.categories);
         assert_eq!(again.reminder_at_ms, task.reminder_at_ms);
         assert_eq!(again.due_at_ms, task.due_at_ms);
     }

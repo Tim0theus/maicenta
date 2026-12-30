@@ -392,6 +392,7 @@ class LocalTaskItem {
     this.reminderAt,
     this.reminderDismissed = false,
     this.completedAt,
+    this.categories = const [],
     this.collectionId,
   });
 
@@ -405,6 +406,9 @@ class LocalTaskItem {
   final DateTime? reminderAt;
   final bool reminderDismissed;
   final DateTime? completedAt;
+
+  /// The topics the task is filed under; servers call them categories.
+  final List<String> categories;
 
   /// Task list the task is synchronized with; null for the local list.
   final String? collectionId;
@@ -442,6 +446,7 @@ class LocalTaskItem {
     bool? reminderDismissed,
     DateTime? completedAt,
     bool clearCompletedAt = false,
+    List<String>? categories,
     String? collectionId,
     bool clearCollection = false,
   }) {
@@ -456,6 +461,7 @@ class LocalTaskItem {
       reminderAt: clearReminder ? null : reminderAt ?? this.reminderAt,
       reminderDismissed: reminderDismissed ?? this.reminderDismissed,
       completedAt: clearCompletedAt ? null : completedAt ?? this.completedAt,
+      categories: categories ?? this.categories,
       collectionId: clearCollection ? null : collectionId ?? this.collectionId,
     );
   }

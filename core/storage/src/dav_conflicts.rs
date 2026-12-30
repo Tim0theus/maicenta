@@ -19,7 +19,7 @@ impl DavItemKindSql for DavItemKind {
                 "starts_at_ms, ends_at_ms, all_day, location, description, reminder_minutes_before, reminder_dismissed_through_ms, recurrence_frequency, recurrence_interval, recurrence_weekdays, recurrence_until_ms, recurrence_count, exception_dates"
             }
             Self::Task => {
-                "description, starts_at_ms, due_at_ms, status, priority, reminder_at_ms, reminder_dismissed, completed_at_ms"
+                "description, starts_at_ms, due_at_ms, status, priority, reminder_at_ms, reminder_dismissed, completed_at_ms, categories"
             }
             Self::Contact => "company, job_title, birthday, website, notes",
         }
@@ -156,7 +156,7 @@ impl SqliteMailStore {
                     "starts_at_ms, ends_at_ms, all_day, location, description, reminder_minutes_before, recurrence_frequency, recurrence_interval, recurrence_weekdays, recurrence_until_ms, recurrence_count, exception_dates"
                 }
                 DavItemKind::Task => {
-                    "description, starts_at_ms, due_at_ms, status, priority, reminder_at_ms, completed_at_ms"
+                    "description, starts_at_ms, due_at_ms, status, priority, reminder_at_ms, completed_at_ms, categories"
                 }
                 DavItemKind::Contact => unreachable!("contacts are not compared"),
             };

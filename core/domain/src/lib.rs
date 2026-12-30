@@ -29,5 +29,5 @@ pub use spaces::{WorkspaceSpace, validate_spaces};
 pub use workspace::{
     CalendarEvent, Contact, ContactEmail, ContactLabel, ContactPhone, MailAccount, MailProvider,
     OfflineMailPeriod, OfflineMailPolicy, PostalAddress, Recurrence, RecurrenceFrequency,
-    SyncMetadata, TaskItem, TaskPriority, TaskStatus, TransportSecurity,
+    SyncMetadata, TaskItem, TaskPriority, TaskStatus, TransportSecurity, normalized_categories,
 };

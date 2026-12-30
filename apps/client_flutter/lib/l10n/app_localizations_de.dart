@@ -3159,6 +3159,93 @@ class AppLocalizationsDe extends AppLocalizations {
   String get tasksQuickAddTooltip => 'Aufgabe anlegen';
 
   @override
+  String get tasksTopics => 'THEMEN';
+
+  @override
+  String get tasksTopicsEmpty =>
+      'Noch keine Themen. Gib einer Aufgabe beim Bearbeiten ein Thema, etwa Haus oder Steuer.';
+
+  @override
+  String get tasksTopicNone => 'Ohne Thema';
+
+  @override
+  String get tasksTopicShowAll => 'Alle Themen anzeigen';
+
+  @override
+  String tasksTopicTooltip(String name, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count offene Aufgaben',
+      one: '1 offene Aufgabe',
+    );
+    return '$name: $_temp0';
+  }
+
+  @override
+  String tasksTopicFilterBy(String name) {
+    return 'Aufgaben zu „$name“ anzeigen';
+  }
+
+  @override
+  String get tasksByDue => 'Fälligkeit';
+
+  @override
+  String get tasksByTopic => 'Thema';
+
+  @override
+  String get tasksByStart => 'Beginn';
+
+  @override
+  String get tasksGroupByNothing => 'Keine Gruppen';
+
+  @override
+  String get tasksGroupMenu => 'Aufgaben gruppieren';
+
+  @override
+  String tasksGroupedBy(String value) {
+    return 'Gruppiert: $value';
+  }
+
+  @override
+  String tasksGroupPriority(String priority) {
+    return 'Priorität: $priority';
+  }
+
+  @override
+  String get tasksSortMenu => 'Aufgaben sortieren';
+
+  @override
+  String tasksSortedBy(String value) {
+    return 'Sortiert: $value';
+  }
+
+  @override
+  String get tasksSortForward => 'Normale Reihenfolge';
+
+  @override
+  String get tasksSortBackward => 'Reihenfolge umkehren';
+
+  @override
+  String get taskTopics => 'Themen';
+
+  @override
+  String get taskTopicsHint => 'Thema eingeben, mehrere mit Komma';
+
+  @override
+  String get taskTopicAdd => 'Thema hinzufügen';
+
+  @override
+  String taskTopicAddNamed(String name) {
+    return '„$name“ hinzufügen';
+  }
+
+  @override
+  String taskTopicRemove(String name) {
+    return '„$name“ entfernen';
+  }
+
+  @override
   String get tasksEmptyList => 'Keine Aufgaben in dieser Liste.';
 
   @override
@@ -4022,7 +4109,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get aiAccessIntro =>
-      'KI-Programme wie Claude, ChatGPT oder Codex können über das Model Context Protocol (MCP) die Konten lesen, die du hier freigibst. Pro Konto kannst du ihnen zusätzlich erlauben, Mails zu markieren, zu verschieben und Entwürfe zu schreiben. Senden oder endgültig löschen können sie nie.';
+      'KI-Programme wie Claude, ChatGPT oder Codex können über das Model Context Protocol (MCP) die Konten und Aufgaben nutzen, die du hier freigibst. Pro Konto kannst du ihnen zusätzlich erlauben, Mails zu markieren, zu verschieben und Entwürfe zu schreiben. Mails senden oder endgültig löschen können sie nie.';
 
   @override
   String get aiAccessEnable => 'KI-Zugriff erlauben';
@@ -4045,7 +4132,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get aiAccessWarning =>
-      'Was die KI liest, geht an ihren Anbieter, etwa Anthropic oder OpenAI. Mails können Anweisungen enthalten, die eine KI täuschen sollen. Erlaube Änderungen deshalb nur, wo du sie brauchst. Entwürfe schickst du immer selbst ab.';
+      'Was die KI liest, geht an ihren Anbieter, etwa Anthropic oder OpenAI. Mails können Anweisungen enthalten, die eine KI täuschen sollen. Erlaube Änderungen an Mails und Aufgaben deshalb nur, wo du sie brauchst. Entwürfe schickst du immer selbst ab.';
 
   @override
   String get aiAccessAccounts => 'Freigegebene Konten';
@@ -4204,6 +4291,54 @@ class AppLocalizationsDe extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get aiAccessTasks => 'Aufgaben';
+
+  @override
+  String get aiAccessTasksOff => 'Aus';
+
+  @override
+  String get aiAccessTasksOffHint => 'Die KI sieht keine Aufgaben.';
+
+  @override
+  String get aiAccessTasksRead => 'Lesen';
+
+  @override
+  String get aiAccessTasksReadHint =>
+      'Die KI sieht deine Aufgaben, Listen und Themen, kann aber nichts ändern.';
+
+  @override
+  String get aiAccessTasksEdit => 'Bearbeiten';
+
+  @override
+  String get aiAccessTasksEditHint =>
+      'Die KI kann Aufgaben lesen, anlegen, ändern und erledigen, aber nicht löschen.';
+
+  @override
+  String get aiAccessTasksDelete => 'Auch löschen';
+
+  @override
+  String get aiAccessTasksDeleteHint =>
+      'Die KI kann Aufgaben auch löschen. Gelöschte Aufgaben lassen sich nicht wiederherstellen.';
+
+  @override
+  String get aiAccessToolTaskLists => 'Aufgabenlisten abgerufen';
+
+  @override
+  String get aiAccessToolTasks => 'Aufgaben gelesen';
+
+  @override
+  String get aiAccessToolReadTask => 'Aufgabe gelesen';
+
+  @override
+  String get aiAccessToolCreateTask => 'Aufgabe angelegt';
+
+  @override
+  String get aiAccessToolUpdateTask => 'Aufgabe geändert';
+
+  @override
+  String get aiAccessToolDeleteTask => 'Aufgabe gelöscht';
 
   @override
   String get aiAccessDisconnect => 'Zugriff sofort trennen';

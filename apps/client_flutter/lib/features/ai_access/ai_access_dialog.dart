@@ -10,7 +10,8 @@ import '../workspace/motion.dart';
 import 'ai_access.dart';
 
 /// Shows the settings of the AI access: whether it is on, which accounts AI
-/// clients may read and what they may change there, how to connect them,
+/// clients may read and what they may change there, how far they may work
+/// with the tasks, how to connect them,
 /// and what they did.
 Future<void> showAiAccessDialog(
   BuildContext context, {
@@ -96,6 +97,7 @@ class _AiAccessDialogState extends State<AiAccessDialog> {
     Set<String>? accountIds,
     Map<AiAccessRight, Set<String>>? rights,
     bool? fetchContent,
+    AiTaskAccess? tasks,
   }) {
     final current = state!;
     final shared = accountIds ?? current.accountIds;
@@ -113,6 +115,7 @@ class _AiAccessDialogState extends State<AiAccessDialog> {
                 .toSet(),
         },
         fetchContent: fetchContent ?? current.fetchContent,
+        tasks: tasks ?? current.tasks,
       ),
     );
   }
@@ -306,6 +309,11 @@ class _AiAccessDialogState extends State<AiAccessDialog> {
           onChanged: busy
               ? null
               : (value) => unawaited(_save(fetchContent: value)),
+        ),
+        _Heading(l10n.aiAccessTasks),
+        _TaskAccess(
+          access: current.tasks,
+          onChanged: busy ? null : (value) => unawaited(_save(tasks: value)),
         ),
         _Heading(l10n.aiAccessConnection),
         Row(
@@ -711,6 +719,75 @@ class _AccountRightsState extends State<_AccountRights> {
   }
 }
 
+/// How far AI clients may work with the tasks, and what that means.
+class _TaskAccess extends StatelessWidget {
+  const _TaskAccess({required this.access, required this.onChanged});
+
+  final AiTaskAccess access;
+  final ValueChanged<AiTaskAccess>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final palette = MaicentaPalette.of(context);
+    (String, String) describe(AiTaskAccess value) => switch (value) {
+      AiTaskAccess.off => (l10n.aiAccessTasksOff, l10n.aiAccessTasksOffHint),
+      AiTaskAccess.read => (l10n.aiAccessTasksRead, l10n.aiAccessTasksReadHint),
+      AiTaskAccess.edit => (l10n.aiAccessTasksEdit, l10n.aiAccessTasksEditHint),
+      AiTaskAccess.delete => (
+        l10n.aiAccessTasksDelete,
+        l10n.aiAccessTasksDeleteHint,
+      ),
+    };
+    final onChanged = this.onChanged;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SegmentedButton<AiTaskAccess>(
+          key: const Key('ai-access-tasks'),
+          showSelectedIcon: false,
+          segments: [
+            for (final value in AiTaskAccess.values)
+              ButtonSegment(
+                value: value,
+                tooltip: describe(value).$2,
+                label: Text(
+                  describe(value).$1,
+                  key: Key('ai-access-tasks-${value.name}'),
+                  style: value == AiTaskAccess.delete && onChanged != null
+                      ? TextStyle(color: palette.danger)
+                      : null,
+                ),
+              ),
+          ],
+          selected: {access},
+          onSelectionChanged: onChanged == null
+              ? null
+              : (selection) => onChanged(selection.single),
+        ),
+        const SizedBox(height: 6),
+        AnimatedSwitcher(
+          layoutBuilder: Motion.switcherLayout,
+          duration: Motion.of(context, Motion.fast),
+          child: SizedBox(
+            key: ValueKey(access),
+            width: double.infinity,
+            child: Text(
+              describe(access).$2,
+              style: TextStyle(
+                fontSize: 12,
+                color: access == AiTaskAccess.delete
+                    ? palette.danger
+                    : palette.mutedText,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _Hint extends StatelessWidget {
   const _Hint({required this.icon, required this.text});
 
@@ -835,12 +912,21 @@ class _LogRow extends StatelessWidget {
       'move_messages' => l10n.aiAccessToolMove,
       'create_draft' => l10n.aiAccessToolDraft,
       'prepare_attachment' => l10n.aiAccessToolAttachment,
+      'list_task_lists' => l10n.aiAccessToolTaskLists,
+      'list_tasks' => l10n.aiAccessToolTasks,
+      'read_task' => l10n.aiAccessToolReadTask,
+      'create_task' => l10n.aiAccessToolCreateTask,
+      'update_task' => l10n.aiAccessToolUpdateTask,
+      'delete_task' => l10n.aiAccessToolDeleteTask,
       _ => entry.tool,
     };
     final changes = const {
       'mark_messages',
       'move_messages',
       'create_draft',
+      'create_task',
+      'update_task',
+      'delete_task',
     }.contains(entry.tool);
     final details = [
       if (entry.detail.isNotEmpty)

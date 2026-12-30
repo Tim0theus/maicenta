@@ -190,6 +190,11 @@ class AiAccessSettingsInput {
   final List<String> draftAccountIds;
   final bool fetchContent;
 
+  /// What clients may do with the tasks: `off`, `read`, `edit`, which
+  /// includes creating and completing them, or `delete`, which includes
+  /// all of it.
+  final String taskAccess;
+
   const AiAccessSettingsInput({
     required this.enabled,
     required this.port,
@@ -198,6 +203,7 @@ class AiAccessSettingsInput {
     required this.moveAccountIds,
     required this.draftAccountIds,
     required this.fetchContent,
+    required this.taskAccess,
   });
 
   @override
@@ -208,7 +214,8 @@ class AiAccessSettingsInput {
       markAccountIds.hashCode ^
       moveAccountIds.hashCode ^
       draftAccountIds.hashCode ^
-      fetchContent.hashCode;
+      fetchContent.hashCode ^
+      taskAccess.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -221,7 +228,8 @@ class AiAccessSettingsInput {
           markAccountIds == other.markAccountIds &&
           moveAccountIds == other.moveAccountIds &&
           draftAccountIds == other.draftAccountIds &&
-          fetchContent == other.fetchContent;
+          fetchContent == other.fetchContent &&
+          taskAccess == other.taskAccess;
 }
 
 /// The settings of the AI access and whether its endpoint runs.
@@ -245,6 +253,11 @@ class AiAccessStateDto {
   /// Whether missing mail text is fetched from the server for clients.
   final bool fetchContent;
 
+  /// What clients may do with the tasks: `off`, `read`, `edit`, which
+  /// includes creating and completing them, or `delete`, which includes
+  /// all of it.
+  final String taskAccess;
+
   /// Every account that can be shared.
   final List<AiAccessAccountDto> accounts;
   final bool running;
@@ -261,6 +274,7 @@ class AiAccessStateDto {
     required this.moveAccountIds,
     required this.draftAccountIds,
     required this.fetchContent,
+    required this.taskAccess,
     required this.accounts,
     required this.running,
     this.error,
@@ -276,6 +290,7 @@ class AiAccessStateDto {
       moveAccountIds.hashCode ^
       draftAccountIds.hashCode ^
       fetchContent.hashCode ^
+      taskAccess.hashCode ^
       accounts.hashCode ^
       running.hashCode ^
       error.hashCode;
@@ -293,6 +308,7 @@ class AiAccessStateDto {
           moveAccountIds == other.moveAccountIds &&
           draftAccountIds == other.draftAccountIds &&
           fetchContent == other.fetchContent &&
+          taskAccess == other.taskAccess &&
           accounts == other.accounts &&
           running == other.running &&
           error == other.error;

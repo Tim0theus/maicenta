@@ -194,6 +194,39 @@ void main() {
     expect(_checkbox(tester, 'ai-access-mark-work').onChanged, isNull);
   });
 
+  testWidgets('lets the user share tasks step by step', (tester) async {
+    final backend = MemoryAiAccessBackend(accounts: _accounts);
+    await _openAiAccess(tester, backend);
+    // Off until the user decides otherwise.
+    expect(backend.tasks, AiTaskAccess.off);
+    expect(find.text('Die KI sieht keine Aufgaben.'), findsOneWidget);
+
+    for (final access in [AiTaskAccess.edit, AiTaskAccess.delete]) {
+      final segment = find.byKey(Key('ai-access-tasks-${access.name}'));
+      await tester.ensureVisible(segment);
+      await tester.pumpAndSettle();
+      await tester.tap(segment);
+      await tester.pumpAndSettle();
+      expect(backend.tasks, access);
+    }
+    // Deleting is for good and says so in red.
+    final hint = tester.widget<Text>(
+      find.textContaining('lassen sich nicht wiederherstellen'),
+    );
+    final palette = MaicentaPalette.of(
+      tester.element(find.byKey(const Key('ai-access-tasks'))),
+    );
+    expect(hint.style?.color, palette.danger);
+
+    // Other settings leave the choice alone.
+    await tester.ensureVisible(find.byKey(const Key('ai-access-fetch')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ai-access-fetch')));
+    await tester.pumpAndSettle();
+    expect(backend.tasks, AiTaskAccess.delete);
+    expect(backend.enabled, isFalse);
+  });
+
   testWidgets('shows at once what an AI client changed', (tester) async {
     final moved = demoMessages.firstWhere(
       (message) => message.mailboxId == 'personal.inbox',
@@ -285,6 +318,7 @@ void main() {
         ),
         AiAccessLogEntry(
           at: DateTime(2026, 12, 21, 9, 28),
+
           tool: 'list_messages',
           detail: 'private',
           error: 'No shared folder has the id private.',
@@ -292,6 +326,9 @@ void main() {
       ],
     );
     await _openAiAccess(tester, backend);
+    // Rows out of sight are not built.
+    await tester.ensureVisible(find.byKey(const Key('ai-access-log')));
+    await tester.pumpAndSettle();
 
     String rowText(int index) => tester
         .widgetList<RichText>(
@@ -316,10 +353,39 @@ void main() {
       'Ordner gelesen  private · No shared folder has the id private.',
     );
 
+    await tester.ensureVisible(find.byKey(const Key('ai-access-log-clear')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('ai-access-log-clear')));
     await tester.pumpAndSettle();
     expect(backend.log, isEmpty);
     expect(find.text('Noch keine Zugriffe.'), findsOneWidget);
+  });
+
+  testWidgets('names what AI clients did with tasks', (tester) async {
+    final backend = MemoryAiAccessBackend(
+      accounts: _accounts,
+      log: [
+        for (final tool in ['delete_task', 'update_task', 'list_tasks'])
+          AiAccessLogEntry(
+            at: DateTime(2026, 12, 21, 9, 33),
+            tool: tool,
+            detail: 'Belege',
+          ),
+      ],
+    );
+    await _openAiAccess(tester, backend);
+    for (final text in [
+      'Aufgabe gelöscht  Belege',
+      'Aufgabe geändert  Belege',
+      'Aufgaben gelesen  Belege',
+    ]) {
+      expect(find.text(text, findRichText: true), findsOneWidget);
+    }
+    final log = find.byKey(const Key('ai-access-log'));
+    Finder icons(IconData icon) =>
+        find.descendant(of: log, matching: find.byIcon(icon));
+    expect(icons(Icons.edit_outlined), findsNWidgets(2));
+    expect(icons(Icons.visibility_outlined), findsOneWidget);
   });
 
   test('writes the setup of each client with the endpoint and token', () {

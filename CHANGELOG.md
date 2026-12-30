@@ -7,6 +7,22 @@ section of the tagged version into the GitHub Release notes.
 
 ## [Unreleased]
 
+### Added
+
+- **Topics for tasks.** A task can be filed under any number of topics, such
+  as House or Tax. The task module lists them in color with their open
+  tasks; choosing one shows only its tasks and files new ones under it. The
+  editor suggests the topics in use. Topics are the categories of CalDAV
+  tasks and Microsoft To Do and synchronize with them.
+- **Grouping and sorting tasks.** The task list can be divided by due date,
+  topic, priority or status, or not at all, and sorted by due date,
+  priority, subject or start in either direction.
+- **Tasks for AI apps.** Options → "KI-Zugriff" can share the tasks in three
+  steps: reading, editing, and deleting as well. It is off until the user
+  chooses otherwise. Depending on the step, AI apps can list, filter, sort
+  and read tasks, create, change and complete them, file them under topics,
+  move them between lists and delete them. Every access is logged.
+
 ## [0.1.0-beta.5] - 2026-12-30
 
 ### Fixed

@@ -32,7 +32,7 @@ use maicenta_domain::{
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
-const CURRENT_SCHEMA_VERSION: u32 = 29;
+const CURRENT_SCHEMA_VERSION: u32 = 30;
 const SQLITE_HEADER: &[u8; 16] = b"SQLite format 3\0";
 const FAVORITE_MAILBOXES_KEY: &str = "favorite_mailbox_ids";
 const COLLAPSED_MAILBOXES_KEY: &str = "collapsed_mailbox_ids";
@@ -3090,14 +3090,20 @@ impl WorkspaceStore for SqliteMailStore {
     }
 
     fn save_task(&mut self, task: &TaskItem) -> Result<(), ApplicationError> {
+        let categories = task
+            .categories
+            .as_ref()
+            .map(serde_json::to_string)
+            .transpose()
+            .map_err(invalid_data)?;
         self.connection()?
             .execute(
                 "INSERT INTO tasks (
                     id, title, description, starts_at_ms, due_at_ms, status, priority,
                     reminder_at_ms, reminder_dismissed, completed_at_ms,
-                    collection_id, uid, remote_href, etag, dirty
+                    collection_id, uid, remote_href, etag, dirty, categories
                  )
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)
                  ON CONFLICT(id) DO UPDATE SET
                     title = excluded.title,
                     description = excluded.description,
@@ -3112,7 +3118,8 @@ impl WorkspaceStore for SqliteMailStore {
                     uid = excluded.uid,
                     remote_href = excluded.remote_href,
                     etag = excluded.etag,
-                    dirty = excluded.dirty",
+                    dirty = excluded.dirty,
+                    categories = excluded.categories",
                 params![
                     task.id.as_str(),
                     task.title,
@@ -3129,6 +3136,7 @@ impl WorkspaceStore for SqliteMailStore {
                     task.sync.remote_href,
                     task.sync.etag,
                     task.sync.dirty,
+                    categories,
                 ],
             )
             .map(|_| ())
@@ -3385,7 +3393,7 @@ impl SqliteMailStore {
             .prepare(
                 "SELECT id, title, description, starts_at_ms, due_at_ms, status, priority,
                         reminder_at_ms, reminder_dismissed, completed_at_ms,
-                        collection_id, uid, remote_href, etag, dirty
+                        collection_id, uid, remote_href, etag, dirty, categories
                  FROM tasks
                  WHERE ?1 IS NULL OR id = ?1
                  ORDER BY status = 'completed', due_at_ms IS NULL, due_at_ms, id",
@@ -3405,6 +3413,7 @@ impl SqliteMailStore {
                     reminder_dismissed: row.get(8)?,
                     completed_at_ms: row.get(9)?,
                     sync: sync_metadata_from_row(row, 10)?,
+                    categories: row.get(15)?,
                 })
             })
             .map_err(storage_error)?;
@@ -3422,6 +3431,11 @@ impl SqliteMailStore {
                 reminder_at_ms: row.reminder_at_ms,
                 reminder_dismissed: row.reminder_dismissed,
                 completed_at_ms: row.completed_at_ms,
+                categories: row
+                    .categories
+                    .map(|names| serde_json::from_str(&names))
+                    .transpose()
+                    .map_err(invalid_data)?,
                 sync: sync_metadata_from_columns(row.sync)?,
             })
         })
@@ -3914,6 +3928,8 @@ struct TaskRow {
     reminder_at_ms: Option<i64>,
     reminder_dismissed: bool,
     completed_at_ms: Option<i64>,
+    /// JSON list of names.
+    categories: Option<String>,
     sync: SyncColumns,
 }
 
@@ -5289,7 +5305,8 @@ fn migrate(
     apply_mail_migrations(connection, version)
 }
 
-/// Schema versions 27 and later: mail rules and conversations.
+/// Schema versions 27 and later: mail rules, conversations and task
+/// categories.
 fn apply_mail_migrations(
     connection: &mut Connection,
     version: u32,
@@ -5312,6 +5329,32 @@ fn apply_mail_migrations(
         refresh_mailbox_counts(&transaction)?;
         transaction
             .execute_batch("PRAGMA user_version = 29;")
+            .map_err(storage_error)?;
+        transaction.commit().map_err(storage_error)?;
+    }
+    if version < 30 {
+        // Tasks get categories. Those of server copies stay unknown (NULL)
+        // until the next synchronization reads them.
+        let transaction = connection.transaction().map_err(storage_error)?;
+        let exists: bool = transaction
+            .query_row(
+                "SELECT EXISTS(
+                    SELECT 1 FROM pragma_table_info('tasks') WHERE name = 'categories'
+                 )",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(storage_error)?;
+        if !exists {
+            transaction
+                .execute_batch(
+                    "ALTER TABLE tasks ADD COLUMN categories TEXT;
+                     UPDATE tasks SET categories = '[]' WHERE remote_href IS NULL;",
+                )
+                .map_err(storage_error)?;
+        }
+        transaction
+            .execute_batch("PRAGMA user_version = 30;")
             .map_err(storage_error)?;
         transaction.commit().map_err(storage_error)?;
     }
@@ -8173,6 +8216,35 @@ mod tests {
     }
 
     #[test]
+    fn categories_of_older_server_tasks_stay_unknown() {
+        let database = TemporaryDatabase::new();
+        let store = SqliteMailStore::open(&database.path).expect("create");
+        store
+            .connection()
+            .expect("connection")
+            .execute_batch(
+                "ALTER TABLE tasks DROP COLUMN categories;
+                 INSERT INTO tasks (id, title) VALUES ('local', 'Local');
+                 INSERT INTO tasks (id, title, remote_href, etag)
+                     VALUES ('remote', 'Remote', '/tasks/1', 'tag');
+                 PRAGMA user_version = 29;",
+            )
+            .expect("profile of schema 29");
+        drop(store);
+        let store = SqliteMailStore::open(&database.path).expect("migrate");
+        let task = |id: &str| {
+            store
+                .find_task(&WorkspaceItemId::parse(id).expect("id"))
+                .expect("load")
+                .expect("task")
+        };
+        assert_eq!(task("local").categories, Some(Vec::new()));
+        let remote = task("remote");
+        assert_eq!(remote.categories, None);
+        assert_eq!(remote.sync.etag.as_deref(), Some("tag"));
+    }
+
+    #[test]
     fn fresh_and_current_profiles_are_not_backed_up() {
         let database = TemporaryDatabase::new();
         drop(SqliteMailStore::open(&database.path).expect("create"));
@@ -10963,6 +11035,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::too_many_lines)]
     fn persists_workspace_items_and_account_configuration_across_restarts() {
         let database = TemporaryDatabase::new();
         let event = CalendarEvent {
@@ -10996,6 +11069,7 @@ mod tests {
             reminder_at_ms: Some(1_785_900_000_000),
             reminder_dismissed: false,
             completed_at_ms: Some(1_785_910_000_000),
+            categories: Some(vec!["Haus, Hof".into(), "Größeres".into()]),
             sync: SyncMetadata::local(),
         };
         let contact = Contact {

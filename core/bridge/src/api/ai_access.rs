@@ -1,13 +1,13 @@
 //! Settings, state and log of the AI access: the local MCP endpoint through
 //! which AI clients read, and where the user allows it change, the mail
-//! accounts the user shared.
+//! accounts and tasks the user shared.
 
 use std::{path::Path, time::Duration};
 
 use maicenta_application::{MailAccountStore, language::localized};
 
 use super::workspace::open_profile_store;
-use crate::ai_access::{self, LOCAL_ACCOUNT_ID, MIN_PORT, Settings};
+use crate::ai_access::{self, LOCAL_ACCOUNT_ID, MIN_PORT, Settings, TaskAccess};
 
 /// An account the user can share with AI clients.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -34,6 +34,10 @@ pub struct AiAccessStateDto {
     pub draft_account_ids: Vec<String>,
     /// Whether missing mail text is fetched from the server for clients.
     pub fetch_content: bool,
+    /// What clients may do with the tasks: `off`, `read`, `edit`, which
+    /// includes creating and completing them, or `delete`, which includes
+    /// all of it.
+    pub task_access: String,
     /// Every account that can be shared.
     pub accounts: Vec<AiAccessAccountDto>,
     pub running: bool,
@@ -51,6 +55,10 @@ pub struct AiAccessSettingsInput {
     pub move_account_ids: Vec<String>,
     pub draft_account_ids: Vec<String>,
     pub fetch_content: bool,
+    /// What clients may do with the tasks: `off`, `read`, `edit`, which
+    /// includes creating and completing them, or `delete`, which includes
+    /// all of it.
+    pub task_access: String,
 }
 
 /// One access of an AI client.
@@ -127,6 +135,8 @@ pub fn save_ai_access(
     settings.move_ids = known(&input.move_account_ids);
     settings.draft_ids = known(&input.draft_account_ids);
     settings.fetch_content = input.fetch_content;
+    settings.tasks = TaskAccess::from_key(&input.task_access)
+        .ok_or_else(|| format!("unknown task access {}", input.task_access))?;
     let mut settings = settings.restricted_to_shared();
     if settings.token.is_empty() && settings.enabled {
         settings.token = ai_access::new_token()?;
@@ -258,6 +268,7 @@ fn state(
         move_account_ids: listed(settings.move_ids),
         draft_account_ids: listed(settings.draft_ids),
         fetch_content: settings.fetch_content,
+        task_access: settings.tasks.key().to_owned(),
         accounts,
         running: settings.enabled && ai_access::is_running(database_path),
         error: if settings.enabled { error } else { None },

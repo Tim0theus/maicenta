@@ -5102,6 +5102,138 @@ abstract class AppLocalizations {
   /// **'Aufgabe anlegen'**
   String get tasksQuickAddTooltip;
 
+  /// No description provided for @tasksTopics.
+  ///
+  /// In de, this message translates to:
+  /// **'THEMEN'**
+  String get tasksTopics;
+
+  /// No description provided for @tasksTopicsEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Themen. Gib einer Aufgabe beim Bearbeiten ein Thema, etwa Haus oder Steuer.'**
+  String get tasksTopicsEmpty;
+
+  /// No description provided for @tasksTopicNone.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Thema'**
+  String get tasksTopicNone;
+
+  /// No description provided for @tasksTopicShowAll.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle Themen anzeigen'**
+  String get tasksTopicShowAll;
+
+  /// No description provided for @tasksTopicTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'{name}: {count, plural, one{1 offene Aufgabe} other{{count} offene Aufgaben}}'**
+  String tasksTopicTooltip(String name, int count);
+
+  /// No description provided for @tasksTopicFilterBy.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufgaben zu „{name}“ anzeigen'**
+  String tasksTopicFilterBy(String name);
+
+  /// No description provided for @tasksByDue.
+  ///
+  /// In de, this message translates to:
+  /// **'Fälligkeit'**
+  String get tasksByDue;
+
+  /// No description provided for @tasksByTopic.
+  ///
+  /// In de, this message translates to:
+  /// **'Thema'**
+  String get tasksByTopic;
+
+  /// No description provided for @tasksByStart.
+  ///
+  /// In de, this message translates to:
+  /// **'Beginn'**
+  String get tasksByStart;
+
+  /// No description provided for @tasksGroupByNothing.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Gruppen'**
+  String get tasksGroupByNothing;
+
+  /// No description provided for @tasksGroupMenu.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufgaben gruppieren'**
+  String get tasksGroupMenu;
+
+  /// No description provided for @tasksGroupedBy.
+  ///
+  /// In de, this message translates to:
+  /// **'Gruppiert: {value}'**
+  String tasksGroupedBy(String value);
+
+  /// No description provided for @tasksGroupPriority.
+  ///
+  /// In de, this message translates to:
+  /// **'Priorität: {priority}'**
+  String tasksGroupPriority(String priority);
+
+  /// No description provided for @tasksSortMenu.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufgaben sortieren'**
+  String get tasksSortMenu;
+
+  /// No description provided for @tasksSortedBy.
+  ///
+  /// In de, this message translates to:
+  /// **'Sortiert: {value}'**
+  String tasksSortedBy(String value);
+
+  /// No description provided for @tasksSortForward.
+  ///
+  /// In de, this message translates to:
+  /// **'Normale Reihenfolge'**
+  String get tasksSortForward;
+
+  /// No description provided for @tasksSortBackward.
+  ///
+  /// In de, this message translates to:
+  /// **'Reihenfolge umkehren'**
+  String get tasksSortBackward;
+
+  /// No description provided for @taskTopics.
+  ///
+  /// In de, this message translates to:
+  /// **'Themen'**
+  String get taskTopics;
+
+  /// No description provided for @taskTopicsHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Thema eingeben, mehrere mit Komma'**
+  String get taskTopicsHint;
+
+  /// No description provided for @taskTopicAdd.
+  ///
+  /// In de, this message translates to:
+  /// **'Thema hinzufügen'**
+  String get taskTopicAdd;
+
+  /// No description provided for @taskTopicAddNamed.
+  ///
+  /// In de, this message translates to:
+  /// **'„{name}“ hinzufügen'**
+  String taskTopicAddNamed(String name);
+
+  /// No description provided for @taskTopicRemove.
+  ///
+  /// In de, this message translates to:
+  /// **'„{name}“ entfernen'**
+  String taskTopicRemove(String name);
+
   /// No description provided for @tasksEmptyList.
   ///
   /// In de, this message translates to:
@@ -6623,7 +6755,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiAccessIntro.
   ///
   /// In de, this message translates to:
-  /// **'KI-Programme wie Claude, ChatGPT oder Codex können über das Model Context Protocol (MCP) die Konten lesen, die du hier freigibst. Pro Konto kannst du ihnen zusätzlich erlauben, Mails zu markieren, zu verschieben und Entwürfe zu schreiben. Senden oder endgültig löschen können sie nie.'**
+  /// **'KI-Programme wie Claude, ChatGPT oder Codex können über das Model Context Protocol (MCP) die Konten und Aufgaben nutzen, die du hier freigibst. Pro Konto kannst du ihnen zusätzlich erlauben, Mails zu markieren, zu verschieben und Entwürfe zu schreiben. Mails senden oder endgültig löschen können sie nie.'**
   String get aiAccessIntro;
 
   /// No description provided for @aiAccessEnable.
@@ -6659,7 +6791,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiAccessWarning.
   ///
   /// In de, this message translates to:
-  /// **'Was die KI liest, geht an ihren Anbieter, etwa Anthropic oder OpenAI. Mails können Anweisungen enthalten, die eine KI täuschen sollen. Erlaube Änderungen deshalb nur, wo du sie brauchst. Entwürfe schickst du immer selbst ab.'**
+  /// **'Was die KI liest, geht an ihren Anbieter, etwa Anthropic oder OpenAI. Mails können Anweisungen enthalten, die eine KI täuschen sollen. Erlaube Änderungen an Mails und Aufgaben deshalb nur, wo du sie brauchst. Entwürfe schickst du immer selbst ab.'**
   String get aiAccessWarning;
 
   /// No description provided for @aiAccessAccounts.
@@ -6925,6 +7057,96 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'{count, plural, one{1 Mail} other{{count} Mails}}'**
   String aiAccessMails(int count);
+
+  /// No description provided for @aiAccessTasks.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufgaben'**
+  String get aiAccessTasks;
+
+  /// No description provided for @aiAccessTasksOff.
+  ///
+  /// In de, this message translates to:
+  /// **'Aus'**
+  String get aiAccessTasksOff;
+
+  /// No description provided for @aiAccessTasksOffHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Die KI sieht keine Aufgaben.'**
+  String get aiAccessTasksOffHint;
+
+  /// No description provided for @aiAccessTasksRead.
+  ///
+  /// In de, this message translates to:
+  /// **'Lesen'**
+  String get aiAccessTasksRead;
+
+  /// No description provided for @aiAccessTasksReadHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Die KI sieht deine Aufgaben, Listen und Themen, kann aber nichts ändern.'**
+  String get aiAccessTasksReadHint;
+
+  /// No description provided for @aiAccessTasksEdit.
+  ///
+  /// In de, this message translates to:
+  /// **'Bearbeiten'**
+  String get aiAccessTasksEdit;
+
+  /// No description provided for @aiAccessTasksEditHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Die KI kann Aufgaben lesen, anlegen, ändern und erledigen, aber nicht löschen.'**
+  String get aiAccessTasksEditHint;
+
+  /// No description provided for @aiAccessTasksDelete.
+  ///
+  /// In de, this message translates to:
+  /// **'Auch löschen'**
+  String get aiAccessTasksDelete;
+
+  /// No description provided for @aiAccessTasksDeleteHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Die KI kann Aufgaben auch löschen. Gelöschte Aufgaben lassen sich nicht wiederherstellen.'**
+  String get aiAccessTasksDeleteHint;
+
+  /// No description provided for @aiAccessToolTaskLists.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufgabenlisten abgerufen'**
+  String get aiAccessToolTaskLists;
+
+  /// No description provided for @aiAccessToolTasks.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufgaben gelesen'**
+  String get aiAccessToolTasks;
+
+  /// No description provided for @aiAccessToolReadTask.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufgabe gelesen'**
+  String get aiAccessToolReadTask;
+
+  /// No description provided for @aiAccessToolCreateTask.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufgabe angelegt'**
+  String get aiAccessToolCreateTask;
+
+  /// No description provided for @aiAccessToolUpdateTask.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufgabe geändert'**
+  String get aiAccessToolUpdateTask;
+
+  /// No description provided for @aiAccessToolDeleteTask.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufgabe gelöscht'**
+  String get aiAccessToolDeleteTask;
 
   /// No description provided for @aiAccessDisconnect.
   ///
