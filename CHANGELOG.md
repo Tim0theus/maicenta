@@ -7,6 +7,8 @@ section of the tagged version into the GitHub Release notes.
 
 ## [Unreleased]
 
+## [0.1.0-beta.5] - 2026-12-30
+
 ### Fixed
 
 - **The workspace no longer disappears after a double click.** A second click
@@ -682,7 +684,8 @@ First public beta of the desktop client for macOS, Windows, and Linux.
 - Profiles are migrated in place between versions. Keep a password-protected
   export before upgrading a beta anyway.
 
-[Unreleased]: https://github.com/Tim0theus/maicenta/compare/v0.1.0-beta.4...HEAD
+[Unreleased]: https://github.com/Tim0theus/maicenta/compare/v0.1.0-beta.5...HEAD
+[0.1.0-beta.5]: https://github.com/Tim0theus/maicenta/compare/v0.1.0-beta.4...v0.1.0-beta.5
 [0.1.0-beta.4]: https://github.com/Tim0theus/maicenta/compare/v0.1.0-beta.3...v0.1.0-beta.4
 [0.1.0-beta.3]: https://github.com/Tim0theus/maicenta/compare/v0.1.0-beta.2...v0.1.0-beta.3
 [0.1.0-beta.2]: https://github.com/Tim0theus/maicenta/compare/v0.1.0-beta.1...v0.1.0-beta.2
