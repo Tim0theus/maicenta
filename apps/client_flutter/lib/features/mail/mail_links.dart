@@ -176,6 +176,7 @@ class LinkTargetBar extends StatelessWidget {
       valueListenable: hoveredLink,
       builder: (context, url, _) => IgnorePointer(
         child: AnimatedSwitcher(
+          layoutBuilder: Motion.switcherLayout,
           duration: Motion.of(context, Motion.fast),
           child: url == null
               ? const SizedBox.shrink()

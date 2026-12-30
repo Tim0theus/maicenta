@@ -130,7 +130,7 @@ class _SpacesDialogState extends State<SpacesDialog> {
       setState(() => showNameError = true);
       return;
     }
-    Navigator.of(context).pop([
+    closeDialog(context, [
       for (final space in spaces) space.copyWith(name: space.name.trim()),
     ]);
   }
@@ -173,6 +173,7 @@ class _SpacesDialogState extends State<SpacesDialog> {
                     VerticalDivider(width: 25, color: palette.border),
                     Expanded(
                       child: AnimatedSwitcher(
+                        layoutBuilder: Motion.switcherLayout,
                         duration: Motion.of(context, Motion.fast),
                         child: selected == null
                             ? Center(
@@ -207,7 +208,7 @@ class _SpacesDialogState extends State<SpacesDialog> {
                   const Spacer(),
                   TextButton(
                     key: const Key('spaces-cancel'),
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: () => closeDialog(context),
                     child: Text(l10n.workspaceCancel),
                   ),
                   const SizedBox(width: 8),

@@ -273,7 +273,7 @@ Future<void> showMaicentaAboutDialog(
               child: Text(l10n.aboutLicenses),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(dialogContext),
+              onPressed: () => closeDialog(dialogContext),
               child: Text(l10n.aboutClose),
             ),
           ],

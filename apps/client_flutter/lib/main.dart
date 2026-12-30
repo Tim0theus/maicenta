@@ -3909,7 +3909,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         content: Text(message),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
+            onPressed: () => closeDialog(dialogContext, false),
             child: Text(dialogContext.l10n.workspaceCancel),
           ),
           FilledButton(
@@ -3918,7 +3918,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
               backgroundColor: MaicentaPalette.of(dialogContext).danger,
               foregroundColor: Colors.white,
             ),
-            onPressed: () => Navigator.pop(dialogContext, true),
+            onPressed: () => closeDialog(dialogContext, true),
             child: Text(confirmLabel ?? dialogContext.l10n.workspaceDelete),
           ),
         ],
@@ -4211,12 +4211,12 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
+              onPressed: () => closeDialog(dialogContext, false),
               child: Text(dialogContext.l10n.workspaceCancel),
             ),
             FilledButton(
               key: const Key('account-delete-confirm'),
-              onPressed: () => Navigator.pop(dialogContext, true),
+              onPressed: () => closeDialog(dialogContext, true),
               child: Text(dialogContext.l10n.accountsRemoveConfirm),
             ),
           ],
@@ -4759,12 +4759,12 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           actions: [
             TextButton(
               key: const Key('reauthentication-later'),
-              onPressed: () => Navigator.pop(dialogContext, false),
+              onPressed: () => closeDialog(dialogContext, false),
               child: Text(dialogContext.l10n.reauthenticationLater),
             ),
             FilledButton(
               key: const Key('reauthentication-sign-in'),
-              onPressed: () => Navigator.pop(dialogContext, true),
+              onPressed: () => closeDialog(dialogContext, true),
               child: Text(dialogContext.l10n.reauthenticationSignIn),
             ),
           ],
@@ -4790,7 +4790,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         content: Text(message),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => closeDialog(context),
             child: Text(context.l10n.workspaceClose),
           ),
         ],
@@ -4897,18 +4897,18 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
+            onPressed: () => closeDialog(dialogContext),
             child: Text(dialogContext.l10n.workspaceCancel),
           ),
           OutlinedButton.icon(
             onPressed: () =>
-                Navigator.pop(dialogContext, ProfileTransferAction.import),
+                closeDialog(dialogContext, ProfileTransferAction.import),
             icon: const Icon(Icons.file_download_outlined),
             label: Text(dialogContext.l10n.profileImport),
           ),
           FilledButton.icon(
             onPressed: () =>
-                Navigator.pop(dialogContext, ProfileTransferAction.export),
+                closeDialog(dialogContext, ProfileTransferAction.export),
             icon: const Icon(Icons.lock_outline),
             label: Text(dialogContext.l10n.profileCreateBackup),
           ),
@@ -4973,11 +4973,11 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         content: Text(dialogContext.l10n.profileReplaceMessage),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
+            onPressed: () => closeDialog(dialogContext, false),
             child: Text(dialogContext.l10n.workspaceCancel),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
+            onPressed: () => closeDialog(dialogContext, true),
             child: Text(dialogContext.l10n.profileRestore),
           ),
         ],
@@ -5073,7 +5073,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
+              onPressed: () => closeDialog(dialogContext),
               child: Text(context.l10n.workspaceCancel),
             ),
             FilledButton(
@@ -5093,7 +5093,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                   );
                   return;
                 }
-                Navigator.pop(dialogContext, value);
+                closeDialog(dialogContext, value);
               },
               child: Text(
                 confirmPassword
@@ -5239,7 +5239,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                       title: Text(context.l10n.optionsCheckForUpdates),
                       enabled: updates.supported,
                       onTap: () {
-                        Navigator.pop(dialogContext);
+                        closeDialog(dialogContext);
                         unawaited(checkForUpdates(automatic: false));
                       },
                     ),
@@ -5271,7 +5271,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           ),
           actions: [
             FilledButton(
-              onPressed: () => Navigator.pop(dialogContext),
+              onPressed: () => closeDialog(dialogContext),
               child: Text(context.l10n.optionsDone),
             ),
           ],
@@ -5916,7 +5916,7 @@ class AccountManagerDialog extends StatelessWidget {
                       IconButton(
                         key: Key('account-edit-${account.id}'),
                         tooltip: l10n.accountsEdit,
-                        onPressed: () => Navigator.pop(
+                        onPressed: () => closeDialog(
                           context,
                           AccountManagementAction(
                             AccountManagementActionType.edit,
@@ -5928,7 +5928,7 @@ class AccountManagerDialog extends StatelessWidget {
                       IconButton(
                         key: Key('account-aliases-${account.id}'),
                         tooltip: l10n.accountsSenderAddresses,
-                        onPressed: () => Navigator.pop(
+                        onPressed: () => closeDialog(
                           context,
                           AccountManagementAction(
                             AccountManagementActionType.aliases,
@@ -5940,7 +5940,7 @@ class AccountManagerDialog extends StatelessWidget {
                       IconButton(
                         key: Key('account-offline-${account.id}'),
                         tooltip: l10n.accountsOffline,
-                        onPressed: () => Navigator.pop(
+                        onPressed: () => closeDialog(
                           context,
                           AccountManagementAction(
                             AccountManagementActionType.offline,
@@ -5956,7 +5956,7 @@ class AccountManagerDialog extends StatelessWidget {
                       IconButton(
                         key: Key('account-delete-${account.id}'),
                         tooltip: l10n.accountsRemove,
-                        onPressed: () => Navigator.pop(
+                        onPressed: () => closeDialog(
                           context,
                           AccountManagementAction(
                             AccountManagementActionType.delete,
@@ -5995,7 +5995,7 @@ class AccountManagerDialog extends StatelessWidget {
                       IconButton(
                         key: Key('dav-account-edit-${account.id}'),
                         tooltip: l10n.accountsEdit,
-                        onPressed: () => Navigator.pop(
+                        onPressed: () => closeDialog(
                           context,
                           AccountManagementAction(
                             AccountManagementActionType.editDav,
@@ -6008,7 +6008,7 @@ class AccountManagerDialog extends StatelessWidget {
                       IconButton(
                         key: Key('dav-account-delete-${account.id}'),
                         tooltip: l10n.accountsRemove,
-                        onPressed: () => Navigator.pop(
+                        onPressed: () => closeDialog(
                           context,
                           AccountManagementAction(
                             AccountManagementActionType.deleteDav,
@@ -6029,12 +6029,12 @@ class AccountManagerDialog extends StatelessWidget {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => closeDialog(context),
           child: Text(l10n.workspaceClose),
         ),
         OutlinedButton.icon(
           key: const Key('dav-account-add'),
-          onPressed: () => Navigator.pop(
+          onPressed: () => closeDialog(
             context,
             const AccountManagementAction(AccountManagementActionType.addDav),
           ),
@@ -6043,7 +6043,7 @@ class AccountManagerDialog extends StatelessWidget {
         ),
         FilledButton.icon(
           key: const Key('account-add'),
-          onPressed: () => Navigator.pop(
+          onPressed: () => closeDialog(
             context,
             const AccountManagementAction(AccountManagementActionType.add),
           ),
@@ -6494,7 +6494,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
       });
       if (closeAfterSuccess) {
         dialogClosed = true;
-        Navigator.pop(
+        closeDialog(
           context,
           AccountSetupResult(account: account, oauthTokens: tokens),
         );
@@ -6565,7 +6565,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
           });
           if (saveAfterSuccess) {
             dialogClosed = true;
-            Navigator.pop(
+            closeDialog(
               context,
               AccountSetupResult(account: account, password: password.text),
             );
@@ -6642,7 +6642,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
       if (account == null) return;
       if (oauthTokens != null &&
           testedConfiguration == configurationFingerprint(account)) {
-        Navigator.pop(
+        closeDialog(
           context,
           AccountSetupResult(account: account, oauthTokens: oauthTokens),
         );
@@ -6651,7 +6651,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
       if (widget.existing?.authentication == 'oauth2' &&
           widget.existing?.oauthProvider == provider.storageName &&
           widget.existing?.provider == account.provider) {
-        Navigator.pop(context, AccountSetupResult(account: account));
+        closeDialog(context, AccountSetupResult(account: account));
         return;
       }
       await connectOAuth(closeAfterSuccess: true);
@@ -6664,7 +6664,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
       );
       if (configured != null &&
           testedConfiguration == configurationFingerprint(configured)) {
-        Navigator.pop(
+        closeDialog(
           context,
           AccountSetupResult(account: configured, password: password.text),
         );
@@ -6679,7 +6679,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
           widget.existing?.authentication == 'oauth2',
     );
     if (account == null) return;
-    Navigator.pop(
+    closeDialog(
       context,
       AccountSetupResult(account: account, password: password.text),
     );
@@ -6728,7 +6728,7 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
       actions: identityStep
           ? [
               TextButton(
-                onPressed: busy ? null : () => Navigator.pop(context),
+                onPressed: busy ? null : () => closeDialog(context),
                 child: Text(context.l10n.accountSetupCancel),
               ),
               FilledButton(
@@ -6743,11 +6743,11 @@ class _AccountSetupDialogState extends State<AccountSetupDialog> {
                 onPressed: waitingForBrowser
                     ? () {
                         cancelBrowserSignIn();
-                        Navigator.pop(context);
+                        closeDialog(context);
                       }
                     : busy
                     ? null
-                    : () => Navigator.pop(context),
+                    : () => closeDialog(context),
                 child: Text(context.l10n.accountSetupCancel),
               ),
               if (!isEditing)
@@ -9846,6 +9846,7 @@ class MessageList extends StatelessWidget {
           curve: Curves.easeOutCubic,
           alignment: Alignment.topCenter,
           child: AnimatedSwitcher(
+            layoutBuilder: Motion.switcherLayout,
             duration: const Duration(milliseconds: 200),
             child: notice ?? const SizedBox(width: double.infinity),
           ),
@@ -11107,6 +11108,7 @@ class _ReadingPaneState extends State<ReadingPane> {
                             Padding(
                               padding: const EdgeInsets.fromLTRB(22, 18, 28, 0),
                               child: AnimatedSwitcher(
+                                layoutBuilder: Motion.switcherLayout,
                                 duration: Motion.of(context, Motion.fast),
                                 child: contentLoading && !blockedRemoteImages
                                     ? ContentLoadingLine(
@@ -11571,6 +11573,7 @@ class StatusBar extends StatelessWidget {
             ),
           const _StatusDivider(),
           AnimatedSwitcher(
+            layoutBuilder: Motion.switcherLayout,
             duration: const Duration(milliseconds: 250),
             child: disconnected
                 ? Tooltip(
@@ -11774,16 +11777,15 @@ Future<String?> showTextPrompt(
         autofocus: true,
         decoration: InputDecoration(labelText: label),
         onChanged: (updated) => value = updated,
-        onFieldSubmitted: (submitted) =>
-            Navigator.pop(dialogContext, submitted),
+        onFieldSubmitted: (submitted) => closeDialog(dialogContext, submitted),
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(dialogContext),
+          onPressed: () => closeDialog(dialogContext),
           child: Text(dialogContext.l10n.mailPromptCancel),
         ),
         FilledButton(
-          onPressed: () => Navigator.pop(dialogContext, value),
+          onPressed: () => closeDialog(dialogContext, value),
           child: Text(dialogContext.l10n.mailPromptSave),
         ),
       ],
@@ -11904,6 +11906,7 @@ class _SortMenu extends StatelessWidget {
         const SizedBox(width: 4),
         Flexible(
           child: AnimatedSwitcher(
+            layoutBuilder: Motion.switcherLayout,
             duration: Motion.of(context, Motion.medium),
             transitionBuilder: (child, animation) =>
                 FadeTransition(opacity: animation, child: child),
@@ -12091,6 +12094,7 @@ class SearchScopeButton extends StatelessWidget {
             if (!compact) ...[
               const SizedBox(width: 6),
               AnimatedSwitcher(
+                layoutBuilder: Motion.switcherLayout,
                 duration: const Duration(milliseconds: 150),
                 child: Text(
                   label(l10n, scope),

@@ -328,12 +328,12 @@ class _EventEditorState extends State<_EventEditor> {
         content: Text(message),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
+            onPressed: () => closeDialog(dialogContext, false),
             child: Text(dialogContext.l10n.eventCancel),
           ),
           FilledButton(
             key: key,
-            onPressed: () => Navigator.pop(dialogContext, true),
+            onPressed: () => closeDialog(dialogContext, true),
             child: Text(dialogContext.l10n.eventDelete),
           ),
         ],
@@ -543,6 +543,7 @@ class _EventEditorState extends State<_EventEditor> {
               description: description.text,
             );
             return AnimatedSwitcher(
+              layoutBuilder: Motion.switcherLayout,
               duration: const Duration(milliseconds: 180),
               transitionBuilder: (child, animation) =>
                   FadeTransition(opacity: animation, child: child),

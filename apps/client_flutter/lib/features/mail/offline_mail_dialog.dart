@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app_theme.dart';
 import '../../l10n/l10n.dart';
 import 'mail_data.dart';
+import '../workspace/motion.dart';
 
 /// What an account keeps on this device for offline use.
 class OfflineMailChoice {
@@ -99,12 +100,12 @@ class _OfflineMailDialogState extends State<OfflineMailDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => closeDialog(context),
           child: Text(l10n.workspaceCancel),
         ),
         FilledButton(
           key: const Key('offline-save'),
-          onPressed: () => Navigator.pop(
+          onPressed: () => closeDialog(
             context,
             OfflineMailChoice(period: period, attachments: attachments),
           ),

@@ -14,6 +14,23 @@ abstract final class Motion {
       MediaQuery.maybeDisableAnimationsOf(context) ?? false
       ? Duration.zero
       : duration;
+
+  /// Layout for every [AnimatedSwitcher]: like the default one, but a child
+  /// that returns while its earlier self still fades out replaces it.
+  ///
+  /// The default keeps both. They carry the same key (children without a key
+  /// count as equal as well), which breaks the widget tree.
+  static Widget switcherLayout(Widget? current, List<Widget> previous) {
+    final children = <Key?, Widget>{};
+    for (final child in [...previous, ?current]) {
+      children.remove(child.key);
+      children[child.key] = child;
+    }
+    return Stack(
+      alignment: Alignment.center,
+      children: children.values.toList(),
+    );
+  }
 }
 
 /// Opens a dialog that fades in and grows slightly into place.
@@ -29,6 +46,22 @@ Future<T?> showMaicentaDialog<T>({
     barrierDismissible: barrierDismissible,
     builder: (dialogContext) => PopIn(child: builder(dialogContext)),
   );
+}
+
+/// Closes the dialog [context] is in, with [result].
+///
+/// Unlike [Navigator.pop], which closes whatever is on top, this never
+/// touches another page: a dialog stays mounted while it fades out, so a
+/// double click or a late answer would otherwise close the workspace too.
+void closeDialog(BuildContext context, [Object? result]) {
+  final route = ModalRoute.of(context);
+  if (route == null || !route.isActive) return;
+  final navigator = Navigator.of(context);
+  if (route.isCurrent) {
+    navigator.pop(result);
+  } else {
+    navigator.removeRoute(route, result);
+  }
 }
 
 /// Scales its child from 94 % to full size when it first appears; together

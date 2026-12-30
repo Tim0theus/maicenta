@@ -1174,14 +1174,14 @@ class _ComposeWindowState extends State<ComposeWindow> {
         actions: [
           TextButton(
             onPressed: () {
-              Navigator.pop(dialogContext);
+              closeDialog(dialogContext);
               closeFloatingWindow<ComposeResult>(context);
             },
             child: Text(context.l10n.composeDiscard),
           ),
           FilledButton(
             onPressed: () {
-              Navigator.pop(dialogContext);
+              closeDialog(dialogContext);
               closeFloatingWindow(
                 context,
                 composeResult(ComposeDisposition.draft),
@@ -1442,6 +1442,7 @@ class _ComposeAttachmentTileState extends State<_ComposeAttachmentTile> {
           width: 15,
           height: 15,
           child: AnimatedSwitcher(
+            layoutBuilder: Motion.switcherLayout,
             duration: Motion.of(context, Motion.fast),
             child: opening
                 ? const CircularProgressIndicator(

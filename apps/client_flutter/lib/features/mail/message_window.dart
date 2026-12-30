@@ -725,6 +725,7 @@ class _MessageWindowState extends State<_MessageWindow> {
                             // Only the text of the mail is selectable.
                             SelectionContainer.disabled(
                               child: AnimatedSwitcher(
+                                layoutBuilder: Motion.switcherLayout,
                                 duration: Motion.of(context, Motion.fast),
                                 child: loadingContent && !blockedRemoteImages
                                     ? ContentLoadingLine(

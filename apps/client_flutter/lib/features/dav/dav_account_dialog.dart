@@ -104,7 +104,7 @@ class _DavAccountDialogState extends State<_DavAccountDialog> {
 
   void save() {
     if (!(formKey.currentState?.validate() ?? false)) return;
-    Navigator.pop(
+    closeDialog(
       context,
       DavAccountSetupResult(account: draft(), password: password.text),
     );
@@ -121,7 +121,7 @@ class _DavAccountDialogState extends State<_DavAccountDialog> {
       width: 560,
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => closeDialog(context),
           child: Text(l10n.davCancel),
         ),
         OutlinedButton.icon(

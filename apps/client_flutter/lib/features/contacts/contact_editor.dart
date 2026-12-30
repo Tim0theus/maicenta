@@ -208,12 +208,12 @@ class _ContactEditorState extends State<_ContactEditor> {
         content: Text(dialogContext.l10n.contactDeleteContent(contact.name)),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
+            onPressed: () => closeDialog(dialogContext, false),
             child: Text(dialogContext.l10n.contactCancel),
           ),
           FilledButton(
             key: const Key('contact-delete-confirm'),
-            onPressed: () => Navigator.pop(dialogContext, true),
+            onPressed: () => closeDialog(dialogContext, true),
             child: Text(dialogContext.l10n.contactDelete),
           ),
         ],

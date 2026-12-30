@@ -54,7 +54,7 @@ Future<T?> showFloatingWindow<T>(
 void closeFloatingWindow<T>(BuildContext context, [T? result]) {
   final scope = FloatingWindowScope.maybeOf(context);
   if (scope == null) {
-    Navigator.pop<T>(context, result);
+    closeDialog(context, result);
   } else {
     scope.close(result);
   }

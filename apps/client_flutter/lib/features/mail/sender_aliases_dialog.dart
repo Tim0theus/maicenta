@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
 import 'mail_data.dart';
+import '../workspace/motion.dart';
 
 final _plausibleAddress = RegExp(r'^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$');
 
@@ -90,7 +91,7 @@ class _SenderAliasesDialogState extends State<SenderAliasesDialog> {
         ),
       );
     }
-    Navigator.pop(context, aliases);
+    closeDialog(context, aliases);
   }
 
   @override
@@ -186,7 +187,7 @@ class _SenderAliasesDialogState extends State<SenderAliasesDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => closeDialog(context),
           child: Text(l10n.aliasesCancel),
         ),
         FilledButton(
