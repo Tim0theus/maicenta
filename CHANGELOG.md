@@ -7,6 +7,8 @@ section of the tagged version into the GitHub Release notes.
 
 ## [Unreleased]
 
+## [0.1.0-beta.6] - 2026-12-31
+
 ### Added
 
 - **Topics for tasks.** A task can be filed under any number of topics, such
@@ -736,7 +738,8 @@ First public beta of the desktop client for macOS, Windows, and Linux.
 - Profiles are migrated in place between versions. Keep a password-protected
   export before upgrading a beta anyway.
 
-[Unreleased]: https://github.com/Tim0theus/maicenta/compare/v0.1.0-beta.5...HEAD
+[Unreleased]: https://github.com/Tim0theus/maicenta/compare/v0.1.0-beta.6...HEAD
+[0.1.0-beta.6]: https://github.com/Tim0theus/maicenta/compare/v0.1.0-beta.5...v0.1.0-beta.6
 [0.1.0-beta.5]: https://github.com/Tim0theus/maicenta/compare/v0.1.0-beta.4...v0.1.0-beta.5
 [0.1.0-beta.4]: https://github.com/Tim0theus/maicenta/compare/v0.1.0-beta.3...v0.1.0-beta.4
 [0.1.0-beta.3]: https://github.com/Tim0theus/maicenta/compare/v0.1.0-beta.2...v0.1.0-beta.3
