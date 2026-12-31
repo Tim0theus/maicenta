@@ -44,6 +44,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountMenu => 'Account menu';
 
   @override
+  String get accountReorderHint => 'Drag to rearrange the accounts';
+
+  @override
+  String get accountMoveUp => 'Move up';
+
+  @override
+  String get accountMoveDown => 'Move down';
+
+  @override
   String get accountSettings => 'Account Settings';
 
   @override
@@ -662,6 +671,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Drag to change the width · Double-click: default width';
 
   @override
+  String get folderAddFavorite => 'Add to favorites';
+
+  @override
+  String get folderRemoveFavorite => 'Remove from favorites';
+
+  @override
   String get folderMarkAllRead => 'Mark all as read';
 
   @override
@@ -1043,9 +1058,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'The draft is still waiting to sync with the server and can only be deleted afterwards.';
 
   @override
-  String messageQuoteHeader(String sender, String email, String subject) {
-    return '--- Original Message ---\nFrom: $sender <$email>\nSubject: $subject';
-  }
+  String get messageQuoteTitle => '--- Original Message ---';
+
+  @override
+  String get messageQuoteDate => 'Date';
+
+  @override
+  String get messageQuoteSubject => 'Subject';
 
   @override
   String mailPersonalAccountSender(String address) {
@@ -4283,6 +4302,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiAccessToolRead => 'Read a mail';
 
   @override
+  String get aiAccessToolReadAttachment => 'Opened an attachment';
+
+  @override
   String aiAccessResults(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -4298,7 +4320,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiAccessRightReadTooltip =>
-      'The AI sees the folders and mail of this account.';
+      'The AI sees the folders and mail of this account, including attachments.';
 
   @override
   String get aiAccessRightMark => 'Status';
@@ -4324,7 +4346,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiAccessRightNeedsRead => 'Allow reading first';
 
   @override
-  String get aiAccessFetch => 'Fetch missing mail text from the server';
+  String get aiAccessFetch =>
+      'Fetch missing mail text and attachments from the server';
 
   @override
   String get aiAccessFetchSubtitle =>

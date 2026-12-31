@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1877676350;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 339817366;
 
 // Section: executor
 
@@ -1533,6 +1533,43 @@ fn wire__crate__api__mail_rules__run_mail_rules_now_impl(
                     })()
                     .await,
                 )
+            }
+        },
+    )
+}
+fn wire__crate__api__workspace__save_account_order_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "save_account_order",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_database_path = <String>::sse_decode(&mut deserializer);
+            let api_account_ids = <Vec<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::workspace::save_account_order(
+                        api_database_path,
+                        api_account_ids,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
             }
         },
     )
@@ -4491,6 +4528,7 @@ impl SseDecode for crate::api::workspace::WorkspaceSnapshot {
         let mut var_favoriteMailboxIds = <Vec<String>>::sse_decode(deserializer);
         let mut var_collapsedMailboxIds = <Vec<String>>::sse_decode(deserializer);
         let mut var_mailboxOrderIds = <Vec<String>>::sse_decode(deserializer);
+        let mut var_accountOrderIds = <Vec<String>>::sse_decode(deserializer);
         let mut var_darkModeEnabled = <bool>::sse_decode(deserializer);
         let mut var_folderPaneWidth = <Option<u32>>::sse_decode(deserializer);
         let mut var_messageListWidth = <Option<u32>>::sse_decode(deserializer);
@@ -4522,6 +4560,7 @@ impl SseDecode for crate::api::workspace::WorkspaceSnapshot {
             favorite_mailbox_ids: var_favoriteMailboxIds,
             collapsed_mailbox_ids: var_collapsedMailboxIds,
             mailbox_order_ids: var_mailboxOrderIds,
+            account_order_ids: var_accountOrderIds,
             dark_mode_enabled: var_darkModeEnabled,
             folder_pane_width: var_folderPaneWidth,
             message_list_width: var_messageListWidth,
@@ -4704,149 +4743,152 @@ fn pde_ffi_dispatcher_primary_impl(
             wire__crate__api__mail_rules__run_mail_rules_now_impl(port, ptr, rust_vec_len, data_len)
         }
         42 => {
+            wire__crate__api__workspace__save_account_order_impl(port, ptr, rust_vec_len, data_len)
+        }
+        43 => {
             wire__crate__api__workspace__save_active_space_impl(port, ptr, rust_vec_len, data_len)
         }
-        43 => wire__crate__api__ai_access__save_ai_access_impl(port, ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__workspace__save_collapsed_mailboxes_impl(
+        44 => wire__crate__api__ai_access__save_ai_access_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__workspace__save_collapsed_mailboxes_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        45 => wire__crate__api__workspace__save_collection_enabled_impl(
+        46 => wire__crate__api__workspace__save_collection_enabled_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        46 => wire__crate__api__workspace__save_dark_mode_impl(port, ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__workspace__save_dav_account_impl(port, ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__workspace__save_favorite_mailboxes_impl(
+        47 => wire__crate__api__workspace__save_dark_mode_impl(port, ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__workspace__save_dav_account_impl(port, ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__workspace__save_favorite_mailboxes_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        49 => wire__crate__api__workspace__save_local_calendar_event_impl(
+        50 => wire__crate__api__workspace__save_local_calendar_event_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        50 => {
+        51 => {
             wire__crate__api__workspace__save_local_contact_impl(port, ptr, rust_vec_len, data_len)
         }
-        51 => {
+        52 => {
             wire__crate__api__workspace__save_local_message_impl(port, ptr, rust_vec_len, data_len)
         }
-        52 => wire__crate__api__workspace__save_local_task_impl(port, ptr, rust_vec_len, data_len),
-        53 => {
+        53 => wire__crate__api__workspace__save_local_task_impl(port, ptr, rust_vec_len, data_len),
+        54 => {
             wire__crate__api__workspace__save_mail_account_impl(port, ptr, rust_vec_len, data_len)
         }
-        54 => wire__crate__api__workspace__save_mail_account_aliases_impl(
+        55 => wire__crate__api__workspace__save_mail_account_aliases_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        55 => wire__crate__api__mail_rules__save_mail_rules_impl(port, ptr, rust_vec_len, data_len),
-        56 => {
+        56 => wire__crate__api__mail_rules__save_mail_rules_impl(port, ptr, rust_vec_len, data_len),
+        57 => {
             wire__crate__api__workspace__save_mailbox_order_impl(port, ptr, rust_vec_len, data_len)
         }
-        57 => wire__crate__api__workspace__save_oauth_mail_account_impl(
+        58 => wire__crate__api__workspace__save_oauth_mail_account_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        58 => wire__crate__api__workspace__save_offline_mail_policy_impl(
+        59 => wire__crate__api__workspace__save_offline_mail_policy_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        59 => wire__crate__api__workspace__save_pane_widths_impl(port, ptr, rust_vec_len, data_len),
-        60 => wire__crate__api__workspace__save_recipient_suggestions_impl(
+        60 => wire__crate__api__workspace__save_pane_widths_impl(port, ptr, rust_vec_len, data_len),
+        61 => wire__crate__api__workspace__save_recipient_suggestions_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        61 => wire__crate__api__workspace__save_spaces_impl(port, ptr, rust_vec_len, data_len),
-        62 => wire__crate__api__workspace__search_profile_messages_impl(
+        62 => wire__crate__api__workspace__save_spaces_impl(port, ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__workspace__search_profile_messages_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        63 => wire__crate__api__workspace__search_server_messages_impl(
+        64 => wire__crate__api__workspace__search_server_messages_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        64 => wire__crate__api__workspace__send_account_message_impl(
+        65 => wire__crate__api__workspace__send_account_message_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        65 => wire__crate__api__workspace__server_search_report_default_impl(
+        66 => wire__crate__api__workspace__server_search_report_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        68 => wire__crate__api__ai_access__stop_ai_access_impl(port, ptr, rust_vec_len, data_len),
-        69 => wire__crate__api__workspace__synchronize_dav_accounts_impl(
+        69 => wire__crate__api__ai_access__stop_ai_access_impl(port, ptr, rust_vec_len, data_len),
+        70 => wire__crate__api__workspace__synchronize_dav_accounts_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        70 => wire__crate__api__workspace__synchronize_mail_account_drafts_impl(
+        71 => wire__crate__api__workspace__synchronize_mail_account_drafts_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        71 => wire__crate__api__workspace__synchronize_mail_accounts_impl(
+        72 => wire__crate__api__workspace__synchronize_mail_accounts_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        72 => wire__crate__api__workspace__test_dav_account_connection_impl(
+        73 => wire__crate__api__workspace__test_dav_account_connection_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        73 => wire__crate__api__workspace__test_mail_account_connection_impl(
+        74 => wire__crate__api__workspace__test_mail_account_connection_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        74 => wire__crate__api__workspace__test_oauth_mail_account_connection_impl(
+        75 => wire__crate__api__workspace__test_oauth_mail_account_connection_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        75 => wire__crate__api__workspace__update_local_message_impl(
+        76 => wire__crate__api__workspace__update_local_message_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        76 => wire__crate__api__ai_access__wait_for_ai_access_change_impl(
+        77 => wire__crate__api__ai_access__wait_for_ai_access_change_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        77 => wire__crate__api__workspace__wait_for_mailbox_idle_change_impl(
+        78 => wire__crate__api__workspace__wait_for_mailbox_idle_change_impl(
             port,
             ptr,
             rust_vec_len,
@@ -4876,8 +4918,8 @@ fn pde_ffi_dispatcher_sync_impl(
             rust_vec_len,
             data_len,
         ),
-        66 => wire__crate__api__ai_access__set_ai_access_online_impl(ptr, rust_vec_len, data_len),
-        67 => wire__crate__api__workspace__set_ui_language_impl(ptr, rust_vec_len, data_len),
+        67 => wire__crate__api__ai_access__set_ai_access_online_impl(ptr, rust_vec_len, data_len),
+        68 => wire__crate__api__workspace__set_ui_language_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -6067,6 +6109,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace::WorkspaceSnapshot 
             self.favorite_mailbox_ids.into_into_dart().into_dart(),
             self.collapsed_mailbox_ids.into_into_dart().into_dart(),
             self.mailbox_order_ids.into_into_dart().into_dart(),
+            self.account_order_ids.into_into_dart().into_dart(),
             self.dark_mode_enabled.into_into_dart().into_dart(),
             self.folder_pane_width.into_into_dart().into_dart(),
             self.message_list_width.into_into_dart().into_dart(),
@@ -7135,6 +7178,7 @@ impl SseEncode for crate::api::workspace::WorkspaceSnapshot {
         <Vec<String>>::sse_encode(self.favorite_mailbox_ids, serializer);
         <Vec<String>>::sse_encode(self.collapsed_mailbox_ids, serializer);
         <Vec<String>>::sse_encode(self.mailbox_order_ids, serializer);
+        <Vec<String>>::sse_encode(self.account_order_ids, serializer);
         <bool>::sse_encode(self.dark_mode_enabled, serializer);
         <Option<u32>>::sse_encode(self.folder_pane_width, serializer);
         <Option<u32>>::sse_encode(self.message_list_width, serializer);

@@ -22,6 +22,19 @@ section of the tagged version into the GitHub Release notes.
   chooses otherwise. Depending on the step, AI apps can list, filter, sort
   and read tasks, create, change and complete them, file them under topics,
   move them between lists and delete them. Every access is logged.
+- **Favorites in the folder menu.** A right click on a folder adds it to the
+  favorites or removes it, in the account's tree as well as in the favorites
+  list. Dragging still works.
+- **Arranging the accounts.** Drag an account's heading in the folder pane to
+  another place, or use "Nach oben verschieben" and "Nach unten verschieben"
+  in its menu. The local area can be moved as well. Senders and the account
+  settings follow the same order, and new mail is sent from the first account
+  unless another sender is chosen.
+- **AI apps can open attachments** of the mail accounts shared with them, not
+  only see their names. Text and pictures are returned directly; every file,
+  such as a PDF, can be downloaded from an address on this computer that
+  expires after 15 minutes. Files MAICENTA does not hold are fetched from the
+  server only if fetching is allowed. Opening an attachment is logged.
 
 ### Changed
 
@@ -34,6 +47,9 @@ section of the tagged version into the GitHub Release notes.
   of every five.
 - **Accounts synchronize side by side**, so a slow server holds up only its
   own account.
+- **Replies and forwards name the original's details** above its text: not
+  only sender and subject, but also date, recipients and copy recipients.
+  Blind copy recipients are never passed on.
 
 ### Fixed
 

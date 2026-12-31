@@ -16,6 +16,9 @@
   "unreadEmails": "Unread Mail",
   "followUp": "For Follow Up",
   "accountMenu": "Account menu",
+  "accountReorderHint": "Drag to rearrange the accounts",
+  "accountMoveUp": "Move up",
+  "accountMoveDown": "Move down",
   "accountSettings": "Account Settings",
   "newLocalFolder": "New local folder",
   "mailboxInbox": "Inbox",
@@ -264,6 +267,8 @@
   "folderShowSubfolders": "Show subfolders",
   "folderHideSubfolders": "Hide subfolders",
   "paneResizeTooltip": "Drag to change the width · Double-click: default width",
+  "folderAddFavorite": "Add to favorites",
+  "folderRemoveFavorite": "Remove from favorites",
   "folderMarkAllRead": "Mark all as read",
   "folderEmpty": "Empty folder",
   "folderNew": "New folder",
@@ -378,20 +383,9 @@
   "shellDeleteForGoodRemoteMessage": "“{subject}” will be deleted permanently, on the server as well with the next sync. This cannot be undone.",
   "shellDeletedForGood": "“{subject}” was deleted permanently.",
   "shellDeleteForGoodKept": "The draft is still waiting to sync with the server and can only be deleted afterwards.",
-  "messageQuoteHeader": "--- Original Message ---\nFrom: {sender} <{email}>\nSubject: {subject}",
-  "@messageQuoteHeader": {
-    "placeholders": {
-      "sender": {
-        "type": "String"
-      },
-      "email": {
-        "type": "String"
-      },
-      "subject": {
-        "type": "String"
-      }
-    }
-  },
+  "messageQuoteTitle": "--- Original Message ---",
+  "messageQuoteDate": "Date",
+  "messageQuoteSubject": "Subject",
   "mailPersonalAccountSender": "Personal account <{address}>",
   "@mailPersonalAccountSender": {
     "placeholders": {
@@ -2041,9 +2035,10 @@
   "aiAccessToolListMessages": "Listed a folder",
   "aiAccessToolSearch": "Searched",
   "aiAccessToolRead": "Read a mail",
+  "aiAccessToolReadAttachment": "Opened an attachment",
   "aiAccessResults": "{count, plural, one{1 result} other{{count} results}}",
   "aiAccessRightRead": "Read",
-  "aiAccessRightReadTooltip": "The AI sees the folders and mail of this account.",
+  "aiAccessRightReadTooltip": "The AI sees the folders and mail of this account, including attachments.",
   "aiAccessRightMark": "Status",
   "aiAccessRightMarkTooltip": "Mark mail read or unread and flag it",
   "aiAccessRightMove": "Move",
@@ -2051,7 +2046,7 @@
   "aiAccessRightDrafts": "Drafts",
   "aiAccessRightDraftsTooltip": "Write drafts, also with attachments. Only you can send them.",
   "aiAccessRightNeedsRead": "Allow reading first",
-  "aiAccessFetch": "Fetch missing mail text from the server",
+  "aiAccessFetch": "Fetch missing mail text and attachments from the server",
   "aiAccessFetchSubtitle": "Only while MAICENTA is online. Otherwise the AI reads only what is stored locally.",
   "aiAccessToolMark": "Status changed",
   "aiAccessToolMove": "Moved to",

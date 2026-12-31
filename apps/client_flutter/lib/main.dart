@@ -401,7 +401,15 @@ enum MailContextAction {
 }
 
 /// Entries of the right-click menu of a folder.
-enum FolderContextAction { markAllRead, empty, newFolder, rename, delete }
+enum FolderContextAction {
+  addFavorite,
+  removeFavorite,
+  markAllRead,
+  empty,
+  newFolder,
+  rename,
+  delete,
+}
 
 /// What a check for new mail did: whether it changed mail in the profile,
 /// and what went wrong.
@@ -534,6 +542,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   late List<String> favoriteFolderIds;
   late Set<String> collapsedFolderIds;
   late List<String> folderOrderIds;
+
+  /// The user's order of the accounts, including the local area.
+  late List<String> accountOrderIds;
   String query = '';
 
   /// Text of the search field, also filled in by the advanced search.
@@ -801,6 +812,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     favoriteFolderIds = widget.mailDataSource.favoriteFolderIds.toList();
     collapsedFolderIds = widget.mailDataSource.collapsedFolderIds.toSet();
     folderOrderIds = widget.mailDataSource.folderOrderIds.toList();
+    accountOrderIds = widget.mailDataSource.accountOrderIds.toList();
     calendarItems = widget.mailDataSource.calendarEvents.toList();
     tasks = widget.mailDataSource.tasks.toList();
     contacts = widget.mailDataSource.contacts.toList();
@@ -3105,6 +3117,45 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     }
   }
 
+  /// Moves an account, or the local area, to the place of another one.
+  /// Accounts hidden by the active space keep their place.
+  Future<void> moveAccount(String accountId, String targetId) async {
+    final reordered = accountOrderAfterMove(
+      accountIds: orderedAccountIds([
+        localAreaAccountId,
+        for (final account in mailAccounts) account.id,
+        for (final folder in folders) folder.accountId,
+      ], accountOrderIds),
+      draggedId: accountId,
+      targetId: targetId,
+    );
+    if (reordered == null) return;
+    final previousOrder = accountOrderIds;
+    final previousAccounts = [for (final account in mailAccounts) account.id];
+    // Senders and the account settings list the accounts alike.
+    void arrange(List<String> order) {
+      final byId = {for (final account in mailAccounts) account.id: account};
+      mailAccounts = [
+        for (final id in orderedAccountIds(byId.keys, order)) byId[id]!,
+      ];
+    }
+
+    setState(() {
+      accountOrderIds = reordered;
+      arrange(reordered);
+    });
+    try {
+      await widget.mailDataSource.saveAccountOrder(reordered);
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        accountOrderIds = previousOrder;
+        arrange(previousAccounts);
+      });
+      showPersistenceError(error);
+    }
+  }
+
   Future<void> toggleFolderCollapsed(String folderId) async {
     final previous = collapsedFolderIds;
     final next = Set<String>.of(previous);
@@ -3709,6 +3760,13 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     FolderContextAction action,
   ) async {
     switch (action) {
+      case FolderContextAction.addFavorite:
+        await updateFavoriteFolders([...favoriteFolderIds, folder.id]);
+      case FolderContextAction.removeFavorite:
+        await updateFavoriteFolders([
+          for (final id in favoriteFolderIds)
+            if (id != folder.id) id,
+        ]);
       case FolderContextAction.markAllRead:
         selectFolder(folder.id);
         await markAllRead();
@@ -4770,6 +4828,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
           .where(visibleFolderIds.contains)
           .toList();
       collapsedFolderIds = snapshot.collapsedFolderIds.toSet();
+      accountOrderIds = snapshot.accountOrderIds.toList();
       folderOrderIds = snapshot.folderOrderIds
           .where(visibleFolderIds.contains)
           .toList();
@@ -5661,6 +5720,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         folderOrderIds: folderOrderIds,
         onFolderOrderChanged: (folderIds) =>
             unawaited(updateFolderOrder(folderIds)),
+        accountOrderIds: accountOrderIds,
+        onAccountMoved: (accountId, targetId) =>
+            unawaited(moveAccount(accountId, targetId)),
         selectedMessage: selectedMessage,
         selectedFolder: selectedFolder,
         onMessageSelected: (index) {
@@ -8735,6 +8797,8 @@ class MailWorkspace extends StatelessWidget {
     required this.collapsedFolderIds,
     required this.onToggleFolderCollapsed,
     required this.folderOrderIds,
+    required this.accountOrderIds,
+    required this.onAccountMoved,
     required this.onFolderOrderChanged,
     required this.selectedMessage,
     required this.selectedFolder,
@@ -8794,6 +8858,10 @@ class MailWorkspace extends StatelessWidget {
   final List<String> favoriteFolderIds;
   final Set<String> collapsedFolderIds;
   final ValueChanged<String> onToggleFolderCollapsed;
+  final List<String> accountOrderIds;
+
+  /// Moves an account to the place of another one.
+  final void Function(String accountId, String targetId) onAccountMoved;
   final List<String> folderOrderIds;
   final ValueChanged<List<String>> onFolderOrderChanged;
   final int selectedMessage;
@@ -8937,6 +9005,8 @@ class MailWorkspace extends StatelessWidget {
                 onToggleFolderCollapsed: onToggleFolderCollapsed,
                 folderOrderIds: folderOrderIds,
                 onFolderOrderChanged: onFolderOrderChanged,
+                accountOrderIds: accountOrderIds,
+                onAccountMoved: onAccountMoved,
                 selectedFolder: selectedFolder,
                 onSelected: onFolderSelected,
                 onMessageDropped: onMessageDropped,
@@ -9036,6 +9106,13 @@ class FolderDragData {
   final bool fromFavorites;
 }
 
+/// Payload of an account drag: the account's id, or the local area's.
+class AccountDragData {
+  const AccountDragData(this.accountId);
+
+  final String accountId;
+}
+
 class FolderPane extends StatelessWidget {
   const FolderPane({
     super.key,
@@ -9045,6 +9122,8 @@ class FolderPane extends StatelessWidget {
     this.collapsedFolderIds = const {},
     this.onToggleFolderCollapsed,
     this.folderOrderIds = const [],
+    this.accountOrderIds = const [],
+    this.onAccountMoved,
     this.onFolderOrderChanged,
     required this.selectedFolder,
     required this.onSelected,
@@ -9077,6 +9156,10 @@ class FolderPane extends StatelessWidget {
   final ValueChanged<String>? onToggleFolderCollapsed;
 
   /// User-defined sibling order, see [buildFolderTree].
+  final List<String> accountOrderIds;
+
+  /// Moves an account to the place of another one.
+  final void Function(String accountId, String targetId)? onAccountMoved;
   final List<String> folderOrderIds;
 
   /// Receives the complete new order after a folder was dropped onto a
@@ -9106,13 +9189,11 @@ class FolderPane extends StatelessWidget {
       'personal': localizations.localArea,
       for (final account in accounts) account.id: account.displayName,
     };
-    final groupIds = <String>[if (showLocalArea) 'personal'];
-    for (final account in accounts) {
-      if (!groupIds.contains(account.id)) groupIds.add(account.id);
-    }
-    for (final folder in folders) {
-      if (!groupIds.contains(folder.accountId)) groupIds.add(folder.accountId);
-    }
+    final groupIds = orderedAccountIds([
+      if (showLocalArea) 'personal',
+      for (final account in accounts) account.id,
+      for (final folder in folders) folder.accountId,
+    ], accountOrderIds);
     final connectionLabel = accounts.isEmpty
         ? localizations.noMailAccountConnected
         : localizations.mailAccountsConnected(accounts.length);
@@ -9235,131 +9316,192 @@ class FolderPane extends StatelessWidget {
                   ),
                 ),
                 const Divider(height: 11, indent: 10, endIndent: 10),
-                for (final groupId in groupIds) ...[
-                  DragTarget<FolderDragData>(
-                    key: Key('favorite-remove-account-$groupId'),
-                    onWillAcceptWithDetails: (details) =>
-                        details.data.folder.accountId == groupId &&
-                        favoriteFolderIds.contains(details.data.folder.id),
-                    onAcceptWithDetails: (details) =>
-                        onFavoriteFolderOrderChanged(
-                          favoriteFolderIds
-                              .where((id) => id != details.data.folder.id)
-                              .toList(growable: false),
-                        ),
-                    builder: (context, candidates, _) => Container(
-                      height: 31,
-                      padding: const EdgeInsets.only(left: 11, right: 3),
-                      color: candidates.isEmpty
-                          ? Colors.transparent
-                          : MaicentaPalette.of(context).dangerTint,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: InkWell(
-                              key: Key('group-toggle-$groupId'),
-                              onTap: onToggleFolderCollapsed == null
-                                  ? null
-                                  : () => onToggleFolderCollapsed!(
-                                      'group.$groupId',
-                                    ),
-                              child: Row(
-                                children: [
-                                  if (candidates.isNotEmpty)
-                                    const Icon(
-                                      Icons.remove_circle_outline,
-                                      size: 16,
-                                    )
-                                  else
-                                    AnimatedRotation(
-                                      turns: accountCollapsed(groupId)
-                                          ? -0.25
-                                          : 0,
-                                      duration: Motion.of(
-                                        context,
-                                        Motion.medium,
-                                      ),
-                                      curve: Curves.easeOutCubic,
-                                      child: const Icon(
-                                        Icons.keyboard_arrow_down,
-                                        size: 16,
-                                      ),
-                                    ),
-                                  const SizedBox(width: 2),
-                                  Expanded(
-                                    child: Text(
-                                      accountLabels[groupId] ?? groupId,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
+                for (final groupId in groupIds)
+                  _accountDropTarget(
+                    context,
+                    groupIds: groupIds,
+                    groupId: groupId,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        DragTarget<FolderDragData>(
+                          key: Key('favorite-remove-account-$groupId'),
+                          onWillAcceptWithDetails: (details) =>
+                              details.data.folder.accountId == groupId &&
+                              favoriteFolderIds.contains(
+                                details.data.folder.id,
+                              ),
+                          onAcceptWithDetails: (details) =>
+                              onFavoriteFolderOrderChanged(
+                                favoriteFolderIds
+                                    .where((id) => id != details.data.folder.id)
+                                    .toList(growable: false),
+                              ),
+                          builder: (context, candidates, _) => Container(
+                            height: 31,
+                            padding: const EdgeInsets.only(left: 11, right: 3),
+                            color: candidates.isEmpty
+                                ? Colors.transparent
+                                : MaicentaPalette.of(context).dangerTint,
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: _accountDragHandle(
+                                    context,
+                                    groupId: groupId,
+                                    label: accountLabels[groupId] ?? groupId,
+                                    enabled: groupIds.length > 1,
+                                    child: InkWell(
+                                      key: Key('group-toggle-$groupId'),
+                                      onTap: onToggleFolderCollapsed == null
+                                          ? null
+                                          : () => onToggleFolderCollapsed!(
+                                              'group.$groupId',
+                                            ),
+                                      child: Row(
+                                        children: [
+                                          if (candidates.isNotEmpty)
+                                            const Icon(
+                                              Icons.remove_circle_outline,
+                                              size: 16,
+                                            )
+                                          else
+                                            AnimatedRotation(
+                                              turns: accountCollapsed(groupId)
+                                                  ? -0.25
+                                                  : 0,
+                                              duration: Motion.of(
+                                                context,
+                                                Motion.medium,
+                                              ),
+                                              curve: Curves.easeOutCubic,
+                                              child: const Icon(
+                                                Icons.keyboard_arrow_down,
+                                                size: 16,
+                                              ),
+                                            ),
+                                          const SizedBox(width: 2),
+                                          Expanded(
+                                            child: Text(
+                                              accountLabels[groupId] ?? groupId,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          SizedBox.square(
-                            dimension: 29,
-                            child: PopupMenuButton<String>(
-                              key: Key('account-menu-$groupId'),
-                              tooltip: localizations.accountMenu,
-                              padding: EdgeInsets.zero,
-                              icon: const Icon(Icons.more_horiz, size: 16),
-                              onSelected: (value) {
-                                if (value == 'settings') onAccountSettings();
-                                if (value == 'folder') onNewFolder();
-                                if (value == 'largest') {
-                                  onShowLargestMessages?.call(groupId);
-                                }
-                              },
-                              itemBuilder: (_) => [
-                                PopupMenuItem(
-                                  value: 'settings',
-                                  child: Text(localizations.accountSettings),
                                 ),
-                                if (groupId != 'personal' &&
-                                    onShowLargestMessages != null)
-                                  PopupMenuItem(
-                                    key: Key('account-largest-$groupId'),
-                                    value: 'largest',
-                                    child: Row(
-                                      children: [
-                                        const Icon(
-                                          Icons.data_usage_outlined,
-                                          size: 16,
+                                SizedBox.square(
+                                  dimension: 29,
+                                  child: PopupMenuButton<String>(
+                                    key: Key('account-menu-$groupId'),
+                                    tooltip: localizations.accountMenu,
+                                    padding: EdgeInsets.zero,
+                                    icon: const Icon(
+                                      Icons.more_horiz,
+                                      size: 16,
+                                    ),
+                                    onSelected: (value) {
+                                      final index = groupIds.indexOf(groupId);
+                                      if (value == 'up') {
+                                        onAccountMoved?.call(
+                                          groupId,
+                                          groupIds[index - 1],
+                                        );
+                                      }
+                                      if (value == 'down') {
+                                        onAccountMoved?.call(
+                                          groupId,
+                                          groupIds[index + 1],
+                                        );
+                                      }
+                                      if (value == 'settings') {
+                                        onAccountSettings();
+                                      }
+                                      if (value == 'folder') {
+                                        onNewFolder();
+                                      }
+                                      if (value == 'largest') {
+                                        onShowLargestMessages?.call(groupId);
+                                      }
+                                    },
+                                    itemBuilder: (_) => [
+                                      PopupMenuItem(
+                                        value: 'settings',
+                                        child: Text(
+                                          localizations.accountSettings,
                                         ),
-                                        const SizedBox(width: 8),
-                                        Flexible(
-                                          child: Text(
-                                            localizations.largestMessagesMenu,
-                                            overflow: TextOverflow.ellipsis,
+                                      ),
+                                      if (groupId != 'personal' &&
+                                          onShowLargestMessages != null)
+                                        PopupMenuItem(
+                                          key: Key('account-largest-$groupId'),
+                                          value: 'largest',
+                                          child: Row(
+                                            children: [
+                                              const Icon(
+                                                Icons.data_usage_outlined,
+                                                size: 16,
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Flexible(
+                                                child: Text(
+                                                  localizations
+                                                      .largestMessagesMenu,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ),
+                                      if (groupId == 'personal')
+                                        PopupMenuItem(
+                                          value: 'folder',
+                                          child: Text(
+                                            localizations.newLocalFolder,
+                                          ),
+                                        ),
+                                      if (onAccountMoved != null &&
+                                          groupIds.length > 1) ...[
+                                        const PopupMenuDivider(),
+                                        _accountMoveItem(
+                                          key: Key('account-up-$groupId'),
+                                          value: 'up',
+                                          icon: Icons.arrow_upward,
+                                          label: localizations.accountMoveUp,
+                                          enabled: groupId != groupIds.first,
+                                        ),
+                                        _accountMoveItem(
+                                          key: Key('account-down-$groupId'),
+                                          value: 'down',
+                                          icon: Icons.arrow_downward,
+                                          label: localizations.accountMoveDown,
+                                          enabled: groupId != groupIds.last,
+                                        ),
                                       ],
-                                    ),
+                                    ],
                                   ),
-                                if (groupId == 'personal')
-                                  PopupMenuItem(
-                                    value: 'folder',
-                                    child: Text(localizations.newLocalFolder),
-                                  ),
+                                ),
                               ],
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                        ExpandableSection(
+                          expanded: !accountCollapsed(groupId),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: _accountFolderTiles(context, groupId),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  ExpandableSection(
-                    expanded: !accountCollapsed(groupId),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: _accountFolderTiles(context, groupId),
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
@@ -9437,6 +9579,88 @@ class FolderPane extends StatelessWidget {
           inFavorites: true,
         ),
       ),
+    );
+  }
+
+  PopupMenuItem<String> _accountMoveItem({
+    required Key key,
+    required String value,
+    required IconData icon,
+    required String label,
+    required bool enabled,
+  }) => PopupMenuItem<String>(
+    key: key,
+    value: value,
+    enabled: enabled,
+    child: Row(
+      children: [
+        Icon(icon, size: 16),
+        const SizedBox(width: 8),
+        Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+      ],
+    ),
+  );
+
+  /// Makes an account's heading draggable to rearrange the accounts.
+  Widget _accountDragHandle(
+    BuildContext context, {
+    required String groupId,
+    required String label,
+    required bool enabled,
+    required Widget child,
+  }) {
+    if (!enabled || onAccountMoved == null) return child;
+    return Draggable<AccountDragData>(
+      data: AccountDragData(groupId),
+      dragAnchorStrategy: pointerDragAnchorStrategy,
+      rootOverlay: true,
+      feedback: _FolderDragFeedback(
+        label: label,
+        icon: groupId == localAreaAccountId
+            ? Icons.computer_outlined
+            : Icons.mail_outline,
+      ),
+      childWhenDragging: Opacity(opacity: 0.45, child: child),
+      child: Tooltip(
+        message: context.l10n.accountReorderHint,
+        waitDuration: const Duration(milliseconds: 700),
+        child: child,
+      ),
+    );
+  }
+
+  /// Drop zone over an account's heading and folders. A bar at its top or
+  /// bottom edge previews where the dragged account will land.
+  Widget _accountDropTarget(
+    BuildContext context, {
+    required List<String> groupIds,
+    required String groupId,
+    required Widget child,
+  }) {
+    return DragTarget<AccountDragData>(
+      key: Key('account-reorder-$groupId'),
+      onWillAcceptWithDetails: (details) =>
+          onAccountMoved != null && details.data.accountId != groupId,
+      onAcceptWithDetails: (details) =>
+          onAccountMoved?.call(details.data.accountId, groupId),
+      builder: (context, candidates, _) {
+        final dragged = candidates.firstOrNull;
+        final movesDown =
+            dragged != null &&
+            groupIds.indexOf(dragged.accountId) < groupIds.indexOf(groupId);
+        final indicator = BorderSide(color: MaicentaApp.primaryBlue, width: 2);
+        // The container stays while nothing is dragged, so that the folders
+        // below keep their state.
+        return Container(
+          foregroundDecoration: BoxDecoration(
+            border: Border(
+              top: dragged != null && !movesDown ? indicator : BorderSide.none,
+              bottom: movesDown ? indicator : BorderSide.none,
+            ),
+          ),
+          child: child,
+        );
+      },
     );
   }
 
@@ -9536,6 +9760,19 @@ class FolderPane extends StatelessWidget {
         Offset.zero & overlay.size,
       ),
       items: [
+        if (favoriteFolderIds.contains(folder.id))
+          _folderContextItem(
+            action: FolderContextAction.removeFavorite,
+            icon: Icons.star,
+            label: l10n.folderRemoveFavorite,
+          )
+        else
+          _folderContextItem(
+            action: FolderContextAction.addFavorite,
+            icon: Icons.star_outline,
+            label: l10n.folderAddFavorite,
+          ),
+        const PopupMenuDivider(),
         _folderContextItem(
           action: FolderContextAction.markAllRead,
           icon: Icons.mark_email_read_outlined,
@@ -11938,8 +12175,33 @@ String recipientSummary(
   return others > 0 ? '$shown +$others' : shown;
 }
 
-String _quoteHeader(DemoMessage message) =>
-    appL10n.messageQuoteHeader(message.sender, message.email, message.subject);
+/// What a reply or forward says about the original [message] above its text:
+/// sender, date, recipients and subject, as far as they are known. Blind
+/// copies are left out; they are not for others to see.
+List<({String label, String value})> _quoteHeader(DemoMessage message) {
+  final l10n = appL10n;
+  final sender = message.sender.trim();
+  final received = message.receivedAtMs == null
+      ? null
+      : DateTime.fromMillisecondsSinceEpoch(message.receivedAtMs!);
+  return [
+    (
+      label: l10n.readingAddressFrom,
+      value: sender.isEmpty || sender == message.email
+          ? message.email
+          : '$sender <${message.email}>',
+    ),
+    (
+      label: l10n.messageQuoteDate,
+      value: received == null
+          ? ''
+          : '${formatLongDate(received)}, ${formatClock(received)}',
+    ),
+    (label: l10n.readingAddressTo, value: message.toRecipients.trim()),
+    (label: l10n.readingAddressCc, value: message.ccRecipients.trim()),
+    (label: l10n.messageQuoteSubject, value: message.subject),
+  ].where((line) => line.value.isNotEmpty).toList();
+}
 
 /// The formatted text of [message] for the composer; `null` if its plain
 /// text serves better. Its images and [attachments] together stay within
@@ -11964,7 +12226,15 @@ ComposeContent? messageContent(
   if (content == null) return null;
   return (
     deltaJson: jsonEncode([
-      {'insert': '\n\n${_quoteHeader(message)}\n\n'},
+      {'insert': '\n\n${appL10n.messageQuoteTitle}\n'},
+      for (final (:label, :value) in _quoteHeader(message)) ...[
+        {
+          'insert': '$label:',
+          'attributes': {'bold': true},
+        },
+        {'insert': ' $value\n'},
+      ],
+      {'insert': '\n'},
       ...content.operations,
     ]),
     simplified: content.simplified,
@@ -11972,7 +12242,10 @@ ComposeContent? messageContent(
 }
 
 String quotedMessage(DemoMessage message) {
-  final header = _quoteHeader(message);
+  final header = [
+    appL10n.messageQuoteTitle,
+    for (final (:label, :value) in _quoteHeader(message)) '$label: $value',
+  ].join('\n');
   final text = quoteText(
     plainText: message.plainText,
     html: message.body,

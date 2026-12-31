@@ -429,6 +429,7 @@ class WorkspaceDataSnapshot {
     this.favoriteFolderIds = const [],
     this.collapsedFolderIds = const [],
     this.folderOrderIds = const [],
+    this.accountOrderIds = const [],
     this.darkModeEnabled = false,
     this.paneWidths,
     this.spaces = const [],
@@ -458,6 +459,10 @@ class WorkspaceDataSnapshot {
 
   /// User-defined folder order: listed folders precede unlisted siblings.
   final List<String> folderOrderIds;
+
+  /// User-defined account order, including the local area: listed accounts
+  /// precede unlisted ones.
+  final List<String> accountOrderIds;
   final bool darkModeEnabled;
 
   /// `null` keeps the default layout.
@@ -592,6 +597,7 @@ abstract interface class MailDataSource {
   List<String> get favoriteFolderIds;
   List<String> get collapsedFolderIds;
   List<String> get folderOrderIds;
+  List<String> get accountOrderIds;
   bool get darkModeEnabled;
 
   /// Pane widths saved by the user; `null` keeps the default layout.
@@ -700,6 +706,7 @@ abstract interface class MailDataSource {
   Future<void> saveFavoriteFolders(List<String> folderIds);
   Future<void> saveCollapsedFolders(List<String> folderIds);
   Future<void> saveFolderOrder(List<String> folderIds);
+  Future<void> saveAccountOrder(List<String> accountIds);
   Future<void> saveDarkMode(bool enabled);
   Future<void> savePaneWidths(MailPaneWidths widths);
   Future<void> saveSpaces(List<WorkspaceSpace> spaces);
@@ -830,6 +837,9 @@ class DemoMailDataSource implements MailDataSource {
 
   @override
   List<String> get folderOrderIds => const [];
+
+  @override
+  List<String> get accountOrderIds => const [];
 
   @override
   bool get darkModeEnabled => false;
@@ -1026,6 +1036,9 @@ class DemoMailDataSource implements MailDataSource {
 
   @override
   Future<void> saveFolderOrder(List<String> folderIds) async {}
+
+  @override
+  Future<void> saveAccountOrder(List<String> accountIds) async {}
 
   @override
   Future<void> saveDarkMode(bool enabled) async {}
@@ -1234,6 +1247,7 @@ class RustMailDataSource implements MailDataSource {
     required this.favoriteFolderIds,
     required this.collapsedFolderIds,
     required this.folderOrderIds,
+    required this.accountOrderIds,
     required this.darkModeEnabled,
     required this.paneWidths,
     required this.spaces,
@@ -1257,6 +1271,7 @@ class RustMailDataSource implements MailDataSource {
       favoriteFolderIds: data.favoriteFolderIds,
       collapsedFolderIds: data.collapsedFolderIds,
       folderOrderIds: data.folderOrderIds,
+      accountOrderIds: data.accountOrderIds,
       darkModeEnabled: data.darkModeEnabled,
       paneWidths: data.paneWidths,
       spaces: data.spaces,
@@ -1283,6 +1298,9 @@ class RustMailDataSource implements MailDataSource {
 
   @override
   final List<String> folderOrderIds;
+
+  @override
+  final List<String> accountOrderIds;
 
   @override
   final bool darkModeEnabled;
@@ -1705,6 +1723,14 @@ class RustMailDataSource implements MailDataSource {
   }
 
   @override
+  Future<void> saveAccountOrder(List<String> accountIds) {
+    return rust.saveAccountOrder(
+      databasePath: databasePath,
+      accountIds: accountIds,
+    );
+  }
+
+  @override
   Future<void> saveDarkMode(bool enabled) {
     return rust.saveDarkMode(databasePath: databasePath, enabled: enabled);
   }
@@ -2122,6 +2148,7 @@ WorkspaceDataSnapshot _workspaceData(rust.WorkspaceSnapshot snapshot) {
     favoriteFolderIds: snapshot.favoriteMailboxIds,
     collapsedFolderIds: snapshot.collapsedMailboxIds,
     folderOrderIds: snapshot.mailboxOrderIds,
+    accountOrderIds: snapshot.accountOrderIds,
     darkModeEnabled: snapshot.darkModeEnabled,
     paneWidths: switch ((snapshot.folderPaneWidth, snapshot.messageListWidth)) {
       (final folder?, final list?) => MailPaneWidths(

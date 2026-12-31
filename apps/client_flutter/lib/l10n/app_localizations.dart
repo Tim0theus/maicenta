@@ -149,6 +149,24 @@ abstract class AppLocalizations {
   /// **'Kontomenü'**
   String get accountMenu;
 
+  /// No description provided for @accountReorderHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Ziehen, um die Konten anzuordnen'**
+  String get accountReorderHint;
+
+  /// No description provided for @accountMoveUp.
+  ///
+  /// In de, this message translates to:
+  /// **'Nach oben verschieben'**
+  String get accountMoveUp;
+
+  /// No description provided for @accountMoveDown.
+  ///
+  /// In de, this message translates to:
+  /// **'Nach unten verschieben'**
+  String get accountMoveDown;
+
   /// No description provided for @accountSettings.
   ///
   /// In de, this message translates to:
@@ -1209,6 +1227,18 @@ abstract class AppLocalizations {
   /// **'Ziehen, um die Breite zu ändern · Doppelklick: Standardbreite'**
   String get paneResizeTooltip;
 
+  /// No description provided for @folderAddFavorite.
+  ///
+  /// In de, this message translates to:
+  /// **'Zu Favoriten hinzufügen'**
+  String get folderAddFavorite;
+
+  /// No description provided for @folderRemoveFavorite.
+  ///
+  /// In de, this message translates to:
+  /// **'Aus Favoriten entfernen'**
+  String get folderRemoveFavorite;
+
   /// No description provided for @folderMarkAllRead.
   ///
   /// In de, this message translates to:
@@ -1791,11 +1821,23 @@ abstract class AppLocalizations {
   /// **'Der Entwurf wartet noch auf den Abgleich mit dem Server und kann erst danach gelöscht werden.'**
   String get shellDeleteForGoodKept;
 
-  /// No description provided for @messageQuoteHeader.
+  /// No description provided for @messageQuoteTitle.
   ///
   /// In de, this message translates to:
-  /// **'--- Ursprüngliche Nachricht ---\nVon: {sender} <{email}>\nBetreff: {subject}'**
-  String messageQuoteHeader(String sender, String email, String subject);
+  /// **'--- Ursprüngliche Nachricht ---'**
+  String get messageQuoteTitle;
+
+  /// No description provided for @messageQuoteDate.
+  ///
+  /// In de, this message translates to:
+  /// **'Datum'**
+  String get messageQuoteDate;
+
+  /// No description provided for @messageQuoteSubject.
+  ///
+  /// In de, this message translates to:
+  /// **'Betreff'**
+  String get messageQuoteSubject;
 
   /// No description provided for @mailPersonalAccountSender.
   ///
@@ -6956,6 +6998,12 @@ abstract class AppLocalizations {
   /// **'Mail gelesen'**
   String get aiAccessToolRead;
 
+  /// No description provided for @aiAccessToolReadAttachment.
+  ///
+  /// In de, this message translates to:
+  /// **'Anhang geöffnet'**
+  String get aiAccessToolReadAttachment;
+
   /// No description provided for @aiAccessResults.
   ///
   /// In de, this message translates to:
@@ -6971,7 +7019,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiAccessRightReadTooltip.
   ///
   /// In de, this message translates to:
-  /// **'Die KI sieht die Ordner und Mails dieses Kontos.'**
+  /// **'Die KI sieht die Ordner und Mails dieses Kontos, auch die Anhänge.'**
   String get aiAccessRightReadTooltip;
 
   /// No description provided for @aiAccessRightMark.
@@ -7019,7 +7067,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiAccessFetch.
   ///
   /// In de, this message translates to:
-  /// **'Fehlende Mailtexte vom Server laden'**
+  /// **'Fehlende Mailtexte und Anhänge vom Server laden'**
   String get aiAccessFetch;
 
   /// No description provided for @aiAccessFetchSubtitle.

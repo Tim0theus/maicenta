@@ -246,6 +246,32 @@ List<String>? folderOrderAfterMove({
   return [...orderIds.where((id) => !siblingIds.contains(id)), ...siblings];
 }
 
+/// The distinct [accountIds] in the user's order: accounts listed in
+/// [orderIds] come first in that sequence, the others keep their given order.
+List<String> orderedAccountIds(
+  Iterable<String> accountIds,
+  List<String> orderIds,
+) {
+  final present = accountIds.toSet();
+  return {...orderIds.where(present.contains), ...present}.toList();
+}
+
+/// The order of [accountIds] after dropping [draggedId] onto [targetId]:
+/// below the target when moving down, above it when moving up. Returns
+/// `null` when nothing moves.
+List<String>? accountOrderAfterMove({
+  required List<String> accountIds,
+  required String draggedId,
+  required String targetId,
+}) {
+  final from = accountIds.indexOf(draggedId);
+  final to = accountIds.indexOf(targetId);
+  if (from < 0 || to < 0 || from == to) return null;
+  return [...accountIds]
+    ..removeAt(from)
+    ..insert(to, draggedId);
+}
+
 /// Identifiers of every folder that has at least one nested child.
 Set<String> folderTreeParentIds(List<FolderTreeEntry> tree) => {
   for (final entry in tree)

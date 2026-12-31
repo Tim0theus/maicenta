@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maicenta/features/mail/mail_data.dart';
 import 'package:maicenta/features/mail/quote_text.dart';
@@ -27,6 +29,58 @@ void main() {
     expect(quoted, contains(longText));
     expect(quoted, isNot(contains('…')));
     expect(quoted, contains('Betreff: Your verification request'));
+  });
+
+  test('names sender, date, recipients and subject of the original', () {
+    DemoMessage message({String cc = '', int? receivedAtMs}) => DemoMessage(
+      id: 'm1',
+      mailboxId: 'personal.inbox',
+      sender: 'Anna Beispiel',
+      email: 'anna@example.org',
+      subject: 'Plan',
+      preview: '',
+      body: '<p>Hallo <b>Bert</b></p>',
+      plainText: 'Hallo Bert',
+      time: '16:29',
+      toRecipients: 'Bert <bert@example.org>, cora@example.org',
+      ccRecipients: cc,
+      bccRecipients: 'geheim@example.org',
+      receivedAtMs: receivedAtMs,
+    );
+    final complete = message(
+      cc: 'dora@example.org',
+      receivedAtMs: DateTime(2026, 7, 27, 9, 5).millisecondsSinceEpoch,
+    );
+    const header =
+        '\n\n--- Ursprüngliche Nachricht ---\n'
+        'Von: Anna Beispiel <anna@example.org>\n'
+        'Datum: Montag, 27. Juli 2026, 09:05\n'
+        'An: Bert <bert@example.org>, cora@example.org\n'
+        'Cc: dora@example.org\n'
+        'Betreff: Plan\n\n';
+    expect(quotedMessage(complete), '${header}Hallo Bert\n');
+
+    // The formatted quote says the same, with the labels in bold.
+    final operations =
+        jsonDecode(quotedMessageDelta(complete)!.deltaJson) as List;
+    expect(
+      operations.map((operation) => (operation as Map)['insert']).join(),
+      startsWith(header),
+    );
+    expect(
+      operations,
+      contains(
+        equals({
+          'insert': 'An:',
+          'attributes': {'bold': true},
+        }),
+      ),
+    );
+
+    // Lines without a value are left out.
+    final sparse = quotedMessage(message());
+    expect(sparse, isNot(contains('Datum:')));
+    expect(sparse, isNot(contains('Cc:')));
   });
 
   test('prefers the plain-text part and normalizes its line ends', () {

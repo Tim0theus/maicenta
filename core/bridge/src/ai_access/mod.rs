@@ -4,14 +4,16 @@
 //! The endpoint runs inside the app: it listens on 127.0.0.1 only, asks for
 //! the bearer token the user copied into the client, and serves the profile
 //! the app has open, so no second process opens the encrypted database.
-//! Clients read the accounts the user shared; per account the user may also
+//! Clients read the accounts the user shared, with the files attached to
+//! their mail; per account the user may also
 //! let them change the read state and flag of mail, move mail and write
 //! drafts, with files they upload. Tasks are shared separately, for reading,
 //! changing or also deleting. Changes go the way the user's own changes go:
 //! they are stored in the profile and reach the server with the app's next
 //! synchronization. Nothing is ever sent. Mail text MAICENTA does not hold is fetched from
-//! the server only when the user allowed it and the app is online.
+//! the server, like an attachment, only when the user allowed it and the app is online.
 
+mod downloads;
 mod http;
 mod tools;
 mod uploads;
@@ -214,6 +216,8 @@ pub(crate) struct Context {
     pub(crate) utc_offset_minutes: i32,
     /// Files waiting for the draft they are attached to.
     pub(crate) uploads: uploads::Uploads,
+    /// Addresses clients download attachments from.
+    pub(crate) downloads: downloads::Downloads,
 }
 
 impl Context {
@@ -231,6 +235,7 @@ impl Context {
             tasks: settings.tasks,
             utc_offset_minutes,
             uploads: uploads::Uploads::default(),
+            downloads: downloads::Downloads::default(),
         }
     }
 }
@@ -240,6 +245,13 @@ static CHANGES: AtomicU64 = AtomicU64::new(0);
 
 /// Whether the app is online; mail text is fetched only then.
 static ONLINE: AtomicBool = AtomicBool::new(false);
+
+/// The secret part of an address that stands in for the token.
+fn random_id() -> Result<String, String> {
+    let mut random = [0_u8; 32];
+    getrandom::fill(&mut random).map_err(|error| error.to_string())?;
+    Ok(random.iter().map(|byte| format!("{byte:02x}")).collect())
+}
 
 /// Tells the app that a client changed the profile.
 pub(crate) fn note_change() {

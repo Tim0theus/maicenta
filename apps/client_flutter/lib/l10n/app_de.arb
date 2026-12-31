@@ -16,6 +16,9 @@
   "unreadEmails": "Ungelesene E-Mails",
   "followUp": "Zur Nachverfolgung",
   "accountMenu": "Kontomenü",
+  "accountReorderHint": "Ziehen, um die Konten anzuordnen",
+  "accountMoveUp": "Nach oben verschieben",
+  "accountMoveDown": "Nach unten verschieben",
   "accountSettings": "Kontoeinstellungen",
   "newLocalFolder": "Neuer lokaler Ordner",
   "mailboxInbox": "Posteingang",
@@ -370,6 +373,8 @@
   "folderShowSubfolders": "Unterordner anzeigen",
   "folderHideSubfolders": "Unterordner ausblenden",
   "paneResizeTooltip": "Ziehen, um die Breite zu ändern · Doppelklick: Standardbreite",
+  "folderAddFavorite": "Zu Favoriten hinzufügen",
+  "folderRemoveFavorite": "Aus Favoriten entfernen",
   "folderMarkAllRead": "Alle als gelesen markieren",
   "folderEmpty": "Ordner leeren",
   "folderNew": "Neuer Ordner",
@@ -622,20 +627,9 @@
     }
   },
   "shellDeleteForGoodKept": "Der Entwurf wartet noch auf den Abgleich mit dem Server und kann erst danach gelöscht werden.",
-  "messageQuoteHeader": "--- Ursprüngliche Nachricht ---\nVon: {sender} <{email}>\nBetreff: {subject}",
-  "@messageQuoteHeader": {
-    "placeholders": {
-      "sender": {
-        "type": "String"
-      },
-      "email": {
-        "type": "String"
-      },
-      "subject": {
-        "type": "String"
-      }
-    }
-  },
+  "messageQuoteTitle": "--- Ursprüngliche Nachricht ---",
+  "messageQuoteDate": "Datum",
+  "messageQuoteSubject": "Betreff",
   "mailPersonalAccountSender": "Persönliches Konto <{address}>",
   "@mailPersonalAccountSender": {
     "placeholders": {
@@ -2662,6 +2656,7 @@
   "aiAccessToolListMessages": "Ordner gelesen",
   "aiAccessToolSearch": "Gesucht",
   "aiAccessToolRead": "Mail gelesen",
+  "aiAccessToolReadAttachment": "Anhang geöffnet",
   "aiAccessResults": "{count, plural, one{1 Treffer} other{{count} Treffer}}",
   "@aiAccessResults": {
     "placeholders": {
@@ -2671,7 +2666,7 @@
     }
   },
   "aiAccessRightRead": "Lesen",
-  "aiAccessRightReadTooltip": "Die KI sieht die Ordner und Mails dieses Kontos.",
+  "aiAccessRightReadTooltip": "Die KI sieht die Ordner und Mails dieses Kontos, auch die Anhänge.",
   "aiAccessRightMark": "Status",
   "aiAccessRightMarkTooltip": "Mails als gelesen oder ungelesen setzen und markieren",
   "aiAccessRightMove": "Verschieben",
@@ -2679,7 +2674,7 @@
   "aiAccessRightDrafts": "Entwürfe",
   "aiAccessRightDraftsTooltip": "Entwürfe anlegen, auch mit Anhängen. Abschicken kannst nur du.",
   "aiAccessRightNeedsRead": "Erst Lesen erlauben",
-  "aiAccessFetch": "Fehlende Mailtexte vom Server laden",
+  "aiAccessFetch": "Fehlende Mailtexte und Anhänge vom Server laden",
   "aiAccessFetchSubtitle": "Nur wenn MAICENTA online ist. Sonst liest die KI nur, was lokal gespeichert ist.",
   "aiAccessToolMark": "Status geändert",
   "aiAccessToolMove": "Verschoben nach",

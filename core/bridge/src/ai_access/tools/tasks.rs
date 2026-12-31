@@ -405,6 +405,7 @@ fn list_task_lists(
         topics.push(json!({"name": name, "open": open, "total": total}));
     }
     Ok(ToolOutput {
+        blocks: Vec::new(),
         count: count(&lists),
         value: json!({"lists": lists, "categories": topics}),
         detail: String::new(),
@@ -534,6 +535,7 @@ fn list_tasks(
     .collect::<Vec<_>>()
     .join(" · ");
     Ok(ToolOutput {
+        blocks: Vec::new(),
         count: count(&tasks),
         value: json!({"tasks": tasks, "total": total}),
         detail,
@@ -577,6 +579,7 @@ fn read_task(
     let known = Tasks::load(scope)?;
     let task = known.task(arguments)?;
     Ok(ToolOutput {
+        blocks: Vec::new(),
         value: task_json(task, true),
         detail: task.title.clone(),
         count: None,
@@ -660,6 +663,7 @@ fn save(
         .ok()
         .and_then(|id| scope.store.find_task(&id).ok().flatten());
     Ok(ToolOutput {
+        blocks: Vec::new(),
         value: stored.map_or(Value::Null, |task| task_json(&task, true)),
         detail: title,
         count: None,
@@ -758,6 +762,7 @@ fn delete_task(
     .map_err(|error| ToolError::new(error, &task.title))?;
     note_change();
     Ok(ToolOutput {
+        blocks: Vec::new(),
         value: json!({"deleted": task.id.as_str(), "title": task.title}),
         detail: task.title.clone(),
         count: None,

@@ -1135,6 +1135,23 @@ pub trait WorkspaceStore: Send + Sync {
     fn save_mailbox_order_ids(&mut self, mailbox_ids: &[MailboxId])
     -> Result<(), ApplicationError>;
 
+    /// Loads the user-defined order of the accounts, including the local
+    /// area. Accounts listed here precede unlisted ones.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the preference cannot be read or decoded.
+    fn account_order_ids(&self) -> Result<Vec<AccountId>, ApplicationError>;
+
+    /// Replaces the user-defined order of the accounts.
+    ///
+    /// # Errors
+    ///
+    /// Returns a validation or storage error when the list is too large,
+    /// contains duplicates, or cannot be committed.
+    fn save_account_order_ids(&mut self, account_ids: &[AccountId])
+    -> Result<(), ApplicationError>;
+
     /// Loads the user's spaces in their stored order.
     ///
     /// # Errors
