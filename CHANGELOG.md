@@ -22,6 +22,9 @@ section of the tagged version into the GitHub Release notes.
   chooses otherwise. Depending on the step, AI apps can list, filter, sort
   and read tasks, create, change and complete them, file them under topics,
   move them between lists and delete them. Every access is logged.
+- **Favorites in the folder menu.** A right click on a folder adds it to the
+  favorites or removes it, in the account's tree as well as in the favorites
+  list. Dragging still works.
 
 ### Changed
 

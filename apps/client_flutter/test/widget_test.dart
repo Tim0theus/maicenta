@@ -3076,6 +3076,56 @@ void main() {
     );
   });
 
+  testWidgets('adds and removes favorite folders from the folder menu', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final dataSource = RecordingMailDataSource();
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    await tester.pumpAndSettle();
+
+    const add = Key('folder-context-addFavorite');
+    const remove = Key('folder-context-removeFavorite');
+    const inTree = Key('folder-personal.archive');
+    const inFavorites = Key('favorite-folder-personal.archive');
+    Future<void> openMenu(Key folder) async {
+      await tester.tap(find.byKey(folder), buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+    }
+
+    await openMenu(inTree);
+    expect(find.byKey(remove), findsNothing);
+    await tester.tap(find.byKey(add));
+    await tester.pumpAndSettle();
+    expect(dataSource.favoriteFolderSaves.last.last, 'personal.archive');
+    expect(find.byKey(inFavorites), findsOneWidget);
+
+    // The entry in the favorites list offers the removal.
+    await openMenu(inFavorites);
+    expect(find.byKey(add), findsNothing);
+    await tester.tap(find.byKey(remove));
+    await tester.pumpAndSettle();
+    expect(
+      dataSource.favoriteFolderSaves.last,
+      isNot(contains('personal.archive')),
+    );
+    expect(find.byKey(inFavorites), findsNothing);
+
+    // So does the folder itself in the account's tree.
+    await openMenu(inTree);
+    await tester.tap(find.byKey(add));
+    await tester.pumpAndSettle();
+    await openMenu(inTree);
+    await tester.tap(find.byKey(remove));
+    await tester.pumpAndSettle();
+    expect(find.byKey(inFavorites), findsNothing);
+    expect(find.byKey(inTree), findsOneWidget);
+  });
+
   testWidgets('rearranges sibling folders of an account by drag and drop', (
     tester,
   ) async {

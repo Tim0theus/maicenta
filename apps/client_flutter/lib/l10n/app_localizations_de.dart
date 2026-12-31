@@ -662,6 +662,12 @@ class AppLocalizationsDe extends AppLocalizations {
       'Ziehen, um die Breite zu ändern · Doppelklick: Standardbreite';
 
   @override
+  String get folderAddFavorite => 'Zu Favoriten hinzufügen';
+
+  @override
+  String get folderRemoveFavorite => 'Aus Favoriten entfernen';
+
+  @override
   String get folderMarkAllRead => 'Alle als gelesen markieren';
 
   @override

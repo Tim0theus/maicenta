@@ -1209,6 +1209,18 @@ abstract class AppLocalizations {
   /// **'Ziehen, um die Breite zu ändern · Doppelklick: Standardbreite'**
   String get paneResizeTooltip;
 
+  /// No description provided for @folderAddFavorite.
+  ///
+  /// In de, this message translates to:
+  /// **'Zu Favoriten hinzufügen'**
+  String get folderAddFavorite;
+
+  /// No description provided for @folderRemoveFavorite.
+  ///
+  /// In de, this message translates to:
+  /// **'Aus Favoriten entfernen'**
+  String get folderRemoveFavorite;
+
   /// No description provided for @folderMarkAllRead.
   ///
   /// In de, this message translates to:

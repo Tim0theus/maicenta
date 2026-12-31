@@ -401,7 +401,15 @@ enum MailContextAction {
 }
 
 /// Entries of the right-click menu of a folder.
-enum FolderContextAction { markAllRead, empty, newFolder, rename, delete }
+enum FolderContextAction {
+  addFavorite,
+  removeFavorite,
+  markAllRead,
+  empty,
+  newFolder,
+  rename,
+  delete,
+}
 
 /// What a check for new mail did: whether it changed mail in the profile,
 /// and what went wrong.
@@ -3709,6 +3717,13 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     FolderContextAction action,
   ) async {
     switch (action) {
+      case FolderContextAction.addFavorite:
+        await updateFavoriteFolders([...favoriteFolderIds, folder.id]);
+      case FolderContextAction.removeFavorite:
+        await updateFavoriteFolders([
+          for (final id in favoriteFolderIds)
+            if (id != folder.id) id,
+        ]);
       case FolderContextAction.markAllRead:
         selectFolder(folder.id);
         await markAllRead();
@@ -9536,6 +9551,19 @@ class FolderPane extends StatelessWidget {
         Offset.zero & overlay.size,
       ),
       items: [
+        if (favoriteFolderIds.contains(folder.id))
+          _folderContextItem(
+            action: FolderContextAction.removeFavorite,
+            icon: Icons.star,
+            label: l10n.folderRemoveFavorite,
+          )
+        else
+          _folderContextItem(
+            action: FolderContextAction.addFavorite,
+            icon: Icons.star_outline,
+            label: l10n.folderAddFavorite,
+          ),
+        const PopupMenuDivider(),
         _folderContextItem(
           action: FolderContextAction.markAllRead,
           icon: Icons.mark_email_read_outlined,

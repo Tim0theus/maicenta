@@ -662,6 +662,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Drag to change the width · Double-click: default width';
 
   @override
+  String get folderAddFavorite => 'Add to favorites';
+
+  @override
+  String get folderRemoveFavorite => 'Remove from favorites';
+
+  @override
   String get folderMarkAllRead => 'Mark all as read';
 
   @override

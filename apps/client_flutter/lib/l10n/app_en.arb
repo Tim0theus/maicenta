@@ -264,6 +264,8 @@
   "folderShowSubfolders": "Show subfolders",
   "folderHideSubfolders": "Hide subfolders",
   "paneResizeTooltip": "Drag to change the width · Double-click: default width",
+  "folderAddFavorite": "Add to favorites",
+  "folderRemoveFavorite": "Remove from favorites",
   "folderMarkAllRead": "Mark all as read",
   "folderEmpty": "Empty folder",
   "folderNew": "New folder",
