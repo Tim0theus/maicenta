@@ -12175,8 +12175,33 @@ String recipientSummary(
   return others > 0 ? '$shown +$others' : shown;
 }
 
-String _quoteHeader(DemoMessage message) =>
-    appL10n.messageQuoteHeader(message.sender, message.email, message.subject);
+/// What a reply or forward says about the original [message] above its text:
+/// sender, date, recipients and subject, as far as they are known. Blind
+/// copies are left out; they are not for others to see.
+List<({String label, String value})> _quoteHeader(DemoMessage message) {
+  final l10n = appL10n;
+  final sender = message.sender.trim();
+  final received = message.receivedAtMs == null
+      ? null
+      : DateTime.fromMillisecondsSinceEpoch(message.receivedAtMs!);
+  return [
+    (
+      label: l10n.readingAddressFrom,
+      value: sender.isEmpty || sender == message.email
+          ? message.email
+          : '$sender <${message.email}>',
+    ),
+    (
+      label: l10n.messageQuoteDate,
+      value: received == null
+          ? ''
+          : '${formatLongDate(received)}, ${formatClock(received)}',
+    ),
+    (label: l10n.readingAddressTo, value: message.toRecipients.trim()),
+    (label: l10n.readingAddressCc, value: message.ccRecipients.trim()),
+    (label: l10n.messageQuoteSubject, value: message.subject),
+  ].where((line) => line.value.isNotEmpty).toList();
+}
 
 /// The formatted text of [message] for the composer; `null` if its plain
 /// text serves better. Its images and [attachments] together stay within
@@ -12201,7 +12226,15 @@ ComposeContent? messageContent(
   if (content == null) return null;
   return (
     deltaJson: jsonEncode([
-      {'insert': '\n\n${_quoteHeader(message)}\n\n'},
+      {'insert': '\n\n${appL10n.messageQuoteTitle}\n'},
+      for (final (:label, :value) in _quoteHeader(message)) ...[
+        {
+          'insert': '$label:',
+          'attributes': {'bold': true},
+        },
+        {'insert': ' $value\n'},
+      ],
+      {'insert': '\n'},
       ...content.operations,
     ]),
     simplified: content.simplified,
@@ -12209,7 +12242,10 @@ ComposeContent? messageContent(
 }
 
 String quotedMessage(DemoMessage message) {
-  final header = _quoteHeader(message);
+  final header = [
+    appL10n.messageQuoteTitle,
+    for (final (:label, :value) in _quoteHeader(message)) '$label: $value',
+  ].join('\n');
   final text = quoteText(
     plainText: message.plainText,
     html: message.body,

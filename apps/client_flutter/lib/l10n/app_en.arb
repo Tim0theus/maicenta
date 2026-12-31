@@ -383,20 +383,9 @@
   "shellDeleteForGoodRemoteMessage": "“{subject}” will be deleted permanently, on the server as well with the next sync. This cannot be undone.",
   "shellDeletedForGood": "“{subject}” was deleted permanently.",
   "shellDeleteForGoodKept": "The draft is still waiting to sync with the server and can only be deleted afterwards.",
-  "messageQuoteHeader": "--- Original Message ---\nFrom: {sender} <{email}>\nSubject: {subject}",
-  "@messageQuoteHeader": {
-    "placeholders": {
-      "sender": {
-        "type": "String"
-      },
-      "email": {
-        "type": "String"
-      },
-      "subject": {
-        "type": "String"
-      }
-    }
-  },
+  "messageQuoteTitle": "--- Original Message ---",
+  "messageQuoteDate": "Date",
+  "messageQuoteSubject": "Subject",
   "mailPersonalAccountSender": "Personal account <{address}>",
   "@mailPersonalAccountSender": {
     "placeholders": {

@@ -627,20 +627,9 @@
     }
   },
   "shellDeleteForGoodKept": "Der Entwurf wartet noch auf den Abgleich mit dem Server und kann erst danach gelöscht werden.",
-  "messageQuoteHeader": "--- Ursprüngliche Nachricht ---\nVon: {sender} <{email}>\nBetreff: {subject}",
-  "@messageQuoteHeader": {
-    "placeholders": {
-      "sender": {
-        "type": "String"
-      },
-      "email": {
-        "type": "String"
-      },
-      "subject": {
-        "type": "String"
-      }
-    }
-  },
+  "messageQuoteTitle": "--- Ursprüngliche Nachricht ---",
+  "messageQuoteDate": "Datum",
+  "messageQuoteSubject": "Betreff",
   "mailPersonalAccountSender": "Persönliches Konto <{address}>",
   "@mailPersonalAccountSender": {
     "placeholders": {

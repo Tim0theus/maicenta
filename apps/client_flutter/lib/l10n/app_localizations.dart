@@ -1821,11 +1821,23 @@ abstract class AppLocalizations {
   /// **'Der Entwurf wartet noch auf den Abgleich mit dem Server und kann erst danach gelöscht werden.'**
   String get shellDeleteForGoodKept;
 
-  /// No description provided for @messageQuoteHeader.
+  /// No description provided for @messageQuoteTitle.
   ///
   /// In de, this message translates to:
-  /// **'--- Ursprüngliche Nachricht ---\nVon: {sender} <{email}>\nBetreff: {subject}'**
-  String messageQuoteHeader(String sender, String email, String subject);
+  /// **'--- Ursprüngliche Nachricht ---'**
+  String get messageQuoteTitle;
+
+  /// No description provided for @messageQuoteDate.
+  ///
+  /// In de, this message translates to:
+  /// **'Datum'**
+  String get messageQuoteDate;
+
+  /// No description provided for @messageQuoteSubject.
+  ///
+  /// In de, this message translates to:
+  /// **'Betreff'**
+  String get messageQuoteSubject;
 
   /// No description provided for @mailPersonalAccountSender.
   ///

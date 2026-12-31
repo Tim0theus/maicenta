@@ -1045,9 +1045,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'Der Entwurf wartet noch auf den Abgleich mit dem Server und kann erst danach gelöscht werden.';
 
   @override
-  String messageQuoteHeader(String sender, String email, String subject) {
-    return '--- Ursprüngliche Nachricht ---\nVon: $sender <$email>\nBetreff: $subject';
-  }
+  String get messageQuoteTitle => '--- Ursprüngliche Nachricht ---';
+
+  @override
+  String get messageQuoteDate => 'Datum';
+
+  @override
+  String get messageQuoteSubject => 'Betreff';
 
   @override
   String mailPersonalAccountSender(String address) {

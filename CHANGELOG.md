@@ -47,6 +47,9 @@ section of the tagged version into the GitHub Release notes.
   of every five.
 - **Accounts synchronize side by side**, so a slow server holds up only its
   own account.
+- **Replies and forwards name the original's details** above its text: not
+  only sender and subject, but also date, recipients and copy recipients.
+  Blind copy recipients are never passed on.
 
 ### Fixed
 

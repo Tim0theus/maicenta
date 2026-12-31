@@ -1008,7 +1008,10 @@ void main() {
         expect(sent.htmlText, contains('width="120"'));
         expect(sent.htmlText, contains('src="cid:image-1.'));
         expect(sent.htmlText, isNot(contains('(mailto:')));
-        expect(sent.htmlText, contains('Betreff: Angebot'));
+        expect(
+          sent.htmlText.replaceAll(RegExp('<[^>]*>'), ''),
+          contains('Betreff: Angebot'),
+        );
       });
     }
 

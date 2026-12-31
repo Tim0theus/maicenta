@@ -1058,9 +1058,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'The draft is still waiting to sync with the server and can only be deleted afterwards.';
 
   @override
-  String messageQuoteHeader(String sender, String email, String subject) {
-    return '--- Original Message ---\nFrom: $sender <$email>\nSubject: $subject';
-  }
+  String get messageQuoteTitle => '--- Original Message ---';
+
+  @override
+  String get messageQuoteDate => 'Date';
+
+  @override
+  String get messageQuoteSubject => 'Subject';
 
   @override
   String mailPersonalAccountSender(String address) {
