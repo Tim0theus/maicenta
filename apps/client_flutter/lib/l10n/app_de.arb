@@ -2667,6 +2667,7 @@
   "aiAccessToolListMessages": "Ordner gelesen",
   "aiAccessToolSearch": "Gesucht",
   "aiAccessToolRead": "Mail gelesen",
+  "aiAccessToolReadAttachment": "Anhang geöffnet",
   "aiAccessResults": "{count, plural, one{1 Treffer} other{{count} Treffer}}",
   "@aiAccessResults": {
     "placeholders": {
@@ -2676,7 +2677,7 @@
     }
   },
   "aiAccessRightRead": "Lesen",
-  "aiAccessRightReadTooltip": "Die KI sieht die Ordner und Mails dieses Kontos.",
+  "aiAccessRightReadTooltip": "Die KI sieht die Ordner und Mails dieses Kontos, auch die Anhänge.",
   "aiAccessRightMark": "Status",
   "aiAccessRightMarkTooltip": "Mails als gelesen oder ungelesen setzen und markieren",
   "aiAccessRightMove": "Verschieben",
@@ -2684,7 +2685,7 @@
   "aiAccessRightDrafts": "Entwürfe",
   "aiAccessRightDraftsTooltip": "Entwürfe anlegen, auch mit Anhängen. Abschicken kannst nur du.",
   "aiAccessRightNeedsRead": "Erst Lesen erlauben",
-  "aiAccessFetch": "Fehlende Mailtexte vom Server laden",
+  "aiAccessFetch": "Fehlende Mailtexte und Anhänge vom Server laden",
   "aiAccessFetchSubtitle": "Nur wenn MAICENTA online ist. Sonst liest die KI nur, was lokal gespeichert ist.",
   "aiAccessToolMark": "Status geändert",
   "aiAccessToolMove": "Verschoben nach",

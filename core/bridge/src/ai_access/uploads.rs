@@ -44,9 +44,7 @@ impl Uploads {
     /// Makes room for a file and gives its id, which also is the secret
     /// part of its address.
     pub(super) fn prepare(&self, file_name: String) -> Result<String, String> {
-        let mut random = [0_u8; 32];
-        getrandom::fill(&mut random).map_err(|error| error.to_string())?;
-        let id: String = random.iter().map(|byte| format!("{byte:02x}")).collect();
+        let id = super::random_id()?;
         let mut uploads = self.current();
         if uploads.len() >= MAX_UPLOADS {
             uploads.remove(0);

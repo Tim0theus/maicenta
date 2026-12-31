@@ -30,6 +30,11 @@ section of the tagged version into the GitHub Release notes.
   in its menu. The local area can be moved as well. Senders and the account
   settings follow the same order, and new mail is sent from the first account
   unless another sender is chosen.
+- **AI apps can open attachments** of the mail accounts shared with them, not
+  only see their names. Text and pictures are returned directly; every file,
+  such as a PDF, can be downloaded from an address on this computer that
+  expires after 15 minutes. Files MAICENTA does not hold are fetched from the
+  server only if fetching is allowed. Opening an attachment is logged.
 
 ### Changed
 

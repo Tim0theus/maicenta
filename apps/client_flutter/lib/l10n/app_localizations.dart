@@ -6986,6 +6986,12 @@ abstract class AppLocalizations {
   /// **'Mail gelesen'**
   String get aiAccessToolRead;
 
+  /// No description provided for @aiAccessToolReadAttachment.
+  ///
+  /// In de, this message translates to:
+  /// **'Anhang geöffnet'**
+  String get aiAccessToolReadAttachment;
+
   /// No description provided for @aiAccessResults.
   ///
   /// In de, this message translates to:
@@ -7001,7 +7007,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiAccessRightReadTooltip.
   ///
   /// In de, this message translates to:
-  /// **'Die KI sieht die Ordner und Mails dieses Kontos.'**
+  /// **'Die KI sieht die Ordner und Mails dieses Kontos, auch die Anhänge.'**
   String get aiAccessRightReadTooltip;
 
   /// No description provided for @aiAccessRightMark.
@@ -7049,7 +7055,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiAccessFetch.
   ///
   /// In de, this message translates to:
-  /// **'Fehlende Mailtexte vom Server laden'**
+  /// **'Fehlende Mailtexte und Anhänge vom Server laden'**
   String get aiAccessFetch;
 
   /// No description provided for @aiAccessFetchSubtitle.

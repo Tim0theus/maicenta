@@ -4298,6 +4298,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiAccessToolRead => 'Read a mail';
 
   @override
+  String get aiAccessToolReadAttachment => 'Opened an attachment';
+
+  @override
   String aiAccessResults(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -4313,7 +4316,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiAccessRightReadTooltip =>
-      'The AI sees the folders and mail of this account.';
+      'The AI sees the folders and mail of this account, including attachments.';
 
   @override
   String get aiAccessRightMark => 'Status';
@@ -4339,7 +4342,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiAccessRightNeedsRead => 'Allow reading first';
 
   @override
-  String get aiAccessFetch => 'Fetch missing mail text from the server';
+  String get aiAccessFetch =>
+      'Fetch missing mail text and attachments from the server';
 
   @override
   String get aiAccessFetchSubtitle =>

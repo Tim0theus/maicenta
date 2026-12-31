@@ -1805,14 +1805,23 @@ pub async fn export_attachment(
     attachment_id: String,
     destination_path: String,
 ) -> Result<(), String> {
-    let database_path = PathBuf::from(database_path);
-    let store = open_profile_store(&database_path)?;
+    let attachment_id = AttachmentId::parse(attachment_id).map_err(|error| error.to_string())?;
+    let body = attachment_body(Path::new(&database_path), &attachment_id).await?;
+    write_exported_attachment(Path::new(&destination_path), &body)
+}
+
+/// The content of an attachment, from its local copy or else the server.
+pub(crate) async fn attachment_body(
+    database_path: &Path,
+    attachment_id: &AttachmentId,
+) -> Result<Vec<u8>, String> {
+    let store = open_profile_store(database_path)?;
     let attachment = store
-        .attachment(&AttachmentId::parse(attachment_id).map_err(|error| error.to_string())?)
+        .attachment(attachment_id)
         .map_err(|error| error.to_string())?;
 
     if attachment.object_key.is_some() {
-        return copy_local_attachment(&database_path, &attachment, &destination_path);
+        return local_attachment_body(database_path, &attachment);
     }
     if attachment.size_bytes > MAX_ON_DEMAND_ATTACHMENT_BYTES as u64 {
         return Err("attachment exceeds the 100 MiB download limit".into());
@@ -1836,7 +1845,7 @@ pub async fn export_attachment(
         .ok_or_else(|| "mail account for this attachment no longer exists".to_owned())?;
     drop(store);
     let (account, metadata, remote_section) = (&account, &metadata, &remote_section);
-    let encoded = with_account_credential(&database_path, &account.id, |credential| async move {
+    let encoded = with_account_credential(database_path, &account.id, |credential| async move {
         match (account.provider, &metadata.identity) {
             (MailProvider::ImapSmtp, RemoteMessageIdentity::ImapUid { uid_validity, uid }) => {
                 download_attachment_part(
@@ -1867,10 +1876,8 @@ pub async fn export_attachment(
         .map_err(|error| error.to_string())
     })
     .await?;
-    let decoded =
-        decode_attachment_part(&encoded, &transfer_encoding, MAX_ON_DEMAND_ATTACHMENT_BYTES)
-            .map_err(|error| error.to_string())?;
-    write_exported_attachment(Path::new(&destination_path), &decoded)
+    decode_attachment_part(&encoded, &transfer_encoding, MAX_ON_DEMAND_ATTACHMENT_BYTES)
+        .map_err(|error| error.to_string())
 }
 
 /// Writes a complete password-protected profile backup.
@@ -2084,14 +2091,14 @@ fn export_local_attachment(
     let attachment = store
         .attachment(&AttachmentId::parse(attachment_id).map_err(|error| error.to_string())?)
         .map_err(|error| error.to_string())?;
-    copy_local_attachment(&database_path, &attachment, &destination_path)
+    let body = local_attachment_body(&database_path, &attachment)?;
+    write_exported_attachment(Path::new(&destination_path), &body)
 }
 
-fn copy_local_attachment(
+fn local_attachment_body(
     database_path: &Path,
     attachment: &MessageAttachment,
-    destination_path: &str,
-) -> Result<(), String> {
+) -> Result<Vec<u8>, String> {
     let object_key = attachment
         .object_key
         .as_deref()
@@ -2110,9 +2117,9 @@ fn copy_local_attachment(
         .read_object(&source, object_key, attachment.size_bytes)
         .map_err(|error| error.to_string())?;
     if u64::try_from(body.len()).map_err(|error| error.to_string())? != attachment.size_bytes {
-        return Err("exported attachment size does not match its metadata".into());
+        return Err("stored attachment size does not match its metadata".into());
     }
-    write_exported_attachment(Path::new(destination_path), &body)
+    Ok(body)
 }
 
 fn write_exported_attachment(destination: &Path, body: &[u8]) -> Result<(), String> {
@@ -4891,7 +4898,7 @@ fn is_inline_content_id(value: &str) -> bool {
     value.len() <= 100 && valid(local) && valid(domain)
 }
 
-fn sniff_inline_image(data: &[u8]) -> Option<(&'static str, &'static str)> {
+pub(crate) fn sniff_inline_image(data: &[u8]) -> Option<(&'static str, &'static str)> {
     if data.starts_with(b"\x89PNG\r\n\x1a\n") {
         Some(("image/png", "png"))
     } else if data.starts_with(&[0xFF, 0xD8, 0xFF]) {

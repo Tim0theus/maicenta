@@ -4236,6 +4236,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get aiAccessToolRead => 'Mail gelesen';
 
   @override
+  String get aiAccessToolReadAttachment => 'Anhang geöffnet';
+
+  @override
   String aiAccessResults(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -4251,7 +4254,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get aiAccessRightReadTooltip =>
-      'Die KI sieht die Ordner und Mails dieses Kontos.';
+      'Die KI sieht die Ordner und Mails dieses Kontos, auch die Anhänge.';
 
   @override
   String get aiAccessRightMark => 'Status';
@@ -4278,7 +4281,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get aiAccessRightNeedsRead => 'Erst Lesen erlauben';
 
   @override
-  String get aiAccessFetch => 'Fehlende Mailtexte vom Server laden';
+  String get aiAccessFetch => 'Fehlende Mailtexte und Anhänge vom Server laden';
 
   @override
   String get aiAccessFetchSubtitle =>

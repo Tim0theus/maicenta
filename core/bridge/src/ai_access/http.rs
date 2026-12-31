@@ -1,7 +1,8 @@
 //! The little HTTP the MCP Streamable HTTP transport needs: one JSON-RPC
 //! message per POST to `/mcp`, answered with JSON. The endpoint offers no
 //! event stream, so GET and DELETE are refused as the transport allows.
-//! Files for drafts are uploaded to addresses below `/uploads/`.
+//! Files for drafts are uploaded to addresses below `/uploads/`, attachments
+//! downloaded from addresses below `/downloads/`.
 
 use std::{
     io::{Read, Write},
@@ -18,6 +19,7 @@ const MAX_BODY_BYTES: usize = 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(15);
 const PATH: &str = "/mcp";
 pub(super) const UPLOAD_PATH: &str = "/uploads/";
+pub(super) const DOWNLOAD_PATH: &str = "/downloads/";
 
 #[derive(Debug)]
 pub(super) struct Request {
@@ -38,6 +40,11 @@ impl Request {
     /// The id in the address of an upload.
     fn upload_id(&self) -> Option<&str> {
         self.path.strip_prefix(UPLOAD_PATH)
+    }
+
+    /// The id in the address of a download.
+    fn download_id(&self) -> Option<&str> {
+        self.path.strip_prefix(DOWNLOAD_PATH)
     }
 }
 
@@ -108,6 +115,7 @@ const fn reason(status: u16) -> &'static str {
         415 => "Unsupported Media Type",
         431 => "Request Header Fields Too Large",
         501 => "Not Implemented",
+        502 => "Bad Gateway",
         503 => "Service Unavailable",
         _ => "Error",
     }
@@ -244,6 +252,9 @@ pub(super) fn respond(request: Request, context: &Context) -> Response {
     if request.upload_id().is_some() {
         return store_upload(request, context);
     }
+    if request.download_id().is_some() {
+        return send_download(&request, context);
+    }
     let path = request.path.split('?').next().unwrap_or_default();
     if path != PATH && path != "/mcp/" {
         return Response::text(404, "The MCP endpoint is /mcp.");
@@ -300,6 +311,52 @@ fn store_upload(request: Request, context: &Context) -> Response {
     }
 }
 
+/// Sends the attachment behind an address `read_attachment` gave out. Here
+/// too the address is the permission.
+fn send_download(request: &Request, context: &Context) -> Response {
+    if request.method != "GET" {
+        return Response::empty(405).with_header("Allow", "GET");
+    }
+    let id = request.download_id().unwrap_or_default();
+    let Some(download) = context.downloads.get(id) else {
+        return Response::text(
+            404,
+            "This download address is unknown or expired; call read_attachment again.",
+        );
+    };
+    match tools::download(context, &download) {
+        // The sender chose the file and its type, so a browser that opens
+        // the address must store it instead of showing it.
+        Ok(body) => Response {
+            status: 200,
+            headers: vec![
+                ("Content-Type", "application/octet-stream".into()),
+                (
+                    "Content-Disposition",
+                    format!(
+                        "attachment; filename*=UTF-8''{}",
+                        percent_encoded(&download.file_name)
+                    ),
+                ),
+                ("X-Content-Type-Options", "nosniff".into()),
+            ],
+            body,
+        },
+        Err(error) => Response::text(502, &error),
+    }
+}
+
+fn percent_encoded(value: &str) -> String {
+    value.bytes().fold(String::new(), |mut encoded, byte| {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
+            encoded.push(char::from(byte));
+        } else {
+            encoded.push_str(&format!("%{byte:02X}"));
+        }
+        encoded
+    })
+}
+
 fn host_allowed(host: &str, port: u16) -> bool {
     let host = host.to_ascii_lowercase();
     ["127.0.0.1", "localhost"]
@@ -348,7 +405,7 @@ mod tests {
     use super::{
         Context, MAX_BODY_BYTES, Request, read_request, respond, same_bytes, serve_connection,
     };
-    use crate::ai_access::{TaskAccess, uploads::Uploads};
+    use crate::ai_access::{TaskAccess, downloads::Downloads, uploads::Uploads};
 
     fn context() -> Context {
         Context {
@@ -363,6 +420,7 @@ mod tests {
             tasks: TaskAccess::Off,
             utc_offset_minutes: 60,
             uploads: Uploads::default(),
+            downloads: Downloads::default(),
         }
     }
 
@@ -575,6 +633,29 @@ Expect: 100-continue\r\n\r\n"
             415
         );
         assert_eq!(status("POST", &[host], b"x"), 200);
+    }
+
+    #[test]
+    fn refuses_downloads_without_a_valid_address() {
+        let context = context();
+        let status = |method: &str, path: &str, host: &str| {
+            let mut request = post(&[("Host", host)], &Value::Null);
+            request.method = method.into();
+            request.path = path.into();
+            respond(request, &context).status
+        };
+        assert_eq!(status("GET", "/downloads/0000", "127.0.0.1:47823"), 404);
+        assert_eq!(status("GET", "/downloads/", "127.0.0.1:47823"), 404);
+        assert_eq!(status("PUT", "/downloads/0000", "127.0.0.1:47823"), 405);
+        assert_eq!(status("GET", "/downloads/0000", "evil.example"), 403);
+    }
+
+    #[test]
+    fn encodes_file_names_for_the_header() {
+        assert_eq!(
+            super::percent_encoded("Anhang ä\"\r\n.pdf"),
+            "Anhang%20%C3%A4%22%0D%0A.pdf"
+        );
     }
 
     #[test]

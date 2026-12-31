@@ -908,6 +908,7 @@ class _LogRow extends StatelessWidget {
       'list_messages' => l10n.aiAccessToolListMessages,
       'search_messages' => l10n.aiAccessToolSearch,
       'read_message' => l10n.aiAccessToolRead,
+      'read_attachment' => l10n.aiAccessToolReadAttachment,
       'mark_messages' => l10n.aiAccessToolMark,
       'move_messages' => l10n.aiAccessToolMove,
       'create_draft' => l10n.aiAccessToolDraft,
