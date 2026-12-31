@@ -44,6 +44,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get accountMenu => 'Kontomenü';
 
   @override
+  String get accountReorderHint => 'Ziehen, um die Konten anzuordnen';
+
+  @override
+  String get accountMoveUp => 'Nach oben verschieben';
+
+  @override
+  String get accountMoveDown => 'Nach unten verschieben';
+
+  @override
   String get accountSettings => 'Kontoeinstellungen';
 
   @override

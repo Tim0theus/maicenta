@@ -629,6 +629,9 @@ pub struct WorkspaceSnapshot {
     pub collapsed_mailbox_ids: Vec<String>,
     /// User-defined folder order: listed mailboxes precede unlisted siblings.
     pub mailbox_order_ids: Vec<String>,
+    /// User-defined account order, including the local area: listed accounts
+    /// precede unlisted ones. May name accounts that no longer exist.
+    pub account_order_ids: Vec<String>,
     pub dark_mode_enabled: bool,
     /// Widths the user dragged the folder pane and message list to; `None`
     /// keeps the default layout.
@@ -2375,6 +2378,25 @@ pub fn save_mailbox_order(database_path: String, mailbox_ids: Vec<String>) -> Re
         .collect::<Result<Vec<_>, _>>()?;
     open_profile_store(Path::new(&database_path))?
         .save_mailbox_order_ids(&mailbox_ids)
+        .map_err(|error| error.to_string())
+}
+
+/// Replaces the user-defined account order stored in the encrypted profile.
+///
+/// Accounts listed here come before unlisted ones everywhere accounts are
+/// listed; the local area takes part under its own identifier.
+///
+/// # Errors
+///
+/// Returns an error when an identifier is invalid or duplicated, or the
+/// encrypted preference cannot be committed.
+pub fn save_account_order(database_path: String, account_ids: Vec<String>) -> Result<(), String> {
+    let account_ids = account_ids
+        .into_iter()
+        .map(|id| AccountId::parse(id).map_err(|error| error.to_string()))
+        .collect::<Result<Vec<_>, _>>()?;
+    open_profile_store(Path::new(&database_path))?
+        .save_account_order_ids(&account_ids)
         .map_err(|error| error.to_string())
 }
 
@@ -6991,6 +7013,12 @@ fn load_snapshot(store: &SqliteMailStore) -> Result<WorkspaceSnapshot, String> {
         favorite_mailbox_ids,
         collapsed_mailbox_ids,
         mailbox_order_ids,
+        account_order_ids: store
+            .account_order_ids()
+            .map_err(|error| error.to_string())?
+            .into_iter()
+            .map(|id| id.to_string())
+            .collect(),
         mailboxes: mailboxes.into_iter().map(mailbox_dto).collect(),
         messages,
         marked_messages,
@@ -7572,11 +7600,11 @@ mod tests {
         delete_local_mailbox, delete_local_task, export_local_attachment, export_profile,
         import_profile, load_conversation, load_mailbox_messages, load_outgoing_attachments,
         mail_account_from_input, oauth_refresh_form, open_profile_store, open_workspace,
-        remote_mailbox_id, remote_message_id, rename_local_mailbox, save_collapsed_mailboxes,
-        save_dark_mode, save_favorite_mailboxes, save_local_calendar_event, save_local_contact,
-        save_local_message, save_local_task, save_mail_account, save_mail_account_aliases,
-        save_mailbox_order, save_oauth_mail_account, search_profile_messages,
-        synchronize_mail_accounts_until, update_local_message,
+        remote_mailbox_id, remote_message_id, rename_local_mailbox, save_account_order,
+        save_collapsed_mailboxes, save_dark_mode, save_favorite_mailboxes,
+        save_local_calendar_event, save_local_contact, save_local_message, save_local_task,
+        save_mail_account, save_mail_account_aliases, save_mailbox_order, save_oauth_mail_account,
+        search_profile_messages, synchronize_mail_accounts_until, update_local_message,
     };
     use super::{
         ServerSearchReport, cancel_server_search, download_offline_mail_until, offline_since,
@@ -7695,6 +7723,17 @@ mod tests {
         assert_eq!(
             ordered.mailbox_order_ids,
             ["personal.sent", "personal.inbox"]
+        );
+        save_account_order(
+            path.to_string_lossy().into_owned(),
+            vec!["account.work".into(), "personal".into()],
+        )
+        .expect("save account order");
+        assert_eq!(
+            open_workspace(path.to_string_lossy().into_owned())
+                .expect("reopen")
+                .account_order_ids,
+            ["account.work", "personal"]
         );
         save_dark_mode(path.to_string_lossy().into_owned(), true).expect("save dark mode");
         assert!(

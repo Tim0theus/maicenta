@@ -25,6 +25,11 @@ section of the tagged version into the GitHub Release notes.
 - **Favorites in the folder menu.** A right click on a folder adds it to the
   favorites or removes it, in the account's tree as well as in the favorites
   list. Dragging still works.
+- **Arranging the accounts.** Drag an account's heading in the folder pane to
+  another place, or use "Nach oben verschieben" and "Nach unten verschieben"
+  in its menu. The local area can be moved as well. Senders and the account
+  settings follow the same order, and new mail is sent from the first account
+  unless another sender is chosen.
 
 ### Changed
 

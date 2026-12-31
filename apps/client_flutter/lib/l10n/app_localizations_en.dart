@@ -44,6 +44,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountMenu => 'Account menu';
 
   @override
+  String get accountReorderHint => 'Drag to rearrange the accounts';
+
+  @override
+  String get accountMoveUp => 'Move up';
+
+  @override
+  String get accountMoveDown => 'Move down';
+
+  @override
   String get accountSettings => 'Account Settings';
 
   @override

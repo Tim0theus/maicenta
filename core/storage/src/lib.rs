@@ -37,6 +37,7 @@ const SQLITE_HEADER: &[u8; 16] = b"SQLite format 3\0";
 const FAVORITE_MAILBOXES_KEY: &str = "favorite_mailbox_ids";
 const COLLAPSED_MAILBOXES_KEY: &str = "collapsed_mailbox_ids";
 const MAILBOX_ORDER_KEY: &str = "mailbox_order_ids";
+const ACCOUNT_ORDER_KEY: &str = "account_order_ids";
 const DARK_MODE_KEY: &str = "dark_mode_enabled";
 const PANE_WIDTHS_KEY: &str = "pane_widths";
 const SPACES_KEY: &str = "spaces";
@@ -2995,6 +2996,38 @@ impl WorkspaceStore for SqliteMailStore {
         Ok(())
     }
 
+    fn account_order_ids(&self) -> Result<Vec<AccountId>, ApplicationError> {
+        self.workspace_preference(ACCOUNT_ORDER_KEY)?
+            .unwrap_or_default()
+            .lines()
+            .filter(|line| !line.is_empty())
+            .map(|id| AccountId::parse(id).map_err(invalid_data))
+            .collect()
+    }
+
+    fn save_account_order_ids(
+        &mut self,
+        account_ids: &[AccountId],
+    ) -> Result<(), ApplicationError> {
+        if account_ids.len() > 1_000 {
+            return Err(ApplicationError::Storage(
+                "ordered account count exceeds 1000".into(),
+            ));
+        }
+        let ids = account_ids
+            .iter()
+            .map(AccountId::as_str)
+            .collect::<Vec<_>>();
+        if ids.iter().collect::<HashSet<_>>().len() != ids.len() {
+            return Err(ApplicationError::Storage(
+                "ordered accounts contain a duplicate".into(),
+            ));
+        }
+        // Unknown identifiers are tolerated: they only rank accounts that
+        // exist, so one of a removed account has no effect.
+        self.save_workspace_preference(ACCOUNT_ORDER_KEY, &ids.join("\n"))
+    }
+
     fn list_calendar_events(&self) -> Result<Vec<CalendarEvent>, ApplicationError> {
         self.query_calendar_events(None)
     }
@@ -4068,6 +4101,8 @@ fn parse_contact_label(value: &str) -> Result<ContactLabel, ApplicationError> {
 
 impl MailAccountStore for SqliteMailStore {
     fn list_mail_accounts(&self) -> Result<Vec<MailAccount>, ApplicationError> {
+        // Read first: the connection cannot be borrowed twice.
+        let order = self.account_order_ids()?;
         let connection = self.connection()?;
         let mut statement = connection
             .prepare(
@@ -4134,6 +4169,14 @@ impl MailAccountStore for SqliteMailStore {
                 account.aliases.push(alias);
             }
         }
+        // The sort is stable, so accounts without a position stay sorted by
+        // name behind the ones the user arranged.
+        accounts.sort_by_key(|account| {
+            order
+                .iter()
+                .position(|id| *id == account.id)
+                .unwrap_or(usize::MAX)
+        });
         Ok(accounts)
     }
 
@@ -10852,6 +10895,41 @@ mod tests {
         );
         store.save_mailbox_order_ids(&[]).expect("clear order");
         assert_eq!(store.mailbox_order_ids(), Ok(Vec::new()));
+    }
+
+    #[test]
+    fn lists_accounts_in_the_order_the_user_chose() {
+        let mut store = SqliteMailStore::open_in_memory().expect("profile");
+        for name in ["Anna", "Bert", "Cora", "Dora"] {
+            let mut account = mail_account();
+            account.id = AccountId::parse(name.to_lowercase()).expect("id");
+            account.display_name = name.into();
+            store.save_mail_account(&account).expect("account");
+        }
+        let names = |store: &SqliteMailStore| {
+            store
+                .list_mail_accounts()
+                .expect("accounts")
+                .into_iter()
+                .map(|account| account.display_name)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(store.account_order_ids(), Ok(Vec::new()));
+        assert_eq!(names(&store), ["Anna", "Bert", "Cora", "Dora"]);
+
+        let id = |value: &str| AccountId::parse(value).expect("id");
+        let order = [id("dora"), id("personal"), id("removed"), id("bert")];
+        store.save_account_order_ids(&order).expect("save order");
+        assert_eq!(store.account_order_ids(), Ok(order.to_vec()));
+        assert_eq!(names(&store), ["Dora", "Bert", "Anna", "Cora"]);
+
+        assert!(
+            store
+                .save_account_order_ids(&[id("bert"), id("bert")])
+                .is_err()
+        );
+        store.save_account_order_ids(&[]).expect("clear order");
+        assert_eq!(names(&store), ["Anna", "Bert", "Cora", "Dora"]);
     }
 
     #[test]

@@ -1916,7 +1916,11 @@ void main() {
     RecordingMailDataSource spacesSource({
       List<WorkspaceSpace> spaces = const [workSpace],
       String? activeSpaceId,
+      List<String> accountOrderIds = const [],
+      bool failAccountOrder = false,
     }) => RecordingMailDataSource(
+      configuredAccountOrderIds: accountOrderIds,
+      failAccountOrder: failAccountOrder,
       configuredAccounts: const [workAccount, homeAccount],
       configuredFolders: const [
         MailFolder(
@@ -1989,6 +1993,119 @@ void main() {
       await tester.tap(find.byKey(Key(optionKey)));
       await tester.pumpAndSettle();
     }
+
+    /// The account headings from top to bottom.
+    List<String> shownAccounts(WidgetTester tester) {
+      final shown = <(double, String)>[
+        for (final id in ['personal', 'account.work', 'account.home'])
+          if (find.byKey(Key('group-toggle-$id')).evaluate().isNotEmpty)
+            (tester.getTopLeft(find.byKey(Key('group-toggle-$id'))).dy, id),
+      ]..sort((a, b) => a.$1.compareTo(b.$1));
+      return [for (final (_, id) in shown) id];
+    }
+
+    Future<void> dragAccount(WidgetTester tester, String id, String to) async {
+      final start = tester.getCenter(find.byKey(Key('group-toggle-$id')));
+      final end = tester.getCenter(find.byKey(Key('group-toggle-$to')));
+      await tester.dragFrom(start, end - start);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('accounts are rearranged by dragging their headings', (
+      tester,
+    ) async {
+      useLargeView(tester);
+      final dataSource = spacesSource();
+      await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+      await tester.pumpAndSettle();
+      expect(shownAccounts(tester), [
+        'personal',
+        'account.work',
+        'account.home',
+      ]);
+
+      // Upwards lands above the target, downwards below it.
+      await dragAccount(tester, 'account.home', 'account.work');
+      expect(shownAccounts(tester), [
+        'personal',
+        'account.home',
+        'account.work',
+      ]);
+      await dragAccount(tester, 'personal', 'account.work');
+      expect(shownAccounts(tester), [
+        'account.home',
+        'account.work',
+        'personal',
+      ]);
+      expect(dataSource.accountOrderSaves, [
+        ['personal', 'account.home', 'account.work'],
+        ['account.home', 'account.work', 'personal'],
+      ]);
+      expect(dataSource.favoriteFolderSaves, isEmpty);
+      expect(dataSource.folderOrderSaves, isEmpty);
+    });
+
+    testWidgets('the account menu moves an account up and down', (
+      tester,
+    ) async {
+      useLargeView(tester);
+      final dataSource = spacesSource(
+        accountOrderIds: const ['account.home', 'personal', 'account.work'],
+      );
+      await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+      await tester.pumpAndSettle();
+      expect(shownAccounts(tester), [
+        'account.home',
+        'personal',
+        'account.work',
+      ]);
+
+      Future<void> openMenu(String id) async {
+        await tester.tap(find.byKey(Key('account-menu-$id')));
+        await tester.pumpAndSettle();
+      }
+
+      bool enabled(String key) =>
+          tester.widget<PopupMenuItem<String>>(find.byKey(Key(key))).enabled;
+
+      await openMenu('account.home');
+      expect(enabled('account-up-account.home'), isFalse);
+      await tester.tap(find.byKey(const Key('account-down-account.home')));
+      await tester.pumpAndSettle();
+      expect(shownAccounts(tester), [
+        'personal',
+        'account.home',
+        'account.work',
+      ]);
+
+      await openMenu('account.work');
+      expect(enabled('account-down-account.work'), isFalse);
+      await tester.tap(find.byKey(const Key('account-up-account.work')));
+      await tester.pumpAndSettle();
+      expect(shownAccounts(tester), [
+        'personal',
+        'account.work',
+        'account.home',
+      ]);
+      expect(dataSource.accountOrderSaves, hasLength(2));
+    });
+
+    testWidgets('an account order that cannot be saved is taken back', (
+      tester,
+    ) async {
+      useLargeView(tester);
+      final dataSource = spacesSource(failAccountOrder: true);
+      await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+      await tester.pumpAndSettle();
+
+      await dragAccount(tester, 'account.home', 'personal');
+      expect(dataSource.accountOrderSaves, hasLength(1));
+      expect(shownAccounts(tester), [
+        'personal',
+        'account.work',
+        'account.home',
+      ]);
+    });
 
     testWidgets('a space shows only the mail and calendars of its accounts', (
       tester,
@@ -7894,6 +8011,8 @@ class RecordingMailDataSource implements MailDataSource {
     this.configuredSpaces = const [],
     this.configuredActiveSpaceId,
     this.configuredFolderOrderIds = const [],
+    this.configuredAccountOrderIds = const [],
+    this.failAccountOrder = false,
     this.synchronizeGate,
     this.configuredMessages = demoMessages,
     this.configuredSearchResults,
@@ -7952,6 +8071,8 @@ class RecordingMailDataSource implements MailDataSource {
   final spaceSaves = <List<WorkspaceSpace>>[];
   final activeSpaceSaves = <String?>[];
   final List<String> configuredFolderOrderIds;
+  final List<String> configuredAccountOrderIds;
+  final bool failAccountOrder;
 
   /// Holds every synchronization pass until completed, simulating a long
   /// running server exchange.
@@ -8081,6 +8202,17 @@ class RecordingMailDataSource implements MailDataSource {
 
   @override
   List<String> get folderOrderIds => configuredFolderOrderIds;
+
+  @override
+  List<String> get accountOrderIds => configuredAccountOrderIds;
+
+  final accountOrderSaves = <List<String>>[];
+
+  @override
+  Future<void> saveAccountOrder(List<String> accountIds) async {
+    accountOrderSaves.add(List<String>.of(accountIds));
+    if (failAccountOrder) throw StateError('disk full');
+  }
 
   final collapsedFolderSaves = <List<String>>[];
   final folderOrderSaves = <List<String>>[];

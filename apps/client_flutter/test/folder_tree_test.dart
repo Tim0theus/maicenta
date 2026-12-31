@@ -13,6 +13,23 @@ MailFolder _folder(String id, String name, {String role = 'custom'}) =>
     );
 
 void main() {
+  test('orders accounts and moves one past accounts in between', () {
+    expect(orderedAccountIds(['a', 'b', 'c', 'b'], ['c', 'gone', 'a']), [
+      'c',
+      'a',
+      'b',
+    ]);
+    List<String>? move(String from, String to) => accountOrderAfterMove(
+      accountIds: const ['a', 'b', 'c'],
+      draggedId: from,
+      targetId: to,
+    );
+    expect(move('a', 'c'), ['b', 'c', 'a']);
+    expect(move('c', 'a'), ['c', 'a', 'b']);
+    expect(move('a', 'a'), isNull);
+    expect(move('a', 'gone'), isNull);
+  });
+
   test('strips IMAP and Graph inbox namespaces from custom folder paths', () {
     final imap = customFolderPath('INBOX.Projects');
     expect(imap.segments, ['Projects']);

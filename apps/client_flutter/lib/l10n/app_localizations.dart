@@ -149,6 +149,24 @@ abstract class AppLocalizations {
   /// **'Kontomenü'**
   String get accountMenu;
 
+  /// No description provided for @accountReorderHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Ziehen, um die Konten anzuordnen'**
+  String get accountReorderHint;
+
+  /// No description provided for @accountMoveUp.
+  ///
+  /// In de, this message translates to:
+  /// **'Nach oben verschieben'**
+  String get accountMoveUp;
+
+  /// No description provided for @accountMoveDown.
+  ///
+  /// In de, this message translates to:
+  /// **'Nach unten verschieben'**
+  String get accountMoveDown;
+
   /// No description provided for @accountSettings.
   ///
   /// In de, this message translates to:
