@@ -6,8 +6,8 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `apply_mail_rules`, `attachment_content_type`, `attachment_object_path`, `bounded_line`, `cache_remote_message`, `calendar_event_dto`, `cleanup_import_backups`, `collection_dto`, `compact_preview`, `complete_applied_mutation`, `connector_credential`, `contact_dto`, `contact_label_key`, `content_complete`, `copy_local_attachment`, `current_timestamp_ms`, `dav_account_dto`, `dav_account_from_input`, `delete_graph_messages`, `delete_messages_on_imap_server`, `deletion_failed`, `discovered_collection_dto`, `download_graph_attachments`, `download_graph_texts`, `download_imap_attachments`, `download_imap_texts`, `download_message_texts`, `download_offline_attachments`, `download_offline_bodies`, `download_offline_mail_until`, `draft_recipient_list`, `fill_graph_message_sizes`, `from_connector`, `graph_calendar_access`, `imap_identities`, `import_backup_path`, `inline_image_attachments`, `install_staged_profile`, `is_inline_content_id`, `is_iso_calendar_date`, `is_rejected_sign_in`, `keeps_reminders_locally`, `load_account_credential_refreshing`, `load_account_credential`, `load_outgoing_attachments`, `load_snapshot`, `load_stored_outgoing_attachments`, `local_mailbox`, `mail_account_dto`, `mail_account_from_input`, `mail_provider_name`, `mailbox_dto`, `mailbox_role_name`, `message_dto`, `message_dtos`, `migrate_legacy_credentials`, `next_sync_metadata`, `oauth_access_token`, `oauth_refresh_form`, `offline_attachment_failures`, `offline_items_remaining`, `offline_since`, `open_profile_store`, `optional_text`, `parse_contact_label`, `parse_mail_provider`, `parse_task_priority`, `parse_task_status`, `parse_transport_security`, `persist_attachment_objects`, `plain_text_as_html`, `profile_object_root`, `profile_vault`, `purge_failed`, `purge_graph_folders`, `purge_imap_mailboxes`, `reauthentication_required`, `recent_imap_messages`, `record_threading_headers`, `recurrence_dto`, `recurrence_from_dto`, `refresh_status_is_temporary`, `remote_mailbox_id`, `remote_message_id`, `remove_attachment_objects`, `remove_oauth_secrets`, `repair_attachment_names`, `replace_cached_vault`, `required_secret`, `rollback_imported_profile`, `save_local_message_with`, `search_account_server`, `search_graph_account`, `search_server_messages_until`, `seed_local_area`, `send_outgoing_message`, `sender_aliases_from_input`, `sent_mailbox_name`, `sniff_inline_image`, `store_offline_attachment`, `store_server_attachments`, `synchronize_account`, `synchronize_graph_account`, `synchronize_graph_collections`, `synchronize_imap_account`, `synchronize_mail_accounts_until`, `synchronize_pending_drafts`, `synchronized_draft_ids`, `task_dto`, `task_priority_key`, `task_status_key`, `transport_security_name`, `validate_combined_outgoing_attachments`, `validate_draft_metadata`, `validate_oauth_provider_for_account`, `validate_oauth_token_endpoint`, `validate_oauth_token_input`, `validate_outgoing_attachment_set`, `validate_outgoing_byte_total`, `validated_categories`, `validated_display_name`, `validated_server_name`, `validated_text`, `welcome_message`, `with_account_credential`, `write_exported_attachment`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AccountSyncReport`, `AttachmentFailure`, `CachedRemoteInput`, `PendingDraftUpload`, `RemoteAttachmentDescriptor`, `SentMessage`, `StoredMailCredential`
+// These functions are ignored because they are not marked as `pub`: `any`, `apply_mail_rules`, `attachment_content_type`, `attachment_object_path`, `bounded_line`, `cache_remote_message`, `calendar_event_dto`, `cleanup_import_backups`, `collection_dto`, `compact_preview`, `complete_applied_mutation`, `connector_credential`, `contact_dto`, `contact_label_key`, `content_complete`, `copy_local_attachment`, `current_timestamp_ms`, `dav_account_dto`, `dav_account_from_input`, `delete_graph_messages`, `delete_messages_on_imap_server`, `deletion_failed`, `discovered_collection_dto`, `download_graph_attachments`, `download_graph_texts`, `download_imap_attachments`, `download_imap_texts`, `download_message_texts`, `download_offline_attachments`, `download_offline_bodies`, `download_offline_mail_until`, `draft_recipient_list`, `fill_graph_message_sizes`, `from_connector`, `graph_calendar_access`, `imap_deletions`, `imap_identities`, `import_backup_path`, `inbox_check`, `inline_image_attachments`, `install_staged_profile`, `is_inline_content_id`, `is_iso_calendar_date`, `is_rejected_sign_in`, `keeps_reminders_locally`, `load_account_credential_refreshing`, `load_account_credential`, `load_outgoing_attachments`, `load_snapshot`, `load_stored_outgoing_attachments`, `local_mailbox`, `locally_changed_messages`, `mail_account_dto`, `mail_account_from_input`, `mail_provider_name`, `mailbox_dto`, `mailbox_role_name`, `message_dto`, `message_dtos`, `messages`, `migrate_legacy_credentials`, `next_sync_metadata`, `oauth_access_token`, `oauth_refresh_form`, `offline_attachment_failures`, `offline_items_remaining`, `offline_since`, `open_profile_store`, `optional_text`, `parse_contact_label`, `parse_mail_provider`, `parse_task_priority`, `parse_task_status`, `parse_transport_security`, `persist_attachment_objects`, `plain_text_as_html`, `profile_object_root`, `profile_vault`, `purge_failed`, `purge_graph_folders`, `purge_imap_mailboxes`, `purge_is_pending`, `push_graph_changes`, `push_imap_changes`, `reauthentication_required`, `recent_imap_messages`, `record_threading_headers`, `recurrence_dto`, `recurrence_from_dto`, `refresh_status_is_temporary`, `remote_mailbox_id`, `remote_message_id`, `remove_attachment_objects`, `remove_oauth_secrets`, `repair_attachment_names`, `replace_cached_vault`, `required_secret`, `rollback_imported_profile`, `save_local_message_with`, `search_account_server`, `search_graph_account`, `search_server_messages_until`, `seed_local_area`, `send_outgoing_message`, `sender_aliases_from_input`, `sent_mailbox_name`, `since_now`, `sniff_inline_image`, `store_offline_attachment`, `store_server_attachments`, `synchronize_account`, `synchronize_graph_account`, `synchronize_graph_collections`, `synchronize_imap_account`, `synchronize_mail_accounts_until`, `synchronize_pending_drafts`, `synchronized_draft_ids`, `task_dto`, `task_priority_key`, `task_status_key`, `transport_security_name`, `unchanged`, `validate_combined_outgoing_attachments`, `validate_draft_metadata`, `validate_oauth_provider_for_account`, `validate_oauth_token_endpoint`, `validate_oauth_token_input`, `validate_outgoing_attachment_set`, `validate_outgoing_byte_total`, `validated_categories`, `validated_display_name`, `validated_server_name`, `validated_text`, `welcome_message`, `with_account_credential`, `write_exported_attachment`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AccountSyncReport`, `AttachmentFailure`, `CachedRemoteInput`, `MailChanges`, `PendingDraftUpload`, `RemoteAttachmentDescriptor`, `SentMessage`, `StoredMailCredential`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`
 
 /// Opens the local profile database and returns its mail workspace snapshot.
@@ -768,6 +768,22 @@ Future<WorkspaceSnapshot> synchronizeMailAccounts({
   required String databasePath,
 }) => RustLib.instance.api.crateApiWorkspaceSynchronizeMailAccounts(
   databasePath: databasePath,
+);
+
+/// Synchronizes only the inbox of one account and runs the mail rules on
+/// what arrived. It works on its own connection, so it may run while other
+/// synchronizations and downloads are under way and does not wait for them.
+///
+/// # Errors
+///
+/// Returns a storage error when the profile cannot be read or the account is
+/// unknown. Server failures are listed in `warnings`.
+Future<NewMailDto> checkNewMail({
+  required String databasePath,
+  required String accountId,
+}) => RustLib.instance.api.crateApiWorkspaceCheckNewMail(
+  databasePath: databasePath,
+  accountId: accountId,
 );
 
 /// Stores how much of an account's mail is kept for offline use. `period`
@@ -2067,6 +2083,53 @@ class MessageDto {
           attachments == other.attachments &&
           sizeBytes == other.sizeBytes &&
           contentComplete == other.contentComplete;
+}
+
+/// What a check for new mail found.
+class NewMailDto {
+  /// The refreshed profile; `None` when nothing changed.
+  final WorkspaceSnapshot? snapshot;
+
+  /// Inbox messages still to be catalogued; check again while it shrinks.
+  final int messagesRemaining;
+
+  /// The account is new and only its folders were listed so far; check
+  /// again right away.
+  final bool inboxPending;
+
+  /// Mail rules changed mail, which the next synchronization hands to the
+  /// server.
+  final bool changesQueued;
+
+  /// Why the check failed or was incomplete.
+  final List<String> warnings;
+
+  const NewMailDto({
+    this.snapshot,
+    required this.messagesRemaining,
+    required this.inboxPending,
+    required this.changesQueued,
+    required this.warnings,
+  });
+
+  @override
+  int get hashCode =>
+      snapshot.hashCode ^
+      messagesRemaining.hashCode ^
+      inboxPending.hashCode ^
+      changesQueued.hashCode ^
+      warnings.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is NewMailDto &&
+          runtimeType == other.runtimeType &&
+          snapshot == other.snapshot &&
+          messagesRemaining == other.messagesRemaining &&
+          inboxPending == other.inboxPending &&
+          changesQueued == other.changesQueued &&
+          warnings == other.warnings;
 }
 
 /// OAuth token set returned by an Authorization Code + PKCE exchange.

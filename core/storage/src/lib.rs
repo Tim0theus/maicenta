@@ -30,7 +30,7 @@ use maicenta_domain::{
     Recurrence, RecurrenceFrequency, RemoteDeletion, ReplyMarks, SyncMetadata, TaskItem,
     TaskPriority, TaskStatus, TransportSecurity, WorkspaceItemId, WorkspaceSpace, validate_spaces,
 };
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 
 const CURRENT_SCHEMA_VERSION: u32 = 30;
 const SQLITE_HEADER: &[u8; 16] = b"SQLite format 3\0";
@@ -167,6 +167,10 @@ impl SqliteMailStore {
                 .map_err(storage_error)?;
         }
         migrate(&mut connection, database_path)?;
+        // Several synchronizations write at the same time. A transaction
+        // that starts by reading could not wait for another writer once it
+        // writes; it would fail at once.
+        connection.set_transaction_behavior(TransactionBehavior::Immediate);
 
         Ok(Self {
             connection: Mutex::new(connection),
@@ -183,6 +187,15 @@ impl SqliteMailStore {
         self.connection()?
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .map_err(storage_error)
+    }
+
+    /// How many rows this connection changed so far.
+    ///
+    /// # Errors
+    ///
+    /// Returns a storage error when the connection is unusable.
+    pub fn total_changes(&self) -> Result<u64, ApplicationError> {
+        Ok(self.connection()?.total_changes())
     }
 
     /// Folds the encrypted WAL into the main database before a portable copy.

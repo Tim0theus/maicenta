@@ -4514,13 +4514,83 @@ void main() {
         MailboxIdleOutcome(idleSupported: false, changed: false),
       ],
     );
+    final startup = Completer<void>();
+    dataSource.onCheckNewMail = (_) async {
+      if (dataSource.newMailChecks.length == 1) {
+        await startup.future;
+        return const NewMailOutcome();
+      }
+      return NewMailOutcome(snapshot: await dataSource.reloadWorkspace());
+    };
 
     await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    await tester.pump();
+    startup.complete();
     await tester.pumpAndSettle();
 
     expect(dataSource.waitForMailboxChangeCalls, 2);
-    expect(dataSource.synchronizeCalls, 2);
+    // One check with the synchronization at startup, one for the
+    // notification, without another pass over all folders.
+    expect(dataSource.newMailChecks, ['account.work', 'account.work']);
+    expect(dataSource.synchronizeCalls, 1);
     expect(find.text('IMAP-Synchronisierung läuft …'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('new mail does not wait for a running synchronization', (
+    tester,
+  ) async {
+    const account = MailAccountConfig(
+      id: 'account.work',
+      displayName: 'Arbeit',
+      email: 'user@example.org',
+      imapHost: 'imap.example.org',
+      imapPort: 993,
+      imapSecurity: 'tls',
+      imapUsername: 'user@example.org',
+      smtpHost: 'smtp.example.org',
+      smtpPort: 587,
+      smtpSecurity: 'starttls',
+      smtpUsername: 'user@example.org',
+    );
+    const inbox = MailFolder(
+      id: 'account.work.inbox',
+      accountId: 'account.work',
+      displayName: 'INBOX',
+      role: 'inbox',
+      unreadCount: 0,
+      totalCount: 0,
+    );
+    final arrived = demoMessages.first.copyWith(
+      mailboxId: 'account.work.inbox',
+    );
+    final gate = Completer<void>();
+    final dataSource = RecordingMailDataSource(
+      automaticSynchronization: true,
+      configuredAccounts: const [account],
+      configuredFolders: const [inbox],
+      configuredFavoriteFolderIds: const ['account.work.inbox'],
+      configuredMessages: const [],
+      synchronizeGate: gate,
+    );
+    await tester.pumpWidget(MaicentaApp(mailDataSource: dataSource));
+    await tester.pump(const Duration(milliseconds: 100));
+    // The pass over all folders hangs; the server announces nothing.
+    expect(dataSource.synchronizeCalls, 1);
+    expect(dataSource.newMailChecks, hasLength(1));
+    expect(find.text(arrived.subject), findsNothing);
+
+    dataSource.reloadedMessages = [arrived];
+    dataSource.onCheckNewMail = (_) async =>
+        NewMailOutcome(snapshot: await dataSource.reloadWorkspace());
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(dataSource.newMailChecks, hasLength(2));
+    expect(dataSource.synchronizeCalls, 1);
+    expect(find.text(arrived.subject), findsWidgets);
+
+    gate.complete();
+    await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -8466,6 +8536,16 @@ class RecordingMailDataSource implements MailDataSource {
       pendingMailOperations: pendingOperations,
       syncWarnings: const [],
     );
+  }
+
+  /// Accounts whose inbox was checked, and what the checks find.
+  final List<String> newMailChecks = [];
+  Future<NewMailOutcome> Function(String accountId)? onCheckNewMail;
+
+  @override
+  Future<NewMailOutcome> checkNewMail(String accountId) async {
+    newMailChecks.add(accountId);
+    return await onCheckNewMail?.call(accountId) ?? const NewMailOutcome();
   }
 
   @override

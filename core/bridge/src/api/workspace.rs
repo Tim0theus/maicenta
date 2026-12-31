@@ -10,11 +10,13 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
+use futures::future::join_all;
 use maicenta_application::{
     DavStore, LocalDraftMetadata, LocalDraftStore, MailAccountStore, MailStore, MailSyncStore,
     MessageThreadStore, OfflineAttachment, PaneWidths, PendingDraftAction, PendingMailMutation,
-    RemoteMailboxSyncState, RemoteMessageIdentity, RemoteMessageMetadata, RemoteUids, ReplyKind,
-    SearchOrder, SearchQuery, SecretStore, WorkspaceStore, language::localized,
+    PendingMessageDeletion, RemoteMailboxSyncState, RemoteMessageIdentity, RemoteMessageMetadata,
+    RemoteUids, ReplyKind, SearchOrder, SearchQuery, SecretStore, WorkspaceStore,
+    language::localized,
 };
 use maicenta_dav_connector::{
     DavClient, DiscoveredCollection,
@@ -24,11 +26,11 @@ use maicenta_dav_connector::{
 use maicenta_domain::{
     AccountId, AttachmentId, CalendarEvent, CollectionId, CollectionKind, Contact, ContactEmail,
     ContactLabel, ContactPhone, DavAccount, DavCollection, MailAccount, MailAddress, MailProvider,
-    Mailbox, MailboxId, MailboxRole, MessageAttachment, MessageBody, MessageFlag, MessageId,
-    MessageRecipients, MessageSummary, MessageThreading, OfflineMailPeriod, OfflineMailPolicy,
-    PostalAddress, Recurrence, RecurrenceFrequency, RemoteDeletion, SyncMetadata, TaskItem,
-    TaskPriority, TaskStatus, TransportSecurity, WorkspaceItemId, WorkspaceSpace,
-    normalized_categories, parse_threading_headers,
+    Mailbox, MailboxId, MailboxRole, MailboxScope, MessageAttachment, MessageBody, MessageFlag,
+    MessageId, MessageRecipients, MessageSummary, MessageThreading, OfflineMailPeriod,
+    OfflineMailPolicy, PostalAddress, Recurrence, RecurrenceFrequency, RemoteDeletion,
+    SyncMetadata, TaskItem, TaskPriority, TaskStatus, TransportSecurity, WorkspaceItemId,
+    WorkspaceSpace, normalized_categories, parse_threading_headers,
 };
 use maicenta_graph_connector::{
     GraphDraftIdentity, GraphDraftOperation, GraphMailboxCheckpoint, GraphMessage, GraphMutation,
@@ -1740,6 +1742,12 @@ pub async fn wait_for_mailbox_idle_change(
             changed: false,
         });
     };
+    let known = store
+        .remote_mailbox_sync_states(&account.id)
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .find(|state| state.remote_mailbox == remote_mailbox)
+        .and_then(|state| Some((state.uid_validity, state.uid_next?)));
     drop(store);
     if account.provider == MailProvider::MicrosoftGraph {
         // Graph change notifications require a publicly reachable webhook,
@@ -1755,6 +1763,7 @@ pub async fn wait_for_mailbox_idle_change(
         &account,
         credential.connector_credential(),
         &remote_mailbox,
+        known,
         std::time::Duration::from_secs(u64::from(timeout_seconds)),
     )
     .await
@@ -3484,9 +3493,10 @@ pub async fn synchronize_mail_account_drafts(
     })
 }
 
-/// Progressively catalogues compact message metadata, synchronizes a bounded
-/// set of recent bodies for every configured account, and returns a refreshed
-/// local snapshot.
+/// Hands queued changes to the servers, progressively catalogues compact
+/// message metadata, synchronizes a bounded set of recent bodies for every
+/// configured account, and returns a refreshed local snapshot. The inboxes
+/// are left to [`check_new_mail`], which may run at the same time.
 ///
 /// # Errors
 ///
@@ -3525,35 +3535,27 @@ async fn synchronize_mail_accounts_until(
     database_path: &str,
     stop: &AtomicBool,
 ) -> Result<WorkspaceSnapshot, String> {
-    let store = open_profile_store(database_path)?;
-    let mut accounts = store
+    let accounts = open_profile_store(database_path)?
         .list_mail_accounts()
         .map_err(|error| error.to_string())?;
-    // A newly added account goes first, so its folders and newest mail do not
-    // wait for the other accounts.
-    let mut fresh = HashSet::new();
-    for account in &accounts {
-        if store
-            .list_mailboxes(&account.id)
-            .map_err(|error| error.to_string())?
-            .is_empty()
-        {
-            fresh.insert(account.id.clone());
-        }
-    }
-    drop(store);
-    accounts.sort_by_key(|account| !fresh.contains(&account.id));
     let mut sync_warnings = Vec::new();
     let mut catalog_messages_remaining = 0_u32;
     let mut mailboxes_remaining = 0_u32;
     let mut delta_mailboxes_synchronized = 0_u32;
     let mut full_mailboxes_reconciled = 0_u32;
     let mut qresync_mailboxes_synchronized = 0_u32;
-    for account in accounts {
+    // All accounts at once: a slow or unreachable server holds up only its
+    // own account.
+    let reports = join_all(accounts.iter().map(|account| async move {
         if stop.load(Ordering::SeqCst) {
-            break;
+            return None;
         }
-        match synchronize_account(database_path, &account, stop).await {
+        let result = synchronize_account(database_path, account, MailboxScope::Others, stop).await;
+        Some((account, result))
+    }))
+    .await;
+    for (account, result) in reports.into_iter().flatten() {
+        match result {
             Ok(report) => {
                 catalog_messages_remaining =
                     catalog_messages_remaining.saturating_add(report.catalog_messages_remaining);
@@ -3571,12 +3573,6 @@ async fn synchronize_mail_accounts_until(
                         .into_iter()
                         .map(|warning| format!("{}: {warning}", account.display_name)),
                 );
-                sync_warnings.extend(
-                    apply_mail_rules(database_path, &account, stop)
-                        .await
-                        .into_iter()
-                        .map(|warning| format!("{}: {warning}", account.display_name)),
-                );
             }
             Err(error) => sync_warnings.push(format!("{}: {error}", account.display_name)),
         }
@@ -3590,6 +3586,94 @@ async fn synchronize_mail_accounts_until(
     snapshot.full_mailboxes_reconciled = full_mailboxes_reconciled;
     snapshot.qresync_mailboxes_synchronized = qresync_mailboxes_synchronized;
     Ok(snapshot)
+}
+
+/// What a check for new mail found.
+pub struct NewMailDto {
+    /// The refreshed profile; `None` when nothing changed.
+    pub snapshot: Option<WorkspaceSnapshot>,
+    /// Inbox messages still to be catalogued; check again while it shrinks.
+    pub messages_remaining: u32,
+    /// The account is new and only its folders were listed so far; check
+    /// again right away.
+    pub inbox_pending: bool,
+    /// Mail rules changed mail, which the next synchronization hands to the
+    /// server.
+    pub changes_queued: bool,
+    /// Why the check failed or was incomplete.
+    pub warnings: Vec<String>,
+}
+
+/// The checks for new mail that run, by profile and account.
+static INBOX_CHECKS: Mutex<Vec<(String, Arc<tokio::sync::Mutex<()>>)>> = Mutex::new(Vec::new());
+
+fn inbox_check(database_path: &str, account_id: &AccountId) -> Arc<tokio::sync::Mutex<()>> {
+    let key = format!("{database_path}\n{account_id}");
+    let mut checks = INBOX_CHECKS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some((_, check)) = checks.iter().find(|(known, _)| *known == key) {
+        return check.clone();
+    }
+    let check = Arc::new(tokio::sync::Mutex::new(()));
+    checks.push((key, check.clone()));
+    check
+}
+
+/// Synchronizes only the inbox of one account and runs the mail rules on
+/// what arrived. It works on its own connection, so it may run while other
+/// synchronizations and downloads are under way and does not wait for them.
+///
+/// # Errors
+///
+/// Returns a storage error when the profile cannot be read or the account is
+/// unknown. Server failures are listed in `warnings`.
+pub async fn check_new_mail(
+    database_path: String,
+    account_id: String,
+) -> Result<NewMailDto, String> {
+    let account_id = AccountId::parse(account_id).map_err(|error| error.to_string())?;
+    let check = inbox_check(&database_path, &account_id);
+    let _running = check.lock().await;
+    let account = open_profile_store(&database_path)?
+        .list_mail_accounts()
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .find(|account| account.id == account_id)
+        .ok_or_else(|| "mail account not found".to_owned())?;
+    // Short enough to always run to its end.
+    let never = AtomicBool::new(false);
+    let report =
+        match synchronize_account(&database_path, &account, MailboxScope::Inbox, &never).await {
+            Ok(report) => report,
+            Err(error) => {
+                return Ok(NewMailDto {
+                    snapshot: None,
+                    messages_remaining: 0,
+                    inbox_pending: false,
+                    changes_queued: false,
+                    warnings: vec![format!("{}: {error}", account.display_name)],
+                });
+            }
+        };
+    let (changes_queued, rule_warnings) = apply_mail_rules(&database_path, &account).await;
+    let snapshot = if report.changed || changes_queued || report.mailboxes_remaining > 0 {
+        Some(load_snapshot(&open_profile_store(&database_path)?)?)
+    } else {
+        None
+    };
+    Ok(NewMailDto {
+        snapshot,
+        messages_remaining: report.catalog_messages_remaining,
+        inbox_pending: report.mailboxes_remaining > 0,
+        changes_queued,
+        warnings: report
+            .warnings
+            .into_iter()
+            .chain(rule_warnings)
+            .map(|warning| format!("{}: {warning}", account.display_name))
+            .collect(),
+    })
 }
 
 /// Stores how much of an account's mail is kept for offline use. `period`
@@ -3831,6 +3915,10 @@ async fn download_graph_texts(
         let Some(metadata) = known.get(&remote.id) else {
             continue;
         };
+        // Removed while its text was on the way.
+        if store.message_summary(&metadata.message_id).is_err() {
+            continue;
+        }
         let mut remote = CachedRemoteInput::from(remote);
         // A message moved on the server stays where it is known until the
         // next synchronization moves it.
@@ -3934,6 +4022,10 @@ async fn download_imap_texts(
         let Some(message_id) = local_keys.get(&key).cloned() else {
             continue;
         };
+        // Removed while its text was on the way.
+        if store.message_summary(&message_id).is_err() {
+            continue;
+        }
         let cached = cache_remote_message(
             database_path,
             account,
@@ -4401,28 +4493,15 @@ fn store_offline_attachment(
 /// Runs the account's rules over newly arrived inbox mail. When they moved
 /// or marked mail, a second pass hands those changes to the server right
 /// away instead of with the next synchronization.
-async fn apply_mail_rules(
-    database_path: &str,
-    account: &MailAccount,
-    stop: &AtomicBool,
-) -> Vec<String> {
+async fn apply_mail_rules(database_path: &str, account: &MailAccount) -> (bool, Vec<String>) {
     let run = match super::mail_rules::run_rules_on_new_mail(database_path, account).await {
         Ok(run) => run,
         Err(error) => {
-            return vec![localized(
-                format!("Regeln: {error}"),
-                format!("Rules: {error}"),
-            )];
+            let warning = localized(format!("Regeln: {error}"), format!("Rules: {error}"));
+            return (false, vec![warning]);
         }
     };
-    let mut warnings = run.warnings;
-    if run.changed > 0 && !stop.load(Ordering::SeqCst) {
-        match synchronize_account(database_path, account, stop).await {
-            Ok(report) => warnings.extend(report.warnings),
-            Err(error) => warnings.push(error),
-        }
-    }
-    warnings
+    (run.changed > 0, run.warnings)
 }
 
 /// Sends a multipart HTML message with a plain-text alternative and validated
@@ -4879,12 +4958,29 @@ pub(crate) fn attachment_content_type(path: &Path) -> &'static str {
 }
 
 struct AccountSyncReport {
+    /// Whether the pass changed mail in the profile.
+    changed: bool,
     warnings: Vec<String>,
     catalog_messages_remaining: u32,
     mailboxes_remaining: u32,
     delta_mailboxes_synchronized: u32,
     full_mailboxes_reconciled: u32,
     qresync_mailboxes_synchronized: u32,
+}
+
+impl AccountSyncReport {
+    /// A pass that did nothing.
+    const fn unchanged() -> Self {
+        Self {
+            changed: false,
+            warnings: Vec::new(),
+            catalog_messages_remaining: 0,
+            mailboxes_remaining: 0,
+            delta_mailboxes_synchronized: 0,
+            full_mailboxes_reconciled: 0,
+            qresync_mailboxes_synchronized: 0,
+        }
+    }
 }
 
 /// One queued draft action expressed with provider-neutral identities.
@@ -5137,9 +5233,13 @@ fn draft_recipient_list(value: &str) -> Vec<String> {
         .collect()
 }
 
+/// Synchronizes the mailboxes of one account that are in `scope`. Queued
+/// changes are handed to the server with the pass over the other mailboxes,
+/// so the one over the inbox stays short.
 async fn synchronize_account(
     database_path: &str,
     account: &MailAccount,
+    scope: MailboxScope,
     stop: &AtomicBool,
 ) -> Result<AccountSyncReport, String> {
     with_account_credential(
@@ -5148,10 +5248,10 @@ async fn synchronize_account(
         |credential| async move {
             match account.provider {
                 MailProvider::ImapSmtp => {
-                    synchronize_imap_account(database_path, account, &credential, stop).await
+                    synchronize_imap_account(database_path, account, &credential, scope, stop).await
                 }
                 MailProvider::MicrosoftGraph => {
-                    synchronize_graph_account(database_path, account, &credential).await
+                    synchronize_graph_account(database_path, account, &credential, scope).await
                 }
             }
         },
@@ -5205,12 +5305,85 @@ fn complete_applied_mutation(
         .map_err(|error| error.to_string())
 }
 
-#[allow(clippy::too_many_lines)]
-async fn synchronize_graph_account(
+/// Whether the user emptied the inbox and the server does not know yet.
+/// Until then its mail must not be fetched again. Other emptied folders do
+/// not hold up new mail.
+fn inbox_purge_is_pending(database_path: &str, account: &MailAccount) -> Result<bool, String> {
+    let store = open_profile_store(database_path)?;
+    let purges = store
+        .pending_mailbox_purges(&account.id)
+        .map_err(|error| error.to_string())?;
+    if purges.is_empty() {
+        return Ok(false);
+    }
+    Ok(store
+        .list_mailboxes(&account.id)
+        .map_err(|error| error.to_string())?
+        .iter()
+        .filter(|mailbox| mailbox.role == MailboxRole::Inbox)
+        .any(|inbox| {
+            let name = inbox.remote_name.as_ref().unwrap_or(&inbox.display_name);
+            purges.iter().any(|purge| &purge.remote_mailbox == name)
+        }))
+}
+
+/// Messages the user changed or deleted while the server does not know yet:
+/// what it says about them is out of date.
+fn locally_changed_messages(
+    database_path: &str,
+    account: &MailAccount,
+) -> Result<HashSet<MessageId>, String> {
+    let store = open_profile_store(database_path)?;
+    let mut ids = store
+        .pending_mail_mutations(&account.id)
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .map(|mutation| mutation.message_id)
+        .collect::<HashSet<_>>();
+    for deletion in store
+        .pending_message_deletions(&account.id)
+        .map_err(|error| error.to_string())?
+    {
+        ids.insert(MessageId::parse(deletion.message_key).map_err(|error| error.to_string())?);
+    }
+    Ok(ids)
+}
+
+/// Tells whether a pass changed mail, from the rows written while mail was
+/// stored and from the number of messages.
+struct MailChanges {
+    messages: u64,
+    rows: u64,
+}
+
+impl MailChanges {
+    fn since_now(database_path: &str, account: &MailAccount) -> Result<Self, String> {
+        Ok(Self {
+            messages: Self::messages(database_path, account)?,
+            rows: 0,
+        })
+    }
+
+    fn messages(database_path: &str, account: &MailAccount) -> Result<u64, String> {
+        Ok(open_profile_store(database_path)?
+            .list_mailboxes(&account.id)
+            .map_err(|error| error.to_string())?
+            .iter()
+            .map(|mailbox| u64::from(mailbox.total_count))
+            .sum())
+    }
+
+    fn any(&self, database_path: &str, account: &MailAccount) -> Result<bool, String> {
+        Ok(self.rows > 0 || Self::messages(database_path, account)? != self.messages)
+    }
+}
+
+/// Hands the drafts, changes and deletions the user made to Microsoft Graph.
+async fn push_graph_changes(
     database_path: &str,
     account: &MailAccount,
     credential: &StoredMailCredential,
-) -> Result<AccountSyncReport, String> {
+) -> Result<Vec<String>, String> {
     let access_token = credential.oauth_access_token()?;
     let (_, mut warnings) = synchronize_pending_drafts(database_path, account, credential).await?;
     let pending = open_profile_store(database_path)?
@@ -5258,215 +5431,22 @@ async fn synchronize_graph_account(
 
     purge_graph_folders(database_path, &account.id, access_token).await?;
     delete_graph_messages(database_path, &account.id, access_token).await?;
-
-    let pending_message_ids = open_profile_store(database_path)?
-        .pending_mail_mutations(&account.id)
-        .map_err(|error| error.to_string())?
-        .into_iter()
-        .map(|mutation| mutation.message_id)
-        .collect::<HashSet<_>>();
-    let now = current_timestamp_ms()?;
-    let checkpoints = open_profile_store(database_path)?
-        .remote_mailbox_sync_states(&account.id)
-        .map_err(|error| error.to_string())?
-        .into_iter()
-        .map(|state| GraphMailboxCheckpoint {
-            folder_id: state.remote_mailbox,
-            delta_cursor: state.delta_cursor,
-            catalog_complete: state.catalog_complete,
-        })
-        .collect::<Vec<_>>();
-    let without_threading = open_profile_store(database_path)?
-        .messages_without_threading(&account.id)
-        .map_err(|error| error.to_string())?
-        .into_iter()
-        .collect::<HashSet<_>>();
-    let known_messages = open_profile_store(database_path)?
-        .remote_messages_for_account(&account.id)
-        .map_err(|error| error.to_string())?
-        .into_iter()
-        .filter_map(|metadata| {
-            let id = metadata.identity.provider_id()?.to_owned();
-            Some(KnownGraphMessage {
-                local_key: metadata.message_id.to_string(),
-                folder_id: metadata.remote_mailbox,
-                id,
-                needs_catalog_refresh: !metadata.catalog_complete,
-                // Header-only catalogue entries count as well: Graph passes
-                // fill recent bodies progressively instead of only retrying
-                // incomplete downloads.
-                needs_body_refresh: !metadata.body_complete,
-                needs_threading: without_threading.contains(&metadata.message_id),
-            })
-        })
-        .collect::<Vec<_>>();
-    let synchronized = maicenta_graph_connector::synchronize_mailboxes(
-        access_token,
-        &known_messages,
-        &checkpoints,
-        25,
-    )
-    .await
-    .map_err(|error| error.to_string())?;
-
-    let mut store = open_profile_store(database_path)?;
-    let existing_mailboxes = store
-        .list_mailboxes(&account.id)
-        .map_err(|error| error.to_string())?
-        .into_iter()
-        .map(|mailbox| (mailbox.id.to_string(), mailbox))
-        .collect::<HashMap<_, _>>();
-    let mailboxes = synchronized
-        .mailboxes
-        .iter()
-        .map(|folder| {
-            let id = remote_mailbox_id(account, &folder.folder_id)?;
-            let (unread_count, total_count) = existing_mailboxes
-                .get(id.as_str())
-                .map_or((0, 0), |mailbox| {
-                    (mailbox.unread_count, mailbox.total_count)
-                });
-            Ok(Mailbox {
-                id,
-                account_id: account.id.clone(),
-                display_name: folder.display_name.clone(),
-                remote_name: Some(folder.folder_id.clone()),
-                role: folder.role,
-                unread_count,
-                total_count,
-            })
-        })
-        .collect::<Result<Vec<_>, String>>()?;
-    store
-        .save_mailboxes(&mailboxes)
-        .map_err(|error| error.to_string())?;
-    let known_mailbox_ids = mailboxes
-        .iter()
-        .map(|mailbox| mailbox.id.clone())
-        .collect::<HashSet<_>>();
-    let mut catalog_messages_remaining = 0_u32;
-    for state in &synchronized.mailbox_states {
-        if !state.removed_ids.is_empty() {
-            let vanished = state
-                .removed_ids
-                .iter()
-                .cloned()
-                .map(RemoteMessageIdentity::ProviderId)
-                .collect::<Vec<_>>();
-            let removed_attachments = store
-                .remove_vanished_remote_messages(&account.id, &state.folder_id, &vanished)
-                .map_err(|error| error.to_string())?;
-            remove_attachment_objects(Path::new(database_path), &removed_attachments);
-        }
-        catalog_messages_remaining = catalog_messages_remaining
-            .saturating_add(u32::try_from(state.catalog_remaining).unwrap_or(u32::MAX));
-    }
-    let mut reported_sizes = Vec::new();
-    for update in synchronized.flag_updates {
-        let message_id = MessageId::parse(update.local_key).map_err(|error| error.to_string())?;
-        if let Some(size) = update.size_bytes {
-            reported_sizes.push((message_id.clone(), size));
-        }
-        if pending_message_ids.contains(&message_id) {
-            continue;
-        }
-        store
-            .update_remote_message_flags(&message_id, &update.flags)
-            .map_err(|error| error.to_string())?;
-    }
-    store
-        .record_message_sizes(&reported_sizes)
-        .map_err(|error| error.to_string())?;
-    record_threading_headers(&mut store, account, synchronized.threading_headers)?;
-    for remote in synchronized.messages {
-        let remote = CachedRemoteInput::from(remote);
-        let message_id = remote_message_id(account, &remote)?;
-        if pending_message_ids.contains(&message_id) {
-            continue;
-        }
-        if !known_mailbox_ids.contains(&remote_mailbox_id(account, &remote.remote_mailbox)?) {
-            warnings.push(
-                localized(
-                    "Eine Nachricht liegt in einem Ordner, der noch nicht katalogisiert ist, und wird beim nächsten Abgleich übernommen",
-                    "A message is in a folder that is not cataloged yet; it will be added in the next synchronization",
-                )
-                .into(),
-            );
-            continue;
-        }
-        cache_remote_message(
-            database_path,
-            account,
-            remote,
-            message_id,
-            now,
-            &mut store,
-            &mut warnings,
-        )?;
-    }
-    for state in &synchronized.mailbox_states {
-        store
-            .save_remote_mailbox_sync_state(&RemoteMailboxSyncState {
-                account_id: account.id.clone(),
-                remote_mailbox: state.folder_id.clone(),
-                uid_validity: 0,
-                uid_next: None,
-                highest_modseq: None,
-                delta_cursor: state.delta_cursor.clone(),
-                catalog_complete: state.catalog_complete,
-                last_full_reconcile_at_ms: now,
-            })
-            .map_err(|error| error.to_string())?;
-    }
-    store
-        .update_account_last_sync(&account.id, now)
-        .map_err(|error| error.to_string())?;
-    drop(store);
-    fill_graph_message_sizes(database_path, &account.id, access_token).await?;
-    Ok(AccountSyncReport {
-        warnings,
-        catalog_messages_remaining,
-        mailboxes_remaining: 0,
-        delta_mailboxes_synchronized: u32::try_from(synchronized.mailbox_states.len())
-            .unwrap_or(u32::MAX),
-        full_mailboxes_reconciled: 0,
-        qresync_mailboxes_synchronized: 0,
-    })
+    Ok(warnings)
 }
 
-/// How many of the newest messages of a folder get their text downloaded in
-/// later passes when they were first catalogued with the header only.
-const BODY_BACKFILL_WINDOW: usize = 200;
-
-/// The newest `window` cached messages of each IMAP folder, by UID.
-fn recent_imap_messages(messages: &[RemoteMessageMetadata], window: usize) -> HashSet<MessageId> {
-    let mut by_mailbox = HashMap::<(&str, u32), Vec<(u32, &MessageId)>>::new();
-    for metadata in messages {
-        if let Some((uid_validity, uid)) = metadata.identity.imap_uid() {
-            by_mailbox
-                .entry((metadata.remote_mailbox.as_str(), uid_validity))
-                .or_default()
-                .push((uid, &metadata.message_id));
-        }
-    }
-    by_mailbox
-        .into_values()
-        .flat_map(|mut uids| {
-            uids.sort_unstable_by_key(|(uid, _)| std::cmp::Reverse(*uid));
-            uids.truncate(window);
-            uids.into_iter().map(|(_, id)| id.clone())
-        })
-        .collect()
-}
-
-#[allow(clippy::too_many_lines)]
-async fn synchronize_imap_account(
+/// Hands the drafts, changes and emptied folders of the user to the IMAP
+/// server.
+async fn push_imap_changes(
     database_path: &str,
     account: &MailAccount,
     credential: &StoredMailCredential,
-    stop: &AtomicBool,
-) -> Result<AccountSyncReport, String> {
-    let (_, mut warnings) = synchronize_pending_drafts(database_path, account, credential).await?;
+    warnings: &mut Vec<String>,
+) -> Result<(), String> {
+    warnings.extend(
+        synchronize_pending_drafts(database_path, account, credential)
+            .await?
+            .1,
+    );
     let pending = open_profile_store(database_path)?
         .pending_mail_mutations(&account.id)
         .map_err(|error| error.to_string())?;
@@ -5529,15 +5509,285 @@ async fn synchronize_imap_account(
     }
 
     purge_imap_mailboxes(database_path, account, credential).await?;
-    let deferred =
-        delete_messages_on_imap_server(database_path, account, credential, &mut warnings).await?;
+    Ok(())
+}
 
-    let mut pending_message_ids = open_profile_store(database_path)?
-        .pending_mail_mutations(&account.id)
+/// Splits pending deletions into those for the IMAP server and the keys of
+/// those IMAP cannot address, for which nothing is left to do.
+fn imap_deletions(
+    pending: Vec<PendingMessageDeletion>,
+) -> (Vec<RemoteMessageDeletion>, Vec<String>) {
+    let mut finished = Vec::new();
+    let mut remote = Vec::new();
+    for deletion in pending {
+        match deletion.identity {
+            RemoteMessageIdentity::ImapUid { uid_validity, uid } => {
+                remote.push(RemoteMessageDeletion {
+                    local_key: deletion.message_key,
+                    remote_mailbox: deletion.remote_mailbox,
+                    uid_validity,
+                    uid,
+                });
+            }
+            RemoteMessageIdentity::ProviderId(_) => finished.push(deletion.message_key),
+        }
+    }
+    (remote, finished)
+}
+
+#[allow(clippy::too_many_lines)]
+async fn synchronize_graph_account(
+    database_path: &str,
+    account: &MailAccount,
+    credential: &StoredMailCredential,
+    scope: MailboxScope,
+) -> Result<AccountSyncReport, String> {
+    let access_token = credential.oauth_access_token()?;
+    let mut warnings = match scope {
+        MailboxScope::Inbox if inbox_purge_is_pending(database_path, account)? => {
+            return Ok(AccountSyncReport::unchanged());
+        }
+        MailboxScope::Inbox => Vec::new(),
+        MailboxScope::Others => push_graph_changes(database_path, account, credential).await?,
+    };
+
+    let mut changes = MailChanges::since_now(database_path, account)?;
+    let mut pending_message_ids = locally_changed_messages(database_path, account)?;
+    let now = current_timestamp_ms()?;
+    let checkpoints = open_profile_store(database_path)?
+        .remote_mailbox_sync_states(&account.id)
         .map_err(|error| error.to_string())?
         .into_iter()
-        .map(|mutation| mutation.message_id)
+        .map(|state| GraphMailboxCheckpoint {
+            folder_id: state.remote_mailbox,
+            delta_cursor: state.delta_cursor,
+            catalog_complete: state.catalog_complete,
+        })
+        .collect::<Vec<_>>();
+    let without_threading = open_profile_store(database_path)?
+        .messages_without_threading(&account.id)
+        .map_err(|error| error.to_string())?
+        .into_iter()
         .collect::<HashSet<_>>();
+    let known_messages = open_profile_store(database_path)?
+        .remote_messages_for_account(&account.id)
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .filter_map(|metadata| {
+            let id = metadata.identity.provider_id()?.to_owned();
+            Some(KnownGraphMessage {
+                local_key: metadata.message_id.to_string(),
+                folder_id: metadata.remote_mailbox,
+                id,
+                needs_catalog_refresh: !metadata.catalog_complete,
+                // Header-only catalogue entries count as well: Graph passes
+                // fill recent bodies progressively instead of only retrying
+                // incomplete downloads.
+                needs_body_refresh: !metadata.body_complete,
+                needs_threading: without_threading.contains(&metadata.message_id),
+            })
+        })
+        .collect::<Vec<_>>();
+    let synchronized = maicenta_graph_connector::synchronize_mailboxes(
+        access_token,
+        &known_messages,
+        &checkpoints,
+        25,
+        scope,
+    )
+    .await
+    .map_err(|error| error.to_string())?;
+    // What the user changed in the meantime is newer than the answer.
+    pending_message_ids.extend(locally_changed_messages(database_path, account)?);
+
+    let mut store = open_profile_store(database_path)?;
+    let existing_mailboxes = store
+        .list_mailboxes(&account.id)
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .map(|mailbox| (mailbox.id.to_string(), mailbox))
+        .collect::<HashMap<_, _>>();
+    let mailboxes = synchronized
+        .mailboxes
+        .iter()
+        .map(|folder| {
+            let id = remote_mailbox_id(account, &folder.folder_id)?;
+            let (unread_count, total_count) = existing_mailboxes
+                .get(id.as_str())
+                .map_or((0, 0), |mailbox| {
+                    (mailbox.unread_count, mailbox.total_count)
+                });
+            Ok(Mailbox {
+                id,
+                account_id: account.id.clone(),
+                display_name: folder.display_name.clone(),
+                remote_name: Some(folder.folder_id.clone()),
+                role: folder.role,
+                unread_count,
+                total_count,
+            })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    store
+        .save_mailboxes(&mailboxes)
+        .map_err(|error| error.to_string())?;
+    let known_mailbox_ids = mailboxes
+        .iter()
+        .map(|mailbox| mailbox.id.clone())
+        .collect::<HashSet<_>>();
+    let mut catalog_messages_remaining = 0_u32;
+    for state in &synchronized.mailbox_states {
+        if !state.removed_ids.is_empty() {
+            let vanished = state
+                .removed_ids
+                .iter()
+                .cloned()
+                .map(RemoteMessageIdentity::ProviderId)
+                .collect::<Vec<_>>();
+            let removed_attachments = store
+                .remove_vanished_remote_messages(&account.id, &state.folder_id, &vanished)
+                .map_err(|error| error.to_string())?;
+            remove_attachment_objects(Path::new(database_path), &removed_attachments);
+        }
+        catalog_messages_remaining = catalog_messages_remaining
+            .saturating_add(u32::try_from(state.catalog_remaining).unwrap_or(u32::MAX));
+    }
+    let rows_before = store.total_changes().map_err(|error| error.to_string())?;
+    let mut reported_sizes = Vec::new();
+    for update in synchronized.flag_updates {
+        let message_id = MessageId::parse(update.local_key).map_err(|error| error.to_string())?;
+        if let Some(size) = update.size_bytes {
+            reported_sizes.push((message_id.clone(), size));
+        }
+        if pending_message_ids.contains(&message_id) {
+            continue;
+        }
+        store
+            .update_remote_message_flags(&message_id, &update.flags)
+            .map_err(|error| error.to_string())?;
+    }
+    store
+        .record_message_sizes(&reported_sizes)
+        .map_err(|error| error.to_string())?;
+    record_threading_headers(&mut store, account, synchronized.threading_headers)?;
+    for remote in synchronized.messages {
+        let remote = CachedRemoteInput::from(remote);
+        let message_id = remote_message_id(account, &remote)?;
+        if pending_message_ids.contains(&message_id) {
+            continue;
+        }
+        if !known_mailbox_ids.contains(&remote_mailbox_id(account, &remote.remote_mailbox)?) {
+            warnings.push(
+                localized(
+                    "Eine Nachricht liegt in einem Ordner, der noch nicht katalogisiert ist, und wird beim nächsten Abgleich übernommen",
+                    "A message is in a folder that is not cataloged yet; it will be added in the next synchronization",
+                )
+                .into(),
+            );
+            continue;
+        }
+        cache_remote_message(
+            database_path,
+            account,
+            remote,
+            message_id,
+            now,
+            &mut store,
+            &mut warnings,
+        )?;
+    }
+    changes.rows = store
+        .total_changes()
+        .map_err(|error| error.to_string())?
+        .saturating_sub(rows_before);
+    for state in &synchronized.mailbox_states {
+        store
+            .save_remote_mailbox_sync_state(&RemoteMailboxSyncState {
+                account_id: account.id.clone(),
+                remote_mailbox: state.folder_id.clone(),
+                uid_validity: 0,
+                uid_next: None,
+                highest_modseq: None,
+                delta_cursor: state.delta_cursor.clone(),
+                catalog_complete: state.catalog_complete,
+                last_full_reconcile_at_ms: now,
+            })
+            .map_err(|error| error.to_string())?;
+    }
+    store
+        .update_account_last_sync(&account.id, now)
+        .map_err(|error| error.to_string())?;
+    drop(store);
+    if scope == MailboxScope::Others {
+        fill_graph_message_sizes(database_path, &account.id, access_token).await?;
+    }
+    Ok(AccountSyncReport {
+        changed: changes.any(database_path, account)?,
+        warnings,
+        catalog_messages_remaining,
+        mailboxes_remaining: 0,
+        delta_mailboxes_synchronized: u32::try_from(synchronized.mailbox_states.len())
+            .unwrap_or(u32::MAX),
+        full_mailboxes_reconciled: 0,
+        qresync_mailboxes_synchronized: 0,
+    })
+}
+
+/// How many of the newest messages of a folder get their text downloaded in
+/// later passes when they were first catalogued with the header only.
+const BODY_BACKFILL_WINDOW: usize = 200;
+
+/// The newest `window` cached messages of each IMAP folder, by UID.
+fn recent_imap_messages(messages: &[RemoteMessageMetadata], window: usize) -> HashSet<MessageId> {
+    let mut by_mailbox = HashMap::<(&str, u32), Vec<(u32, &MessageId)>>::new();
+    for metadata in messages {
+        if let Some((uid_validity, uid)) = metadata.identity.imap_uid() {
+            by_mailbox
+                .entry((metadata.remote_mailbox.as_str(), uid_validity))
+                .or_default()
+                .push((uid, &metadata.message_id));
+        }
+    }
+    by_mailbox
+        .into_values()
+        .flat_map(|mut uids| {
+            uids.sort_unstable_by_key(|(uid, _)| std::cmp::Reverse(*uid));
+            uids.truncate(window);
+            uids.into_iter().map(|(_, id)| id.clone())
+        })
+        .collect()
+}
+
+#[allow(clippy::too_many_lines)]
+async fn synchronize_imap_account(
+    database_path: &str,
+    account: &MailAccount,
+    credential: &StoredMailCredential,
+    scope: MailboxScope,
+    stop: &AtomicBool,
+) -> Result<AccountSyncReport, String> {
+    let mut warnings = Vec::new();
+    let deferred = match scope {
+        MailboxScope::Inbox if inbox_purge_is_pending(database_path, account)? => {
+            return Ok(AccountSyncReport::unchanged());
+        }
+        MailboxScope::Inbox => {
+            imap_deletions(
+                open_profile_store(database_path)?
+                    .pending_message_deletions(&account.id)
+                    .map_err(|error| error.to_string())?,
+            )
+            .0
+        }
+        MailboxScope::Others => {
+            push_imap_changes(database_path, account, credential, &mut warnings).await?;
+            delete_messages_on_imap_server(database_path, account, credential, &mut warnings)
+                .await?
+        }
+    };
+
+    let mut changes = MailChanges::since_now(database_path, account)?;
+    let mut pending_message_ids = locally_changed_messages(database_path, account)?;
     let mut deferred_uids = HashMap::<&str, HashSet<(u32, u32)>>::new();
     for deletion in &deferred {
         pending_message_ids
@@ -5617,15 +5867,17 @@ async fn synchronize_imap_account(
     }));
     // A new account starts with a pass that only lists its folders, so they
     // show within a second or two. The next pass fetches the inbox, newest
-    // mail first, and the app starts the one for the other folders right away.
-    let mailbox_limit = if mailbox_checkpoints.is_empty() {
-        let has_folders = !open_profile_store(database_path)?
+    // mail first.
+    let only_folders = AtomicBool::new(true);
+    let stop = if scope == MailboxScope::Inbox
+        && open_profile_store(database_path)?
             .list_mailboxes(&account.id)
             .map_err(|error| error.to_string())?
-            .is_empty();
-        usize::from(has_folders)
+            .is_empty()
+    {
+        &only_folders
     } else {
-        usize::MAX
+        stop
     };
     let synchronized = synchronize_mailboxes(
         account,
@@ -5633,15 +5885,19 @@ async fn synchronize_imap_account(
         &known_messages,
         &mailbox_checkpoints,
         25,
-        mailbox_limit,
+        scope,
         stop,
     )
     .await
     .map_err(|error| error.to_string())?;
+    // What the user changed in the meantime is newer than the answer.
+    pending_message_ids.extend(locally_changed_messages(database_path, account)?);
     let mailboxes_remaining = u32::try_from(
         synchronized
             .mailboxes
-            .len()
+            .iter()
+            .filter(|mailbox| scope.includes(mailbox.role))
+            .count()
             .saturating_sub(synchronized.mailbox_states.len()),
     )
     .unwrap_or(u32::MAX);
@@ -5694,6 +5950,7 @@ async fn synchronize_imap_account(
         catalog_messages_remaining = catalog_messages_remaining
             .saturating_add(u32::try_from(state.catalog_remaining).unwrap_or(u32::MAX));
     }
+    let rows_before = store.total_changes().map_err(|error| error.to_string())?;
     let mut reported_sizes = Vec::new();
     for update in synchronized.flag_updates {
         let message_id = MessageId::parse(update.local_key).map_err(|error| error.to_string())?;
@@ -5733,6 +5990,10 @@ async fn synchronize_imap_account(
             &mut warnings,
         )?;
     }
+    changes.rows = store
+        .total_changes()
+        .map_err(|error| error.to_string())?
+        .saturating_sub(rows_before);
     let previous_states = stored_mailbox_states
         .into_iter()
         .map(|state| (state.remote_mailbox.clone(), state))
@@ -5776,6 +6037,7 @@ async fn synchronize_imap_account(
         .filter(|state| state.qresync_used)
         .count();
     Ok(AccountSyncReport {
+        changed: changes.any(database_path, account)?,
         warnings,
         catalog_messages_remaining,
         mailboxes_remaining,
@@ -5867,22 +6129,7 @@ async fn delete_messages_on_imap_server(
     let pending = open_profile_store(database_path)?
         .pending_message_deletions(&account.id)
         .map_err(|error| error.to_string())?;
-    let mut finished = Vec::new();
-    let mut remote = Vec::new();
-    for deletion in pending {
-        match deletion.identity {
-            RemoteMessageIdentity::ImapUid { uid_validity, uid } => {
-                remote.push(RemoteMessageDeletion {
-                    local_key: deletion.message_key,
-                    remote_mailbox: deletion.remote_mailbox,
-                    uid_validity,
-                    uid,
-                });
-            }
-            // Not addressable through IMAP; nothing left to do.
-            RemoteMessageIdentity::ProviderId(_) => finished.push(deletion.message_key),
-        }
-    }
+    let (remote, mut finished) = imap_deletions(pending);
     let report = if remote.is_empty() {
         maicenta_mail_connector::DeletionReport::default()
     } else {
@@ -8634,6 +8881,16 @@ aW5jb21pbmcgYnl0ZXM=
             .block_on(synchronize_mail_accounts_until(&database_path, &stop))
             .expect("pass");
         assert_eq!(unstopped.sync_warnings.len(), 2);
+
+        let check = runtime
+            .block_on(super::check_new_mail(
+                database_path.clone(),
+                "first-account".into(),
+            ))
+            .expect("check");
+        assert_eq!(check.warnings.len(), 1);
+        assert!(check.snapshot.is_none(), "nothing changed");
+        assert!(!check.inbox_pending && !check.changes_queued);
 
         stop.store(true, Ordering::SeqCst);
         let stopped = runtime

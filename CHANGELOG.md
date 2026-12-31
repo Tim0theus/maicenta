@@ -23,6 +23,26 @@ section of the tagged version into the GitHub Release notes.
   and read tasks, create, change and complete them, file them under topics,
   move them between lists and delete them. Every access is logged.
 
+### Changed
+
+- **New mail comes first.** The inbox of every account is fetched on its own
+  and shown at once. It no longer waits for other accounts, other folders,
+  calendars or the download of offline mail.
+- **Every inbox is watched**, not only the open folder, and also while the
+  window is in the background. Servers that support IMAP IDLE announce new
+  mail; Exchange and other servers without it are asked every minute instead
+  of every five.
+- **Accounts synchronize side by side**, so a slow server holds up only its
+  own account.
+
+### Fixed
+
+- **A dead connection no longer stalls the synchronization** for up to ten
+  minutes, for example after sleep or a change of network. An IMAP server
+  that stays silent for a minute counts as unreachable.
+- **Mail arriving between two waits for the server** is noticed right away
+  instead of with the next full synchronization.
+
 ## [0.1.0-beta.5] - 2026-12-30
 
 ### Fixed

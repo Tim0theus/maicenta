@@ -17,5 +17,8 @@ maicenta-rendering = { path = "../../core/rendering" }
 thiserror = "2.0.16"
 tokio = { version = "1.47.1", features = ["net", "time"] }
 
+[dev-dependencies]
+tokio = { version = "1.47.1", features = ["io-util", "macros", "rt"] }
+
 [lints]
 workspace = true

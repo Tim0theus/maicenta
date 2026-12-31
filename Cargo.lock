@@ -1705,6 +1705,7 @@ version = "0.1.0-beta.5"
 dependencies = [
  "base64 0.22.1",
  "flutter_rust_bridge",
+ "futures",
  "getrandom 0.4.3",
  "maicenta-application",
  "maicenta-dav-connector",

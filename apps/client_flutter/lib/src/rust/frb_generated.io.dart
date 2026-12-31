@@ -113,6 +113,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_box_autoadd_u_32(dynamic raw);
 
   @protected
+  WorkspaceSnapshot dco_decode_box_autoadd_workspace_snapshot(dynamic raw);
+
+  @protected
   CalendarEventDto dco_decode_calendar_event_dto(dynamic raw);
 
   @protected
@@ -283,6 +286,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MessageDto dco_decode_message_dto(dynamic raw);
 
   @protected
+  NewMailDto dco_decode_new_mail_dto(dynamic raw);
+
+  @protected
   OAuthTokenInput dco_decode_o_auth_token_input(dynamic raw);
 
   @protected
@@ -315,6 +321,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  WorkspaceSnapshot? dco_decode_opt_box_autoadd_workspace_snapshot(dynamic raw);
 
   @protected
   List<String>? dco_decode_opt_list_String(dynamic raw);
@@ -484,6 +493,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  WorkspaceSnapshot sse_decode_box_autoadd_workspace_snapshot(
+    SseDeserializer deserializer,
+  );
 
   @protected
   CalendarEventDto sse_decode_calendar_event_dto(SseDeserializer deserializer);
@@ -700,6 +714,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MessageDto sse_decode_message_dto(SseDeserializer deserializer);
 
   @protected
+  NewMailDto sse_decode_new_mail_dto(SseDeserializer deserializer);
+
+  @protected
   OAuthTokenInput sse_decode_o_auth_token_input(SseDeserializer deserializer);
 
   @protected
@@ -740,6 +757,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  WorkspaceSnapshot? sse_decode_opt_box_autoadd_workspace_snapshot(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<String>? sse_decode_opt_list_String(SseDeserializer deserializer);
@@ -947,6 +969,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_workspace_snapshot(
+    WorkspaceSnapshot self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_calendar_event_dto(
@@ -1234,6 +1262,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_message_dto(MessageDto self, SseSerializer serializer);
 
   @protected
+  void sse_encode_new_mail_dto(NewMailDto self, SseSerializer serializer);
+
+  @protected
   void sse_encode_o_auth_token_input(
     OAuthTokenInput self,
     SseSerializer serializer,
@@ -1286,6 +1317,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_workspace_snapshot(
+    WorkspaceSnapshot? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_list_String(List<String>? self, SseSerializer serializer);
